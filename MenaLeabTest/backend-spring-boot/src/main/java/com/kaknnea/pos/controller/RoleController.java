@@ -5,8 +5,12 @@ import com.kaknnea.pos.domain.Role;
 import com.kaknnea.pos.dto.RolePermissionDtos;
 import com.kaknnea.pos.repository.PermissionRepository;
 import com.kaknnea.pos.repository.RoleRepository;
+import com.kaknnea.pos.exception.ActionForbiddenException;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.security.AuthorityService;
+import com.kaknnea.pos.security.RoleConstants;
+import com.kaknnea.pos.service.HrPermissions;
+import com.kaknnea.pos.service.ShiftPermissions;
 import com.kaknnea.pos.service.RoleAuditService;
 import com.kaknnea.pos.util.RoleUtil;
 import org.springframework.security.access.AccessDeniedException;
@@ -26,9 +30,15 @@ public class RoleController {
     private final RoleAuditService roleAudit;
     private final AuthorityService authorityService;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+    private final com.kaknnea.pos.security.PermissionDelegationGuard delegationGuard;
+    private final com.kaknnea.pos.security.StoreAccessService storeAccess;
 
     public RoleController(RoleRepository roleRepository, PermissionRepository permissionRepository,
-            RoleAuditService roleAudit, AuthorityService authorityService, org.springframework.jdbc.core.JdbcTemplate jdbc) {
+            RoleAuditService roleAudit, AuthorityService authorityService, org.springframework.jdbc.core.JdbcTemplate jdbc,
+            com.kaknnea.pos.security.PermissionDelegationGuard delegationGuard,
+            com.kaknnea.pos.security.StoreAccessService storeAccess) {
+        this.storeAccess = storeAccess;
+        this.delegationGuard = delegationGuard;
         this.jdbc = jdbc;
         this.roleRepository = roleRepository;
         this.permissionRepository = permissionRepository;
@@ -36,23 +46,32 @@ public class RoleController {
         this.authorityService = authorityService;
     }
 
+    // Every guard answers to the V198 granular permission.
+    private static final String VIEW = "hasAnyAuthority('PERM_ROLES_VIEW')";
+    /** A role's permission list is what the role screen shows, so the view reads it too (the editor needs the edit right to save). */
+    private static final String VIEW_PERMISSIONS = "hasAnyAuthority('PERM_ROLES_VIEW', 'PERM_ROLES_PERMISSIONS_EDIT')";
+    private static final String EDIT = "hasAnyAuthority('PERM_ROLES_PERMISSIONS_EDIT')";
+    private static final String AUDIT = "hasAnyAuthority('PERM_ROLES_AUDIT_VIEW')";
+    private static final String GRANT_ALL = "hasAnyAuthority('PERM_ROLES_GRANT_ALL')";
+
     /**
      * What the caller may do about roles, decided here so no app has to look at role names: {@code editable} are the roles whose
      * permissions the caller may change, {@code assignable} the roles the caller may give to a user. OWNER is never editable;
      * SYSTEM_ADMIN is editable and assignable by an owner only (the same rules the PUT endpoints and UserService apply).
      */
     @GetMapping("/access")
-    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
+    @PreAuthorize(VIEW)
     public java.util.Map<String, List<String>> access() {
-        boolean owner = RoleUtil.hasRole("OWNER");
+        boolean owner = RoleUtil.hasRole(RoleConstants.OWNER);
+        boolean topManagement = mayEditTemplates(); // role templates are shared by every store: a branch manager edits none
         List<String> editable = new java.util.ArrayList<>();
         List<String> assignable = new java.util.ArrayList<>();
         for (Role r : roleRepository.findAll()) {
             String n = r.getName();
-            if (!LOCKED_ROLES.contains(n) && (owner || !"SYSTEM_ADMIN".equals(n))) {
+            if (topManagement && !LOCKED_ROLES.contains(n) && (owner || !RoleConstants.SYSTEM_ADMIN.equals(n))) {
                 editable.add(n);
             }
-            if (owner || !(LOCKED_ROLES.contains(n) || "SYSTEM_ADMIN".equals(n))) {
+            if (owner || !(LOCKED_ROLES.contains(n) || RoleConstants.SYSTEM_ADMIN.equals(n))) {
                 assignable.add(n);
             }
         }
@@ -61,7 +80,7 @@ public class RoleController {
 
     /** Who changed which role or user role, when and why - newest first (role_permission_audit). */
     @GetMapping("/audit")
-    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
+    @PreAuthorize(AUDIT)
     public List<java.util.Map<String, Object>> audit(@RequestParam(defaultValue = "200") int limit) {
         int n = Math.max(1, Math.min(limit, 1000));
         return jdbc.queryForList("select a.id, a.created_at as createdAt, a.action, a.role_name as roleName, a.permission_name as permission, "
@@ -70,41 +89,56 @@ public class RoleController {
                 + "order by a.created_at desc, a.id desc limit ?", n);
     }
 
-    private static final java.util.Set<String> LOCKED_ROLES = java.util.Set.of("OWNER");
+    private static final java.util.Set<String> LOCKED_ROLES = RoleConstants.LOCKED_ROLES;
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
+    @PreAuthorize(VIEW)
     public List<Role> list() {
         return roleRepository.findAll();
     }
 
     @GetMapping("/{id}/permissions")
-    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
+    @PreAuthorize(VIEW_PERMISSIONS)
     public Set<Permission> rolePermissions(@PathVariable Long id) {
         Role role = roleRepository.findById(id).orElseThrow();
         return role.getPermissions();
     }
 
     /**
+     * A role is a template shared by every store, so only Top Management edits one: a caller who holds the permission (ROLES_PERMISSIONS_EDIT) AND may use every store ({@code StoreAccessService#hasAllStoresAccess}). No role name is consulted - as for the
+     * company settings. A branch manager gives staff individual permissions instead (PUT /api/users/{id}/permissions). Reading roles stays open.
+     */
+    private boolean mayEditTemplates() {
+        return ShiftPermissions.callerHoldsAny(HrPermissions.ROLES_PERMISSIONS_EDIT) && storeAccess.hasAllStoresAccess();
+    }
+
+    private void requireTopManagement(java.util.List<String> permissions) {
+        if (!ShiftPermissions.callerHoldsAny(permissions) || !storeAccess.hasAllStoresAccess()) {
+            throw new ActionForbiddenException("Only Top Management can modify global role templates. Please assign individual user permissions instead.");
+        }
+    }
+
+    /**
      * Who may edit which role: nobody edits OWNER (it holds every permission, structurally); a role-manager who is not an
      * OWNER does not edit SYSTEM_ADMIN (their own role). Every grant and revoke is written to role_permission_audit.
      */
-    private Role requireEditable(Long id) {
+    private Role requireEditable(Long id, java.util.List<String> permissions) {
+        requireTopManagement(permissions);
         Role role = roleRepository.findById(id).orElseThrow(() -> new ApiException("Role not found"));
         if (LOCKED_ROLES.contains(role.getName())) {
             throw new AccessDeniedException("The OWNER role cannot be edited");
         }
-        if ("SYSTEM_ADMIN".equals(role.getName()) && !RoleUtil.hasRole("OWNER")) {
+        if (RoleConstants.SYSTEM_ADMIN.equals(role.getName()) && !RoleUtil.hasRole(RoleConstants.OWNER)) {
             throw new AccessDeniedException("Only an owner can edit the SYSTEM_ADMIN role");
         }
         return role;
     }
 
     @PutMapping("/{id}/permissions")
-    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
+    @PreAuthorize(EDIT)
     @Transactional
     public Role updatePermissions(@PathVariable Long id, @RequestBody RolePermissionDtos.RolePermissionUpdate request) {
-        Role role = requireEditable(id);
+        Role role = requireEditable(id, HrPermissions.ROLES_PERMISSIONS_EDIT);
         Set<String> before = role.getPermissions().stream().map(Permission::getName).collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
         Set<Permission> wanted = new java.util.LinkedHashSet<>();
         if (request.getPermissions() != null) {
@@ -112,16 +146,30 @@ public class RoleController {
                 wanted.add(permissionRepository.findByName(name).orElseThrow(() -> new ApiException("Unknown permission: " + name)));
             }
         }
+        requireMayChange(before, wanted);
         return replace(role, wanted, before, request.getReason());
     }
 
+    /** Subset rule: a non-king may add or remove only permissions they hold, so they cannot widen a role past themselves. */
+    private void requireMayChange(Set<String> before, Set<Permission> wanted) {
+        Set<String> after = wanted.stream().map(Permission::getName).collect(java.util.stream.Collectors.toSet());
+        Set<String> changed = new java.util.TreeSet<>(after);
+        changed.addAll(before);
+        Set<String> same = new java.util.HashSet<>(after);
+        same.retainAll(before);
+        changed.removeAll(same);
+        delegationGuard.requireMayGrant(changed);
+    }
+
     @PutMapping("/{id}/permissions/grant-all")
-    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
+    @PreAuthorize(GRANT_ALL)
     @Transactional
     public Role grantAllPermissionsToRole(@PathVariable Long id) {
-        Role role = requireEditable(id);
+        Role role = requireEditable(id, HrPermissions.ROLES_GRANT_ALL);
         Set<String> before = role.getPermissions().stream().map(Permission::getName).collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
-        return replace(role, new java.util.LinkedHashSet<>(permissionRepository.findAll()), before, "grant all");
+        java.util.LinkedHashSet<Permission> all = new java.util.LinkedHashSet<>(permissionRepository.findAll());
+        requireMayChange(before, all);
+        return replace(role, all, before, "grant all");
     }
 
     private Role replace(Role role, Set<Permission> wanted, Set<String> before, String reason) {

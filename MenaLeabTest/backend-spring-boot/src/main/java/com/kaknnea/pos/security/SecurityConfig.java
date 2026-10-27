@@ -76,9 +76,8 @@ public class SecurityConfig {
                     if (SecurityContextHolder.getContext().getAuthentication() == null) {
                         var auth = new UsernamePasswordAuthenticationToken(
                                 "dev-user", null,
-                                List.of(new SimpleGrantedAuthority("ROLE_OWNER"),
-                                        new SimpleGrantedAuthority("PERM_PRODUCT_MANAGE"),
-                                        new SimpleGrantedAuthority("PERM_POS_SALE")));
+                                // ROLE_OWNER is widened to every permission by the OwnerAuthorityFilter below
+                                List.of(new SimpleGrantedAuthority("ROLE_OWNER")));
                         SecurityContextHolder.getContext().setAuthentication(auth);
                     }
                     chain.doFilter(req, res);

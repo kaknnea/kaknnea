@@ -53,4 +53,9 @@ public class EmployeeAdvance extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by_id")
     private User createdBy;
+
+    /** The store this row belongs to (V180); null = company-wide (never allocated automatically). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
 }

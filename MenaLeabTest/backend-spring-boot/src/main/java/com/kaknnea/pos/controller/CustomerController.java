@@ -26,7 +26,8 @@ public class CustomerController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE', 'PERM_CUSTOMER_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_LIST_VIEW', 'PERM_POS_REGISTER_VIEW', 'PERM_POS_REGISTER_SELL', "
+            + "'PERM_POS_REGISTER_PAY', 'PERM_POS_REGISTER_PAY_LATER', 'PERM_POS_RECEIPTS_VIEW')")
     public List<CustomerDtos.CustomerResponse> list(
             @RequestParam(defaultValue = "") String q,
             @RequestParam(required = false) String type,
@@ -35,7 +36,8 @@ public class CustomerController {
     }
 
     @GetMapping("/search")
-    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE', 'PERM_CUSTOMER_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_LIST_VIEW', 'PERM_POS_REGISTER_VIEW', 'PERM_POS_REGISTER_SELL', "
+            + "'PERM_POS_REGISTER_PAY', 'PERM_POS_REGISTER_PAY_LATER', 'PERM_POS_RECEIPTS_VIEW')")
     public CustomerDtos.CustomerSearchResponse search(
             @RequestParam(defaultValue = "") String q,
             @RequestParam(required = false) String type,
@@ -46,39 +48,40 @@ public class CustomerController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE', 'PERM_CUSTOMER_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_LIST_VIEW', 'PERM_POS_REGISTER_VIEW', 'PERM_POS_REGISTER_SELL', "
+            + "'PERM_POS_REGISTER_PAY', 'PERM_POS_REGISTER_PAY_LATER', 'PERM_POS_RECEIPTS_VIEW')")
     public CustomerDtos.CustomerResponse getById(@PathVariable Long id) {
         return customerService.getById(id);
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_LIST_CREATE', 'PERM_POS_REGISTER_SELL', 'PERM_POS_REGISTER_PAY_LATER')")
     public CustomerDtos.CustomerResponse create(@Valid @RequestBody CustomerDtos.CustomerRequest request) {
         return customerService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_LIST_EDIT')")
     public CustomerDtos.CustomerResponse update(@PathVariable Long id,
             @Valid @RequestBody CustomerDtos.CustomerRequest request) {
         return customerService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_CUSTOMER_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_LIST_DELETE')")
     public void delete(@PathVariable Long id) {
         customerService.delete(id);
     }
 
     @PostMapping("/{id}/repayments")
-    @PreAuthorize("hasAuthority('PERM_CUSTOMER_CREDIT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_CREDIT_COLLECT')")
     public PaymentDtos.PaymentResponse recordRepayment(@PathVariable Long id,
             @Valid @RequestBody CustomerDtos.CustomerRepaymentRequest request) {
         return paymentService.recordCustomerRepayment(id, request);
     }
 
     @GetMapping("/{id}/history")
-    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE', 'PERM_CUSTOMER_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_LIST_VIEW')")
     public List<CustomerDtos.CustomerSaleResponse> history(@PathVariable Long id,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
@@ -87,19 +90,19 @@ public class CustomerController {
     }
 
     @GetMapping("/{id}/sales")
-    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE', 'PERM_CUSTOMER_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_LIST_VIEW')")
     public List<CustomerDtos.CustomerSaleResponse> sales(@PathVariable Long id) {
         return customerService.history(id);
     }
 
     @GetMapping("/{id}/credit-ledger")
-    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_VIEW', 'PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_CREDIT_VIEW')")
     public CreditCollectionDtos.LedgerResponse getLedger(@PathVariable Long id) {
         return creditCollectionService.getLedger(id);
     }
 
     @PostMapping("/{id}/opening-balance")
-    @PreAuthorize("hasAuthority('PERM_CUSTOMER_CREDIT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_CREDIT_OPENING_BALANCE')")
     public CustomerDtos.OpeningBalanceResponse addOpeningBalance(
             @PathVariable Long id,
             @Valid @RequestBody CustomerDtos.OpeningBalanceRequest request) {
@@ -107,7 +110,7 @@ public class CustomerController {
     }
 
     @PostMapping("/{id}/adjustments")
-    @PreAuthorize("hasAuthority('PERM_CUSTOMER_CREDIT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_CREDIT_ADJUST')")
     public CreditCollectionDtos.AdjustmentResponse createAdjustment(
             @PathVariable Long id,
             @Valid @RequestBody CreditCollectionDtos.AdjustmentRequest request) {
@@ -115,7 +118,7 @@ public class CustomerController {
     }
 
     @GetMapping("/{id}/adjustments")
-    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMER_VIEW', 'PERM_CUSTOMER_MANAGE', 'PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_CREDIT_VIEW')")
     public java.util.List<CreditCollectionDtos.AdjustmentResponse> listAdjustments(@PathVariable Long id) {
         return creditCollectionService.listAdjustments(id);
     }

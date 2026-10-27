@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  * /api/auth/login} every other app uses) and submits an order for a table
  * they select themselves (no QR token needed, unlike the customer flow).
  *
- * <p>Reuses {@code PERM_POS_SALE} (no dedicated waiter role/permission
+ * <p>Answers to {@code PERM_DINING_KITCHEN_SEND} (no dedicated waiter role/permission
  * exists yet — see {@code KitchenTicketController}'s doc comment for the
  * same situation/rationale). Deliberately exposes ONLY submission — accept/
  * reject stay on {@link SaleController} (which the Waiter Flutter app does
@@ -33,7 +33,7 @@ public class WaiterOrderController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_DINING_KITCHEN_SEND')")
     public WaiterOrderDtos.WaiterOrderResponse submit(
             @Valid @RequestBody WaiterOrderDtos.WaiterOrderSubmitRequest request) {
         return waiterOrderService.submitOrder(request);

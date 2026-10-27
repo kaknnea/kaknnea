@@ -34,10 +34,27 @@ public class StoreService {
                 .toList();
     }
 
+    /** Field-injected and optional so plain unit tests can build the service. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.repository.StoreSettingsRepository storeSettingsRepository;
+
+    /** A new store gets its settings row at once - every value empty, so it inherits all the company values. */
+    @org.springframework.transaction.annotation.Transactional
     public StoreDtos.StoreResponse create(StoreDtos.StoreRequest request) {
         Store store = new Store();
         apply(store, request);
-        return toResponse(storeRepository.save(store));
+        Store saved = storeRepository.save(store);
+        if (storeSettingsRepository != null && !storeSettingsRepository.existsById(saved.getId())) {
+            com.kaknnea.pos.domain.StoreSettings row = new com.kaknnea.pos.domain.StoreSettings();
+            row.setStoreId(saved.getId());
+            if (storeRepository.count() > 1) {
+                // a store added to a shop that already numbers its documents gets its own default prefix, so it can issue numbers at once
+                // (the first store keeps today's format); it can be changed in Company & store settings
+                row.setInvoicePrefix("S" + saved.getId() + "-");
+            }
+            storeSettingsRepository.save(row);
+        }
+        return toResponse(saved);
     }
 
     public StoreDtos.StoreResponse update(Long id, StoreDtos.StoreRequest request) {

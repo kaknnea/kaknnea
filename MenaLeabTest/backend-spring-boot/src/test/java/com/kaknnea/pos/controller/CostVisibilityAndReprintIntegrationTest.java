@@ -103,7 +103,7 @@ class CostVisibilityAndReprintIntegrationTest {
 
     @Test
     void aCashierNeverReceivesTheProductCost_butAManagerAndAnAccountantDo() throws Exception {
-        assertNull(cost(as("cashier@kaknnea.local", "PERM_POS_SALE")));
+        assertNull(cost(as("cashier@kaknnea.local", "PERM_POS_SALE", "PERM_POS_REGISTER_VIEW")));
         assertNotNull(cost(as("manager@kaknnea.local", "PERM_PRODUCT_MANAGE", "PERM_COST_VIEW")));
         assertEquals(12.5, ((Number) cost(as("accountant@kaknnea.local", "PERM_REPORTS_VIEW", "PERM_COST_VIEW", "PERM_PRODUCT_MANAGE"))).doubleValue());
     }

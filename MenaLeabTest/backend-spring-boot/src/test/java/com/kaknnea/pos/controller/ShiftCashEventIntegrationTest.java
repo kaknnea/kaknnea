@@ -42,6 +42,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
 class ShiftCashEventIntegrationTest {
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationContext openShiftCtx;
 
     // Store-scoped inventory trusts only a device bound to a register of that store (P2C-3A): these tests act as
     // the terminal of the store they use.
@@ -121,7 +122,7 @@ class ShiftCashEventIntegrationTest {
     })
     void cashEvents_areRecordedForManualAndSaleFlows() throws Exception {
         // Open shift.
-        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open")
+        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forOnlyStore(openShiftCtx))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":200.00}"))
                 .andExpect(status().isOk())
@@ -202,7 +203,7 @@ class ShiftCashEventIntegrationTest {
             "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"
     })
     void salesList_supportsStatusShiftDateAndQueryFilters() throws Exception {
-        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open")
+        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forOnlyStore(openShiftCtx))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":100.00}"))
                 .andExpect(status().isOk())
@@ -269,7 +270,7 @@ class ShiftCashEventIntegrationTest {
             "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"
     })
     void paidSale_cannotBeEditedAfterTenderStarts_andNonCashOverpayIsRejected() throws Exception {
-        mockMvc.perform(post("/api/shifts/open")
+        mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forOnlyStore(openShiftCtx))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":50.00}"))
                 .andExpect(status().isOk());
@@ -334,7 +335,7 @@ class ShiftCashEventIntegrationTest {
             "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_POS_REFUND"
     })
     void receipt_containsShiftStoreAndTenderBreakdown() throws Exception {
-        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open")
+        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forOnlyStore(openShiftCtx))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":80.00}"))
                 .andExpect(status().isOk())
@@ -383,7 +384,7 @@ class ShiftCashEventIntegrationTest {
             "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_POS_REFUND"
     })
     void refundApproval_isRequiredForManualOrNonCashRefunds() throws Exception {
-        mockMvc.perform(post("/api/shifts/open")
+        mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forOnlyStore(openShiftCtx))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":80.00}"))
                 .andExpect(status().isOk());
@@ -448,7 +449,7 @@ class ShiftCashEventIntegrationTest {
             "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_POS_REFUND", "PERM_INVENTORY_MANAGE"
     })
     void draftAndPartialPayment_doNotDeductStock_untilSaleIsFinalized() throws Exception {
-        mockMvc.perform(post("/api/shifts/open")
+        mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forOnlyStore(openShiftCtx))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":100.00}"))
                 .andExpect(status().isOk());
@@ -538,7 +539,7 @@ class ShiftCashEventIntegrationTest {
             "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_POS_REFUND", "PERM_INVENTORY_MANAGE"
     })
     void stock_isDeductedOnPayment_andReturnedOnlyForExplicitRefundLines() throws Exception {
-        mockMvc.perform(post("/api/shifts/open")
+        mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forOnlyStore(openShiftCtx))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":100.00}"))
                 .andExpect(status().isOk());
@@ -661,7 +662,7 @@ class ShiftCashEventIntegrationTest {
             "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_INVENTORY_MANAGE"
     })
     void confirmedInvoice_becomesCollectableCredit_andDeductsStockWithoutUsingHold() throws Exception {
-        mockMvc.perform(post("/api/shifts/open")
+        mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forOnlyStore(openShiftCtx))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":100.00}"))
                 .andExpect(status().isOk());
@@ -761,7 +762,7 @@ class ShiftCashEventIntegrationTest {
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_SHIFT_MANAGE"})
     void cashOut_reducesExpectedCash_soADrawerCountMatchingItReconcilesWithNoVariance() throws Exception {
-        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open")
+        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forOnlyStore(openShiftCtx))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":100.00}"))
                 .andExpect(status().isOk())
@@ -801,7 +802,7 @@ class ShiftCashEventIntegrationTest {
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_SHIFT_MANAGE"})
     void cashEvent_rejectsAnUnrecognizedType() throws Exception {
-        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open")
+        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forOnlyStore(openShiftCtx))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":50.00}"))
                 .andExpect(status().isOk())
@@ -822,7 +823,7 @@ class ShiftCashEventIntegrationTest {
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT"})
     void cashEvents_canBePagedNewestFirst_andUnpagedStillReturnsEverything() throws Exception {
-        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open")
+        MvcResult openShiftResult = mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forOnlyStore(openShiftCtx))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":50.00}"))
                 .andExpect(status().isOk())

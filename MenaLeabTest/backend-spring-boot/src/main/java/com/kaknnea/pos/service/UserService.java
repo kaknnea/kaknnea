@@ -7,6 +7,7 @@ import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.RoleRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.security.AuthorityService;
+import com.kaknnea.pos.security.RoleConstants;
 import com.kaknnea.pos.util.RoleUtil;
 import com.kaknnea.pos.util.SecurityUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,8 +32,40 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    /**
+     * A king (OWNER, SYSTEM_ADMIN, or a caller with every store) sees every user. A general sees only the users who share at least one
+     * ACTIVE store membership with them, and never an OWNER or SYSTEM_ADMIN account.
+     */
+    @Transactional(readOnly = true)
     public List<UserDtos.UserResponse> list() {
-        return userRepository.findAll().stream().map(this::toResponse).collect(Collectors.toList());
+        List<User> users = userRepository.findAll();
+        if (storeAccess.hasAllStoresAccess()) {
+            return users.stream().map(this::toResponse).collect(Collectors.toList());
+        }
+        java.util.Set<Long> myStores = storeAccess.usableStoreIds();
+        java.util.Set<Long> sharing = myStores.isEmpty()
+                ? java.util.Set.of()
+                : new java.util.HashSet<>(userStoreRepository.findActiveUserIdsByStoreIds(myStores));
+        return users.stream()
+                .filter(u -> sharing.contains(u.getId()))
+                .filter(u -> PROTECTED_ROLES.stream().noneMatch(r -> holds(u, r)))
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * The names of the roles the caller may give to a user - the same rule {@link #create} and {@link #setRoles} enforce: an OWNER may
+     * give any role, anyone else every role except OWNER and SYSTEM_ADMIN. Names only, so a user manager who cannot read the role
+     * catalogue (PERM_ROLES_VIEW) can still fill the role picker of the account form.
+     */
+    @Transactional(readOnly = true)
+    public List<String> listAssignableRoleNames() {
+        boolean owner = RoleUtil.hasRole(RoleConstants.OWNER);
+        return roleRepository.findAll().stream()
+                .map(Role::getName)
+                .filter(name -> owner || !PROTECTED_ROLES.contains(name))
+                .sorted()
+                .collect(Collectors.toList());
     }
 
     @Transactional
@@ -40,10 +73,35 @@ public class UserService {
         if (userRepository.findByEmail(request.getEmail()).isPresent()) {
             throw new ApiException("Email already exists");
         }
-        // Only an OWNER creates an OWNER or SYSTEM_ADMIN account; anyone else with USERS_MANAGE is refused before anything is saved.
-        if (request.getRoles() != null && !RoleUtil.hasRole("OWNER")
+        // Only an OWNER creates an OWNER or SYSTEM_ADMIN account; anyone else with USERS_CREATE is refused before anything is saved.
+        if (request.getRoles() != null && !RoleUtil.hasRole(RoleConstants.OWNER)
                 && request.getRoles().stream().anyMatch(PROTECTED_ROLES::contains)) {
             throw new AccessDeniedException("Only an owner can create an owner or system administrator account");
+        }
+        if (request.getRoles() != null) {
+            for (String r : request.getRoles()) {
+                requireRoleWithinCaller(roleRepository.findByName(r).orElseThrow(() -> new ApiException("Role not found: " + r)));
+            }
+        }
+        // A general (not Top Management) hires into their own store(s): the account is bound to them below, so the manager keeps seeing it.
+        // With no store of their own there is nothing to bind to, and an unbound account would be invisible to them - refuse.
+        // An explicit storeId binds the account to that one store: a general may name only a store they can use (else 403), Top Management
+        // any existing store. Without one: a general's account goes to every store of theirs, Top Management's stays unbound.
+        boolean general = !storeAccess.hasAllStoresAccess();
+        java.util.Set<Long> bindTo;
+        if (request.getStoreId() != null) {
+            if (general && !storeAccess.usableStoreIds().contains(request.getStoreId())) {
+                throw new com.kaknnea.pos.exception.ActionForbiddenException("You can only add a user to one of your own stores");
+            }
+            if (jdbc.queryForObject("select count(*) from stores where id = ?", Integer.class, request.getStoreId()) == 0) {
+                throw new ApiException("Store not found");
+            }
+            bindTo = java.util.Set.of(request.getStoreId());
+        } else {
+            bindTo = general ? storeAccess.usableStoreIds() : java.util.Set.of();
+            if (general && bindTo.isEmpty()) {
+                throw new ApiException("You are not assigned to a store, so you cannot create a user");
+            }
         }
         User user = new User();
         user.setEmail(request.getEmail());
@@ -56,6 +114,12 @@ public class UserService {
             }
         }
         User saved = userRepository.save(user);
+        if (!bindTo.isEmpty()) {
+            Long actor = jdbc.queryForList("select id from users where email = ?", Long.class, SecurityUtil.currentUsername()).stream().findFirst().orElse(null);
+            for (Long storeId : new java.util.TreeSet<>(bindTo)) {
+                jdbc.update("insert into user_stores (user_id, store_id, active, granted_by) values (?, ?, 1, ?)", saved.getId(), storeId, actor);
+            }
+        }
         for (Role r : saved.getRoles()) {
             roleAudit.log(r.getId(), r.getName(), saved.getId(), null, "ASSIGN_ROLE", "user created");
         }
@@ -63,10 +127,15 @@ public class UserService {
     }
 
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private com.kaknnea.pos.security.StoreAccessService storeAccess;
+    @Autowired private com.kaknnea.pos.repository.UserStoreRepository userStoreRepository;
     @Autowired private AuthorityService authorityService;
     @Autowired private RoleAuditService roleAudit;
 
-    private static final java.util.Set<String> PROTECTED_ROLES = java.util.Set.of("OWNER", "SYSTEM_ADMIN");
+    @Autowired private com.kaknnea.pos.security.PermissionDelegationGuard delegationGuard;
+    @Autowired private com.kaknnea.pos.repository.PermissionRepository permissionRepository;
+
+    private static final java.util.Set<String> PROTECTED_ROLES = RoleConstants.PROTECTED_ROLES;
 
     private boolean holds(User u, String role) {
         return u.getRoles().stream().anyMatch(r -> role.equals(r.getName()));
@@ -75,7 +144,7 @@ public class UserService {
     /** Active users holding the OWNER role, not counting {@code exceptUserId}. */
     private int otherActiveOwners(Long exceptUserId) {
         return jdbc.queryForObject("select count(*) from users u join user_roles ur on ur.user_id = u.id join roles r on r.id = ur.role_id "
-                + "where r.name = 'OWNER' and u.active = 1 and u.id <> ?", Integer.class, exceptUserId);
+                + "where r.name = ? and u.active = 1 and u.id <> ?", Integer.class, RoleConstants.OWNER, exceptUserId);
     }
 
     /** Only an OWNER may touch an OWNER or SYSTEM_ADMIN account; nobody may change their own roles or status. */
@@ -84,7 +153,7 @@ public class UserService {
         if (me != null && me.equalsIgnoreCase(target.getEmail())) {
             throw new AccessDeniedException("You cannot change your own roles or status");
         }
-        if (PROTECTED_ROLES.stream().anyMatch(r -> holds(target, r)) && !RoleUtil.hasRole("OWNER")) {
+        if (PROTECTED_ROLES.stream().anyMatch(r -> holds(target, r)) && !RoleUtil.hasRole(RoleConstants.OWNER)) {
             throw new AccessDeniedException("Only an owner can change an owner or system administrator account");
         }
     }
@@ -93,7 +162,8 @@ public class UserService {
     public UserDtos.UserResponse setStatus(Long id, boolean active) {
         User user = userRepository.findById(id).orElseThrow(() -> new ApiException("User not found"));
         requireMayManage(user);
-        if (!active && user.isActive() && holds(user, "OWNER") && otherActiveOwners(user.getId()) == 0) {
+        requireSharesStore(user); // a branch manager switches accounts on and off only in their own store
+        if (!active && user.isActive() && holds(user, RoleConstants.OWNER) && otherActiveOwners(user.getId()) == 0) {
             throw new ApiException("The last active owner cannot be disabled");
         }
         if (user.isActive() != active) {
@@ -116,10 +186,11 @@ public class UserService {
         }
         Role role = roleRepository.findByName(wanted.get(0)).orElseThrow(() -> new ApiException("Role not found: " + wanted.get(0)));
         requireMayManage(user);
-        if (PROTECTED_ROLES.contains(role.getName()) && !RoleUtil.hasRole("OWNER")) {
+        requireRoleWithinCaller(role);
+        if (PROTECTED_ROLES.contains(role.getName()) && !RoleUtil.hasRole(RoleConstants.OWNER)) {
             throw new AccessDeniedException("Only an owner can give the " + role.getName() + " role");
         }
-        if (holds(user, "OWNER") && !"OWNER".equals(role.getName()) && user.isActive() && otherActiveOwners(user.getId()) == 0) {
+        if (holds(user, RoleConstants.OWNER) && !RoleConstants.OWNER.equals(role.getName()) && user.isActive() && otherActiveOwners(user.getId()) == 0) {
             throw new ApiException("The last active owner cannot be demoted");
         }
         List<String> before = user.getRoles().stream().map(Role::getName).sorted().toList();
@@ -138,6 +209,106 @@ public class UserService {
         return out;
     }
 
+    /** Subset rule for a role assignment: a non-king may give a role only when every permission of it is one they hold. */
+    private void requireRoleWithinCaller(Role role) {
+        delegationGuard.requireMayGrant(role.getPermissions().stream().map(com.kaknnea.pos.domain.Permission::getName).toList());
+    }
+
+    /** A general reaches only the users who share an ACTIVE store with them; a king reaches everyone. */
+    private void requireSharesStore(User target) {
+        if (storeAccess.hasAllStoresAccess()) {
+            return;
+        }
+        java.util.Set<Long> myStores = storeAccess.usableStoreIds();
+        boolean shared = !myStores.isEmpty() && userStoreRepository.findActiveUserIdsByStoreIds(myStores).contains(target.getId());
+        if (!shared) {
+            throw new AccessDeniedException("This user is not in your store");
+        }
+    }
+
+    private java.util.Set<String> extraPermissionNames(Long userId) {
+        return new java.util.TreeSet<>(jdbc.queryForList("select p.name from user_permissions up join permissions p on p.id = up.permission_id "
+                + "where up.user_id = ?", String.class, userId));
+    }
+
+    private static String bare(String p) {
+        return p.startsWith("PERM_") ? p.substring(5) : p;
+    }
+
+    @Transactional(readOnly = true)
+    public UserDtos.UserPermissionsResponse getPermissions(Long id) {
+        User user = userRepository.findById(id).orElseThrow(() -> new ApiException("User not found"));
+        requireSharesStore(user);
+        return permissionsResponse(user);
+    }
+
+    private UserDtos.UserPermissionsResponse permissionsResponse(User user) {
+        java.util.Set<String> grantable = delegationGuard.grantable();
+        UserDtos.UserPermissionsResponse out = new UserDtos.UserPermissionsResponse();
+        out.setUserId(user.getId());
+        out.setRoles(user.getRoles().stream().map(Role::getName).sorted().toList());
+        out.setRolePermissions(user.getRoles().stream().flatMap(r -> r.getPermissions().stream())
+                .map(com.kaknnea.pos.domain.Permission::getName).distinct().sorted().toList());
+        out.setExtraPermissions(List.copyOf(extraPermissionNames(user.getId())));
+        java.util.Set<String> grantableBare = grantable.stream().map(UserService::bare).collect(Collectors.toSet());
+        out.setGrantable(permissionRepository.findAll().stream()
+                .filter(p -> grantableBare.contains(bare(p.getName())))
+                .sorted(java.util.Comparator.comparing(com.kaknnea.pos.domain.Permission::getName))
+                .map(p -> {
+                    UserDtos.PermissionOption o = new UserDtos.PermissionOption();
+                    o.setName(p.getName());
+                    o.setDescription(p.getDescription());
+                    return o;
+                }).toList());
+        return out;
+    }
+
+    /**
+     * Replaces the user's EXTRA permissions (on top of their role). The permissions that change - added or removed - must all be
+     * ones the caller holds (a king is exempt); otherwise 403 "You cannot grant permissions you do not possess" and nothing is saved.
+     * Permissions the role already gives are not stored. Audited per permission; the target's cached authorities are cleared.
+     */
+    @Transactional
+    public UserDtos.UserPermissionsResponse setPermissions(Long id, UserDtos.UserPermissionsRequest request) {
+        User user = userRepository.findById(id).orElseThrow(() -> new ApiException("User not found"));
+        requireMayManage(user);
+        requireSharesStore(user);
+        java.util.Map<String, Long> catalogue = new java.util.HashMap<>();
+        permissionRepository.findAll().forEach(p -> catalogue.put(p.getName(), p.getId()));
+        java.util.Set<String> inRole = user.getRoles().stream().flatMap(r -> r.getPermissions().stream())
+                .map(com.kaknnea.pos.domain.Permission::getName).collect(Collectors.toSet());
+        java.util.Set<String> wanted = new java.util.TreeSet<>();
+        if (request.getPermissions() != null) {
+            for (String name : request.getPermissions()) {
+                String actual = catalogue.containsKey(name) ? name
+                        : catalogue.keySet().stream().filter(k -> bare(k).equals(bare(name))).findFirst()
+                                .orElseThrow(() -> new ApiException("Unknown permission: " + name));
+                if (!inRole.contains(actual)) {
+                    wanted.add(actual);
+                }
+            }
+        }
+        java.util.Set<String> before = extraPermissionNames(user.getId());
+        java.util.Set<String> added = new java.util.TreeSet<>(wanted);
+        added.removeAll(before);
+        java.util.Set<String> removed = new java.util.TreeSet<>(before);
+        removed.removeAll(wanted);
+        java.util.Set<String> changed = new java.util.TreeSet<>(added);
+        changed.addAll(removed);
+        delegationGuard.requireMayGrant(changed);
+        Long actor = jdbc.queryForList("select id from users where email = ?", Long.class, SecurityUtil.currentUsername()).stream().findFirst().orElse(null);
+        for (String p : removed) {
+            jdbc.update("delete from user_permissions where user_id = ? and permission_id = ?", user.getId(), catalogue.get(p));
+            roleAudit.log(null, user.getRoles().stream().map(Role::getName).findFirst().orElse(null), user.getId(), p, "REVOKE_USER", request.getReason());
+        }
+        for (String p : added) {
+            jdbc.update("insert into user_permissions (user_id, permission_id, granted_by) values (?,?,?)", user.getId(), catalogue.get(p), actor);
+            roleAudit.log(null, user.getRoles().stream().map(Role::getName).findFirst().orElse(null), user.getId(), p, "GRANT_USER", request.getReason());
+        }
+        authorityService.invalidate(user.getEmail());
+        return permissionsResponse(user);
+    }
+
     private UserDtos.UserResponse toResponse(User user) {
         UserDtos.UserResponse resp = new UserDtos.UserResponse();
         resp.setId(user.getId());
@@ -145,6 +316,8 @@ public class UserService {
         resp.setFullName(user.getFullName());
         resp.setActive(user.isActive());
         resp.setRoles(user.getRoles().stream().map(Role::getName).collect(Collectors.toList()));
+        resp.setAllStoresAccess(authorityService.snapshot(user.getEmail()).permissions()
+                .contains(com.kaknnea.pos.security.AuthConstants.SYSTEM_GLOBAL_ACCESS));
         return resp;
     }
 }

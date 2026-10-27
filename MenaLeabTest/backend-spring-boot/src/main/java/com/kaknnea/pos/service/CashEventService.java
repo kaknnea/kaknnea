@@ -109,14 +109,32 @@ public class CashEventService {
     /** CASH_OUT/PAID_OUT represent money LEAVING the drawer, so they must be negative for {@link ShiftService#close}'s expected-cash sum to subtract them — same convention REFUND_CASH already uses (see SaleService#refund). */
     private static final java.util.Set<String> OUTFLOW_EVENT_TYPES = java.util.Set.of("CASH_OUT", "PAID_OUT");
 
+    /**
+     * The right a manual cash event needs, by its TYPE: cash in / paid in -> SHIFTS_CASH_IN, cash out / paid out -> SHIFTS_CASH_OUT, a no-sale
+     * drawer open -> SHIFTS_CASH_OPEN_DRAWER. The legacy CASH_EVENT still opens all three. Only the type decides: the endpoint
+     * itself admits anyone who holds ANY of these (see ShiftController#createCashEvent).
+     */
+    static java.util.List<String> rightFor(String type) {
+        return switch (type) {
+            case "CASH_IN", "PAID_IN" -> ShiftPermissions.CASH_IN;
+            case "CASH_OUT", "PAID_OUT" -> ShiftPermissions.CASH_OUT;
+            case "OPEN_DRAWER" -> ShiftPermissions.CASH_OPEN_DRAWER;
+            default -> throw new ApiException("Unsupported cash event type: " + type);
+        };
+    }
+
     @Transactional
     public CashEventDtos.CashEventResponse create(Long shiftId, CashEventDtos.CashEventRequest request) {
-        Shift shift = shiftRepository.findById(shiftId).orElseThrow(() -> new ApiException("Shift not found"));
-        requireOpen(shift);
+        // the type decides which right is needed, so it is read (and the right checked) before anything else is looked at
         String type = request.getType().trim().toUpperCase();
         if (!MANUAL_EVENT_TYPES.contains(type)) {
             throw new ApiException("Unsupported cash event type: " + type);
         }
+        if (!ShiftPermissions.callerHoldsAny(rightFor(type))) {
+            throw new org.springframework.security.access.AccessDeniedException("You are not allowed to record a " + type + " cash event");
+        }
+        Shift shift = shiftRepository.findById(shiftId).orElseThrow(() -> new ApiException("Shift not found"));
+        requireOpen(shift);
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
 
         // Normalize the sign server-side regardless of what the client sent
@@ -156,7 +174,7 @@ public class CashEventService {
 
     /**
      * Cash in/out is open to a till user WITH a reason; money leaving the drawer above the configured limit also needs a
-     * manager's approval (SHIFT_MANAGE holders need none). Every event is audit-logged by {@link #create} either way.
+     * manager's approval (SHIFTS_CASH_OUT_OVER_LIMIT holders need none). Every event is audit-logged by {@link #create} either way.
      */
     private void applyCashPolicy(Shift shift, String type, BigDecimal absAmount, CashEventDtos.CashEventRequest request) {
         if (policyGate == null || securityPolicy == null) {
@@ -169,11 +187,11 @@ public class CashEventService {
             }
             policyGate.logViolation(PolicyGate.Rule.CASH_EVENT_NO_REASON, storeId, request.getSaleId(), absAmount, type + " without a reason");
         }
-        if (OUTFLOW_EVENT_TYPES.contains(type) && absAmount.compareTo(securityPolicy.cashEventLimit()) > 0) {
+        if (OUTFLOW_EVENT_TYPES.contains(type) && absAmount.compareTo(securityPolicy.cashEventLimit(storeId)) > 0) {
             policyGate.require(PolicyGate.Rule.CASH_OVER_LIMIT,
                     request.getApprovalToken() == null ? null : java.util.List.of(request.getApprovalToken()),
                     shift.getId(), absAmount, storeId, request.getSaleId(),
-                    type + " above limit " + securityPolicy.cashEventLimit().toPlainString());
+                    type + " above limit " + securityPolicy.cashEventLimit(storeId).toPlainString());
         }
     }
 

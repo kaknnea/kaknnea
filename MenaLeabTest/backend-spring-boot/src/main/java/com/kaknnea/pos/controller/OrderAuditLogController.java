@@ -26,7 +26,7 @@ public class OrderAuditLogController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_ORDER_AUDIT_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_ORDER_AUDIT_VIEW', 'PERM_ORDER_AUDIT_VIEW')")
     public OrderAuditLogDtos.OrderAuditLogPageResponse search(
             @RequestParam(required = false) Long actorId,
             @RequestParam(required = false) Instant from,

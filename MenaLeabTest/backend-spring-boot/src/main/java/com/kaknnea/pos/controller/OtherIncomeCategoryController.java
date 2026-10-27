@@ -15,10 +15,12 @@ import java.util.List;
 public class OtherIncomeCategoryController {
     private final OtherIncomeService service;
 
+    // The category list feeds the income list filter and the create / edit forms, so those permissions read it too.
     private static final String READ_ACCESS =
-            "hasAnyAuthority('PERM_REPORTS_VIEW', 'PERM_EXPENSE_MANAGE')";
+            "hasAnyAuthority('PERM_FINANCE_INCOME_VIEW', 'PERM_FINANCE_INCOME_CREATE', 'PERM_FINANCE_INCOME_EDIT', "
+                    + "'PERM_FINANCE_INCOME_CATEGORIES_MANAGE')";
     private static final String WRITE_ACCESS =
-            "hasAuthority('PERM_EXPENSE_MANAGE')";
+            "hasAnyAuthority('PERM_FINANCE_INCOME_CATEGORIES_MANAGE')";
 
     @GetMapping
     @PreAuthorize(READ_ACCESS)

@@ -20,6 +20,9 @@ public class QrPublicDtos {
     @Data
     public static class TableInfoResponse {
         private Long tableId;
+        /** The table's store (the QR code belongs to a table, the table to a store); null while the table has none. */
+        private Long storeId;
+        private String storeName;
         private String tableNumber;
         private String displayName;
         private String section;

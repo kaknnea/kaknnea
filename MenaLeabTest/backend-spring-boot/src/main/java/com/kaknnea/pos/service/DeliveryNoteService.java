@@ -49,8 +49,21 @@ public class DeliveryNoteService {
 
     @Transactional(readOnly = true)
     public List<DeliveryNoteDtos.DeliveryNoteResponse> list() {
-        return deliveryNoteRepository.findAll().stream().map(this::toResponse).toList();
+        return list(null);
     }
+
+    /** The notes of the caller's stores (everything for an all-stores caller); {@code storeFilter} narrows to one store. A note's store is its sale's. */
+    @Transactional(readOnly = true)
+    public List<DeliveryNoteDtos.DeliveryNoteResponse> list(Long storeFilter) {
+        if (storeScope == null) {
+            return deliveryNoteRepository.findAll().stream().map(this::toResponse).toList();
+        }
+        StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "delivery notes");
+        return storeScope.filterRows(scope, deliveryNoteRepository.findAll(), n -> SaleStores.idOf(n.getSale())).stream().map(this::toResponse).toList();
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private StoreScopeGuard storeScope;
 
     @Transactional
     public DeliveryNoteDtos.DeliveryNoteResponse create(DeliveryNoteDtos.DeliveryNoteRequest request) {
@@ -144,7 +157,14 @@ public class DeliveryNoteService {
         return toResponse(deliveryNoteRepository.save(note));
     }
 
+    /** Per-counter delivery note numbers (optional so hand-built unit-test instances keep working). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DocumentNumberService documentNumbers;
+
     private String nextNumber() {
+        if (documentNumbers != null) {
+            return documentNumbers.nextDeliveryNoteNumber();
+        }
         long next = deliveryNoteRepository.findTopByOrderByIdDesc()
                 .map(existing -> existing.getId() + 1)
                 .orElse(1L);

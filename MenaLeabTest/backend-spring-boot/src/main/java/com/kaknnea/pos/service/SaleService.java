@@ -75,6 +75,14 @@ public class SaleService {
     private ApprovalService approvalService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.kaknnea.pos.security.StoreAccessService storeAccess;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StoreScopeGuard storeScope;
+    /** Per-store settings (company value unless the store overrides it). Optional so hand-built unit-test instances keep working. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SettingsResolver settingsResolver;
+    /** Per-store document numbers (optional so hand-built unit-test instances keep working). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DocumentNumberService documentNumbers;
     private final PriceListService priceListService;
     private final CreditCollectionService creditCollectionService;
     private final CustomerCreditAllocationRepository creditAllocationRepository;
@@ -181,6 +189,7 @@ public class SaleService {
         // The shift the ticket was CREATED on (informational; the paying shift is resolved at payment time).
         sale.setShift(ShiftResolver.resolveReceivingShift(shiftRepository, actor, null, false));
         sale.setTerminalId(request.getTerminalId());
+        assignStoreIfMissing(sale);
 
         if (request.getCustomerId() != null) {
             sale.setCustomer(customerRepository.findById(request.getCustomerId()).orElse(null));
@@ -196,6 +205,9 @@ public class SaleService {
         if (request.getTableId() != null) {
             RestaurantTable saleTable = tableRepository.findById(request.getTableId()).orElse(null);
             sale.setTable(saleTable);
+            if (saleTable != null && saleTable.getStore() != null) {
+                sale.setStore(saleTable.getStore()); // a ticket on a table belongs to the table's store
+            }
             if (saleTable != null) {
                 // Joins the table's already-open dining session if one
                 // exists (e.g. this direct sale is what finalizes a table
@@ -328,6 +340,7 @@ public class SaleService {
         sale.setAcceptanceStatus("ACCEPTED");
         sale.setAcceptedAt(Instant.now());
         sale.setAcceptedBy(currentActorOrNull());
+        assignStoreIfMissing(sale); // a QR order has no store until staff take it
         Sale saved = saleRepository.save(sale);
         // Automatic send — silently skipped while kitchen sending is off (not
         // an error: acceptance itself must still succeed). The order simply
@@ -376,9 +389,20 @@ public class SaleService {
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> pendingOrderNotifications() {
-        return saleRepository.findAllByAcceptanceStatusOrderByCreatedAtAsc("SUBMITTED").stream()
+        // the same store scope as the live feed: a POS is told about its own store's orders (AUDIT: all, the excess logged)
+        return scopedToCallersStores(saleRepository.findAllByAcceptanceStatusOrderByCreatedAtAsc("SUBMITTED"), "pending order").stream()
                 .map(sale -> broadcastService.orderPayload("NEW_ORDER", sale, 0, sale.getCreatedAt()))
                 .toList();
+    }
+
+    /** Rows of the orders the caller may see by store: their stores in ENFORCE, everything (the excess logged) in AUDIT; no scope guard = unchanged. */
+    private List<Sale> scopedToCallersStores(List<Sale> sales, String what) {
+        if (storeScope == null) {
+            return sales;
+        }
+        StoreScopeGuard.ListScope scope = storeScope.listScope(null, what);
+        List<Sale> rows = storeScope.filterRows(scope, sales, SaleStores::idOf);
+        return storeScope.hideUnassigned(rows, SaleStores::idOf);
     }
 
     /** Only a SUBMITTED order can be accepted or rejected — also blocks doing either twice. */
@@ -500,6 +524,7 @@ public class SaleService {
     @Transactional(readOnly = true)
     public SaleDtos.SaleResponse getById(Long id) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreVisible(sale);
         return toResponse(sale);
     }
 
@@ -847,9 +872,9 @@ public class SaleService {
         return toResponse(saved);
     }
 
-    private boolean mayApprove(User manager, String permission) {
+    private boolean mayApprove(User manager, java.util.List<String> permissions) {
         if (approvalService != null) {
-            return approvalService.holds(manager, permission);
+            return approvalService.holdsAny(manager, permissions);
         }
         // hand-built instance (no policy wiring): the roles that hold the right in the seed
         return manager.getRoles().stream().anyMatch(r -> "MANAGER".equals(r.getName()) || "OWNER".equals(r.getName()));
@@ -871,7 +896,7 @@ public class SaleService {
         }
         User manager = userRepository.findByEmail(request.getManagerEmail())
                 .orElseThrow(() -> new ApiException("Manager not found"));
-        if (!mayApprove(manager, "VOID_SALE")) {
+        if (!mayApprove(manager, PosPermissions.RESTORE)) {
             throw new ApiException("User does not have manager privileges");
         }
         if (!passwordEncoder.matches(request.getManagerPassword(), manager.getPasswordHash())) {
@@ -1156,6 +1181,11 @@ public class SaleService {
     private SessionBillContext loadPayableSessionBill(Long sessionId) {
         DiningSession session = diningSessionService.requireSession(sessionId);
         String tableLabel = tableLabelOf(session);
+        // pay, credit and the combined versions all start here: the table's store must be one the caller may use (AUDIT logs, ENFORCE 403)
+        if (storeScope != null) {
+            storeScope.authorizeTicket(session.getTable() == null || session.getTable().getStore() == null ? null : session.getTable().getStore().getId(),
+                    "settle dining session " + sessionId);
+        }
         if (!"OPEN".equals(session.getStatus())) {
             throw new ApiException("Table " + tableLabel + "'s bill has already been settled and closed");
         }
@@ -1467,6 +1497,24 @@ public class SaleService {
         return new SettlementResult(paidSaleIds, totalPointsEarned);
     }
 
+    /** A dining bill's number: the table's store's own next bill number when the store has a prefix, else today's BILL-<year>-<session id>. */
+    private String billNumberOf(DiningSession session) {
+        String own = documentNumbers == null ? null : documentNumbers.next(storeIdOfSession(session), DocumentNumberService.Type.BILL);
+        return own != null ? own : DocumentNumberUtil.billNumber(session);
+    }
+
+    /** A combined bill's number: from the store of the lowest-id table it covers (its anchor), else today's CBILL-<year>-<anchor id>. */
+    private String combinedBillNumberOf(List<SessionBillContext> contexts) {
+        SessionBillContext anchor = contexts.stream().min(java.util.Comparator.comparing(c -> c.session.getId())).orElseThrow();
+        String own = documentNumbers == null ? null
+                : documentNumbers.next(storeIdOfSession(anchor.session), DocumentNumberService.Type.COMBINED_BILL);
+        return own != null ? own : DocumentNumberUtil.combinedBillNumber(anchor.session.getId(), anchor.session.getCreatedAt());
+    }
+
+    private static Long storeIdOfSession(DiningSession session) {
+        return session.getTable() == null || session.getTable().getStore() == null ? null : session.getTable().getStore().getId();
+    }
+
     /**
      * Persists {@code billNumber} onto every Sale in {@code saleIds} — called
      * right after {@link #settleBillableSales} pays them, so a session bill's
@@ -1548,7 +1596,7 @@ public class SaleService {
         BigDecimal balanceDue = ctx.bill.getBalanceDue();
         PaymentAllocation allocation = validateBillPayment(request.getPayments(), balanceDue);
         SettlementResult settlement = settleBillableSales(ctx.billableSales, request.getPayments(), allocation.remainingByLine, true);
-        String billNumber = DocumentNumberUtil.billNumber(ctx.session);
+        String billNumber = billNumberOf(ctx.session);
         stampBillNumber(settlement.saleIds, billNumber);
 
         try {
@@ -1657,8 +1705,7 @@ public class SaleService {
             }
         }
 
-        String combinedBillNumber = DocumentNumberUtil.combinedBillNumber(
-                contexts.stream().map(ctx -> ctx.session.getId()).min(Long::compareTo).orElseThrow());
+        String combinedBillNumber = combinedBillNumberOf(contexts);
         // Every Sale across every table this combined payment covers shares
         // this one number, distinct from each table's own billNumber below
         // — see Sale.combinedBillNumber's doc comment. Without this, the
@@ -1667,7 +1714,7 @@ public class SaleService {
         stampCombinedBillNumber(paidSaleIds, combinedBillNumber);
 
         List<DiningSessionDtos.TableBillSection> tableSections = contexts.stream().map(ctx -> {
-            String tableBillNumber = DocumentNumberUtil.billNumber(ctx.session);
+            String tableBillNumber = billNumberOf(ctx.session);
             List<Long> tableSaleIds = ctx.billableSales.stream().map(Sale::getId).filter(paidSaleIdSet::contains).toList();
             stampBillNumber(tableSaleIds, tableBillNumber);
 
@@ -1785,7 +1832,7 @@ public class SaleService {
         }
 
         DiningSessionDtos.CreditReceiptResponse receipt = new DiningSessionDtos.CreditReceiptResponse();
-        receipt.setBillNumber(DocumentNumberUtil.billNumber(ctx.session));
+        receipt.setBillNumber(billNumberOf(ctx.session));
         receipt.setSessionId(ctx.session.getId());
         receipt.setTableId(ctx.session.getTable() == null ? null : ctx.session.getTable().getId());
         receipt.setTableNumber(ctx.session.getTable() == null ? null : ctx.session.getTable().getTableNumber());
@@ -1886,13 +1933,12 @@ public class SaleService {
             }
         }
 
-        String combinedBillNumber = DocumentNumberUtil.combinedBillNumber(
-                contexts.stream().map(ctx -> ctx.session.getId()).min(Long::compareTo).orElseThrow());
+        String combinedBillNumber = combinedBillNumberOf(contexts);
         stampCombinedBillNumber(creditedSaleIds, combinedBillNumber);
 
         java.util.Set<Long> creditedSaleIdSet = new java.util.HashSet<>(creditedSaleIds);
         List<DiningSessionDtos.TableBillSection> tableSections = contexts.stream().map(ctx -> {
-            String tableBillNumber = DocumentNumberUtil.billNumber(ctx.session);
+            String tableBillNumber = billNumberOf(ctx.session);
             List<Long> tableSaleIds =
                     ctx.billableSales.stream().map(Sale::getId).filter(creditedSaleIdSet::contains).toList();
             stampBillNumber(tableSaleIds, tableBillNumber);
@@ -2109,7 +2155,8 @@ public class SaleService {
                 applyStockForSale(sale);
             }
             if (sale.getSaleNumber() == null) {
-                sale.setSaleNumber(DocumentNumberUtil.saleReceiptNumber(sale));
+                sale.setSaleNumber(documentNumbers == null ? DocumentNumberUtil.saleReceiptNumber(sale)
+                        : documentNumbers.saleNumber(sale, () -> DocumentNumberUtil.saleReceiptNumber(sale)));
             }
             return saleRepository.save(sale);
         }
@@ -2131,7 +2178,8 @@ public class SaleService {
         sale.setCreditTermDays(termDays);
         sale.setCreditDueAt(dueAt);
         if (sale.getSaleNumber() == null) {
-            sale.setSaleNumber(DocumentNumberUtil.saleNumber(sale));
+            sale.setSaleNumber(documentNumbers == null ? DocumentNumberUtil.saleNumber(sale)
+                    : documentNumbers.saleNumber(sale, () -> DocumentNumberUtil.saleNumber(sale)));
         }
         sale.setStatus("CREDIT");
         if (!sale.isStockApplied()) {
@@ -2187,6 +2235,13 @@ public class SaleService {
         payment.setStatus(Payment.PaymentStatus.REFUNDED);
         payment.setNotes(buildRefundNotes(request, approvingManager));
         payment.setAmount(refundAmount.negate());
+        if (documentNumbers != null) {
+            // the refund's own per-store number (A-R00003); a store with no prefix keeps the PAY-... reference derived from the id
+            String refundNumber = documentNumbers.next(SaleStores.idOf(sale), DocumentNumberService.Type.REFUND);
+            if (refundNumber != null) {
+                payment.setReferenceNumber(refundNumber);
+            }
+        }
         paymentRepository.save(payment);
         if (sale.getShift() == null && refundShift != null) {
             sale.setShift(refundShift);
@@ -2273,6 +2328,13 @@ public class SaleService {
             payment.setStatus(Payment.PaymentStatus.REFUNDED);
             payment.setNotes(buildRefundNotes(request, approvingManager));
             payment.setAmount(cashRefund.negate());
+            if (documentNumbers != null) {
+                // the refund's own per-store number (A-R00003); a store with no prefix keeps the PAY-... reference derived from the id
+                String refundNumber = documentNumbers.next(SaleStores.idOf(sale), DocumentNumberService.Type.REFUND);
+                if (refundNumber != null) {
+                    payment.setReferenceNumber(refundNumber);
+                }
+            }
             paymentRepository.save(payment);
             sale.setPaidAmount(paid.subtract(cashRefund));
         }
@@ -2370,13 +2432,13 @@ public class SaleService {
         if (com.kaknnea.pos.util.RoleUtil.hasRole("OWNER")) {
             return false;
         }
-        if (Boolean.TRUE.equals(request.getForceApproval()) || !policyGate.caller("POS_REFUND")) {
+        if (Boolean.TRUE.equals(request.getForceApproval()) || !policyGate.mayRefund()) {
             return true;
         }
         if (!"CASH".equalsIgnoreCase(request.getMethod())) {
             return true;
         }
-        return amount.compareTo(securityPolicy.refundApprovalLimit()) > 0;
+        return amount.compareTo(securityPolicy.refundApprovalLimit(storeIdOf(sale))) > 0;
     }
 
     private User verifyRefundApproval(SaleDtos.RefundRequest request, Sale sale, BigDecimal amount) {
@@ -2396,7 +2458,7 @@ public class SaleService {
         }
         User manager = userRepository.findByEmail(request.getManagerEmail())
                 .orElseThrow(() -> new ApiException("Manager not found"));
-        if (!mayApprove(manager, "POS_REFUND")) {
+        if (!mayApprove(manager, PosPermissions.REFUND_APPROVE)) {
             throw new ApiException("User does not have manager privileges");
         }
         if (!passwordEncoder.matches(request.getManagerPassword(), manager.getPasswordHash())) {
@@ -2617,7 +2679,11 @@ public class SaleService {
      */
     public void validateStockAvailableConsideringOpenOrders(Sale sale) {
         // Read-only availability check (nothing is written here); the strict store rule applies where stock is locked and moved.
-        Store store = resolveSaleStoreForAvailabilityCheck(sale);
+        // An order that carries a store (a QR / waiter order takes its table's) is checked against THAT store's stock.
+        Store store = storeOfOrderForAvailabilityCheck(sale);
+        if (store == null) {
+            store = resolveSaleStoreForAvailabilityCheck(sale);
+        }
         if (store == null) {
             return; // store unknown or ambiguous: nothing reliable to check against yet
         }
@@ -3770,7 +3836,7 @@ public class SaleService {
     /** Open orders with no kitchen ticket yet — see {@link SaleRepository#findAwaitingKitchenTicket()}. */
     @Transactional(readOnly = true)
     public java.util.List<SaleDtos.SaleResponse> listAwaitingKitchenTicket() {
-        return saleRepository.findAwaitingKitchenTicket().stream()
+        return scopedToCallersStores(saleRepository.findAwaitingKitchenTicket(), "order awaiting the kitchen").stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
@@ -3781,13 +3847,22 @@ public class SaleService {
             String status,
             Instant dateFrom,
             Instant dateTo,
-            String query) {
+            String query,
+            Long storeFilter) {
         String normalizedStatus = (status == null || status.isBlank()) ? null : status;
         String normalizedQuery = (query == null || query.isBlank()) ? null : query.trim();
         List<Sale> sales = saleRepository.findFiltered(shiftId, normalizedStatus, dateFrom, dateTo).stream()
                 .filter(sale -> matchesQuery(sale, normalizedQuery))
                 .collect(Collectors.toList());
-        return limitToOwnStore(sales).stream().map(this::toResponse).collect(Collectors.toList());
+        sales = limitToOwnStore(sales);
+        if (storeScope != null && !(storeFilter == null && policyGate != null && policyGate.seesEveryReceipt()
+                && storeAccess != null && storeAccess.usableStoreIds().isEmpty())) {
+            // (a manager who holds POS_RECEIPTS_VIEW_ALL but has no store assigned yet keeps seeing every store's receipts, as before memberships)
+            // the caller's stores by default (AUDIT: everything, the excess logged); owner / all-stores may filter or see all
+            StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "receipt");
+            sales = storeScope.filterRows(scope, sales, SaleService::storeIdOf);
+        }
+        return sales.stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     /**
@@ -3848,10 +3923,10 @@ public class SaleService {
 
     /**
      * Reprinting a receipt is limited to the current shift or business day for everyone who cannot view reports (a cashier);
-     * managers and above (REPORTS_VIEW) may reprint any receipt. Applies to the receipt view, the PDF and the e-mail.
+     * managers and above (POS_RECEIPTS_REPRINT_ANY) may reprint any receipt. Applies to the receipt view, the PDF and the e-mail.
      */
     private void requireReprintAllowed(Sale sale) {
-        if (policyGate == null || policyGate.caller("REPORTS_VIEW")) {
+        if (policyGate == null || policyGate.mayReprintAny()) {
             return;
         }
         boolean today = sale.getCreatedAt() == null || BusinessTime.dateOf(sale.getCreatedAt()).equals(BusinessTime.today());
@@ -3871,12 +3946,12 @@ public class SaleService {
     }
 
     /**
-     * The receipt list: managers and above (REPORTS_VIEW) see every sale; anyone else sees their own store's sales (the store of
+     * The receipt list: managers and above (POS_RECEIPTS_VIEW_ALL) see every sale; anyone else sees their own store's sales (the store of
      * the bound register, or an active membership) and their own sales. This is enforced from the first release in every
      * mode (the rule is always-enforced); the excess is logged either way.
      */
     private List<Sale> limitToOwnStore(List<Sale> sales) {
-        if (policyGate == null || storeAccess == null || policyGate.caller("REPORTS_VIEW")) {
+        if (policyGate == null || storeAccess == null || policyGate.seesEveryReceipt()) {
             return sales;
         }
         java.util.Set<Long> permitted = storeAccess.permittedStoreIds();
@@ -3894,9 +3969,39 @@ public class SaleService {
         return policyGate.enforces(PolicyGate.Rule.RECEIPT_LIST_OTHER_STORE) ? own : sales;
     }
 
+    /**
+     * A new sale / ticket records its store: the resolution order (bound device -> register -> store first, then the caller's single
+     * store, then the only store), else its shift's store; it may stay without one when nobody can say (see HeldTicketService).
+     */
+    private void assignStoreIfMissing(Sale sale) {
+        if (sale.getStore() != null || storeScope == null) {
+            return;
+        }
+        Store store = storeScope.storeForNewTicket(null, "sale");
+        if (store == null && sale.getShift() != null) {
+            store = sale.getShift().getStore() != null ? sale.getShift().getStore()
+                    : sale.getShift().getRegister() == null ? null : sale.getShift().getRegister().getStore();
+        }
+        sale.setStore(store);
+    }
+
+    /** A sale (receipt, bill) of a store the caller may not use: AUDIT logs it, ENFORCE refuses it with 403. A sale with no shift has no store and is not checked. */
+    private void requireSaleStoreVisible(Sale sale) {
+        if (storeScope == null) {
+            return;
+        }
+        Long store = storeIdOf(sale);
+        if (store != null) {
+            storeScope.authorize(store, "sale " + sale.getId());
+        }
+    }
+
     private static Long storeIdOf(Sale sale) {
-        // a sale has no store of its own: it belongs to the store of the shift it was made on
-        return sale.getShift() != null && sale.getShift().getStore() != null ? sale.getShift().getStore().getId() : null;
+        // a receipt belongs to the store of the shift it was made on (as before V176); a ticket with no shift, to the store it was created for
+        if (sale.getShift() != null && sale.getShift().getStore() != null) {
+            return sale.getShift().getStore().getId();
+        }
+        return sale.getStore() == null ? null : sale.getStore().getId();
     }
 
     /**
@@ -3934,9 +4039,9 @@ public class SaleService {
                     "typed price differs from catalog");
         }
         BigDecimal discount = lineDiscounts.add(request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount());
-        if (discount.signum() > 0 && !policyGate.caller("DISCOUNT_OVER_LIMIT")) {
-            boolean withinLimit = policyGate.caller("DISCOUNT_APPLY") && gross.signum() > 0
-                    && discount.multiply(new BigDecimal("100")).compareTo(gross.multiply(securityPolicy.discountLimitPercent())) <= 0;
+        if (discount.signum() > 0 && !policyGate.mayDiscountOverLimit()) {
+            boolean withinLimit = policyGate.mayDiscount() && gross.signum() > 0
+                    && discount.multiply(new BigDecimal("100")).compareTo(gross.multiply(securityPolicy.discountLimitPercent(storeId))) <= 0;
             if (!withinLimit) {
                 policyGate.require(PolicyGate.Rule.DISCOUNT_OVER_LIMIT, request.getApprovalTokens(), null, discount, storeId, sale.getId(),
                         "discount " + discount.setScale(2, RoundingMode.HALF_UP) + " of " + gross.setScale(2, RoundingMode.HALF_UP));
@@ -3997,6 +4102,10 @@ public class SaleService {
         }
         String needle = query.toLowerCase(Locale.ROOT);
         if (containsIgnoreCase(sale.getSaleNumber(), needle)) {
+            return true;
+        }
+        // the number the sale is SHOWN under (it carries the year of the sale's creation): a document is found by what it says
+        if (containsIgnoreCase(displaySaleNumber(sale), needle)) {
             return true;
         }
         if (sale.getId() != null && sale.getId().toString().contains(query)) {
@@ -4078,19 +4187,55 @@ public class SaleService {
         // single-store guess here - that would only decide whether a receiving shift "matches" a store nobody recorded).
         Store originalStore = shiftStore(sale.getShift());
         Long expectedStoreId = originalStore == null ? null : originalStore.getId();
-        Shift receiving = ShiftResolver.resolveReceivingShift(shiftRepository, actor, expectedStoreId, true);
+        // A QR / waiter order has no shift yet, but it has a store (its table's): the money should go to a shift of that store.
+        Long orderStoreId = originalStore == null ? SaleStores.idOf(sale) : null;
+        Shift receiving = null;
+        if (orderStoreId != null) {
+            // prefer the caller's open shift of the order's store; a lookup that finds none (or is ambiguous) yields null here
+            receiving = ShiftResolver.resolveReceivingShift(shiftRepository, actor, orderStoreId, false);
+        }
+        if (receiving == null) {
+            receiving = ShiftResolver.resolveReceivingShift(shiftRepository, actor, expectedStoreId, true);
+            if (receiving != null && orderStoreId != null) {
+                requireReceivingShiftOfOrderStore(sale, receiving, orderStoreId);
+            }
+        }
         if (receiving != null) {
             // resolve -> lock -> revalidate: the payment, refund or repayment about to be written is pinned to a
             // shift that is still OPEN, so a concurrent close cannot finalize without it.
             return ShiftResolver.lockForReceiving(shiftRepository, receiving);
         }
-        if (isShiftRequiredForSales()) {
+        if (isShiftRequiredForSales(sale)) {
             throw new ApiException("Open a shift before processing sales");
         }
         return null;
     }
 
-    private boolean isShiftRequiredForSales() {
+    /**
+     * The payment of an order that carries a store (a QR / waiter order, a table's bill) lands in a shift of THAT store. A shift of
+     * another store is logged as {@code STORE_SCOPE_VIOLATION} in AUDIT mode and refused with 403 in ENFORCE mode.
+     */
+    private void requireReceivingShiftOfOrderStore(Sale sale, Shift receiving, Long orderStoreId) {
+        Store shiftStore = shiftStore(receiving);
+        if (shiftStore == null || orderStoreId.equals(shiftStore.getId()) || policyGate == null) {
+            return;
+        }
+        String detail = "payment of order " + sale.getId() + " (store " + orderStoreId + ") goes to shift " + receiving.getId() + " of store " + shiftStore.getId();
+        policyGate.logViolationDurably(PolicyGate.Rule.STORE_SCOPE_VIOLATION, orderStoreId, sale.getId(), null, detail);
+        if (policyGate.enforces(PolicyGate.Rule.STORE_SCOPE_VIOLATION)) {
+            throw new org.springframework.security.access.AccessDeniedException("The payment must go to a shift of the table's store");
+        }
+    }
+
+    /** True when the shop has exactly one store (then a sale with no store still belongs to it). */
+    private boolean storeScopeSingle() {
+        return storeRepository.count() == 1;
+    }
+
+    private boolean isShiftRequiredForSales(Sale sale) {
+        if (settingsResolver != null) {
+            return settingsResolver.requireShift(sale == null ? null : storeIdOf(sale));
+        }
         return businessSettingsRepository.findFirstByOrderByIdAsc()
                 .map(BusinessSettings::isRequireShiftForSales)
                 .orElse(true);
@@ -4162,6 +4307,16 @@ public class SaleService {
      * or null when it cannot be known unambiguously (no shift store, several stores). The caller skips the optional
      * check then; stock that is actually taken is always checked against a strictly resolved store.
      */
+    private Store storeOfOrderForAvailabilityCheck(Sale sale) {
+        if (sale.getStore() != null) {
+            return sale.getStore();
+        }
+        if (sale.getShift() == null && sale.getTable() != null) {
+            return sale.getTable().getStore();
+        }
+        return null;
+    }
+
     private Store resolveSaleStoreForAvailabilityCheck(Sale sale) {
         try {
             return resolveSaleInventoryStore(sale);
@@ -4284,6 +4439,7 @@ public class SaleService {
             throw new ApiException("Bill not found: " + billNumber);
         }
 
+        requireSaleStoreVisible(sales.get(0));
         BillAggregate agg = aggregateSales(sales);
         Sale first = sales.get(0);
         var settings = businessSettingsRepository.findAll().stream().findFirst().orElse(null);
@@ -4323,6 +4479,7 @@ public class SaleService {
             throw new ApiException("Bill not found: " + combinedBillNumber);
         }
 
+        requireSaleStoreVisible(sales.get(0));
         BillAggregate agg = aggregateSales(sales);
         Sale first = sales.get(0);
         var settings = businessSettingsRepository.findAll().stream().findFirst().orElse(null);
@@ -4480,6 +4637,7 @@ public class SaleService {
     @Transactional(readOnly = true)
     public com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse receipt(Long id) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreVisible(sale);
         requireReprintAllowed(sale);
         var settings = businessSettingsRepository.findAll().stream().findFirst().orElse(null);
         com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse resp = new com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse();
@@ -4491,6 +4649,20 @@ public class SaleService {
             resp.setCurrency(settings.getCurrency());
             resp.setFooter(settings.getReceiptFooter());
             resp.setLogoUrl(settings.getLogoUrl());
+        }
+        if (settingsResolver != null) {
+            // the receipt uses the SALE'S store: its own name / address / phone / tax-id line / footer, else the company's
+            SettingsResolver.ReceiptHeader header = settingsResolver.receiptHeader(SaleStores.idOf(sale));
+            if (header.businessName() != null) resp.setBusinessName(header.businessName());
+            if (header.address() != null) resp.setAddress(header.address());
+            if (header.phone() != null) resp.setPhone(header.phone());
+            if (header.footer() != null) resp.setFooter(header.footer());
+            resp.setTaxIdLine(header.taxIdLine());
+            if (SaleStores.idOf(sale) == null && policyGate != null && storeScopeSingle() == false) {
+                // a sale whose store is not known (several stores): the company header is used, and it is logged
+                policyGate.logNoticeDurably(PolicyGate.Rule.RECEIPT_HEADER_WITHOUT_STORE, null,
+                        "receipt of sale " + sale.getId() + " has no store: company header used");
+            }
         }
         resp.setSaleId(sale.getId());
         resp.setSaleNumber(displaySaleNumber(sale));
@@ -4610,11 +4782,16 @@ public class SaleService {
 
     @Transactional(readOnly = true)
     public byte[] invoicePdf(Long id, Boolean thermal) {
+        return pdfService.renderHtmlToPdf(invoiceHtml(id, thermal));
+    }
+
+    /** The HTML behind {@link #invoicePdf}: the A4 invoice, or the 80 mm slip when {@code thermal}; both carry the SALE'S store header. */
+    @Transactional(readOnly = true)
+    public String invoiceHtml(Long id, Boolean thermal) {
         var receipt = receipt(id);
-        String html = (thermal != null && thermal)
+        return (thermal != null && thermal)
                 ? generateThermalReceiptHtml(receipt)
                 : generateStandardInvoiceHtml(receipt);
-        return pdfService.renderHtmlToPdf(html);
     }
 
     private String generateStandardInvoiceHtml(com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse receipt) {
@@ -4692,6 +4869,8 @@ public class SaleService {
                 .append("<div class='business-lines'>")
                 .append("<div>").append(escapeHtml(nullToEmpty(receipt.getAddress()))).append("</div>")
                 .append("<div>").append(escapeHtml(nullToEmpty(receipt.getPhone()))).append("</div>")
+                .append(receipt.getTaxIdLine() == null || receipt.getTaxIdLine().isBlank() ? ""
+                        : "<div>" + escapeHtml(receipt.getTaxIdLine()) + "</div>")
                 .append("</div></td><td></td></tr></table>")
                 .append("<table class='intro-table'><tr><td>")
                 .append("<h1>").append(documentTitle).append("</h1>")
@@ -4804,6 +4983,16 @@ public class SaleService {
         return html.toString();
     }
 
+    /**
+     * The number the 80 mm slip prints. Today it prints the sale id; that stays for every store on the current format. A sale numbered by
+     * its own store (a prefix) prints that full number, like every other document.
+     */
+    private String thermalInvoiceNo(com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse receipt) {
+        String number = receipt.getSaleNumber();
+        boolean storeNumbered = number != null && !number.isBlank() && !number.matches("(?i)(INV|SALE|SR|TKT|TICKET)-.*");
+        return storeNumbered ? escapeHtml(number) : String.valueOf(receipt.getSaleId());
+    }
+
     private String generateThermalReceiptHtml(com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse receipt) {
         String qrImage = buildQrImageData(receipt.getSaleId(), 120);
         String currency = receipt.getCurrency();
@@ -4829,6 +5018,8 @@ public class SaleService {
                 .append(nullToEmpty(receipt.getBusinessName())).append("<br/>")
                 .append(nullToEmpty(receipt.getAddress())).append("<br/>")
                 .append(nullToEmpty(receipt.getPhone())).append("<br/>")
+                .append(receipt.getTaxIdLine() == null || receipt.getTaxIdLine().isBlank() ? ""
+                        : escapeHtml(receipt.getTaxIdLine()) + "<br/>")
                 .append("</div>")
                 .append("<div class='line'></div>");
 
@@ -4849,7 +5040,7 @@ public class SaleService {
             }
         }
         html.append("<div class='center'>")
-                .append("វិក្កយបត្រលេខ / Invoice #").append(receipt.getSaleId()).append("<br/>")
+                .append("វិក្កយបត្រលេខ / Invoice #").append(thermalInvoiceNo(receipt)).append("<br/>")
                 .append(dateTime)
                 .append("</div>")
                 .append("<div class='line'></div>");

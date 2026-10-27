@@ -42,6 +42,31 @@ public class StockTransferService {
 
     @Transactional(readOnly = true)
     public List<TransferDtos.TransferResponse> list() {
+        return list(null, false);
+    }
+
+    /**
+     * {@code allStores}: every transfer, for a caller with global access only (403 otherwise; naming a store as well is a 400).
+     * {@code storeId}: only transfers that touch that store - the caller must be allowed to use it. Neither: as before, every transfer
+     * that touches a store the caller may use.
+     */
+    @Transactional(readOnly = true)
+    public List<TransferDtos.TransferResponse> list(Long storeId, boolean allStores) {
+        if (allStores) {
+            if (storeId != null) {
+                throw new ApiException("Send either storeId or allStores, not both");
+            }
+            if (!storeAccess.hasAllStoresAccess()) {
+                throw new com.kaknnea.pos.exception.ActionForbiddenException("Only Top Management can view every store at once");
+            }
+            return stockTransferRepository.findTop200ByOrderByIdDesc().stream().map(this::toResponse).collect(Collectors.toList());
+        }
+        if (storeId != null) {
+            storeAccess.requireStoreAccess(storeId);
+            Set<Long> one = Set.of(storeId);
+            return stockTransferRepository.findTop200ByFromStoreIdInOrToStoreIdInOrderByIdDesc(one, one).stream()
+                    .map(this::toResponse).collect(Collectors.toList());
+        }
         // Only transfers that touch a store the caller may use - as sender or as receiver. None -> an empty list.
         Set<Long> stores = storeAccess.permittedStoreIds();
         if (stores.isEmpty()) {

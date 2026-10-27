@@ -54,6 +54,14 @@ public class PaymentService {
     @Autowired
     private BusinessSettingsRepository businessSettingsRepository;
 
+    /** Per-store document numbers (optional so hand-built unit-test instances keep working). */
+    @Autowired(required = false)
+    private DocumentNumberService documentNumbers;
+
+    /** Per-store settings: whether a shift is required is the payment's store's value, else the company's. */
+    @Autowired(required = false)
+    private SettingsResolver settingsResolver;
+
     @Autowired
     private CashEventService cashEventService;
 
@@ -299,8 +307,8 @@ public class PaymentService {
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         Long storeId = payment.getStore() != null ? payment.getStore().getId() : null;
         Shift shift = ShiftResolver.resolveReceivingShift(shiftRepository, actor, storeId, true);
-        if (shift == null && businessSettingsRepository.findFirstByOrderByIdAsc()
-                .map(BusinessSettings::isRequireShiftForSales).orElse(true)) {
+        if (shift == null && (settingsResolver != null ? settingsResolver.requireShift(storeId)
+                : businessSettingsRepository.findFirstByOrderByIdAsc().map(BusinessSettings::isRequireShiftForSales).orElse(true))) {
             throw new com.kaknnea.pos.exception.ApiException("Open a shift before processing payments");
         }
         // resolve -> lock -> revalidate (see ShiftResolver#lockForReceiving): cash and non-cash alike.
@@ -415,6 +423,14 @@ public class PaymentService {
             refundRow.setStatus(Payment.PaymentStatus.REFUNDED);
             refundRow.setAmount(refundAmount.negate());
             refundRow.setNotes("Refund of payment #" + payment.getId() + ": " + request.getReason());
+            if (documentNumbers != null) {
+                // the refund's own per-store number (A-R00003); a store with no prefix keeps the PAY-... reference derived from the id
+                String refundNumber = documentNumbers.next(payment.getStore() == null ? null : payment.getStore().getId(),
+                        DocumentNumberService.Type.REFUND);
+                if (refundNumber != null) {
+                    refundRow.setReferenceNumber(refundNumber);
+                }
+            }
             refundRow.setCreatedBy(SecurityUtil.currentUsername());
             paymentRepository.save(refundRow);
 

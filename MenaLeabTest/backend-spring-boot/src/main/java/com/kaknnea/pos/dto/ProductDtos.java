@@ -89,6 +89,8 @@ public class ProductDtos {
         private Long purchaseUnitId;
         private Long stockUnitId;
         private BigDecimal initialStock = BigDecimal.ZERO;
+        /** The store the opening stock goes to; when left out, the caller's own store (400 when none or several). */
+        private Long storeId;
         private List<ProductImageRequest> images;
         private List<ProductBundleComponentRequest> bundleComponents;
     }

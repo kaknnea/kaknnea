@@ -30,8 +30,9 @@ public class ReservationDtos {
         @NotNull
         @Positive
         private Integer guestCount;
-
         private String notes;
+        /** Optional: the reservation's store; when its table has one, it must be that store (the table's store is used when left out). */
+        private Long storeId;
     }
 
     @Data
@@ -40,6 +41,8 @@ public class ReservationDtos {
         private Long tableId;
         private String tableNumber;
         private String tableDisplayName;
+        private Long storeId;
+        private String storeName;
         private Long customerId;
         private String customerName;
         private String customerPhone;

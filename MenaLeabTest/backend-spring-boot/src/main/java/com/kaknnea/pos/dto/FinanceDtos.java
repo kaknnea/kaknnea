@@ -6,6 +6,33 @@ import java.util.List;
 import lombok.Data;
 
 public class FinanceDtos {
+    /** A month's totals of the rows with no store tag (company-wide), shown apart from a store's own totals. */
+    @Data
+    public static class CompanyWideMonthTotals {
+        private BigDecimal totalThisMonth = BigDecimal.ZERO;
+        private BigDecimal totalLastMonth = BigDecimal.ZERO;
+    }
+
+    /** One store's (or the company-wide / unassigned part's) share of a supplier-balance summary. */
+    @Data
+    public static class StoreAmount {
+        private Long storeId;
+        private String storeName;
+        private BigDecimal totalOutstanding = BigDecimal.ZERO;
+        private int invoiceCount;
+    }
+
+    /** One store's customer-credit activity: credit sales made there and what has been collected on them. The credit itself is shared. */
+    @Data
+    public static class StoreActivity {
+        private Long storeId;
+        private String storeName;
+        private int invoiceCount;
+        private BigDecimal creditSalesTotal = BigDecimal.ZERO;
+        private BigDecimal collectedTotal = BigDecimal.ZERO;
+        private BigDecimal outstanding = BigDecimal.ZERO;
+    }
+
     @Data
     public static class AgingBucket {
         private String bucket;
@@ -47,6 +74,12 @@ public class FinanceDtos {
 
     @Data
     public static class PayablesSummaryResponse {
+        private Long storeId;
+        private String storeName;
+        /** Bills with no store (company-wide); shown apart whenever the shop has several stores. */
+        private StoreAmount companyWide;
+        /** The combined view's breakdown, one entry per store with open bills; null for one store's view and in a one-store shop. */
+        private List<StoreAmount> byStore;
         private BigDecimal totalOutstanding;
         private BigDecimal totalOpenInvoices;
         private int invoiceCount;
@@ -56,6 +89,14 @@ public class FinanceDtos {
 
     @Data
     public static class ReceivablesSummaryResponse {
+        private Long storeId;
+        private String storeName;
+        /** The selected store's credit activity; null in the combined view and in a one-store shop. */
+        private StoreActivity storeActivity;
+        /** The combined view's breakdown, one entry per store; null for one store's view and in a one-store shop. */
+        private List<StoreActivity> byStore;
+        /** Credit sales whose store is unknown (combined view of a several-store shop only). */
+        private StoreActivity unassigned;
         private BigDecimal totalOutstanding;
         private BigDecimal totalCreditLimit;
         private int invoiceCount;

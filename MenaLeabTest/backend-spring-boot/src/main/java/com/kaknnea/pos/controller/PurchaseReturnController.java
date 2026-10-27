@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import com.kaknnea.pos.dto.PurchasingWorkflowDtos;
+import com.kaknnea.pos.security.AuthConstants;
 import com.kaknnea.pos.service.PurchasingWorkflowService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,19 +19,23 @@ public class PurchaseReturnController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
-    public List<PurchasingWorkflowDtos.PurchaseReturnResponse> list() {
-        return purchasingWorkflowService.listPurchaseReturns();
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+            + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
+            + ")")
+    public List<PurchasingWorkflowDtos.PurchaseReturnResponse> list(@RequestParam(required = false) Long storeId) {
+        return purchasingWorkflowService.listPurchaseReturns(storeId);
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+            + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
+            + ")")
     public PurchasingWorkflowDtos.PurchaseReturnResponse get(@PathVariable Long id) {
         return purchasingWorkflowService.getPurchaseReturn(id);
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_RETURN')")
     public PurchasingWorkflowDtos.PurchaseReturnResponse create(
             @Valid @RequestBody PurchasingWorkflowDtos.PurchaseReturnRequest request) {
         return purchasingWorkflowService.createPurchaseReturn(request);

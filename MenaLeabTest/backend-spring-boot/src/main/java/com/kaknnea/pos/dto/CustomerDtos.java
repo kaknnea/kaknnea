@@ -40,8 +40,10 @@ public class CustomerDtos {
         private String contactPerson;
         private String paymentTerms;
         private String taxNumber;
-        private BigDecimal creditLimit = BigDecimal.ZERO;
-        private boolean creditHold = false;
+        /** Null = not sent: a new customer starts at 0 (unlimited), an existing one keeps its limit. Setting or changing it needs the credit-limit permission. */
+        private BigDecimal creditLimit;
+        /** Null = not sent: nothing changes. Setting or changing it needs the credit-hold permission. */
+        private Boolean creditHold;
     }
 
     @Data

@@ -50,6 +50,11 @@ public class Employee extends BaseEntity {
     @JoinColumn(name = "linked_user_id")
     private User linkedUser;
 
+    /** The store this employee belongs to; null = not tied to one store. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
+
     @Column(columnDefinition = "TEXT")
     private String notes;
 

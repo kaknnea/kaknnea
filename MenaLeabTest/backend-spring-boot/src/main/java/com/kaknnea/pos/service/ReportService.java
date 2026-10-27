@@ -108,6 +108,17 @@ public class ReportService {
         @org.springframework.beans.factory.annotation.Autowired(required = false)
         private com.kaknnea.pos.repository.CustomerCreditAllocationRepository creditAllocationRepository;
 
+        /** The store this request's report is limited to (resolved per request, see ReportStoreScope). */
+        @org.springframework.beans.factory.annotation.Autowired
+        private ReportStoreScope reportStoreScope;
+        @org.springframework.beans.factory.annotation.Autowired(required = false)
+        private com.kaknnea.pos.repository.StoreRepository storeRepository;
+
+        @org.springframework.beans.factory.annotation.Autowired
+        private StoreScopeGuard storeScope;
+        @org.springframework.beans.factory.annotation.Autowired
+        private com.kaknnea.pos.security.StoreAccessService storeAccess;
+
         public ReportService(SaleRepository saleRepository, PurchaseRepository purchaseRepository,
                         PurchaseOrderRepository purchaseOrderRepository,
                         GoodsReceiptRepository goodsReceiptRepository,
@@ -167,6 +178,10 @@ public class ReportService {
          * says so in {@code filterSemantics}). Unknown ids are a 404, inconsistent combinations and unknown methods a 400.
          */
         public ReportDtos.DailyReportResponse dailyReport(LocalDate date, DailyFinancialReportService.Filter filter) {
+                if (reportStoreScope != null && reportStoreScope.effective(filter.storeId()) != filter.storeId()) {
+                        filter = new DailyFinancialReportService.Filter(reportStoreScope.effective(filter.storeId()), filter.registerId(),
+                                        filter.shiftId(), filter.paymentMethod());
+                }
                 ReportDtos.DailyFinancials fin = dailyFinancialReportService.build(date, filter);
                 ReportDtos.DailySales sales = fin.getTotals().getSales();
 
@@ -253,7 +268,9 @@ public class ReportService {
         }
 
         public List<ReportDtos.PayableSummary> payables() {
-                return supplierInvoiceRepository.summarizeOpenPayablesBySupplier().stream()
+                final Long scope = reportStoreScope == null ? null : reportStoreScope.current();
+                return (scope == null ? supplierInvoiceRepository.summarizeOpenPayablesBySupplier()
+                                : supplierInvoiceRepository.summarizeOpenPayablesBySupplierInStore(scope)).stream()
                                 .map(entry -> {
                                         ReportDtos.PayableSummary ps = new ReportDtos.PayableSummary();
                                         ps.setSupplierId((Long) entry[0]);
@@ -265,7 +282,7 @@ public class ReportService {
         public List<ReportDtos.MonthlySales> monthlySales(int year) {
                 Instant start = com.kaknnea.pos.util.BusinessTime.startOfDay(LocalDate.of(year, 1, 1));
                 Instant end = com.kaknnea.pos.util.BusinessTime.startOfDay(LocalDate.of(year + 1, 1, 1));
-                return saleRepository.findReportSalesByCreatedAt(start, end, REPORT_STATUSES).stream()
+                return inRequestStore(saleRepository.findReportSalesByCreatedAt(start, end, REPORT_STATUSES)).stream()
                                 .collect(Collectors.groupingBy(
                                                 s -> YearMonth.from(s.getCreatedAt().atZone(REPORT_ZONE))))
                                 .entrySet().stream().map(entry -> {
@@ -284,13 +301,14 @@ public class ReportService {
         public ReportDtos.SalesSummaryReportResponse salesSummaryReport(
                         LocalDate from,
                         LocalDate to,
-                        Long storeId,
+                        Long storeIdArg,
                         Long cashierId,
                         String paymentMethod,
                         Integer fromHour,
                         Integer toHour,
                         int page,
                         int size) {
+                final Long storeId = reportStoreScope == null ? storeIdArg : reportStoreScope.effective(storeIdArg);
                 if (from == null || to == null) {
                         throw new ApiException("From and to dates are required");
                 }
@@ -444,11 +462,12 @@ public class ReportService {
         public ReportDtos.PaymentMovementReportResponse paymentMovementReport(
                         LocalDate from,
                         LocalDate to,
-                        Long storeId,
+                        Long storeIdArg,
                         String method,
                         Long customerId,
                         Long supplierId,
                         String direction) {
+                final Long storeId = reportStoreScope == null ? storeIdArg : reportStoreScope.effective(storeIdArg);
                 if (from == null || to == null) {
                         throw new ApiException("From and to dates are required");
                 }
@@ -581,14 +600,17 @@ public class ReportService {
                 String normalizedStatus = normalizeFilter(status);
                 String normalizedMethod = normalizeFilter(method);
 
-                List<Expense> filtered = expenseRepository.findAllByActiveTrueAndExpenseDateBetween(
+                final Long scope = reportStoreScope == null ? null : reportStoreScope.current();
+                List<Expense> everyStore = expenseRepository.findAllByActiveTrueAndExpenseDateBetween(
                                 from,
                                 to,
                                 org.springframework.data.domain.Sort.by(
                                                 org.springframework.data.domain.Sort.Direction.DESC,
                                                 "expenseDate",
-                                                "id"))
+                                                "id"));
+                List<Expense> filtered = everyStore
                                 .stream()
+                                .filter(expense -> scope == null || (expense.getStore() != null && scope.equals(expense.getStore().getId())))
                                 .filter(expense -> categoryId == null || (expense.getCategory() != null
                                                 && categoryId.equals(expense.getCategory().getId())))
                                 .filter(expense -> normalizedStatus == null
@@ -622,6 +644,14 @@ public class ReportService {
                                 })
                                 .sorted(Comparator.comparing(ReportDtos.ExpenseCategorySummary::getTotalAmount).reversed())
                                 .toList();
+
+                ReportDtos.CompanyWideExpenses companyWideExpenses = null;
+                if (scope != null) {
+                        companyWideExpenses = new ReportDtos.CompanyWideExpenses();
+                        List<Expense> untagged = everyStore.stream().filter(expense -> expense.getStore() == null).toList();
+                        companyWideExpenses.setCount(untagged.size());
+                        companyWideExpenses.setTotal(untagged.stream().map(Expense::getAmount).map(this::safe).reduce(BigDecimal.ZERO, BigDecimal::add));
+                }
 
                 ReportDtos.ExpenseReportTotals totals = new ReportDtos.ExpenseReportTotals();
                 totals.setTotalAmount(filtered.stream().map(Expense::getAmount).map(this::safe).reduce(BigDecimal.ZERO, BigDecimal::add));
@@ -689,14 +719,25 @@ public class ReportService {
                 response.setRows(rows);
                 response.setByCategory(byCategory);
                 response.setTotals(totals);
+                if (scope != null) {
+                        response.setStoreId(scope);
+                        response.setStoreName(filtered.isEmpty() || filtered.get(0).getStore() == null ? storeNameOf(scope)
+                                        : filtered.get(0).getStore().getName());
+                        response.setCompanyWide(companyWideExpenses);
+                }
                 return response;
+        }
+
+        private String storeNameOf(Long storeId) {
+                return storeRepository == null ? null : storeRepository.findById(storeId).map(com.kaknnea.pos.domain.Store::getName).orElse(null);
         }
 
         public ReportDtos.PurchaseSummaryReportResponse purchaseSummaryReport(
                         LocalDate from,
                         LocalDate to,
-                        Long storeId,
+                        Long storeIdArg,
                         Long supplierId) {
+                final Long storeId = reportStoreScope == null ? storeIdArg : reportStoreScope.effective(storeIdArg);
                 if (from == null || to == null) {
                         throw new ApiException("From and to dates are required");
                 }
@@ -1194,7 +1235,10 @@ public class ReportService {
 
         @Transactional(readOnly = true)
         public ReportDtos.DailyZReport dailyZReport(LocalDate date) {
-                ReportDtos.DailyFinancials fin = dailyFinancialReportService.build(date);
+                // limited to the store this request's report is for (ReportStoreScope); every store when it has none
+                Long scopedStore = reportStoreScope == null ? null : reportStoreScope.current();
+                ReportDtos.DailyFinancials fin = scopedStore == null ? dailyFinancialReportService.build(date)
+                                : dailyFinancialReportService.build(date, new DailyFinancialReportService.Filter(scopedStore, null, null, null));
                 ReportDtos.DailySales sales = fin.getTotals().getSales();
 
                 ReportDtos.DailyZReport report = new ReportDtos.DailyZReport();
@@ -1285,16 +1329,27 @@ public class ReportService {
         }
 
         private List<Sale> filterSalesByRange(java.time.Instant start, java.time.Instant end) {
-                return saleRepository.findReportSalesByCreatedAt(start, end, REPORT_STATUSES);
+                return inRequestStore(saleRepository.findReportSalesByCreatedAt(start, end, REPORT_STATUSES));
+        }
+
+        /** The sales of the store this request's report is limited to (see ReportStoreScope); all of them when it has none. */
+        private List<Sale> inRequestStore(List<Sale> sales) {
+                if (reportStoreScope == null || reportStoreScope.current() == null) {
+                        return sales;
+                }
+                return sales.stream()
+                                .filter(sale -> reportStoreScope.admits(sale.getShift() == null || sale.getShift().getStore() == null
+                                                ? null : sale.getShift().getStore().getId()))
+                                .collect(Collectors.toList());
         }
 
         private List<Sale> filterSalesByInvoiceDateRange(LocalDate from, LocalDate to) {
-                return saleRepository.findReportSalesByInvoiceDate(
+                return inRequestStore(saleRepository.findReportSalesByInvoiceDate(
                                 from,
                                 to,
                                 com.kaknnea.pos.util.BusinessTime.startOfDay(from),
                                 com.kaknnea.pos.util.BusinessTime.endExclusive(to),
-                                REPORT_STATUSES);
+                                REPORT_STATUSES));
         }
 
         /**
@@ -1567,6 +1622,7 @@ public class ReportService {
 
         private ReportDtos.ExpenseReportRow toExpenseReportRow(Expense expense) {
                 ReportDtos.ExpenseReportRow row = new ReportDtos.ExpenseReportRow();
+                row.setStoreName(expense.getStore() == null ? null : expense.getStore().getName());
                 row.setDate(expense.getExpenseDate());
                 row.setExpenseNumber(expense.getExpenseNumber());
                 row.setCategoryId(expense.getCategory() != null ? expense.getCategory().getId() : null);
@@ -1690,6 +1746,8 @@ public class ReportService {
                 var start = com.kaknnea.pos.util.BusinessTime.startOfDay(from);
                 var end = com.kaknnea.pos.util.BusinessTime.endExclusive(to);
                 return stockMovementRepository.findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtDesc(start, end).stream()
+                                .filter(m -> reportStoreScope == null || reportStoreScope.current() == null
+                                                || (m.getStore() != null && reportStoreScope.current().equals(m.getStore().getId())))
                                 .map(m -> {
                                         ReportDtos.StockMovementRow row = new ReportDtos.StockMovementRow();
                                         row.setProductId(m.getProduct().getId());
@@ -1727,12 +1785,16 @@ public class ReportService {
                 var start = reportStart(from);
                 var end = reportEnd(to);
                 return stockMovementRepository.findAdjustmentAuditMovements(start, end).stream()
+                                .filter(movement -> reportStoreScope == null
+                                                || reportStoreScope.admits(movement.getStore() == null ? null : movement.getStore().getId()))
                                 .map(this::toStockAdjustmentRow)
                                 .collect(Collectors.toList());
         }
 
         public List<ReportDtos.StockCountVarianceRow> stockCountVarianceReport(LocalDate from, LocalDate to) {
                 List<ReportDtos.StockCountVarianceRow> varianceRows = inventorySnapshotRepository.findTop500BySnapshotDateBetweenOrderByCreatedAtDesc(from, to).stream()
+                                .filter(snapshot -> reportStoreScope == null
+                                                || reportStoreScope.admits(snapshot.getStore() == null ? null : snapshot.getStore().getId()))
                                 .filter(snapshot -> snapshot.getCountedQuantity() != null
                                                 || snapshot.getVarianceQuantity() != null)
                                 .map(this::toStockCountVarianceRow)
@@ -1749,6 +1811,9 @@ public class ReportService {
                 var start = reportStart(from);
                 var end = reportEnd(to);
                 return shiftRepository.findCashAdjustmentShifts(start, end).stream()
+                                .filter(shift -> reportStoreScope == null || reportStoreScope.admits(shift.getStore() != null ? shift.getStore().getId()
+                                                : shift.getRegister() != null && shift.getRegister().getStore() != null
+                                                                ? shift.getRegister().getStore().getId() : null))
                                 .map(this::toCashAdjustmentRow)
                                 .collect(Collectors.toList());
         }
@@ -1938,6 +2003,9 @@ public class ReportService {
         public Map<String, Object> getShiftSummary(Long shiftId) {
                 var shift = shiftRepository.findById(shiftId)
                                 .orElseThrow(() -> new ApiException("Shift not found"));
+                if (shift.getStore() != null && storeScope != null) {
+                        storeScope.authorize(shift.getStore().getId(), "shift summary");
+                }
 
                 // Calculate cash sales for this shift
                 var shiftSales = saleRepository.findByShiftIdAndStatus(shiftId, "PAID");
@@ -1977,8 +2045,9 @@ public class ReportService {
 
         @Transactional(readOnly = true)
         public ReportDtos.SalesReportResponse salesReport(LocalDate fromDate, LocalDate toDate,
-                        Long customerId, Long storeId, Long cashierId, String paymentMethod,
+                        Long customerId, Long storeIdArg, Long cashierId, String paymentMethod,
                         Integer fromHour, Integer toHour, int page, int size) {
+                final Long storeId = reportStoreScope == null ? storeIdArg : reportStoreScope.effective(storeIdArg);
                 List<Sale> rangeSales = filterSalesByInvoiceDateRange(fromDate, toDate);
 
                 // Apply optional filters
@@ -2248,19 +2317,60 @@ public class ReportService {
 
         // EOD Owner Report Methods
         @Transactional
+        /**
+         * Runs the owner end-of-day snapshots for a day. A one-store shop gets the one snapshot it always got. With several stores: one snapshot
+         * per store plus a company total (no store); the company total decides "already exists", a store whose snapshot is already complete is
+         * left alone.
+         */
         public ReportDtos.EodRunResponse runEodReport(LocalDate eodDate, String processedBy) {
+                return runEodReport(eodDate, processedBy, null);
+        }
+
+        /**
+         * {@code storeId}: run only that store's snapshot (the caller needs access to that store: AUDIT logs, ENFORCE 403). None = as above.
+         * In a one-store shop the one snapshot is the company-wide one, whatever is sent.
+         */
+        public ReportDtos.EodRunResponse runEodReport(LocalDate eodDate, String processedBy, Long storeId) {
+                if (storeId != null && storeAccess != null && storeAccess.onlyStoreId() == null) {
+                        return runEodFor(eodDate, storeScope.authorize(storeId, "end-of-day run"), processedBy);
+                }
+                if (storeAccess == null || storeAccess.onlyStoreId() != null) {
+                        return runEodFor(eodDate, null, processedBy);
+                }
+                storeScope.requireAllStores("end-of-day run");
+                Optional<EodSnapshot> company = eodSnapshotRepository.findByEodDateAndStoreIsNull(eodDate);
+                if (company.isPresent() && "COMPLETED".equals(company.get().getStatus())) {
+                        throw new ApiException("EOD report already exists for date: " + eodDate);
+                }
+                for (com.kaknnea.pos.domain.Store store : storeScope.allStores()) {
+                        Optional<EodSnapshot> own = eodSnapshotRepository.findByEodDateAndStoreId(eodDate, store.getId());
+                        if (own.isEmpty() || !"COMPLETED".equals(own.get().getStatus())) {
+                                runEodFor(eodDate, store, processedBy);
+                        }
+                }
+                return runEodFor(eodDate, null, processedBy);
+        }
+
+        private ReportDtos.EodRunResponse runEodFor(LocalDate eodDate, com.kaknnea.pos.domain.Store store, String processedBy) {
+                Optional<EodSnapshot> existing = store == null
+                                ? eodSnapshotRepository.findByEodDateAndStoreIsNull(eodDate)
+                                : eodSnapshotRepository.findByEodDateAndStoreId(eodDate, store.getId());
                 // Check if EOD already exists for this date
-                Optional<EodSnapshot> existing = eodSnapshotRepository.findByEodDate(eodDate);
                 if (existing.isPresent() && "COMPLETED".equals(existing.get().getStatus())) {
                         throw new ApiException("EOD report already exists for date: " + eodDate);
                 }
 
                 EodSnapshot snapshot = existing.orElse(new EodSnapshot());
                 snapshot.setEodDate(eodDate);
+                snapshot.setStore(store);
                 snapshot.setStatus("PROCESSING");
                 snapshot.setProcessedBy(processedBy);
                 snapshot = eodSnapshotRepository.save(snapshot);
 
+                Long before = reportStoreScope == null ? null : reportStoreScope.current();
+                if (reportStoreScope != null) {
+                        reportStoreScope.set(store == null ? null : store.getId());
+                }
                 try {
                         // Calculate EOD data
                         calculateEodSummary(snapshot);
@@ -2278,15 +2388,60 @@ public class ReportService {
                         snapshot.setStatus("FAILED");
                         eodSnapshotRepository.save(snapshot);
                         throw new ApiException("Failed to generate EOD report: " + e.getMessage());
+                } finally {
+                        if (reportStoreScope != null) {
+                                reportStoreScope.set(before);
+                        }
                 }
         }
 
         public ReportDtos.EodReportResponse getEodReport(LocalDate date) {
-                Optional<EodSnapshot> snapshot = eodSnapshotRepository.findCompletedByDate(date);
-                if (snapshot.isPresent()) {
-                        return buildEodReportFromSnapshot(snapshot.get());
+                return getEodReport(date, null);
+        }
+
+        /**
+         * The end-of-day report of a day. {@code storeId}: that store's snapshot (authorized: AUDIT logs, ENFORCE 403); none sent = the
+         * caller's own store, or the company-wide one for an all-stores caller. A store with no snapshot of the day gets a live report of
+         * its own store, never the company-wide snapshot.
+         */
+        public ReportDtos.EodReportResponse getEodReport(LocalDate date, Long storeId) {
+                Long scope = storeScope.resolveReportStore(storeId, "end-of-day report");
+                boolean several = storeAccess != null && storeAccess.onlyStoreId() == null;
+                Long before = reportStoreScope == null ? null : reportStoreScope.current();
+                if (reportStoreScope != null) {
+                        reportStoreScope.set(scope);
                 }
-                return buildLiveEodReport(date);
+                try {
+                        Optional<EodSnapshot> snapshot = scope == null
+                                        ? eodSnapshotRepository.findCompletedCompanyByDate(date)
+                                        : eodSnapshotRepository.findCompletedByDateAndStore(date, scope);
+                        ReportDtos.EodReportResponse response = snapshot.isPresent()
+                                        ? buildEodReportFromSnapshot(snapshot.get())
+                                        : buildLiveEodReport(date);
+                        if (scope != null) {
+                                response.getSummary().setStoreId(scope);
+                                response.getSummary().setStoreName(storeNameOf(scope));
+                        } else if (several) {
+                                response.getSummary().setCompanyWide(Boolean.TRUE);
+                        }
+                        return response;
+                } finally {
+                        if (reportStoreScope != null) {
+                                reportStoreScope.set(before);
+                        }
+                }
+        }
+
+        /** Open credit sales still owed, of the store this request is limited to (all of them when it has none), optionally only those made before a moment. */
+        private BigDecimal openReceivableOutstanding(java.time.Instant createdBefore) {
+                if (reportStoreScope == null || reportStoreScope.current() == null) {
+                        return createdBefore == null ? saleRepository.sumOpenReceivableOutstanding()
+                                        : saleRepository.sumOpenReceivableOutstandingBefore(createdBefore);
+                }
+                return inRequestStore(saleRepository.findOpenReceivables(org.springframework.data.domain.PageRequest.of(0, 20_000))).stream()
+                                .filter(sale -> createdBefore == null || (sale.getCreatedAt() != null && sale.getCreatedAt().isBefore(createdBefore)))
+                                .map(sale -> sale.getGrandTotal().subtract(sale.getPaidAmount()))
+                                .reduce(BigDecimal.ZERO, BigDecimal::add);
         }
 
         private ReportDtos.EodReportResponse buildEodReportFromSnapshot(EodSnapshot snapshot) {
@@ -2336,7 +2491,7 @@ public class ReportService {
                 var end = com.kaknnea.pos.util.BusinessTime.endExclusive(date);
 
                 List<Sale> todaySales = filterSalesByRange(start, end);
-                List<Sale> outstandingSales = saleRepository.findOutstandingReportSales();
+                List<Sale> outstandingSales = inRequestStore(saleRepository.findOutstandingReportSales());
 
                 ReportDtos.EodSummary summary = new ReportDtos.EodSummary();
                 summary.setEodDate(date);
@@ -2360,8 +2515,8 @@ public class ReportService {
                                 .filter(sale -> "CREDIT".equals(sale.getStatus()))
                                 .map(Sale::getGrandTotal)
                                 .reduce(BigDecimal.ZERO, BigDecimal::add));
-                summary.setTotalArBalance(saleRepository.sumOpenReceivableOutstanding());
-                summary.setOverdueGt30Days(saleRepository.sumOpenReceivableOutstandingBefore(
+                summary.setTotalArBalance(openReceivableOutstanding(null));
+                summary.setOverdueGt30Days(openReceivableOutstanding(
                                 com.kaknnea.pos.util.BusinessTime.startOfDay(date.minusDays(30))));
                 summary.setTotalSalesCount(todaySales.size());
                 summary.setTotalPaymentsCount((int) todaySales.stream()
@@ -2464,8 +2619,8 @@ public class ReportService {
                                 .map(Sale::getGrandTotal)
                                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-                BigDecimal totalArBalance = saleRepository.sumOpenReceivableOutstanding();
-                BigDecimal overdueGt30Days = saleRepository.sumOpenReceivableOutstandingBefore(
+                BigDecimal totalArBalance = openReceivableOutstanding(null);
+                BigDecimal overdueGt30Days = openReceivableOutstanding(
                                 com.kaknnea.pos.util.BusinessTime.startOfDay(eodDate.minusDays(30)));
 
                 snapshot.setNetSalesToday(netSalesToday);
@@ -2479,7 +2634,7 @@ public class ReportService {
         }
 
         private void calculateInvoiceSnapshots(EodSnapshot snapshot) {
-                List<Sale> allSales = saleRepository.findOutstandingReportSales();
+                List<Sale> allSales = inRequestStore(saleRepository.findOutstandingReportSales());
                 List<EodInvoiceSnapshot> invoiceSnapshots = new ArrayList<>();
 
                 for (Sale sale : allSales) {

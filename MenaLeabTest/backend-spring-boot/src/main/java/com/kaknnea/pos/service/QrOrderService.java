@@ -49,6 +49,13 @@ public class QrOrderService {
     private static final Set<String> TABLE_CANNOT_ORDER_STATUSES = Set.of("OUT_OF_ORDER");
 
     private final TableRepository tableRepository;
+
+    /** For the notice that an order arrived for a table with no store. Optional so plain unit tests can build the service. */
+    /** Per-store document numbers (optional so plain unit tests can build the service). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DocumentNumberService documentNumbers;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PolicyGate policyGate;
     private final SaleRepository saleRepository;
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
@@ -117,7 +124,22 @@ public class QrOrderService {
      */
     @Transactional(readOnly = true)
     public List<QrPublicDtos.ProductResponse> listProducts(Integer page, Integer size, String q, Long categoryId) {
-        List<ProductDtos.ProductResponse> catalog = productService.posCatalog(null, page, size, q, categoryId);
+        return listProducts(page, size, q, categoryId, null);
+    }
+
+    /**
+     * {@link #listProducts(Integer, Integer, String, Long)} with the stock of the table's store: {@code tableToken} names the table, and
+     * the availability (and the reserved count) is that table's store's, not the sum of all stores. No token, an unknown token, or a
+     * table with no store: every store together, as before (an unknown token must not stop the menu loading).
+     */
+    @Transactional(readOnly = true)
+    public List<QrPublicDtos.ProductResponse> listProducts(Integer page, Integer size, String q, Long categoryId, String tableToken) {
+        Long storeId = null;
+        if (tableToken != null && !tableToken.isBlank()) {
+            RestaurantTable table = tableRepository.findByQrToken(tableToken.trim()).orElse(null);
+            storeId = table == null || table.getStore() == null ? null : table.getStore().getId();
+        }
+        List<ProductDtos.ProductResponse> catalog = productService.posCatalog(storeId, page, size, q, categoryId);
         List<Long> ids = catalog.stream().map(ProductDtos.ProductResponse::getId).toList();
         Map<Long, Product> productsById = productRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(Product::getId, p -> p));
@@ -192,6 +214,12 @@ public class QrOrderService {
         sale.setOrderSource("CUSTOMER");
         sale.setOrderMode("DINE_IN");
         sale.setTable(table);
+        // The QR code belongs to a table and the table to a store: the order carries the table's store from the moment it arrives. A
+        // table with no store keeps today's behaviour (the order has none until staff accept it) and the case is logged.
+        sale.setStore(table.getStore());
+        if (table.getStore() == null && policyGate != null) {
+            policyGate.logNoticeDurably(PolicyGate.Rule.TABLE_WITHOUT_STORE, null, "QR order: table " + table.getTableNumber() + " has no store");
+        }
         // No staff actor for an anonymous customer order — mirrors
         // Sale.createdBy staying null for QR self-orders (V118).
         sale.setDiningSession(diningSessionService.getOrOpenActiveSession(table, null));
@@ -219,7 +247,9 @@ public class QrOrderService {
 
         Sale saved = saleRepository.save(sale);
         if (saved.getSaleNumber() == null || saved.getSaleNumber().isBlank()) {
-            saved.setSaleNumber(DocumentNumberUtil.heldTicketNumber(saved));
+            final Sale numbered = saved;
+            saved.setSaleNumber(documentNumbers == null ? DocumentNumberUtil.heldTicketNumber(numbered)
+                    : documentNumbers.saleNumber(numbered, () -> DocumentNumberUtil.heldTicketNumber(numbered)));
             saved = saleRepository.save(saved);
         }
 
@@ -388,6 +418,8 @@ public class QrOrderService {
         SettingsDtos.SettingsResponse settings = settingsService.get();
         QrPublicDtos.TableInfoResponse response = new QrPublicDtos.TableInfoResponse();
         response.setTableId(table.getId());
+        response.setStoreId(table.getStore() == null ? null : table.getStore().getId());
+        response.setStoreName(table.getStore() == null ? null : table.getStore().getName());
         response.setTableNumber(table.getTableNumber());
         response.setDisplayName(table.getDisplayName());
         response.setSection(table.getSection());

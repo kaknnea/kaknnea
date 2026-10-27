@@ -32,14 +32,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ApprovalService {
 
-    /** action type -> the permission the APPROVER must hold. */
-    public static final Map<String, String> REQUIRED_PERMISSION = Map.of(
-            "VOID_SALE", "VOID_SALE",
-            "RESTORE_SALE", "VOID_SALE",
-            "POS_REFUND", "POS_REFUND",
-            "DISCOUNT_OVER_LIMIT", "DISCOUNT_OVER_LIMIT",
-            "PRICE_OVERRIDE", "PRICE_OVERRIDE",
-            "CASH_EVENT_OVERLIMIT", "SHIFT_MANAGE");
+    /**
+     * action type -> the permissions the APPROVER may hold: ANY one of them qualifies (the new granular permission and the legacy one,
+     * see {@link PosPermissions}). The action type names are the wire contract with the apps and do not change.
+     */
+    public static final Map<String, List<String>> REQUIRED_PERMISSION = Map.of(
+            "VOID_SALE", PosPermissions.VOID,
+            "RESTORE_SALE", PosPermissions.RESTORE,
+            "POS_REFUND", PosPermissions.REFUND_APPROVE,
+            "DISCOUNT_OVER_LIMIT", PosPermissions.DISCOUNT_OVER_LIMIT,
+            "PRICE_OVERRIDE", PosPermissions.PRICE_OVERRIDE,
+            "CASH_EVENT_OVERLIMIT", ShiftPermissions.CASH_OUT_OVER_LIMIT);
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String REFUSED = "Approval refused: check the approver's e-mail and password and that the approver may approve this action";
@@ -67,7 +70,7 @@ public class ApprovalService {
     @Transactional(noRollbackFor = ApiException.class)
     public Issued issue(Request request) {
         String action = request.actionType() == null ? "" : request.actionType().trim().toUpperCase();
-        String required = REQUIRED_PERMISSION.get(action);
+        List<String> required = REQUIRED_PERMISSION.get(action);
         if (required == null) {
             throw new ApiException("Unknown approval action: " + request.actionType());
         }
@@ -79,7 +82,7 @@ public class ApprovalService {
         if (approver.getId().equals(requester.getId())) {
             throw new ApiException("You cannot approve your own action");
         }
-        if (!authorityService.snapshot(approver.getEmail()).permissions().contains(required)) {
+        if (!holdsAny(approver, required)) {
             throw new ApiException(REFUSED);
         }
         byte[] raw = new byte[32];
@@ -122,6 +125,12 @@ public class ApprovalService {
     /** Whether a user (loaded from the database, not the request) holds a permission; the OWNER role holds all of them. */
     public boolean holds(User user, String permission) {
         return authorityService.snapshot(user.getEmail()).permissions().contains(permission);
+    }
+
+    /** Whether a user holds ANY of the permissions (the new granular name or its legacy equivalent). */
+    public boolean holdsAny(User user, java.util.Collection<String> permissions) {
+        var held = authorityService.snapshot(user.getEmail()).permissions();
+        return permissions.stream().anyMatch(held::contains);
     }
 
     /**

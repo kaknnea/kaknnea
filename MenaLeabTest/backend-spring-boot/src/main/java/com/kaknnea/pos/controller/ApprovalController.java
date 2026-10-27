@@ -47,7 +47,8 @@ public class ApprovalController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('PERM_POS_SALE', 'PERM_CASH_EVENT', 'PERM_SHIFT_MANAGE', 'PERM_POS_REFUND')")
+    @PreAuthorize("hasAnyAuthority('PERM_CASH_EVENT', 'PERM_SHIFTS_CASH_OUT', 'PERM_POS_REFUND', 'PERM_POS_REGISTER_VIEW', "
+            + "'PERM_POS_RECEIPTS_VIEW', 'PERM_POS_RECEIPTS_REFUND')")
     public ApprovalResponse approve(@Valid @RequestBody ApprovalRequest request) {
         var issued = approvalService.issue(new ApprovalService.Request(request.getActionType(), request.getTargetId(),
                 request.getAmount(), request.getApproverEmail(), request.getApproverPassword(), request.getReason()));

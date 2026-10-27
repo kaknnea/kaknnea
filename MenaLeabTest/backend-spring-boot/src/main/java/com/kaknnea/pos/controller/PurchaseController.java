@@ -28,25 +28,25 @@ public class PurchaseController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE')")
-    public ResponseEntity<List<PurchaseDtos.PurchaseResponse>> list() {
-        return ResponseEntity.ok().headers(legacyHeaders()).body(purchaseService.list());
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW')")
+    public ResponseEntity<List<PurchaseDtos.PurchaseResponse>> list(@RequestParam(required = false) Long storeId) {
+        return ResponseEntity.ok().headers(legacyHeaders()).body(purchaseService.list(storeId));
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_CREATE')")
     public ResponseEntity<PurchaseDtos.PurchaseResponse> create(@Valid @RequestBody PurchaseDtos.PurchaseCreateRequest request) {
         return ResponseEntity.ok().headers(legacyHeaders()).body(purchaseService.create(request));
     }
 
     @PostMapping("/{id}/receive")
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_RECEIVE')")
     public ResponseEntity<PurchaseDtos.PurchaseResponse> receive(@PathVariable Long id) {
         return ResponseEntity.ok().headers(legacyHeaders()).body(purchaseService.receive(id));
     }
 
     @PostMapping("/{id}/pay")
-    @PreAuthorize("hasAuthority('PERM_PURCHASE_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_FINANCE_PAYABLES_MANAGE')")
     public ResponseEntity<PurchaseDtos.PurchaseResponse> pay(@PathVariable Long id, @Valid @RequestBody PurchaseDtos.PurchasePayRequest request) {
         return ResponseEntity.ok().headers(legacyHeaders()).body(purchaseService.pay(id, request));
     }

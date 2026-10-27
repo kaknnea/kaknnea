@@ -16,14 +16,21 @@ public class ExpenseController {
 
     private final ExpenseService expenseService;
 
+    // Each guard answers to its V197 granular permission.
     private static final String READ_ACCESS =
-        "hasAnyAuthority('PERM_EXPENSE_MANAGE', 'PERM_EXPENSE_VIEW')";
+        "hasAnyAuthority('PERM_FINANCE_EXPENSES_VIEW')";
 
-    private static final String WRITE_ACCESS =
-        "hasAuthority('PERM_EXPENSE_MANAGE')";
+    private static final String CREATE_ACCESS =
+        "hasAnyAuthority('PERM_FINANCE_EXPENSES_CREATE')";
+
+    private static final String EDIT_ACCESS =
+        "hasAnyAuthority('PERM_FINANCE_EXPENSES_EDIT')";
+
+    private static final String DELETE_ACCESS =
+        "hasAnyAuthority('PERM_FINANCE_EXPENSES_DELETE')";
 
     private static final String APPROVE_ACCESS =
-        "hasAuthority('PERM_EXPENSE_APPROVE')";
+        "hasAnyAuthority('PERM_FINANCE_EXPENSES_APPROVE')";
 
     @GetMapping
     @PreAuthorize(READ_ACCESS)
@@ -31,24 +38,25 @@ public class ExpenseController {
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
             @RequestParam(required = false) Long categoryId,
-            @RequestParam(required = false) String status) {
-        return expenseService.list(from, to, categoryId, status);
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Long storeId) {
+        return expenseService.list(from, to, categoryId, status, storeId);
     }
 
     @GetMapping("/summary")
     @PreAuthorize(READ_ACCESS)
-    public ExpenseDtos.ExpenseSummary summary() {
-        return expenseService.summary();
+    public ExpenseDtos.ExpenseSummary summary(@RequestParam(required = false) Long storeId) {
+        return expenseService.summary(storeId);
     }
 
     @PostMapping
-    @PreAuthorize(WRITE_ACCESS)
+    @PreAuthorize(CREATE_ACCESS)
     public ExpenseDtos.ExpenseResponse create(@Valid @RequestBody ExpenseDtos.ExpenseRequest request) {
         return expenseService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize(WRITE_ACCESS)
+    @PreAuthorize(EDIT_ACCESS)
     public ExpenseDtos.ExpenseResponse update(@PathVariable Long id,
                                                @Valid @RequestBody ExpenseDtos.ExpenseRequest request) {
         return expenseService.update(id, request);
@@ -67,7 +75,7 @@ public class ExpenseController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize(WRITE_ACCESS)
+    @PreAuthorize(DELETE_ACCESS)
     public void delete(@PathVariable Long id) {
         expenseService.delete(id);
     }

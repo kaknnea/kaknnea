@@ -1148,7 +1148,7 @@ class HeldTicketServiceTest {
         var ticketShift = shift(120L, "OPEN", cashier(8L), store(1L));
         var requested = shift(123L, "OPEN", cashier(8L), store(1L));
 
-        var resp = upsertNamingShift(ticketShift, requested, CASHIER, "PERM_SHIFT_MANAGE");
+        var resp = upsertNamingShift(ticketShift, requested, CASHIER, "PERM_SHIFTS_CURRENT_FORCE_CLOSE");
 
         assertEquals(123L, resp.getShiftId());
     }
@@ -1177,7 +1177,7 @@ class HeldTicketServiceTest {
     void upsert_withShiftId_rejectsAPendingApprovalShift_evenForAManager() {
         ApiException e = assertThrows(ApiException.class,
                 () -> upsertNamingShift(null, shift(123L, "PENDING_APPROVAL", cashier(8L), store(1L)), CASHIER,
-                        "PERM_SHIFT_MANAGE"));
+                        "PERM_SHIFTS_CURRENT_FORCE_CLOSE"));
 
         assertTrue(e.getMessage().contains("is not open"), e.getMessage());
         verify(saleRepository, never()).save(any(Sale.class));
@@ -1189,7 +1189,7 @@ class HeldTicketServiceTest {
         var requested = shift(123L, "OPEN", CASHIER, store(2L));
 
         ApiException e = assertThrows(ApiException.class,
-                () -> upsertNamingShift(ticketShift, requested, CASHIER, "PERM_SHIFT_MANAGE"));
+                () -> upsertNamingShift(ticketShift, requested, CASHIER, "PERM_SHIFTS_CURRENT_FORCE_CLOSE"));
 
         assertTrue(e.getMessage().contains("different store"), e.getMessage());
         verify(saleRepository, never()).save(any(Sale.class));

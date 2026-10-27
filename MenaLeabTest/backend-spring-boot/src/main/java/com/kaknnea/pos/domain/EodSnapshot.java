@@ -26,6 +26,11 @@ public class EodSnapshot extends BaseEntity {
     @Column(name = "eod_date", nullable = false)
     private LocalDate eodDate;
 
+    /** The store this snapshot is of; null = company-wide (the company total, and every snapshot made before stores had their own). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
+
     @Column(name = "status", nullable = false, length = 20)
     private String status; // LOCKED, PROCESSING, COMPLETED
 

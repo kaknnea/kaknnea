@@ -404,6 +404,10 @@ public class ReportDtos {
 
     @Data
     public static class PurchaseCostReportResponse {
+        private Long storeId;
+        private String storeName;
+        /** What no store was tagged with (company-wide, never allocated), apart from the store's own figures. Null unless the report is for one store. */
+        private PurchaseCostTotals companyWide;
         private LocalDate fromDate;
         private LocalDate toDate;
         private String costBasis;
@@ -475,6 +479,8 @@ public class ReportDtos {
 
     @Data
     public static class ExpenseReportRow {
+        /** The store of the expense; null = company-wide. */
+        private String storeName;
         private LocalDate date;
         private String expenseNumber;
         private Long categoryId;
@@ -511,6 +517,10 @@ public class ReportDtos {
 
     @Data
     public static class ExpenseReportResponse {
+        private Long storeId;
+        private String storeName;
+        /** Expenses with no store tag (company-wide, never allocated), apart from the store's own rows. Null unless the report is for one store. */
+        private CompanyWideExpenses companyWide;
         private LocalDate fromDate;
         private LocalDate toDate;
         private Long selectedCategoryId;
@@ -541,6 +551,11 @@ public class ReportDtos {
         private String status;
         private String source;
         private Boolean snapshotBacked;
+        /** The store this report is of; null for the company-wide report. */
+        private Long storeId;
+        private String storeName;
+        /** True for the company-wide report of a shop with several stores (the company total, or an older snapshot); null in a one-store shop. */
+        private Boolean companyWide;
         private BigDecimal netSalesToday;
         private BigDecimal cashCollectedToday;
         private BigDecimal newCreditToday;
@@ -939,5 +954,12 @@ public class ReportDtos {
         private String method;
         private BigDecimal total = BigDecimal.ZERO;
         private long count;
+    }
+
+    /** The company-wide (untagged) part of an expense report. */
+    @Data
+    public static class CompanyWideExpenses {
+        private long count;
+        private BigDecimal total = BigDecimal.ZERO;
     }
 }

@@ -58,4 +58,9 @@ public class EmployeeExpense extends BaseEntity {
 
     @Column(name = "paid_at")
     private Instant paidAt;
+
+    /** The store this row belongs to (V180); null = company-wide (never allocated automatically). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
 }

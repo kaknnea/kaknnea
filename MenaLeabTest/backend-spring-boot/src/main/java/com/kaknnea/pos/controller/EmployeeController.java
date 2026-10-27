@@ -15,13 +15,23 @@ import java.util.List;
 public class EmployeeController {
     private final EmployeeService employeeService;
 
-    private static final String EMPLOYEE_READ = "hasAnyAuthority('PERM_EMPLOYEE_VIEW', 'PERM_EMPLOYEE_MANAGE')";
-    private static final String EMPLOYEE_WRITE = "hasAuthority('PERM_EMPLOYEE_MANAGE')";
+    // Employees (V198): every guard answers to the granular permission. The salary is not
+    // a guard: the response is scrubbed in EmployeeService unless the caller holds HR_EMPLOYEES_SALARY_VIEW.
+    private static final String HR_VIEW = "hasAnyAuthority('PERM_HR_EMPLOYEES_VIEW')";
+    private static final String HR_CREATE = "hasAnyAuthority('PERM_HR_EMPLOYEES_CREATE')";
+    private static final String HR_EDIT = "hasAnyAuthority('PERM_HR_EMPLOYEES_EDIT')";
+    private static final String HR_DELETE = "hasAnyAuthority('PERM_HR_EMPLOYEES_DELETE')";
+    /** Adding a position / department value from the employee form: part of adding or editing an employee. */
+    private static final String HR_MASTER_DATA_WRITE = "hasAnyAuthority('PERM_HR_EMPLOYEES_CREATE', 'PERM_HR_EMPLOYEES_EDIT')";
+
+    // Employee expense claims and advances have no permissions of their own yet: reading follows the employee view, changing them the employee edit right.
+    private static final String EMPLOYEE_READ = "hasAnyAuthority('PERM_HR_EMPLOYEES_VIEW')";
+    private static final String EMPLOYEE_WRITE = "hasAnyAuthority('PERM_HR_EMPLOYEES_EDIT')";
     private static final String PAYROLL_READ = "hasAnyAuthority('PERM_PAYROLL_VIEW', 'PERM_PAYROLL_MANAGE')";
     private static final String PAYROLL_WRITE = "hasAuthority('PERM_PAYROLL_MANAGE')";
 
     @GetMapping("/api/employees")
-    @PreAuthorize(EMPLOYEE_READ)
+    @PreAuthorize(HR_VIEW)
     public List<EmployeeDtos.EmployeeResponse> employees(@RequestParam(required = false) String q,
                                                          @RequestParam(required = false) String status,
                                                          @RequestParam(required = false) String department) {
@@ -29,50 +39,50 @@ public class EmployeeController {
     }
 
     @GetMapping("/api/employees/{id}")
-    @PreAuthorize(EMPLOYEE_READ)
+    @PreAuthorize(HR_VIEW)
     public EmployeeDtos.EmployeeResponse employee(@PathVariable Long id) {
         return employeeService.getEmployee(id);
     }
 
     @GetMapping("/api/employees/{id}/profile")
-    @PreAuthorize(EMPLOYEE_READ)
+    @PreAuthorize(HR_VIEW)
     public EmployeeDtos.EmployeeProfileResponse profile(@PathVariable Long id) {
         return employeeService.profile(id);
     }
 
     @PostMapping("/api/employees")
-    @PreAuthorize(EMPLOYEE_WRITE)
+    @PreAuthorize(HR_CREATE)
     public EmployeeDtos.EmployeeResponse createEmployee(@Valid @RequestBody EmployeeDtos.EmployeeRequest request) {
         return employeeService.createEmployee(request);
     }
 
     @PutMapping("/api/employees/{id}")
-    @PreAuthorize(EMPLOYEE_WRITE)
+    @PreAuthorize(HR_EDIT)
     public EmployeeDtos.EmployeeResponse updateEmployee(@PathVariable Long id, @Valid @RequestBody EmployeeDtos.EmployeeRequest request) {
         return employeeService.updateEmployee(id, request);
     }
 
     @PutMapping("/api/employees/{id}/status")
-    @PreAuthorize(EMPLOYEE_WRITE)
+    @PreAuthorize(HR_EDIT)
     public EmployeeDtos.EmployeeResponse status(@PathVariable Long id, @RequestBody EmployeeDtos.EmployeeStatusRequest request) {
         return employeeService.setEmployeeStatus(id, request.getStatus());
     }
 
     @DeleteMapping("/api/employees/{id}")
-    @PreAuthorize(EMPLOYEE_WRITE)
+    @PreAuthorize(HR_DELETE)
     public ResponseEntity<?> deleteEmployee(@PathVariable Long id) {
         employeeService.deleteEmployee(id);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/api/employees/master-data/{type}")
-    @PreAuthorize(EMPLOYEE_READ)
+    @PreAuthorize(HR_VIEW)
     public List<EmployeeDtos.EmployeeMasterDataOption> masterData(@PathVariable String type) {
         return employeeService.listMasterData(type);
     }
 
     @PostMapping("/api/employees/master-data/{type}")
-    @PreAuthorize(EMPLOYEE_WRITE)
+    @PreAuthorize(HR_MASTER_DATA_WRITE)
     public EmployeeDtos.EmployeeMasterDataOption addMasterData(@PathVariable String type,
                                                                @Valid @RequestBody EmployeeDtos.EmployeeMasterDataRequest request) {
         return employeeService.addMasterData(type, request);

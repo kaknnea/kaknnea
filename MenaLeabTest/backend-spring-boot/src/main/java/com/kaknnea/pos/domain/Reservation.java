@@ -28,6 +28,11 @@ public class Reservation extends BaseEntity {
     @JoinColumn(name = "table_id", nullable = false)
     private RestaurantTable table;
 
+    /** The store of the reservation (V177): its table's store when the table has one. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
+
     /** Optional link to an existing Customer record — a phone-in booking rarely has one. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "customer_id")

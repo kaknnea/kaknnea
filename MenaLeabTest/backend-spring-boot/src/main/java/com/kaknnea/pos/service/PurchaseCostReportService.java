@@ -61,17 +61,24 @@ public class PurchaseCostReportService {
         Instant end = BusinessTime.endExclusive(to);
 
         // A cancelled order is not a commitment, so it is left out of "ordered".
-        List<PurchaseOrder> orders = purchaseOrderRepository.findReportOrders(start, end).stream()
+        List<PurchaseOrder> allOrders = purchaseOrderRepository.findReportOrders(start, end).stream()
                 .filter(o -> !"CANCELLED".equalsIgnoreCase(o.getStatus()))
                 .toList();
-        List<GoodsReceipt> receipts = goodsReceiptRepository.findReportReceipts(start, end).stream()
+        List<GoodsReceipt> allReceipts = goodsReceiptRepository.findReportReceipts(start, end).stream()
                 .filter(r -> r.getStatus() == null || !SKIPPED_RECEIPT_STATUSES.contains(r.getStatus().toUpperCase()))
                 .toList();
-        List<SupplierInvoice> bills = supplierInvoiceRepository.findReportInvoices(from, to).stream()
+        List<SupplierInvoice> allBills = supplierInvoiceRepository.findReportInvoices(from, to).stream()
                 .filter(i -> i.getStatus() == null || !SKIPPED_BILL_STATUSES.contains(i.getStatus().toUpperCase()))
                 .toList();
-        List<DailyPurchase> daily = dailyPurchaseRepository
+        List<DailyPurchase> allDaily = dailyPurchaseRepository
                 .findByActiveTrueAndPurchaseDateBetweenOrderByPurchaseDateDescIdDesc(from, to);
+        // Store scope: a store's report holds the documents of that store; what no store was tagged with is company-wide and shown apart.
+        final Long scope = reportStoreScope == null ? null : reportStoreScope.current();
+        java.util.function.Predicate<com.kaknnea.pos.domain.Store> mine = st -> scope == null || (st != null && scope.equals(st.getId()));
+        List<PurchaseOrder> orders = allOrders.stream().filter(o -> mine.test(o.getStore())).toList();
+        List<GoodsReceipt> receipts = allReceipts.stream().filter(r -> mine.test(r.getStore())).toList();
+        List<SupplierInvoice> bills = allBills.stream().filter(i -> mine.test(i.getStore())).toList();
+        List<DailyPurchase> daily = allDaily.stream().filter(d -> mine.test(d.getStore())).toList();
 
         // ── by supplier ──
         Map<Long, ReportDtos.PurchaseCostSupplierRow> bySupplier = new LinkedHashMap<>();
@@ -175,6 +182,7 @@ public class PurchaseCostReportService {
         // revenue, and COGS only moves when stock is sold or refunded to a customer.
         totals.setPurchaseReturns(PurchaseCostMath.sum(purchaseReturnRepository.findAllByReturnDateBetween(from, to)
                 .stream()
+                .filter(r -> mine.test(r.getStore()))
                 .filter(r -> r.getStatus() == null || "POSTED".equalsIgnoreCase(r.getStatus()))
                 .map(com.kaknnea.pos.domain.PurchaseReturn::getTotalAmount)
                 .toList()));
@@ -188,8 +196,26 @@ public class PurchaseCostReportService {
         response.setDaily(List.copyOf(byDay.values()));
         response.setLines(lines);
         response.setTotals(totals);
+        if (scope != null) {
+            response.setStoreId(scope);
+            response.setStoreName(storeRepository == null ? null : storeRepository.findById(scope).map(com.kaknnea.pos.domain.Store::getName).orElse(null));
+            ReportDtos.PurchaseCostTotals companyWide = new ReportDtos.PurchaseCostTotals();
+            companyWide.setOrderedValue(PurchaseCostMath.sum(allOrders.stream().filter(o -> o.getStore() == null).map(PurchaseOrder::getTotalAmount).toList()));
+            companyWide.setReceivedValue(PurchaseCostMath.sum(allReceipts.stream().filter(r -> r.getStore() == null).map(GoodsReceipt::getTotalAmount).toList()));
+            companyWide.setBilledValue(PurchaseCostMath.sum(allBills.stream().filter(i -> i.getStore() == null).map(SupplierInvoice::getTotalAmount).toList()));
+            companyWide.setDailyPurchases(PurchaseCostMath.sum(allDaily.stream().filter(d -> d.getStore() == null).map(DailyPurchase::getTotalPrice).toList()));
+            companyWide.setSupplierCost(PurchaseCostMath.supplierCost(basis, companyWide.getBilledValue(), companyWide.getReceivedValue()));
+            companyWide.setTotalPurchaseCost(PurchaseCostMath.directCost(companyWide.getSupplierCost(), companyWide.getDailyPurchases()));
+            response.setCompanyWide(companyWide);
+        }
         return response;
     }
+
+    /** The store this request's report is limited to (null outside a store-scoped report request). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ReportStoreScope reportStoreScope;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.repository.StoreRepository storeRepository;
 
     // ── helpers ──────────────────────────────────────────────────────────
 

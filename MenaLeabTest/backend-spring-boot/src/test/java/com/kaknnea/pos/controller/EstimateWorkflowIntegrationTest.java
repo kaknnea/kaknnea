@@ -28,6 +28,7 @@ import java.time.LocalDate;
 @TestPropertySource(locations = "classpath:application-test.properties")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class EstimateWorkflowIntegrationTest {
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationContext openShiftCtx;
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -85,7 +86,7 @@ class EstimateWorkflowIntegrationTest {
 
         // Open a shift via API (handles all required fields)
         SeededUsersStoreAccess.grantAll();
-        mockMvc.perform(post("/api/shifts/open")
+        mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forStore(openShiftCtx, s.getId()))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"storeId\":%d,\"openingCash\":1000}".formatted(s.getId())))
             .andExpect(status().isOk());

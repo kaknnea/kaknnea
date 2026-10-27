@@ -159,6 +159,24 @@ public class ProductionService {
 
     @Transactional(readOnly = true)
     public List<ProductionDtos.ProductionOrderResponse> listOrders(Long storeId) {
+        return listOrders(storeId, false);
+    }
+
+    /**
+     * {@code allStores}: every store's orders, for a caller with global access only (403 otherwise; naming a store as well is a 400).
+     * Otherwise as before: the named store (authorized), else every store the caller may use.
+     */
+    @Transactional(readOnly = true)
+    public List<ProductionDtos.ProductionOrderResponse> listOrders(Long storeId, boolean allStores) {
+        if (allStores) {
+            if (storeId != null) {
+                throw new ApiException("Send either storeId or allStores, not both");
+            }
+            if (!storeAccess.hasAllStoresAccess()) {
+                throw new com.kaknnea.pos.exception.ActionForbiddenException("Only Top Management can view every store at once");
+            }
+            return orderRepository.findAll(org.springframework.data.domain.Sort.by("id")).stream().map(this::toOrderResponse).toList();
+        }
         Set<Long> stores;
         if (storeId != null) {
             // An explicit filter is a request for that store's data: authorize it first.

@@ -12,7 +12,6 @@ import com.kaknnea.pos.repository.SaleRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.StoreRepository;
 import com.kaknnea.pos.repository.UserRepository;
-import com.kaknnea.pos.util.RoleUtil;
 import com.kaknnea.pos.util.SecurityUtil;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
@@ -44,6 +43,8 @@ public class ShiftService {
     private final ShiftCashService shiftCashService;
     private final ZReportService zReportService;
     private final StoreAccessService storeAccess;
+    private final StoreScopeGuard storeScope;
+    private final com.kaknnea.pos.security.AuthorityService authorityService;
 
     public ShiftService(ShiftRepository shiftRepository, UserRepository userRepository,
             StoreRepository storeRepository, CashEventRepository cashEventRepository, SaleRepository saleRepository, AuditService auditService,
@@ -52,7 +53,11 @@ public class ShiftService {
             RegisterService registerService,
             ShiftCashService shiftCashService,
             ZReportService zReportService,
-            StoreAccessService storeAccess) {
+            StoreAccessService storeAccess,
+            StoreScopeGuard storeScope,
+            com.kaknnea.pos.security.AuthorityService authorityService) {
+        this.storeScope = storeScope;
+        this.authorityService = authorityService;
         this.shiftRepository = shiftRepository;
         this.userRepository = userRepository;
         this.storeRepository = storeRepository;
@@ -67,9 +72,20 @@ public class ShiftService {
         this.storeAccess = storeAccess;
     }
 
+    /** A shift's own store, else its register's store (a shift opened before shifts carried a store), else null. */
+    private static Long storeIdOfShift(Shift shift) {
+        if (shift.getStore() != null) {
+            return shift.getStore().getId();
+        }
+        return shift.getRegister() != null && shift.getRegister().getStore() != null ? shift.getRegister().getStore().getId() : null;
+    }
+
     @Transactional(readOnly = true)
-    public List<ShiftDtos.ShiftResponse> list() {
-        return shiftRepository.findAll().stream().map(this::toResponse).collect(Collectors.toList());
+    public List<ShiftDtos.ShiftResponse> list(Long storeFilter) {
+        // the caller's stores by default (AUDIT: everything, the excess logged); owner / all-stores may filter or see all
+        StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "shift");
+        return storeScope.filterRows(scope, shiftRepository.findAll(), ShiftService::storeIdOfShift)
+                .stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
@@ -96,6 +112,10 @@ public class ShiftService {
         }
         if (bound != null) {
             request.setRegisterId(bound);
+        } else if (request.getRegisterId() == null) {
+            // An unbound device naming no register: nothing is guessed (no "only register", no auto-created MAIN). A manager binds the
+            // device first. (An explicit registerId of an unbound caller stays the administrative path, authorized by resolveStore.)
+            throw new com.kaknnea.pos.exception.DeviceNotRegisteredException();
         }
         Store store = resolveStore(request);
         Register register = registerService.resolveForOpen(store, request.getRegisterId());
@@ -160,7 +180,7 @@ public class ShiftService {
         ShiftDtos.ShiftClosePrecheckResponse precheck = precheckClose(id);
         User approvedBy = null;
         if (precheck.getInProgressCount() > 0) {
-            if (RoleUtil.hasAuthority("PERM_SHIFT_MANAGE")) {
+            if (ShiftPermissions.callerHoldsAny(ShiftPermissions.FORCE_CLOSE)) {
                 User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
                 approvedBy = actor;
                 if (request.getOverrideReason() == null || request.getOverrideReason().isBlank()) {
@@ -187,8 +207,8 @@ public class ShiftService {
 
         // Check variance threshold
         if (variance.abs().compareTo(VARIANCE_THRESHOLD) > 0) {
-            if (RoleUtil.hasAuthority("PERM_SHIFT_MANAGE")) {
-                // Manager/Owner can self-approve
+            if (ShiftPermissions.callerHoldsAny(ShiftPermissions.VARIANCE_APPROVE)) {
+                // a holder of the variance-approval right can self-approve
                 shift.setStatus("CLOSED");
                 shift.setClosedAt(java.time.Instant.now());
             } else {
@@ -250,7 +270,8 @@ public class ShiftService {
                     actor);
             // The shift is final: freeze its Z Report in this same transaction (under the lock already held).
             String closePath = forceCloseOfOther ? "FORCE_CLOSE"
-                    : (RoleUtil.hasAuthority("PERM_SHIFT_MANAGE")) ? "MANAGER_CLOSE" : "CASHIER_CLOSE";
+                    : (ShiftPermissions.callerHoldsAny(ShiftPermissions.VARIANCE_APPROVE)
+                            || ShiftPermissions.callerHoldsAny(ShiftPermissions.FORCE_CLOSE)) ? "MANAGER_CLOSE" : "CASHIER_CLOSE";
             zReportService.finalizeShift(saved, new ZReportService.Finalization(
                     closePath,
                     forceCloseOfOther ? actor : null,
@@ -425,9 +446,11 @@ public class ShiftService {
     }
 
     @Transactional(readOnly = true)
-    public List<ShiftDtos.ShiftResponse> listPendingApproval() {
-        return shiftRepository.findByStatusOrderByClosedAtAscIdAsc("PENDING_APPROVAL").stream()
-                .map(this::toResponse).collect(Collectors.toList());
+    public List<ShiftDtos.ShiftResponse> listPendingApproval(Long storeFilter) {
+        StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "shift pending approval");
+        return storeScope.filterRows(scope, shiftRepository.findByStatusOrderByClosedAtAscIdAsc("PENDING_APPROVAL"),
+                        ShiftService::storeIdOfShift)
+                .stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     /**
@@ -508,15 +531,19 @@ public class ShiftService {
         }
         User manager = userRepository.findByEmail(managerEmail)
                 .orElseThrow(() -> new ApiException("Manager not found"));
-        boolean isManager = manager.getRoles().stream()
-                .anyMatch(r -> "MANAGER".equals(r.getName()) || "OWNER".equals(r.getName()));
-        if (!isManager) {
-            throw new ApiException("User does not have manager privileges");
-        }
+        // the permission decides, not the role's name: SHIFTS_VARIANCE_APPROVE (the OWNER holds everything)
+        requireHolds(manager, ShiftPermissions.VARIANCE_APPROVE);
         if (!passwordEncoder.matches(managerPassword, manager.getPasswordHash())) {
             throw new ApiException("Invalid credentials");
         }
         return manager;
+    }
+
+    /** The user whose credentials are presented must hold one of [required] (a permission, never a role name). */
+    private void requireHolds(User user, java.util.List<String> required) {
+        if (!ShiftPermissions.holdsAny(authorityService.snapshot(user.getEmail()).permissions(), required)) {
+            throw new ApiException("User does not have manager privileges");
+        }
     }
 
     private User verifyManagerOverrideCredentials(String managerEmail, String managerPassword) {
@@ -528,11 +555,8 @@ public class ShiftService {
         }
         User manager = userRepository.findByEmail(managerEmail)
                 .orElseThrow(() -> new ApiException("Manager not found"));
-        boolean isManager = manager.getRoles().stream()
-                .anyMatch(r -> "MANAGER".equals(r.getName()) || "OWNER".equals(r.getName()));
-        if (!isManager) {
-            throw new ApiException("User does not have manager privileges");
-        }
+        // the permission decides, not the role's name: SHIFTS_CURRENT_FORCE_CLOSE (the OWNER holds everything)
+        requireHolds(manager, ShiftPermissions.FORCE_CLOSE);
         if (!passwordEncoder.matches(managerPassword, manager.getPasswordHash())) {
             throw new ApiException("Invalid manager credentials");
         }

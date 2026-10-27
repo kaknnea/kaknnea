@@ -24,7 +24,7 @@ public class HeldTicketDtos {
          * untouched, so an older client that doesn't send it can't wipe it.
          */
         private String orderMode;
-        private String storeId;
+        private Long storeId;
         private String terminalId;
         private Long shiftId;
         private Long cashierId;
@@ -133,7 +133,7 @@ public class HeldTicketDtos {
         private List<LineResponse> items;
         private List<LineResponse> cart;
         private String tableName;
-        private String storeId;
+        private Long storeId;
         private String terminalId;
         private Long shiftId;
         private Long cashierId;
@@ -292,7 +292,7 @@ public class HeldTicketDtos {
     @Data
     public static class PredefinedTicketRequest {
         @NotNull
-        private String storeId;
+        private Long storeId;
 
         private String terminalId;
 
@@ -308,7 +308,7 @@ public class HeldTicketDtos {
     @Data
     public static class PredefinedTicketResponse {
         private Long id;
-        private String storeId;
+        private Long storeId;
         private String terminalId;
         private String name;
         private Integer sortOrder;

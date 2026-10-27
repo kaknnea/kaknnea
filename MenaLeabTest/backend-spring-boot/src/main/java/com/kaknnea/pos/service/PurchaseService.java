@@ -22,13 +22,16 @@ public class PurchaseService {
     private final StockItemRepository stockItemRepository;
     private final StockMovementRepository stockMovementRepository;
     private final StoreAccessService storeAccess;
+    private final StoreScopeGuard storeScope;
 
     public PurchaseService(PurchaseRepository purchaseRepository,
                            SupplierRepository supplierRepository,
                            ProductRepository productRepository,
                            StockItemRepository stockItemRepository,
                            StockMovementRepository stockMovementRepository,
-                           StoreAccessService storeAccess) {
+                           StoreAccessService storeAccess,
+                           StoreScopeGuard storeScope) {
+        this.storeScope = storeScope;
         this.purchaseRepository = purchaseRepository;
         this.supplierRepository = supplierRepository;
         this.productRepository = productRepository;
@@ -38,8 +41,11 @@ public class PurchaseService {
     }
 
     @Transactional(readOnly = true)
-    public List<PurchaseDtos.PurchaseResponse> list() {
-        return purchaseRepository.findAll().stream().map(this::toResponse).collect(Collectors.toList());
+    public List<PurchaseDtos.PurchaseResponse> list(Long storeFilter) {
+        // the caller's stores (AUDIT: everything, with the excess logged); a legacy purchase with no store is kept
+        StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "purchase");
+        return storeScope.filterRows(scope, purchaseRepository.findAll(), p -> p.getStore() == null ? null : p.getStore().getId())
+                .stream().map(this::toResponse).collect(Collectors.toList());
     }
 
     @Transactional

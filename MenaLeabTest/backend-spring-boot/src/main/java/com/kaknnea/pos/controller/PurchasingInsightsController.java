@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import com.kaknnea.pos.dto.PurchasingWorkflowDtos;
+import com.kaknnea.pos.security.AuthConstants;
 import com.kaknnea.pos.service.PurchasingWorkflowService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -17,13 +18,17 @@ public class PurchasingInsightsController {
     }
 
     @GetMapping("/dashboard")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+            + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
+            + ")")
     public PurchasingWorkflowDtos.PurchaseDashboardResponse dashboard() {
         return purchasingWorkflowService.purchasingDashboard();
     }
 
     @GetMapping("/activities/{documentType}/{documentId}")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+            + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
+            + ")")
     public List<PurchasingWorkflowDtos.PurchaseActivityResponse> activities(@PathVariable String documentType, @PathVariable Long documentId) {
         return purchasingWorkflowService.listActivities(documentType.toUpperCase(), documentId);
     }

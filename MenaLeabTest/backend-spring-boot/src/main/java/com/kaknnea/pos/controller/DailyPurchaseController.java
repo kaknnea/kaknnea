@@ -23,10 +23,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class DailyPurchaseController {
 
     private static final String READ_ACCESS =
-            "hasAnyAuthority('PERM_INVENTORY_MANAGE', 'PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')";
+            "hasAnyAuthority('PERM_INV_DAILY_PURCHASE_VIEW', 'PERM_INV_SUMMARY_VIEW')";
 
     private static final String WRITE_ACCESS =
-            "hasAnyAuthority('PERM_INVENTORY_MANAGE', 'PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')";
+            "hasAnyAuthority('PERM_INV_DAILY_PURCHASE_MANAGE')";
+
+    private static final String DELETE_ACCESS =
+            "hasAnyAuthority('PERM_INV_DAILY_PURCHASE_DELETE')";
 
     private final DailyPurchaseService dailyPurchaseService;
 
@@ -34,16 +37,18 @@ public class DailyPurchaseController {
     @PreAuthorize(READ_ACCESS)
     public List<DailyPurchaseDtos.DailyPurchaseResponse> list(
             @RequestParam(required = false) String from,
-            @RequestParam(required = false) String to) {
-        return dailyPurchaseService.list(from, to);
+            @RequestParam(required = false) String to,
+            @RequestParam(required = false) Long storeId) {
+        return dailyPurchaseService.list(from, to, storeId);
     }
 
     @GetMapping("/summary")
     @PreAuthorize(READ_ACCESS)
     public DailyPurchaseDtos.DailyPurchaseSummary summary(
             @RequestParam(required = false) String from,
-            @RequestParam(required = false) String to) {
-        return dailyPurchaseService.summary(from, to);
+            @RequestParam(required = false) String to,
+            @RequestParam(required = false) Long storeId) {
+        return dailyPurchaseService.summary(from, to, storeId);
     }
 
     @PostMapping
@@ -61,7 +66,7 @@ public class DailyPurchaseController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize(WRITE_ACCESS)
+    @PreAuthorize(DELETE_ACCESS)
     public void delete(@PathVariable Long id) {
         dailyPurchaseService.delete(id);
     }

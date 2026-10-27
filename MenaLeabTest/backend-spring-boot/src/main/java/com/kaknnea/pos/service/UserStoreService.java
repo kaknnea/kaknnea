@@ -34,25 +34,57 @@ public class UserStoreService {
         this.storeAccess = storeAccess;
     }
 
-    /** The stores the CALLER (resolved from authentication, never from the request) may use. May be empty. */
+    /**
+     * The stores the CALLER (resolved from authentication, never from the request) may use:
+     * <ul>
+     *   <li>a holder of SYSTEM_GLOBAL_ACCESS: every store (so their app can offer a store picker);</li>
+     *   <li>anyone else: their active memberships;</li>
+     *   <li>a caller with no membership in a database with exactly ONE store: that store (the same only-store fallback as
+     *       {@link StoreAccessService#resolve}), so a one-store shop's apps keep working before memberships are backfilled.</li>
+     * </ul>
+     * May be empty.
+     */
     @Transactional(readOnly = true)
     public List<UserStoreDtos.PermittedStoreResponse> listMine() {
         User me = storeAccess.currentActiveUser();
         if (me == null) {
             throw new AccessDeniedException("Not authorized");
         }
-        return userStoreRepository.findActiveByUserIdWithStore(me.getId()).stream().map(us -> {
+        List<Store> mine;
+        if (storeAccess.hasSystemGlobalAccess()) {
+            mine = storeRepository.findAll();
+        } else {
+            mine = userStoreRepository.findActiveByUserIdWithStore(me.getId()).stream().map(UserStore::getStore).toList();
+            if (mine.isEmpty()) {
+                List<Store> all = storeRepository.findAll();
+                mine = all.size() == 1 ? all : mine;
+            }
+        }
+        return mine.stream().map(store -> {
             UserStoreDtos.PermittedStoreResponse r = new UserStoreDtos.PermittedStoreResponse();
-            r.setId(us.getStore().getId());
-            r.setName(us.getStore().getName());
-            r.setAddress(us.getStore().getAddress());
+            r.setId(store.getId());
+            r.setName(store.getName());
+            r.setAddress(store.getAddress());
             return r;
         }).toList();
+    }
+
+    /**
+     * Which stores a user belongs to is what keeps a branch manager inside their own store, so only Top Management changes or lists it: a
+     * caller who holds the permission (USERS_STORES_MANAGE) AND may use every store
+     * ({@link StoreAccessService#hasAllStoresAccess()}). No role name is consulted - as for the company settings. A branch manager manages
+     * their staff but must not hand out store access.
+     */
+    private void requireTopManagement() {
+        if (!com.kaknnea.pos.service.ShiftPermissions.callerHoldsAny(HrPermissions.USERS_STORES_MANAGE) || !storeAccess.hasAllStoresAccess()) {
+            throw new com.kaknnea.pos.exception.ActionForbiddenException("Only Top Management can manage which stores a user belongs to.");
+        }
     }
 
     /** Administrator view of a user's memberships, revoked ones included. */
     @Transactional(readOnly = true)
     public List<UserStoreDtos.MembershipResponse> listFor(Long userId) {
+        requireTopManagement();
         requireUser(userId);
         return userStoreRepository.findAllByUserIdWithStore(userId).stream().map(this::toResponse).toList();
     }
@@ -60,6 +92,7 @@ public class UserStoreService {
     /** Grants, or reactivates, the membership. Repeating it changes nothing. */
     @Transactional
     public UserStoreDtos.MembershipResponse grant(Long userId, Long storeId) {
+        requireTopManagement();
         User admin = storeAccess.currentActiveUser();
         if (admin == null) {
             throw new AccessDeniedException("Not authorized");
@@ -83,6 +116,7 @@ public class UserStoreService {
     /** Revokes the membership. Repeating it, or revoking one that never existed, is a no-op. */
     @Transactional
     public void revoke(Long userId, Long storeId) {
+        requireTopManagement();
         requireUser(userId);
         storeRepository.findById(storeId).orElseThrow(() -> new ApiException("Store not found"));
         userStoreRepository.findByUserIdAndStoreId(userId, storeId).ifPresent(membership -> {

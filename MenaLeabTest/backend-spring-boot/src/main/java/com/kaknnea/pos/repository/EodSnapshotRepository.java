@@ -12,7 +12,16 @@ import java.util.Optional;
 @Repository
 public interface EodSnapshotRepository extends JpaRepository<EodSnapshot, Long> {
 
-    Optional<EodSnapshot> findByEodDate(LocalDate eodDate);
+    /** The company-wide snapshot of a day (no store: the company total, or one made before stores had their own). */
+    Optional<EodSnapshot> findByEodDateAndStoreIsNull(LocalDate eodDate);
+
+    Optional<EodSnapshot> findByEodDateAndStoreId(LocalDate eodDate, Long storeId);
+
+    @Query("SELECT e FROM EodSnapshot e WHERE e.eodDate = :date AND e.status = 'COMPLETED' AND e.store.id = :storeId")
+    Optional<EodSnapshot> findCompletedByDateAndStore(@Param("date") LocalDate date, @Param("storeId") Long storeId);
+
+    @Query("SELECT e FROM EodSnapshot e WHERE e.eodDate = :date AND e.status = 'COMPLETED' AND e.store IS NULL")
+    Optional<EodSnapshot> findCompletedCompanyByDate(@Param("date") LocalDate date);
 
     @Query("SELECT e FROM EodSnapshot e WHERE e.eodDate = :date AND e.status = 'COMPLETED'")
     Optional<EodSnapshot> findCompletedByDate(@Param("date") LocalDate date);

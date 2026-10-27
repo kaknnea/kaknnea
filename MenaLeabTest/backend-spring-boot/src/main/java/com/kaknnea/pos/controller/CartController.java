@@ -28,7 +28,7 @@ public class CartController {
      * Create a new cart
      */
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_SELL')")
     public ResponseEntity<CartDtos.CartResponse> createCart(
             @Valid @RequestBody CartDtos.CreateCartRequest request) {
         log.info("Creating new cart for customer: {}", request.getCustomerId());
@@ -43,7 +43,7 @@ public class CartController {
      * Get cart by id
      */
     @GetMapping("/{cartId}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_SELL')")
     public ResponseEntity<CartDtos.CartResponse> getCart(@PathVariable Long cartId) {
         log.info("Fetching cart: {}", cartId);
 
@@ -57,7 +57,7 @@ public class CartController {
      * Add item to cart
      */
     @PostMapping("/{cartId}/items")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_SELL')")
     public ResponseEntity<CartDtos.CartItemResponse> addItemToCart(
             @PathVariable Long cartId,
             @Valid @RequestBody CartDtos.AddItemRequest request) {
@@ -74,7 +74,7 @@ public class CartController {
      * Update cart item quantity
      */
     @PutMapping("/{cartId}/items/{itemId}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_SELL')")
     public ResponseEntity<CartDtos.CartItemResponse> updateItemQuantity(
             @PathVariable Long cartId,
             @PathVariable Long itemId,
@@ -93,7 +93,7 @@ public class CartController {
      * All fields in the request body are optional.
      */
     @PatchMapping("/{cartId}/items/{itemId}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_SELL')")
     public ResponseEntity<CartDtos.CartItemResponse> patchItem(
             @PathVariable Long cartId,
             @PathVariable Long itemId,
@@ -110,7 +110,7 @@ public class CartController {
      * Remove item from cart by item id
      */
     @DeleteMapping("/{cartId}/items/{itemId}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_SELL')")
     public ResponseEntity<Void> removeItemFromCart(
             @PathVariable Long cartId,
             @PathVariable Long itemId) {
@@ -125,7 +125,7 @@ public class CartController {
      * Clear all items from cart
      */
     @DeleteMapping("/{cartId}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_SELL')")
     public ResponseEntity<Void> clearCart(@PathVariable Long cartId) {
         log.info("Clearing cart: {}", cartId);
 
@@ -138,7 +138,7 @@ public class CartController {
      * Complete/checkout cart
      */
     @PostMapping("/{cartId}/checkout")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_PAY')")
     public ResponseEntity<CartDtos.CartCheckoutResponse> completeCart(@PathVariable Long cartId) {
         log.info("Completing cart: {}", cartId);
 

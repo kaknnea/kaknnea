@@ -4,6 +4,8 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 public class DeviceDtos {
 
@@ -47,5 +49,15 @@ public class DeviceDtos {
         private boolean knownDevice;
         private boolean bound;
         private DeviceResponse device;
+    }
+
+    /** What a force-unbind released. An empty list means nothing was bound (the call is idempotent). */
+    @Data
+    public static class ForceUnbindResponse {
+        private Long storeId;
+        /** Set for a single-register unbind; null for a whole-store unbind. */
+        private Long registerId;
+        private int unboundCount;
+        private List<String> terminalIds = new ArrayList<>();
     }
 }

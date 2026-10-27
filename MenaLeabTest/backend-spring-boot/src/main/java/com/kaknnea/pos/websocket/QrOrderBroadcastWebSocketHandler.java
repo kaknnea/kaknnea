@@ -2,6 +2,7 @@ package com.kaknnea.pos.websocket;
 
 import com.kaknnea.pos.security.JwtUtil;
 import com.kaknnea.pos.service.QrOrderBroadcastService;
+import com.kaknnea.pos.service.RealtimeStoreResolver;
 import java.net.URI;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +25,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class QrOrderBroadcastWebSocketHandler extends TextWebSocketHandler {
     private final JwtUtil jwtUtil;
     private final QrOrderBroadcastService broadcastService;
+    private final RealtimeStoreResolver storeResolver;
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
@@ -32,13 +34,26 @@ public class QrOrderBroadcastWebSocketHandler extends TextWebSocketHandler {
             session.close(new CloseStatus(1008, "Missing auth token"));
             return;
         }
+        JwtUtil.JwtUser user;
         try {
-            jwtUtil.parse(token);
+            user = jwtUtil.parse(token);
         } catch (Exception ex) {
             session.close(new CloseStatus(1008, "Invalid or expired token"));
             return;
         }
-        broadcastService.register(session);
+        // The branch this connection belongs to (device, single membership, only store, or the optional ?storeId=): from now on it is
+        // sent only that branch's events. The URL and the apps are unchanged.
+        Long sentStoreId = parseStoreId(UriComponentsBuilder.fromUri(session.getUri()).build().getQueryParams().getFirst("storeId"));
+        RealtimeStoreResolver.Connection connection = storeResolver.identify(user, sentStoreId);
+        broadcastService.register(session, connection.storeId(), user.email(), connection.how(), connection.allStores());
+    }
+
+    private static Long parseStoreId(String raw) {
+        try {
+            return raw == null || raw.isBlank() ? null : Long.valueOf(raw.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     @Override

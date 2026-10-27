@@ -25,6 +25,8 @@ public class EmployeeDtos {
         private String payType = "MONTHLY";
         private String status = "ACTIVE";
         private Long linkedUserId;
+        /** Optional: the store the employee belongs to. Left out (null) on an update, the stored store is kept. */
+        private Long storeId;
         private String notes;
     }
 
@@ -43,6 +45,8 @@ public class EmployeeDtos {
         private String status;
         private Long linkedUserId;
         private String linkedUserName;
+        private Long storeId;
+        private String storeName;
         private String notes;
         private BigDecimal openAdvanceBalance;
         private BigDecimal unpaidExpenseTotal;

@@ -20,6 +20,21 @@ public interface OtherIncomeRepository extends JpaRepository<OtherIncome, Long> 
     @Query("SELECT COALESCE(SUM(i.amount), 0) FROM OtherIncome i WHERE i.active = true AND i.incomeDate BETWEEN :from AND :to")
     BigDecimal sumAmountByDateRange(@Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    @Query("SELECT COALESCE(SUM(i.amount), 0) FROM OtherIncome i WHERE i.active = true AND i.incomeDate BETWEEN :from AND :to AND i.store.id = :storeId")
+    BigDecimal sumAmountByDateRangeInStore(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("storeId") Long storeId);
+
+    @Query("SELECT COALESCE(SUM(i.amount), 0) FROM OtherIncome i WHERE i.active = true AND i.incomeDate BETWEEN :from AND :to AND i.store IS NULL")
+    BigDecimal sumAmountByDateRangeCompanyWide(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    @Query("SELECT i.category.id, COALESCE(SUM(i.amount), 0) FROM OtherIncome i WHERE i.active = true AND i.incomeDate BETWEEN :from AND :to GROUP BY i.category.id")
+    java.util.List<Object[]> sumByCategory(@Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    @Query("SELECT i.category.id, COALESCE(SUM(i.amount), 0) FROM OtherIncome i WHERE i.active = true AND i.incomeDate BETWEEN :from AND :to AND i.store.id = :storeId GROUP BY i.category.id")
+    java.util.List<Object[]> sumByCategoryInStore(@Param("from") LocalDate from, @Param("to") LocalDate to, @Param("storeId") Long storeId);
+
+    @Query("SELECT COUNT(i) FROM OtherIncome i WHERE i.active = true AND i.status = :status AND i.store.id = :storeId")
+    long countByStatusInStore(@Param("status") String status, @Param("storeId") Long storeId);
+
     @Query("SELECT COUNT(i) FROM OtherIncome i WHERE i.active = true AND i.status = :status")
     long countByStatus(@Param("status") String status);
 }

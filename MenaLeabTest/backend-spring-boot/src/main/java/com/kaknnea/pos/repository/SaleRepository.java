@@ -129,6 +129,35 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
       """)
   List<Sale> findOpenReceivables(Pageable pageable);
 
+  /** Voided sales (count, total) of the given shifts. */
+  @Query("select count(s), coalesce(sum(s.grandTotal), 0) from Sale s where s.shift.id in :shiftIds and s.status = 'VOID'")
+  List<Object[]> countVoidsInShifts(@Param("shiftIds") Collection<Long> shiftIds);
+
+  /**
+   * Open credit sales per store, summed in the database: (store id or null, count, credit sales total, collected, outstanding). A sale's
+   * store is its own, else its table's, else its shift's, else that shift's register's (the order {@code SaleStores} uses).
+   */
+  @Query("""
+      select coalesce(s.store.id, tb.store.id, sh.store.id, shr.store.id), count(s), coalesce(sum(s.grandTotal), 0), coalesce(sum(s.paidAmount), 0),
+             coalesce(sum(s.grandTotal - s.paidAmount), 0)
+      from Sale s left join s.table tb left join s.shift sh left join sh.register shr
+      where upper(s.status) = 'CREDIT' and coalesce(s.grandTotal, 0) > coalesce(s.paidAmount, 0)
+      group by coalesce(s.store.id, tb.store.id, sh.store.id, shr.store.id)
+      """)
+  List<Object[]> summarizeOpenReceivablesByStore();
+
+  /** {@link #findOpenReceivables} for the credit sales of one store (same store rule as above). */
+  @Query("""
+      select s from Sale s
+      left join fetch s.customer
+      left join s.table tb left join s.shift sh left join sh.register shr
+      where upper(s.status) = 'CREDIT'
+        and coalesce(s.grandTotal, 0) > coalesce(s.paidAmount, 0)
+        and coalesce(s.store.id, tb.store.id, sh.store.id, shr.store.id) = :storeId
+      order by s.creditDueAt asc nulls last, s.createdAt asc, s.id asc
+      """)
+  List<Sale> findOpenReceivablesInStore(@Param("storeId") Long storeId, Pageable pageable);
+
   @Query("""
       select count(s) from Sale s
       where upper(s.status) = 'CREDIT'
@@ -356,10 +385,10 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
    * gets a shift until it's actually paid — an inner join here would make
    * every still-open QR/waiter order invisible to this query, silently
    * undercounting what's reserved. A shift-less Sale's store can't be
-   * determined from its shift, so — mirroring {@code SaleService
-   * .resolveSaleStore}'s own "fall back to the store being asked about"
-   * behavior for shift-less sales — it's counted against whichever store
-   * is passed in, rather than excluded just because its store is unknown.
+   * determined from its shift, so it uses the store the order itself carries (a QR or waiter order takes its
+   * table's store on arrival; a held ticket has its own): an open order reserves stock only in its OWN store.
+   * Only an order whose store is truly unknown (no sale store, table store or shift) is counted against whichever
+   * store is passed in, as before, rather than excluded just because its store is unknown.
    *
    * <p>Excludes REJECTED orders: {@code Sale.acceptanceStatus} turning
    * REJECTED never changes {@code status} away from HOLD (see
@@ -372,12 +401,16 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
       from SaleLine sl
       join sl.sale s
       left join s.shift sh
+      left join sh.register shr
+      left join s.table tb
       where sl.product.id in :productIds
         and s.stockApplied = false
         and s.status in ('DRAFT', 'HOLD', 'IN_PROGRESS')
         and (s.acceptanceStatus is null or s.acceptanceStatus <> 'REJECTED')
         and (:excludeSaleId is null or s.id <> :excludeSaleId)
-        and (:storeId is null or sh is null or sh.store.id = :storeId)
+        and (:storeId is null
+             or coalesce(s.store.id, tb.store.id, sh.store.id, shr.store.id) is null
+             or coalesce(s.store.id, tb.store.id, sh.store.id, shr.store.id) = :storeId)
       group by sl.product.id
       """)
   List<ReservedProductQuantityView> findReservedQuantitiesByProductIds(
@@ -467,4 +500,8 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
       """)
   List<Object[]> dailyByCreatorForShifts(@Param("start") Instant start, @Param("end") Instant end,
       @Param("statuses") Collection<String> statuses, @Param("shiftIds") Collection<Long> shiftIds);
+
+  /** (id, created_at) read straight from the database for the given sales - the "Needs a store" list's age figures. */
+  @Query("select s.id, s.createdAt from Sale s where s.id in :ids")
+  List<Object[]> findCreatedAtByIds(@Param("ids") java.util.Collection<Long> ids);
 }

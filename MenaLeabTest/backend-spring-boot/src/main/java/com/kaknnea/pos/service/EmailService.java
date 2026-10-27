@@ -40,15 +40,15 @@ public class EmailService {
 
     public void sendReceipt(String recipientEmail, String recipientName,
             ReceiptDtos.ReceiptResponse receipt, byte[] pdfAttachment) {
-        var settings = businessSettingsRepository.findAll().stream().findFirst().orElse(null);
-        String businessName = settings != null ? settings.getBusinessName() : "KAKNNEA POS";
+        // the sale's store header (its own name, else the company's); the receipt already carries it
+        String businessName = receiptBusinessName(receipt);
         String fromEmail = resolveFromEmail();
 
         String subject = String.format("Invoice %s from %s",
                 receipt.getSaleNumber() != null ? receipt.getSaleNumber() : "#" + receipt.getSaleId(),
                 businessName);
 
-        String htmlBody = buildInvoiceEmailHtml(receipt, businessName, recipientName);
+        String htmlBody = buildReceiptEmailHtml(receipt, recipientName);
 
         try {
             MimeMessage message = mailSender.createMimeMessage();
@@ -176,7 +176,33 @@ public class EmailService {
         }
     }
 
+    /** The name the email speaks as: the sale's store header name, else the company's, else the app name. */
+    public String receiptBusinessName(ReceiptDtos.ReceiptResponse receipt) {
+        if (receipt.getBusinessName() != null && !receipt.getBusinessName().isBlank()) {
+            return receipt.getBusinessName();
+        }
+        var settings = businessSettingsRepository.findAll().stream().findFirst().orElse(null);
+        return settings != null && settings.getBusinessName() != null ? settings.getBusinessName() : "KAKNNEA POS";
+    }
+
+    /** The invoice email body for a sale: header (name, address, phone, tax-id line) and footer text are the SALE'S store's. */
+    public String buildReceiptEmailHtml(ReceiptDtos.ReceiptResponse receipt, String recipientName) {
+        return buildInvoiceEmailHtml(receipt, receiptBusinessName(receipt), recipientName);
+    }
+
+    private static String esc(String s) {
+        return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
     private String buildInvoiceEmailHtml(ReceiptDtos.ReceiptResponse receipt, String businessName, String recipientName) {
+        StringBuilder headerLines = new StringBuilder();
+        for (String part : new String[] {receipt.getAddress(), receipt.getPhone(), receipt.getTaxIdLine()}) {
+            if (part != null && !part.isBlank()) {
+                headerLines.append(esc(part)).append("<br/>");
+            }
+        }
+        String footerText = receipt.getFooter() != null && !receipt.getFooter().isBlank()
+                ? "<br/>" + esc(receipt.getFooter()) : "";
         String saleNumber = receipt.getSaleNumber() != null ? receipt.getSaleNumber() : "#" + receipt.getSaleId();
         String currency = receipt.getCurrency() != null ? receipt.getCurrency() : "KHR";
         String symbol = "KHR".equals(currency) ? "\u17DB" : "$";
@@ -238,7 +264,7 @@ public class EmailService {
                     </p>
                 </td></tr>
                 <tr><td style="padding:16px 32px;background:#f9fafb;font-size:12px;color:#6b7280;text-align:center;">
-                    %s &middot; Automated invoice notification
+                    %s &middot; Automated invoice notification<br/>%s%s
                 </td></tr>
             </table>
             </body></html>
@@ -249,6 +275,6 @@ public class EmailService {
             recipientName != null ? recipientName : "Valued Customer",
             saleNumber, statusLabel, symbol, total.toPlainString(),
             linesHtml.toString(),
-            businessName);
+            businessName, headerLines.toString(), footerText);
     }
 }

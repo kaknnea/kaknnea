@@ -15,12 +15,17 @@ import java.util.List;
 public class OtherIncomeController {
     private final OtherIncomeService service;
 
+    // Each guard answers to its V197 granular permission.
     private static final String READ_ACCESS =
-            "hasAnyAuthority('PERM_REPORTS_VIEW', 'PERM_EXPENSE_MANAGE')";
-    private static final String WRITE_ACCESS =
-            "hasAuthority('PERM_EXPENSE_MANAGE')";
+            "hasAnyAuthority('PERM_FINANCE_INCOME_VIEW')";
+    private static final String CREATE_ACCESS =
+            "hasAnyAuthority('PERM_FINANCE_INCOME_CREATE')";
+    private static final String EDIT_ACCESS =
+            "hasAnyAuthority('PERM_FINANCE_INCOME_EDIT')";
+    private static final String DELETE_ACCESS =
+            "hasAnyAuthority('PERM_FINANCE_INCOME_DELETE')";
     private static final String APPROVE_ACCESS =
-            "hasAuthority('PERM_EXPENSE_APPROVE')";
+            "hasAnyAuthority('PERM_FINANCE_INCOME_APPROVE')";
 
     @GetMapping
     @PreAuthorize(READ_ACCESS)
@@ -28,24 +33,25 @@ public class OtherIncomeController {
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
             @RequestParam(required = false) Long categoryId,
-            @RequestParam(required = false) String status) {
-        return service.list(from, to, categoryId, status);
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Long storeId) {
+        return service.list(from, to, categoryId, status, storeId);
     }
 
     @GetMapping("/summary")
     @PreAuthorize(READ_ACCESS)
-    public OtherIncomeDtos.Summary summary() {
-        return service.summary();
+    public OtherIncomeDtos.Summary summary(@RequestParam(required = false) Long storeId) {
+        return service.summary(storeId);
     }
 
     @PostMapping
-    @PreAuthorize(WRITE_ACCESS)
+    @PreAuthorize(CREATE_ACCESS)
     public OtherIncomeDtos.IncomeResponse create(@Valid @RequestBody OtherIncomeDtos.IncomeRequest request) {
         return service.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize(WRITE_ACCESS)
+    @PreAuthorize(EDIT_ACCESS)
     public OtherIncomeDtos.IncomeResponse update(@PathVariable Long id, @Valid @RequestBody OtherIncomeDtos.IncomeRequest request) {
         return service.update(id, request);
     }
@@ -63,7 +69,7 @@ public class OtherIncomeController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize(WRITE_ACCESS)
+    @PreAuthorize(DELETE_ACCESS)
     public void delete(@PathVariable Long id) {
         service.delete(id);
     }

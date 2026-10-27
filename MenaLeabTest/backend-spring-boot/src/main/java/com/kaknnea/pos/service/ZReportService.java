@@ -13,8 +13,8 @@ import com.kaknnea.pos.repository.BusinessSettingsRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.ShiftZReportRepository;
 import com.kaknnea.pos.repository.UserRepository;
+import com.kaknnea.pos.security.StoreAccessService;
 import com.kaknnea.pos.util.BusinessTime;
-import com.kaknnea.pos.util.RoleUtil;
 import com.kaknnea.pos.util.SecurityUtil;
 import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
@@ -68,10 +68,15 @@ public class ZReportService {
     private final XReportService xReportService;
     private final ObjectMapper objectMapper;
     private final EntityManager entityManager;
+    private final SettingsResolver settingsResolver;
+    private final StoreAccessService storeAccess;
+    private final StoreScopeGuard storeScope;
+    private final DocumentNumberService documentNumbers;
 
     public ZReportService(ShiftZReportRepository zReportRepository, ShiftRepository shiftRepository,
             UserRepository userRepository, BusinessSettingsRepository businessSettingsRepository,
-            @Lazy XReportService xReportService, ObjectMapper objectMapper, EntityManager entityManager) {
+            @Lazy XReportService xReportService, ObjectMapper objectMapper, EntityManager entityManager,
+            SettingsResolver settingsResolver, StoreAccessService storeAccess, StoreScopeGuard storeScope, DocumentNumberService documentNumbers) {
         this.zReportRepository = zReportRepository;
         this.shiftRepository = shiftRepository;
         this.userRepository = userRepository;
@@ -79,6 +84,18 @@ public class ZReportService {
         this.xReportService = xReportService;
         this.objectMapper = objectMapper;
         this.entityManager = entityManager;
+        this.settingsResolver = settingsResolver;
+        this.storeAccess = storeAccess;
+        this.storeScope = storeScope;
+        this.documentNumbers = documentNumbers;
+    }
+
+    /** The store of a shift: its own, else its register's; null when neither is known. */
+    static Long storeIdOf(Shift shift) {
+        if (shift.getStore() != null) {
+            return shift.getStore().getId();
+        }
+        return shift.getRegister() != null && shift.getRegister().getStore() != null ? shift.getRegister().getStore().getId() : null;
     }
 
     /**
@@ -113,7 +130,10 @@ public class ZReportService {
                     f.outstandingCredit(), finalizedAt, basis);
         }
         applyFinalization(snapshot, shift, f, finalizedAt);
-        String number = nextReportNumber(finalizedAt);
+        String number = nextReportNumber(finalizedAt, storeIdOf(shift));
+        if (snapshot.getStoreHeader() == null) {
+            snapshot.setStoreHeader(storeHeader(storeIdOf(shift)));
+        }
         snapshot.setReportNumber(number);
         ShiftZReport saved = zReportRepository.save(new ShiftZReport(shift, number, SCHEMA_VERSION, finalizedAt, toJson(snapshot)));
         // Surface a unique-constraint violation here, inside the finalizing transaction, so it rolls everything back.
@@ -198,6 +218,7 @@ public class ZReportService {
         ZReportDtos.ZReportSnapshot z = new ZReportDtos.ZReportSnapshot();
         z.setSchemaVersion(SCHEMA_VERSION);
         z.setFiguresBasis(basis);
+        z.setStoreHeader(storeHeader(storeIdOf(shift)));
         z.setCurrency(businessSettingsRepository.findFirstByOrderByIdAsc().map(BusinessSettings::getCurrency).orElse(null));
 
         ZReportDtos.ZShift s = new ZReportDtos.ZShift();
@@ -252,19 +273,55 @@ public class ZReportService {
         return z;
     }
 
+    private ZReportDtos.ZStoreHeader storeHeader(Long storeId) {
+        SettingsResolver.ReceiptHeader h = settingsResolver.receiptHeader(storeId);
+        ZReportDtos.ZStoreHeader header = new ZReportDtos.ZStoreHeader();
+        header.setBusinessName(h.businessName());
+        header.setAddress(h.address());
+        header.setPhone(h.phone());
+        header.setTaxIdLine(h.taxIdLine());
+        header.setFooter(h.footer());
+        return header;
+    }
+
     /**
-     * Z-YYYY-NNNNNN, gapless per year. The counter row is upserted inside this transaction, so it stays locked until
-     * commit (concurrent finalizations queue behind it) and a rollback returns the number.
+     * The report number, gapless per counter and year (decision 36). The store that owns today's counter - the only store of a one-store
+     * shop, or the store that has produced Z Reports (V181 picks it; with none yet, the first to close a shift claims it) - keeps
+     * {@code Z-YYYY-NNNNNN}. Any other store numbers {@code <its invoice prefix>Z-YYYY-NNNNNN} from its own counter (per store and year), or
+     * {@code S<id>-Z-...} when it has no prefix. The counter row is upserted inside this transaction, so it stays locked until commit
+     * (concurrent finalizations queue behind it) and a rollback returns the number.
      */
-    private String nextReportNumber(Instant finalizedAt) {
+    private String nextReportNumber(Instant finalizedAt, Long storeId) {
         int year = finalizedAt.atZone(BusinessTime.ZONE).getYear();
-        entityManager.createNativeQuery("INSERT INTO z_report_counters (report_year, last_number) VALUES (:y, 1)"
+        if (storeId == null || storeAccess.onlyStoreId() != null || ownsLegacyCounter(storeId)) {
+            entityManager.createNativeQuery("INSERT INTO z_report_counters (report_year, last_number) VALUES (:y, 1)"
+                            + " ON DUPLICATE KEY UPDATE last_number = last_number + 1")
+                    .setParameter("y", year).executeUpdate();
+            Number next = (Number) entityManager
+                    .createNativeQuery("SELECT last_number FROM z_report_counters WHERE report_year = :y FOR UPDATE")
+                    .setParameter("y", year).getSingleResult();
+            return String.format("Z-%d-%06d", year, next.longValue());
+        }
+        entityManager.createNativeQuery("INSERT INTO z_report_store_counters (store_id, report_year, last_number) VALUES (:s, :y, 1)"
                         + " ON DUPLICATE KEY UPDATE last_number = last_number + 1")
-                .setParameter("y", year).executeUpdate();
+                .setParameter("s", storeId).setParameter("y", year).executeUpdate();
         Number next = (Number) entityManager
-                .createNativeQuery("SELECT last_number FROM z_report_counters WHERE report_year = :y FOR UPDATE")
-                .setParameter("y", year).getSingleResult();
-        return String.format("Z-%d-%06d", year, next.longValue());
+                .createNativeQuery("SELECT last_number FROM z_report_store_counters WHERE store_id = :s AND report_year = :y FOR UPDATE")
+                .setParameter("s", storeId).setParameter("y", year).getSingleResult();
+        String prefix = documentNumbers.prefixOf(storeId);
+        if (prefix == null) {
+            prefix = "S" + storeId + "-";
+        } else if (!prefix.matches(".*[-_./]$")) {
+            prefix = prefix + "-";
+        }
+        return String.format("%sZ-%d-%06d", prefix, year, next.longValue());
+    }
+
+    /** True when {@code storeId} is the store that keeps today's counter; the first caller with no owner yet becomes it. */
+    private boolean ownsLegacyCounter(Long storeId) {
+        entityManager.createNativeQuery("INSERT IGNORE INTO z_report_legacy_owner (id, store_id) VALUES (1, :s)").setParameter("s", storeId).executeUpdate();
+        Number owner = (Number) entityManager.createNativeQuery("SELECT store_id FROM z_report_legacy_owner WHERE id = 1").getSingleResult();
+        return owner.longValue() == storeId;
     }
 
     private ZReportDtos.ZReportSnapshot fromJson(String json, Long shiftId) {
@@ -288,7 +345,7 @@ public class ZReportService {
      * shift without a finalized Z Report gets a business error, never a freshly generated one.
      *
      * <p>Same access rule as the X Report of a named shift: the shift's own cashier, someone who may manage any
-     * shift, or a REPORTS_VIEW holder.
+     * shift, or a SHIFTS_REPORTS_VIEW_ALL holder.
      */
     @Transactional(readOnly = true)
     public ZReportDtos.ZReportSnapshot read(Long shiftId) {
@@ -297,8 +354,13 @@ public class ZReportService {
         ShiftResolver.effectiveRegisterId();
         Shift shift = shiftRepository.findById(shiftId).orElseThrow(() -> new ApiException("Shift not found"));
         boolean own = shift.getOpenedBy() != null && shift.getOpenedBy().getId().equals(actor.getId());
-        if (!own && !ShiftResolver.canManageAnyShift() && !RoleUtil.hasAuthority("PERM_REPORTS_VIEW")) {
+        if (!own && !ShiftResolver.mayViewAnyShiftReport()) {
             throw new AccessDeniedException("Not allowed to view this shift's report");
+        }
+        // a store the caller may not use: AUDIT logs and allows, ENFORCE refuses (an all-stores user may read any)
+        Long storeId = storeIdOf(shift);
+        if (storeId != null) {
+            storeScope.authorize(storeId, "Z Report of shift " + shiftId);
         }
         ShiftZReport stored = zReportRepository.findByShiftId(shiftId).orElseThrow(() -> new ApiException(
                 "Shift #" + shiftId + " has no finalized Z Report" + ("CLOSED".equals(shift.getStatus())
@@ -316,17 +378,24 @@ public class ZReportService {
     /**
      * The finalized shifts whose Z Report the caller may open - the same rule {@link #read} applies, so the list never
      * offers a report that opening would refuse: the caller's own shifts, or every shift for someone who may manage
-     * any shift or holds REPORTS_VIEW. Only shifts that HAVE a stored Z Report are listed (an open or pending shift,
+     * any shift or holds SHIFTS_REPORTS_VIEW_ALL. Only shifts that HAVE a stored Z Report are listed (an open or pending shift,
      * or one closed before Z Reports existed, has none); nothing is generated here.
      */
     @Transactional(readOnly = true)
     public List<ZReportDtos.ZReportListItem> listAvailable(int limit) {
+        return listAvailable(limit, null);
+    }
+
+    /** {@link #listAvailable(int)} for one store ({@code storeFilter}) or, with none, the caller's stores (everything for an all-stores caller). */
+    @Transactional(readOnly = true)
+    public List<ZReportDtos.ZReportListItem> listAvailable(int limit, Long storeFilter) {
+        StoreScopeGuard.QueryScope scope = storeScope.queryScope(storeScope.listScope(storeFilter, "Z Report list"));
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
         ShiftResolver.effectiveRegisterId();
         PageRequest page = PageRequest.of(0, Math.max(1, Math.min(limit, LIST_MAX)));
-        List<ShiftZReportRepository.ListRow> rows = (ShiftResolver.canManageAnyShift() || RoleUtil.hasAuthority("PERM_REPORTS_VIEW"))
-                ? zReportRepository.findAllListed(page)
-                : zReportRepository.findListedByOpenedBy(actor.getId(), page);
+        List<ShiftZReportRepository.ListRow> rows = ShiftResolver.mayViewAnyShiftReport()
+                ? zReportRepository.findAllListed(scope.restrict(), scope.storeIds(), scope.includeUnassigned(), page)
+                : zReportRepository.findListedByOpenedBy(actor.getId(), scope.restrict(), scope.storeIds(), scope.includeUnassigned(), page);
         return rows.stream().map(r -> {
             ZReportDtos.ZReportListItem item = new ZReportDtos.ZReportListItem();
             item.setShiftId(r.getShiftId());

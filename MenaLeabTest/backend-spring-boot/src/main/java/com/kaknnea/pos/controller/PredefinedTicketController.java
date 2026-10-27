@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import com.kaknnea.pos.dto.HeldTicketDtos;
+import com.kaknnea.pos.security.AuthConstants;
 import com.kaknnea.pos.service.HeldTicketService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -17,8 +18,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/pos/predefined-tickets")
-@PreAuthorize("hasAuthority('PERM_POS_SALE')")
+@PreAuthorize("hasAuthority('PERM_POS_PREDEFINED_TICKETS_MANAGE')")
 public class PredefinedTicketController {
+    /** The table layout / occupancy is read by the Register and the Held Tickets screen; creating, changing and deleting a layout needs POS_PREDEFINED_TICKETS_MANAGE (V199). */
+    private static final String VIEW = "hasAnyAuthority('PERM_DINING_TICKETS_VIEW', " + AuthConstants.ANY_POS_REGISTER_AUTHORITIES
+            + ", 'PERM_POS_PREDEFINED_TICKETS_MANAGE')";
+
     private final HeldTicketService heldTicketService;
 
     public PredefinedTicketController(HeldTicketService heldTicketService) {
@@ -26,8 +31,9 @@ public class PredefinedTicketController {
     }
 
     @GetMapping
+    @PreAuthorize(VIEW)
     public List<HeldTicketDtos.PredefinedTicketResponse> list(
-            @RequestParam String storeId,
+            @RequestParam(required = false) Long storeId,
             @RequestParam(required = false) String terminalId) {
         return heldTicketService.listPredefined(storeId, terminalId);
     }
@@ -51,8 +57,9 @@ public class PredefinedTicketController {
     }
 
     @GetMapping("/occupancy")
+    @PreAuthorize(VIEW)
     public List<HeldTicketDtos.OccupancyResponse> occupancy(
-            @RequestParam String storeId,
+            @RequestParam(required = false) Long storeId,
             @RequestParam(required = false) String terminalId) {
         return heldTicketService.occupancy(storeId, terminalId);
     }

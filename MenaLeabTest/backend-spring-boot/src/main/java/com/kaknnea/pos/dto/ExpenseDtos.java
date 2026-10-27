@@ -32,6 +32,11 @@ public class ExpenseDtos {
 
     @Data
     public static class ExpenseRequest {
+        /** Store the row belongs to (an all-stores user may name any store); omit to use the caller's own store. */
+        private Long storeId;
+        /** true = a company-wide row (no store); only a user with access to every store may create one. */
+        private Boolean companyWide;
+
         @NotNull
         private String expenseDate;
         @NotNull
@@ -49,6 +54,11 @@ public class ExpenseDtos {
 
     @Data
     public static class ExpenseResponse {
+        private Long storeId;
+        private String storeName;
+        /** true = company-wide (no store tag). */
+        private boolean companyWide;
+
         private Long id;
         private String expenseNumber;
         private String expenseDate;
@@ -72,6 +82,10 @@ public class ExpenseDtos {
 
     @Data
     public static class ExpenseSummary {
+        private Long storeId;
+        private String storeName;
+        /** Rows with no store tag, apart from a store's own totals (only when a store is selected). */
+        private FinanceDtos.CompanyWideMonthTotals companyWide;
         private BigDecimal totalThisMonth;
         private BigDecimal totalLastMonth;
         private long countDraft;

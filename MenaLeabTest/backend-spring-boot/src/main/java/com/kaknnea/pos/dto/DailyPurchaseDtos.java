@@ -11,6 +11,11 @@ public class DailyPurchaseDtos {
 
     @Data
     public static class DailyPurchaseRequest {
+        /** Store the row belongs to (an all-stores user may name any store); omit to use the caller's own store. */
+        private Long storeId;
+        /** true = a company-wide row (no store); only a user with access to every store may create one. */
+        private Boolean companyWide;
+
         /** ISO date (yyyy-MM-dd); today when omitted. */
         private String purchaseDate;
 
@@ -39,6 +44,11 @@ public class DailyPurchaseDtos {
 
     @Data
     public static class DailyPurchaseResponse {
+        private Long storeId;
+        private String storeName;
+        /** true = company-wide (no store tag). */
+        private boolean companyWide;
+
         private Long id;
         private String purchaseDate;
         private String itemName;
@@ -52,7 +62,17 @@ public class DailyPurchaseDtos {
     }
 
     @Data
+    public static class CompanyWideTotals {
+        private long count;
+        private BigDecimal totalAmount = BigDecimal.ZERO;
+    }
+
+    @Data
     public static class DailyPurchaseSummary {
+        private Long storeId;
+        private String storeName;
+        /** Purchases with no store tag, apart from a store's own (only when a store is selected). */
+        private CompanyWideTotals companyWide;
         private String from;
         private String to;
         private long count;

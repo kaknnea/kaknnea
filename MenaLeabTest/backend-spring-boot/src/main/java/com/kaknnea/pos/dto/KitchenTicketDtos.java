@@ -14,6 +14,9 @@ public class KitchenTicketDtos {
         private String saleNumber;
         private Long tableId;
         private String tableNumber;
+        /** The branch this ticket belongs to (its order's store, else its table's, else its shift's); null when none is known. */
+        private Long storeId;
+        private String storeName;
         /** "POS", "CUSTOMER", or "WAITER" — see Sale.orderSource. */
         private String orderSource;
         private String createdAt;

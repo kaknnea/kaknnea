@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  * status actions address the ticket by its own id instead, since once it
  * exists it's this controller's resource.
  *
- * Reuses PERM_POS_SALE (no dedicated kitchen permission/role exists yet —
+ * Answers to the DINING_KITCHEN_* permissions (V192) (no dedicated kitchen role exists —
  * a future Waiter app will need its own role/permission wiring when that
  * app is actually built, which is out of scope here per "do not build the
  * Kitchen/Waiter Flutter app yet"). Any authenticated POS user with this
@@ -31,6 +31,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/pos/kitchen-tickets")
 public class KitchenTicketController {
+    // The kitchen permissions (V192): the Kitchen Display and the Waiter app sign in with accounts that hold them (V192 gave the till users
+    // the view and send rights, the kitchen role the operate / cancel / deliver rights).
+    // whoever may act on a ticket (the kitchen display, a waiter who sends) must also read the board
+    private static final String VIEW = "hasAnyAuthority('PERM_DINING_KITCHEN_VIEW', 'PERM_DINING_KITCHEN_SEND', 'PERM_DINING_KITCHEN_OPERATE', "
+            + "'PERM_DINING_KITCHEN_CANCEL', 'PERM_DINING_KITCHEN_DELIVER')";
+    private static final String OPERATE = "hasAnyAuthority('PERM_DINING_KITCHEN_OPERATE')";
+    private static final String CANCEL = "hasAnyAuthority('PERM_DINING_KITCHEN_CANCEL')";
+    private static final String DELIVER = "hasAnyAuthority('PERM_DINING_KITCHEN_DELIVER')";
+
     private final KitchenTicketService kitchenTicketService;
 
     public KitchenTicketController(KitchenTicketService kitchenTicketService) {
@@ -38,7 +47,7 @@ public class KitchenTicketController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(VIEW)
     public KitchenTicketDtos.KitchenTicketResponse getById(@PathVariable Long id) {
         return kitchenTicketService.getById(id);
     }
@@ -51,41 +60,43 @@ public class KitchenTicketController {
      * purely from the live WebSocket feed.
      */
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(VIEW)
     public List<KitchenTicketDtos.KitchenTicketResponse> list(
             @RequestParam(required = false) List<String> status,
             @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size) {
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) Long storeId) {
         // No page/size → every match (unchanged); with either → one page.
-        return kitchenTicketService.list(status, page, size);
+        // The caller's own store(s); an owner / all-stores caller may pick one with storeId.
+        return kitchenTicketService.list(status, page, size, storeId);
     }
 
     @PostMapping("/{id}/start-cooking")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(OPERATE)
     public KitchenTicketDtos.KitchenTicketResponse startCooking(@PathVariable Long id) {
         return kitchenTicketService.startCooking(id);
     }
 
     @PostMapping("/{id}/finish")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(OPERATE)
     public KitchenTicketDtos.KitchenTicketResponse finish(@PathVariable Long id) {
         return kitchenTicketService.finish(id);
     }
 
     @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(CANCEL)
     public KitchenTicketDtos.KitchenTicketResponse cancel(@PathVariable Long id) {
         return kitchenTicketService.cancel(id);
     }
 
     /**
      * Waiter-only in practice (no dedicated permission exists yet, so this
-     * reuses PERM_POS_SALE like every other action here): FINISHED -&gt;
+     * answers to DINING_KITCHEN_OPERATE like every other action here): FINISHED -&gt;
      * CUSTOMER_RECEIVED, confirming the food has been delivered to the
      * customer. The kitchen never calls this.
      */
     @PostMapping("/{id}/customer-received")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(DELIVER)
     public KitchenTicketDtos.KitchenTicketResponse markCustomerReceived(@PathVariable Long id) {
         return kitchenTicketService.markCustomerReceived(id);
     }

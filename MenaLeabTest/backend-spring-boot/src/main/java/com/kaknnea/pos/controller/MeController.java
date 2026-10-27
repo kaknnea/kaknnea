@@ -27,6 +27,10 @@ public class MeController {
     private final SecurityPolicyService policy;
     private final UserStoreService userStoreService;
 
+    /** Optional so hand-built unit-test instances keep working. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.security.StoreAccessService storeAccess;
+
     public MeController(UserRepository userRepository, AuthorityService authorityService, SecurityPolicyService policy,
             UserStoreService userStoreService) {
         this.userRepository = userRepository;
@@ -54,6 +58,9 @@ public class MeController {
         var stores = userStoreService.listMine();
         me.setStores(stores);
         me.setDefaultStoreId(stores.isEmpty() ? null : stores.get(0).getId());
+        // Top Management only: the SYSTEM_GLOBAL_ACCESS permission. A one-store database or a membership of every store does not make a
+        // branch manager "Top Management" in the app (the store switcher and the store assignment fields follow this flag).
+        me.setAllStoresAccess(storeAccess != null && storeAccess.hasSystemGlobalAccess());
         me.setEnforcementMode(policy.mode().name());
         me.setDiscountLimitPercent(policy.discountLimitPercent());
         me.setCashEventLimit(policy.cashEventLimit());

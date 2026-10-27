@@ -229,4 +229,11 @@ public class BusinessSettings extends BaseEntity {
      */
     @Column(name = "held_ticket_stale_timeout_minutes", nullable = false)
     private int heldTicketStaleTimeoutMinutes = 30;
+
+    /**
+     * After this many hours an open ticket that has no store is highlighted in the "Needs a store" list (V177). Such a ticket is never
+     * auto-voided: a manager assigns it a store.
+     */
+    @Column(name = "unassigned_ticket_alert_hours", nullable = false)
+    private int unassignedTicketAlertHours = 4;
 }

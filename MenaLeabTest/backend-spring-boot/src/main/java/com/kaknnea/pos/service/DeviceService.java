@@ -10,8 +10,10 @@ import com.kaknnea.pos.repository.RegisterRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.security.DeviceContextFilter;
+import com.kaknnea.pos.security.StoreAccessService;
 import com.kaknnea.pos.util.SecurityUtil;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -33,14 +35,17 @@ public class DeviceService {
     private final ShiftRepository shiftRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
+    private final StoreAccessService storeAccessService;
 
     public DeviceService(DeviceRepository deviceRepository, RegisterRepository registerRepository,
-            ShiftRepository shiftRepository, UserRepository userRepository, AuditService auditService) {
+            ShiftRepository shiftRepository, UserRepository userRepository, AuditService auditService,
+            StoreAccessService storeAccessService) {
         this.deviceRepository = deviceRepository;
         this.registerRepository = registerRepository;
         this.shiftRepository = shiftRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
+        this.storeAccessService = storeAccessService;
     }
 
     @Transactional(readOnly = true)
@@ -107,6 +112,78 @@ public class DeviceService {
         requireNoActiveShift(previous, "unbound");
         device.setRegister(null);
         return save(device, previous, null);
+    }
+
+    /**
+     * Frees a register that another device holds. The caller needs a terminate permission (checked on the endpoint) AND the
+     * register's store: an owner / system admin / all-stores caller, or a caller who may use that store. An active shift on the
+     * register blocks it exactly as for a normal unbind. Idempotent: a register nobody holds releases nothing.
+     */
+    @Transactional
+    public DeviceDtos.ForceUnbindResponse forceUnbindRegister(Long registerId) {
+        Register register = registerRepository.findById(registerId).orElse(null);
+        if (register == null) {
+            requireGlobalAccessOrThrowDenied();
+            throw new ApiException("Register not found");
+        }
+        Long storeId = register.getStore().getId();
+        requireTerminateScope(storeId);
+        DeviceDtos.ForceUnbindResponse response = new DeviceDtos.ForceUnbindResponse();
+        response.setStoreId(storeId);
+        response.setRegisterId(registerId);
+        List<Device> held = deviceRepository.findByRegisterId(registerId).map(List::of).orElse(List.of());
+        if (!held.isEmpty()) {
+            requireNoActiveShift(register, "unbound");
+            release(held, response);
+        }
+        return response;
+    }
+
+    /**
+     * Frees every device of a store. All or nothing: when any of the store's registers has an active shift nothing is released,
+     * so a half-released store never happens.
+     */
+    @Transactional
+    public DeviceDtos.ForceUnbindResponse forceUnbindStore(Long storeId) {
+        requireTerminateScope(storeId);
+        DeviceDtos.ForceUnbindResponse response = new DeviceDtos.ForceUnbindResponse();
+        response.setStoreId(storeId);
+        List<Device> held = deviceRepository.findByRegisterStoreIdOrderByIdAsc(storeId);
+        for (Device d : held) {
+            requireNoActiveShift(d.getRegister(), "unbound");
+        }
+        release(held, response);
+        return response;
+    }
+
+    private void release(List<Device> devices, DeviceDtos.ForceUnbindResponse response) {
+        User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        Map<Device, Long> before = new java.util.LinkedHashMap<>();
+        for (Device d : devices) {
+            before.put(d, d.getRegister().getId());
+            d.setRegister(null);
+        }
+        deviceRepository.saveAllAndFlush(devices);
+        before.forEach((d, registerId) -> {
+            auditService.log(actor, "DEVICE_FORCE_UNBIND", "Device", String.valueOf(d.getId()),
+                    Map.of("terminalId", d.getTerminalId(), "registerId", registerId),
+                    Map.of("terminalId", d.getTerminalId(), "registerId", ""));
+            response.getTerminalIds().add(d.getTerminalId());
+        });
+        response.setUnboundCount(devices.size());
+    }
+
+    /** Authorization is decided before existence so "no such register" cannot be used to probe ids. */
+    private void requireGlobalAccessOrThrowDenied() {
+        if (!storeAccessService.hasAllStoresAccess()) {
+            throw new AccessDeniedException("Not authorized for this store");
+        }
+    }
+
+    private void requireTerminateScope(Long storeId) {
+        if (!storeAccessService.hasAllStoresAccess() && !storeAccessService.canUseStore(storeId)) {
+            throw new AccessDeniedException("Not authorized for this store");
+        }
     }
 
     /** A drawer in use must not change hands under its shift: no unbind/rebind while the register is active. */

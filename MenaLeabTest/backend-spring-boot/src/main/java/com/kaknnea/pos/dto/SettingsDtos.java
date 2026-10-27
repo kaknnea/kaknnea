@@ -25,6 +25,8 @@ public class SettingsDtos {
     @Data
     public static class BusinessSettingsResponse {
         private Long id;
+        /** The store's tax-id line for the receipt header, when the answer is for a store that has one. */
+        private String taxIdLine;
         private String businessName;
         private String logoUrl;
         private String address;

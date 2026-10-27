@@ -48,6 +48,7 @@ import com.kaknnea.pos.repository.ProductRepository;
 @TestPropertySource(locations = "classpath:application-test.properties")
 @WithMockUser(username = "owner@kaknnea.local", authorities = { "ROLE_OWNER", "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT" })
 class ActiveShiftSalesPagingIntegrationTest {
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationContext openShiftCtx;
 
     private static final TypeReference<List<Map<String, Object>>> SALE_LIST = new TypeReference<>() {
     };
@@ -90,7 +91,7 @@ class ActiveShiftSalesPagingIntegrationTest {
         p.setCategory(category);
         product = productRepository.save(p);
 
-        mockMvc.perform(post("/api/shifts/open")
+        mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forOnlyStore(openShiftCtx))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":100.00}"))
                 .andExpect(status().isOk());

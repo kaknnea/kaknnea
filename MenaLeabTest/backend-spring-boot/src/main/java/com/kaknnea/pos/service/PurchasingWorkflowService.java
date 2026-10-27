@@ -98,6 +98,7 @@ public class PurchasingWorkflowService {
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final PurchaseOrderLineRepository purchaseOrderLineRepository;
     private final StoreAccessService storeAccess;
+    private final StoreScopeGuard storeScope;
     private final GoodsReceiptRepository goodsReceiptRepository;
     private final SupplierInvoiceRepository supplierInvoiceRepository;
     private final SupplierPaymentRepository supplierPaymentRepository;
@@ -117,6 +118,7 @@ public class PurchasingWorkflowService {
             PurchaseOrderRepository purchaseOrderRepository,
             PurchaseOrderLineRepository purchaseOrderLineRepository,
             StoreAccessService storeAccess,
+            StoreScopeGuard storeScope,
             GoodsReceiptRepository goodsReceiptRepository,
             SupplierInvoiceRepository supplierInvoiceRepository,
             SupplierPaymentRepository supplierPaymentRepository,
@@ -134,6 +136,7 @@ public class PurchasingWorkflowService {
         this.purchaseOrderRepository = purchaseOrderRepository;
         this.purchaseOrderLineRepository = purchaseOrderLineRepository;
         this.storeAccess = storeAccess;
+        this.storeScope = storeScope;
         this.goodsReceiptRepository = goodsReceiptRepository;
         this.supplierInvoiceRepository = supplierInvoiceRepository;
         this.supplierPaymentRepository = supplierPaymentRepository;
@@ -145,9 +148,12 @@ public class PurchasingWorkflowService {
         this.emailService = emailService;
     }
 
+    // (store-scope violations are logged in their own transaction, so these can stay read-only)
     @Transactional(readOnly = true)
-    public List<PurchasingWorkflowDtos.PurchaseOrderResponse> listPurchaseOrders() {
-        return purchaseOrderRepository.findAll().stream().map(this::toPurchaseOrderResponse).toList();
+    public List<PurchasingWorkflowDtos.PurchaseOrderResponse> listPurchaseOrders(Long storeFilter) {
+        StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "purchase order");
+        return storeScope.filterRows(scope, purchaseOrderRepository.findAll(), order -> order.getStore() == null ? null : order.getStore().getId())
+                .stream().map(this::toPurchaseOrderResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -157,14 +163,32 @@ public class PurchasingWorkflowService {
             Long supplierId,
             LocalDate from,
             LocalDate to,
+            Long storeFilter,
             Pageable pageable) {
-        return purchaseOrderRepository.findAll(purchaseOrderSpec(query, status, supplierId, from, to), pageable)
-                .map(this::toPurchaseOrderResponse);
+        StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "purchase order");
+        Specification<PurchaseOrder> base = purchaseOrderSpec(query, status, supplierId, from, to);
+        if (scope.restrictTo() != null) {
+            base = base.and(storeIn(scope.restrictTo(), !scope.explicitFilter()));
+        } else if (scope.permitted() != null) {
+            // AUDIT: the page is not narrowed, but the rows of other stores it matches are counted in the log
+            storeScope.logExcess(scope, purchaseOrderRepository.count(base.and(Specification.not(storeIn(scope.permitted(), false)))));
+        }
+        return purchaseOrderRepository.findAll(base, pageable).map(this::toPurchaseOrderResponse);
+    }
+
+    /** Orders of the given stores (and, when {@code withNoStore}, orders with no store). */
+    private static <T> Specification<T> storeIn(java.util.Set<Long> storeIds, boolean withNoStore) {
+        return (root, query, cb) -> {
+            Predicate inStores = storeIds.isEmpty() ? cb.disjunction() : root.get("store").get("id").in(storeIds);
+            return withNoStore ? cb.or(inStores, cb.isNull(root.get("store"))) : inStores;
+        };
     }
 
     @Transactional(readOnly = true)
-    public List<PurchasingWorkflowDtos.PurchaseRfqResponse> listPurchaseRfqs() {
-        return purchaseRfqRepository.findAll().stream().map(this::toPurchaseRfqResponse).toList();
+    public List<PurchasingWorkflowDtos.PurchaseRfqResponse> listPurchaseRfqs(Long storeFilter) {
+        StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "purchase RFQ");
+        return storeScope.filterRows(scope, purchaseRfqRepository.findAll(), r -> r.getStore() == null ? null : r.getStore().getId())
+                .stream().map(this::toPurchaseRfqResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -246,7 +270,8 @@ public class PurchasingWorkflowService {
         }
         PurchaseOrder order = new PurchaseOrder();
         order.setSupplier(rfq.getSupplier());
-        order.setStore(rfq.getStore() != null ? rfq.getStore() : resolveStore(null, 1L));
+        // the RFQ's own store, else the caller's (device -> register -> store, or their single store; 400 otherwise)
+        order.setStore(resolveStore(rfq.getStore() != null ? rfq.getStore().getId() : null, "purchase order from RFQ"));
         order.setStatus("SUBMITTED");
         order.setTaxRate(BigDecimal.ZERO);
         order.setSubtotal(rfq.getSubtotal());
@@ -364,8 +389,10 @@ public class PurchasingWorkflowService {
     }
 
     @Transactional(readOnly = true)
-    public List<PurchasingWorkflowDtos.GoodsReceiptResponse> listGoodsReceipts() {
-        return goodsReceiptRepository.findAll().stream().map(this::toGoodsReceiptResponse).toList();
+    public List<PurchasingWorkflowDtos.GoodsReceiptResponse> listGoodsReceipts(Long storeFilter) {
+        StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "goods receipt");
+        return storeScope.filterRows(scope, goodsReceiptRepository.findAll(), r -> r.getStore() == null ? null : r.getStore().getId())
+                .stream().map(this::toGoodsReceiptResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -500,8 +527,10 @@ public class PurchasingWorkflowService {
     }
 
     @Transactional(readOnly = true)
-    public List<PurchasingWorkflowDtos.SupplierInvoiceResponse> listSupplierInvoices() {
-        return supplierInvoiceRepository.findAll().stream().map(this::toSupplierInvoiceResponse).toList();
+    public List<PurchasingWorkflowDtos.SupplierInvoiceResponse> listSupplierInvoices(Long storeFilter) {
+        StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "supplier invoice");
+        return storeScope.filterRows(scope, supplierInvoiceRepository.findAll(), i -> i.getStore() == null ? null : i.getStore().getId())
+                .stream().map(this::toSupplierInvoiceResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -511,9 +540,16 @@ public class PurchasingWorkflowService {
             Long supplierId,
             LocalDate from,
             LocalDate to,
+            Long storeFilter,
             Pageable pageable) {
-        return supplierInvoiceRepository.findAll(supplierInvoiceSpec(query, status, supplierId, from, to), pageable)
-                .map(this::toSupplierInvoiceResponse);
+        StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "supplier invoice");
+        Specification<SupplierInvoice> base = supplierInvoiceSpec(query, status, supplierId, from, to);
+        if (scope.restrictTo() != null) {
+            base = base.and(storeIn(scope.restrictTo(), !scope.explicitFilter()));
+        } else if (scope.permitted() != null) {
+            storeScope.logExcess(scope, supplierInvoiceRepository.count(base.and(Specification.not(storeIn(scope.permitted(), false)))));
+        }
+        return supplierInvoiceRepository.findAll(base, pageable).map(this::toSupplierInvoiceResponse);
     }
 
     @Transactional(readOnly = true)
@@ -718,8 +754,10 @@ public class PurchasingWorkflowService {
     }
 
     @Transactional(readOnly = true)
-    public List<PurchasingWorkflowDtos.PurchaseReturnResponse> listPurchaseReturns() {
-        return purchaseReturnRepository.findAll().stream().map(this::toPurchaseReturnResponse).toList();
+    public List<PurchasingWorkflowDtos.PurchaseReturnResponse> listPurchaseReturns(Long storeFilter) {
+        StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "purchase return");
+        return storeScope.filterRows(scope, purchaseReturnRepository.findAll(), r -> r.getStore() == null ? null : r.getStore().getId())
+                .stream().map(this::toPurchaseReturnResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -741,7 +779,10 @@ public class PurchasingWorkflowService {
         SupplierInvoice invoice = request.getSupplierInvoiceId() == null ? null
                 : supplierInvoiceRepository.findById(request.getSupplierInvoiceId())
                         .orElseThrow(() -> new ApiException("Supplier invoice not found"));
-        Store store = resolveStore(request.getStoreId(), goodsReceipt != null ? goodsReceipt.getStore().getId() : 1L);
+        // sent store, else the goods receipt's store, else the caller's own store (400 when none or several)
+        Long returnStoreId = request.getStoreId() != null ? request.getStoreId()
+                : goodsReceipt != null && goodsReceipt.getStore() != null ? goodsReceipt.getStore().getId() : null;
+        Store store = resolveStore(returnStoreId, "purchase return");
         purchaseReturn.setSupplier(supplier);
         purchaseReturn.setGoodsReceipt(goodsReceipt);
         purchaseReturn.setSupplierInvoice(invoice);
@@ -798,7 +839,9 @@ public class PurchasingWorkflowService {
     private void applyPurchaseOrder(PurchaseOrder order, PurchasingWorkflowDtos.PurchaseOrderRequest request) {
         Supplier supplier = supplierRepository.findById(request.getSupplierId())
                 .orElseThrow(() -> new ApiException("Supplier not found"));
-        Store store = resolveStore(request.getStoreId(), 1L);
+        // sent store, else (an edit) the order's own store, else the caller's own store (400 when none or several)
+        Store store = resolveStore(request.getStoreId() != null ? request.getStoreId()
+                : order.getStore() != null ? order.getStore().getId() : null, "purchase order");
         User representative = request.getPurchaseRepresentativeId() == null ? null
                 : userRepository.findById(request.getPurchaseRepresentativeId())
                         .orElseThrow(() -> new ApiException("Purchase representative not found"));
@@ -847,7 +890,7 @@ public class PurchasingWorkflowService {
         Supplier supplier = request.getSupplierId() == null ? null
                 : supplierRepository.findById(request.getSupplierId())
                         .orElseThrow(() -> new ApiException("Supplier not found"));
-        Store store = request.getStoreId() == null ? null : resolveStore(request.getStoreId(), request.getStoreId());
+        Store store = request.getStoreId() == null ? null : resolveStore(request.getStoreId(), "purchase RFQ");
         rfq.setSupplier(supplier);
         rfq.setStore(store);
         rfq.setTargetDate(request.getTargetDate());
@@ -1287,9 +1330,12 @@ public class PurchasingWorkflowService {
         return amount == null ? BigDecimal.ZERO : amount;
     }
 
-    private Store resolveStore(Long requestedStoreId, Long fallbackStoreId) {
-        Long storeId = requestedStoreId != null ? requestedStoreId : fallbackStoreId;
-        return storeRepository.findById(storeId).orElseThrow(() -> new ApiException("Store not found"));
+    /**
+     * The store of a purchasing document: the one named, else the caller's own store (400 when they have none or several -
+     * there is no "store 1" fallback), authorized for the caller (AUDIT logs a store the caller may not use, ENFORCE refuses it).
+     */
+    private Store resolveStore(Long requestedStoreId, String what) {
+        return storeScope.resolveForWrite(requestedStoreId, what);
     }
 
     @Transactional(readOnly = true)

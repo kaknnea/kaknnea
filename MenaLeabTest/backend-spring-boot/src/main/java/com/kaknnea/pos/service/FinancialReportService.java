@@ -7,6 +7,8 @@ import com.kaknnea.pos.domain.OtherIncome;
 import com.kaknnea.pos.domain.PayrollRun;
 import com.kaknnea.pos.domain.Product;
 import com.kaknnea.pos.domain.Sale;
+import com.kaknnea.pos.domain.Store;
+import com.kaknnea.pos.repository.StoreRepository;
 import com.kaknnea.pos.dto.FinancialReportDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.domain.Payment;
@@ -111,7 +113,7 @@ public class FinancialReportService {
         BigDecimal otherIncome = BigDecimal.ZERO;
         for (OtherIncome income : otherIncomeRepository.findAllByActiveTrueAndIncomeDateBetween(
                 from, to, Sort.by("incomeDate", "id"))) {
-            if (isApproved(income.getStatus())) {
+            if (isApproved(income.getStatus()) && inScope(income.getStore())) {
                 otherIncomeByDay.merge(income.getIncomeDate(), nz(income.getAmount()), BigDecimal::add);
                 otherIncome = otherIncome.add(nz(income.getAmount()));
             }
@@ -122,7 +124,7 @@ public class FinancialReportService {
         BigDecimal expenses = BigDecimal.ZERO;
         for (Expense expense : expenseRepository.findAllByActiveTrueAndExpenseDateBetween(
                 from, to, Sort.by("expenseDate", "id"))) {
-            if (!isApproved(expense.getStatus())) {
+            if (!isApproved(expense.getStatus()) || !inScope(expense.getStore())) {
                 continue;
             }
             BigDecimal amount = nz(expense.getAmount());
@@ -137,7 +139,7 @@ public class FinancialReportService {
 
         BigDecimal payroll = BigDecimal.ZERO;
         for (PayrollRun run : payrollRunRepository.findAllByActiveTrue(Sort.by("payDate", "id"))) {
-            if (inRange(run.getPayDate(), from, to) && COUNTED_STATUSES.contains(upper(run.getStatus()))) {
+            if (inRange(run.getPayDate(), from, to) && COUNTED_STATUSES.contains(upper(run.getStatus())) && inScope(run.getStore())) {
                 BigDecimal amount = nz(run.getTotalGross());
                 payroll = payroll.add(amount);
                 opexByDay.merge(run.getPayDate(), amount, BigDecimal::add);
@@ -147,7 +149,7 @@ public class FinancialReportService {
 
         BigDecimal employeeExpenses = BigDecimal.ZERO;
         for (EmployeeExpense claim : employeeExpenseRepository.findAllByActiveTrue(Sort.by("expenseDate", "id"))) {
-            if (inRange(claim.getExpenseDate(), from, to) && COUNTED_STATUSES.contains(upper(claim.getStatus()))) {
+            if (inRange(claim.getExpenseDate(), from, to) && COUNTED_STATUSES.contains(upper(claim.getStatus())) && inScope(claim.getStore())) {
                 BigDecimal amount = nz(claim.getAmount());
                 employeeExpenses = employeeExpenses.add(amount);
                 opexByDay.merge(claim.getExpenseDate(), amount, BigDecimal::add);
@@ -159,6 +161,9 @@ public class FinancialReportService {
         if (includeDailyPurchases) {
             for (var purchase : dailyPurchaseRepository
                     .findByActiveTrueAndPurchaseDateBetweenOrderByPurchaseDateDescIdDesc(from, to)) {
+                if (!inScope(purchase.getStore())) {
+                    continue;
+                }
                 BigDecimal amount = nz(purchase.getTotalPrice());
                 dailyPurchases = dailyPurchases.add(amount);
                 opexByDay.merge(purchase.getPurchaseDate(), amount, BigDecimal::add);
@@ -227,13 +232,103 @@ public class FinancialReportService {
         response.setExpenseByCategory(expenseBuckets.values().stream()
                 .sorted(Comparator.comparing(FinancialReportDtos.AmountBucket::getAmount).reversed())
                 .toList());
+        addStoreSections(response, from, to, includeDailyPurchases);
         return response;
     }
+
+    // ── per store: the store's own figures, the company-wide rows apart, and the combined breakdown ──
+
+    /** The figures of every store and of the rows with no store, over the whole period (the parts a combined report is the sum of). */
+    private Map<Long, FinancialReportDtos.StoreSection> sectionsByStore(LocalDate from, LocalDate to, boolean includeDailyPurchases) {
+        Map<Long, FinancialReportDtos.StoreSection> sections = new LinkedHashMap<>();
+        java.util.function.Function<Long, FinancialReportDtos.StoreSection> section = id -> sections.computeIfAbsent(id == null ? -1L : id, k -> {
+            FinancialReportDtos.StoreSection sec = new FinancialReportDtos.StoreSection();
+            sec.setStoreId(id);
+            return sec;
+        });
+        Map<Long, List<SaleFinancials.SaleFigures>> salesByStore = new LinkedHashMap<>();
+        for (SaleFinancials.SaleFigures f : allSalesIn(from, to)) {
+            salesByStore.computeIfAbsent(storeIdOf(f.sale()) == null ? -1L : storeIdOf(f.sale()), k -> new ArrayList<>()).add(f);
+        }
+        salesByStore.forEach((key, list) -> {
+            Totals t = totalsOf(list);
+            FinancialReportDtos.StoreSection sec = section.apply(key == -1L ? null : key);
+            sec.setSaleCount(list.size());
+            sec.setSalesRevenue(t.revenue);
+            sec.setCogs(t.cogs);
+        });
+        for (OtherIncome income : otherIncomeRepository.findAllByActiveTrueAndIncomeDateBetween(from, to, Sort.by("incomeDate", "id"))) {
+            if (isApproved(income.getStatus())) {
+                FinancialReportDtos.StoreSection sec = section.apply(income.getStore() == null ? null : income.getStore().getId());
+                sec.setOtherIncome(sec.getOtherIncome().add(nz(income.getAmount())));
+            }
+        }
+        for (Expense expense : expenseRepository.findAllByActiveTrueAndExpenseDateBetween(from, to, Sort.by("expenseDate", "id"))) {
+            if (isApproved(expense.getStatus())) {
+                FinancialReportDtos.StoreSection sec = section.apply(expense.getStore() == null ? null : expense.getStore().getId());
+                sec.setExpenses(sec.getExpenses().add(nz(expense.getAmount())));
+            }
+        }
+        for (PayrollRun run : payrollRunRepository.findAllByActiveTrue(Sort.by("payDate", "id"))) {
+            if (inRange(run.getPayDate(), from, to) && COUNTED_STATUSES.contains(upper(run.getStatus()))) {
+                FinancialReportDtos.StoreSection sec = section.apply(run.getStore() == null ? null : run.getStore().getId());
+                sec.setPayroll(sec.getPayroll().add(nz(run.getTotalGross())));
+            }
+        }
+        for (EmployeeExpense claim : employeeExpenseRepository.findAllByActiveTrue(Sort.by("expenseDate", "id"))) {
+            if (inRange(claim.getExpenseDate(), from, to) && COUNTED_STATUSES.contains(upper(claim.getStatus()))) {
+                FinancialReportDtos.StoreSection sec = section.apply(claim.getStore() == null ? null : claim.getStore().getId());
+                sec.setEmployeeExpenses(sec.getEmployeeExpenses().add(nz(claim.getAmount())));
+            }
+        }
+        if (includeDailyPurchases) {
+            for (var purchase : dailyPurchaseRepository.findByActiveTrueAndPurchaseDateBetweenOrderByPurchaseDateDescIdDesc(from, to)) {
+                FinancialReportDtos.StoreSection sec = section.apply(purchase.getStore() == null ? null : purchase.getStore().getId());
+                sec.setDailyPurchases(sec.getDailyPurchases().add(nz(purchase.getTotalPrice())));
+            }
+        }
+        sections.values().forEach(sec -> {
+            sec.setGrossProfit(sec.getSalesRevenue().subtract(sec.getCogs()));
+            sec.setOperatingExpenses(sec.getExpenses().add(sec.getPayroll()).add(sec.getEmployeeExpenses()).add(sec.getDailyPurchases()));
+            sec.setNetProfit(sec.getGrossProfit().add(sec.getOtherIncome()).subtract(sec.getOperatingExpenses()));
+        });
+        return sections;
+    }
+
+    private void addStoreSections(FinancialReportDtos.ProfitLossResponse response, LocalDate from, LocalDate to, boolean includeDailyPurchases) {
+        Long scope = scopeStore();
+        if (scope == null && !severalStores()) {
+            return; // a one-store shop: the report is exactly what it always was
+        }
+        Map<Long, FinancialReportDtos.StoreSection> sections = sectionsByStore(from, to, includeDailyPurchases);
+        FinancialReportDtos.StoreSection companyWide = sections.getOrDefault(-1L, new FinancialReportDtos.StoreSection());
+        companyWide.setStoreName("Company-wide (not allocated)");
+        response.setCompanyWide(companyWide);
+        if (scope != null) {
+            Store store = storeRepository == null ? null : storeRepository.findById(scope).orElse(null);
+            response.setStoreId(scope);
+            response.setStoreName(store == null ? null : store.getName());
+            return;
+        }
+        List<FinancialReportDtos.StoreSection> byStore = new ArrayList<>();
+        for (Store store : storeRepository.findAll()) {
+            FinancialReportDtos.StoreSection sec = sections.getOrDefault(store.getId(), new FinancialReportDtos.StoreSection());
+            sec.setStoreId(store.getId());
+            sec.setStoreName(store.getName());
+            byStore.add(sec);
+        }
+        response.setByStore(byStore);
+    }
+
+    /** The store this request's report is limited to (null outside a store-scoped report request). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ReportStoreScope reportStoreScope;
 
     // ── COGS ─────────────────────────────────────────────────────────────
 
     public FinancialReportDtos.CogsReportResponse cogs(
-            LocalDate from, LocalDate to, Long productId, Long categoryId, Long storeId, String channel) {
+            LocalDate from, LocalDate to, Long productId, Long categoryId, Long storeIdArg, String channel) {
+        final Long storeId = reportStoreScope == null ? storeIdArg : reportStoreScope.effective(storeIdArg);
         validate(from, to);
         String wantedChannel = normalizeChannelFilter(channel);
         List<FinancialReportDtos.CogsRow> rows = new ArrayList<>();
@@ -331,6 +426,9 @@ public class FinancialReportService {
         if (wantedChannel == null) {
             for (OtherIncome income : otherIncomeRepository.findAllByActiveTrueAndIncomeDateBetween(
                     from, to, Sort.by("incomeDate", "id"))) {
+                if (!inScope(income.getStore())) {
+                    continue;
+                }
                 FinancialReportDtos.IncomeRow row = new FinancialReportDtos.IncomeRow();
                 row.setDate(income.getIncomeDate());
                 row.setSource("OTHER");
@@ -371,6 +469,23 @@ public class FinancialReportService {
         if (wantedChannel == null) {
             fillCollections(response, from, to, creditRevenue(from, to));
         }
+        Long scope = scopeStore();
+        if (scope != null || severalStores()) {
+            if (scope != null) {
+                response.setStoreId(scope);
+                response.setStoreName(storeRepository == null ? null : storeRepository.findById(scope).map(Store::getName).orElse(null));
+            }
+            if (scope != null) {
+                FinancialReportDtos.StoreSection companyWide = new FinancialReportDtos.StoreSection();
+                companyWide.setStoreName("Company-wide (not allocated)");
+                for (OtherIncome income : otherIncomeRepository.findAllByActiveTrueAndIncomeDateBetween(from, to, Sort.by("incomeDate", "id"))) {
+                    if (income.getStore() == null && isApproved(income.getStatus())) {
+                        companyWide.setOtherIncome(companyWide.getOtherIncome().add(nz(income.getAmount())));
+                    }
+                }
+                response.setCompanyWide(companyWide);
+            }
+        }
         return response;
     }
 
@@ -393,8 +508,10 @@ public class FinancialReportService {
             BigDecimal creditSalesRevenue) {
         LocalDateTime start = BusinessTime.startOfDayStored(from);
         LocalDateTime end = BusinessTime.endExclusiveStored(to);
-        List<Payment> completed = paymentRepository.findReportPayments(Payment.PaymentStatus.COMPLETED, start, end);
-        List<Payment> refunded = paymentRepository.findReportPayments(Payment.PaymentStatus.REFUNDED, start, end);
+        List<Payment> completed = paymentRepository.findReportPayments(Payment.PaymentStatus.COMPLETED, start, end).stream()
+                .filter(p -> inScope(p.getStore())).toList();
+        List<Payment> refunded = paymentRepository.findReportPayments(Payment.PaymentStatus.REFUNDED, start, end).stream()
+                .filter(p -> inScope(p.getStore())).toList();
 
         java.util.Set<Long> settlingDebt = completed.isEmpty() ? java.util.Set.of()
                 : new java.util.HashSet<>(allocationRepository.findPaymentIdsWithAllocations(
@@ -500,13 +617,58 @@ public class FinancialReportService {
 
     // ── helpers ──────────────────────────────────────────────────────────
 
-    private List<SaleFinancials.SaleFigures> salesIn(LocalDate from, LocalDate to) {
+    /** Every finalized sale of the period, whatever its store. */
+    private List<SaleFinancials.SaleFigures> allSalesIn(LocalDate from, LocalDate to) {
         return saleRepository.findReportSalesByInvoiceDate(
                         from, to, BusinessTime.startOfDay(from), BusinessTime.endExclusive(to),
                         SaleFinancials.FINANCIAL_STATUSES)
                 .stream()
                 .map(SaleFinancials::of)
                 .toList();
+    }
+
+    /** The sales of the period inside this request's store scope (all of them when the report is not limited to a store). */
+    private List<SaleFinancials.SaleFigures> salesIn(LocalDate from, LocalDate to) {
+        Long scope = scopeStore();
+        if (scope == null) {
+            return allSalesIn(from, to);
+        }
+        return allSalesIn(from, to).stream().filter(f -> scope.equals(storeIdOf(f.sale()))).toList();
+    }
+
+    // ── the store of a row ───────────────────────────────────────────────
+
+    /** The store this request's report is limited to; null = every store (a one-store shop, an all-stores caller, or a job). */
+    private Long scopeStore() {
+        return reportStoreScope == null ? null : reportStoreScope.current();
+    }
+
+    private boolean inScope(Store rowStore) {
+        Long scope = scopeStore();
+        return scope == null || (rowStore != null && scope.equals(rowStore.getId()));
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StoreRepository storeRepository;
+
+    private boolean severalStores() {
+        return storeRepository != null && storeRepository.count() > 1;
+    }
+
+    /** The store a sale belongs to for reporting: its shift's store (or that shift's register's), else the store on the ticket / its table. */
+    static Long storeIdOf(Sale sale) {
+        if (sale.getShift() != null) {
+            if (sale.getShift().getStore() != null) {
+                return sale.getShift().getStore().getId();
+            }
+            if (sale.getShift().getRegister() != null && sale.getShift().getRegister().getStore() != null) {
+                return sale.getShift().getRegister().getStore().getId();
+            }
+        }
+        if (sale.getStore() != null) {
+            return sale.getStore().getId();
+        }
+        return sale.getTable() != null && sale.getTable().getStore() != null ? sale.getTable().getStore().getId() : null;
     }
 
     /** Same rule as the sales reports: the invoice's order date, else the day it was created. */
@@ -543,8 +705,7 @@ public class FinancialReportService {
     }
 
     private static boolean matchesStore(Sale sale, Long storeId) {
-        return storeId == null || (sale.getShift() != null && sale.getShift().getStore() != null
-                && storeId.equals(sale.getShift().getStore().getId()));
+        return storeId == null || storeId.equals(storeIdOf(sale));
     }
 
     private static String storeName(Sale sale) {

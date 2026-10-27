@@ -50,13 +50,34 @@ public interface ShiftZReportRepository extends Repository<ShiftZReport, Long> {
             from ShiftZReport z join z.shift s left join s.openedBy u left join s.store st left join s.register r
             """;
 
+    /** A store scope in the query (see StoreScopeGuard.QueryScope): the shift's store, else its register's. */
+    String STORE_SCOPE = """
+               (:restrict = false
+                or coalesce(s.store.id, r.store.id) in :storeIds
+                or (:includeUnassigned = true and coalesce(s.store.id, r.store.id) is null))
+            """;
+
     /** Every finalized report, newest first - only for callers who may read any shift's report. */
-    @Query(LIST_SELECT + " order by z.finalizedAt desc, z.id desc")
-    List<ListRow> findAllListed(Pageable page);
+    @Query(LIST_SELECT + " where " + STORE_SCOPE + " order by z.finalizedAt desc, z.id desc")
+    List<ListRow> findAllListed(@Param("restrict") boolean restrict, @Param("storeIds") java.util.Collection<Long> storeIds,
+            @Param("includeUnassigned") boolean includeUnassigned, Pageable page);
 
     /** Only the reports of shifts this user opened. */
-    @Query(LIST_SELECT + " where u.id = :userId order by z.finalizedAt desc, z.id desc")
-    List<ListRow> findListedByOpenedBy(@Param("userId") Long userId, Pageable page);
+    @Query(LIST_SELECT + " where u.id = :userId and " + STORE_SCOPE + " order by z.finalizedAt desc, z.id desc")
+    List<ListRow> findListedByOpenedBy(@Param("userId") Long userId, @Param("restrict") boolean restrict,
+            @Param("storeIds") java.util.Collection<Long> storeIds, @Param("includeUnassigned") boolean includeUnassigned, Pageable page);
+
+    /**
+     * The Z Reports of one store finalized in [from, to): (shiftId, reportNumber, snapshotJson, finalizedAt). A shift's store is its own,
+     * else its register's.
+     */
+    @Query("""
+            select z.shift.id, z.reportNumber, z.snapshotJson, z.finalizedAt
+            from ShiftZReport z join z.shift s left join s.register r
+            where z.finalizedAt >= :from and z.finalizedAt < :to and coalesce(s.store.id, r.store.id) = :storeId
+            order by z.finalizedAt asc, z.id asc
+            """)
+    List<Object[]> finalizedInForStore(@Param("from") Instant from, @Param("to") Instant to, @Param("storeId") Long storeId);
 
     /** Daily Report: (shiftId, reportNumber, snapshotJson) of the finalized shifts in [shiftIds] - read only, one query. */
     @Query("select z.shift.id, z.reportNumber, z.snapshotJson from ShiftZReport z where z.shift.id in :shiftIds")

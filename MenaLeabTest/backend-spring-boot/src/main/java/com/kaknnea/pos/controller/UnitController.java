@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import com.kaknnea.pos.dto.UnitDtos;
+import com.kaknnea.pos.security.AuthConstants;
 import com.kaknnea.pos.service.UnitService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -26,7 +27,11 @@ public class UnitController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE') or hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_INVENTORY_MANAGE') or hasAuthority('PERM_PURCHASE_MANAGE') or hasAuthority('PERM_TRANSFER_MANAGE') or hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_UNITS_VIEW', 'PERM_CATALOG_ITEMS_CREATE', 'PERM_CATALOG_ITEMS_EDIT', "
+            + "'PERM_INV_PURCHASES_VIEW', 'PERM_INV_TRANSFERS_VIEW', 'PERM_INV_ADJUSTMENTS_VIEW', 'PERM_PRODUCT_MANAGE', "
+            + "'PERM_TRANSFER_MANAGE', "
+            + AuthConstants.ANY_POS_REGISTER_AUTHORITIES
+            + ")")
     public Page<UnitDtos.UnitResponse> list(
             @RequestParam(defaultValue = "") String q,
             @RequestParam(required = false) Boolean active,
@@ -36,25 +41,25 @@ public class UnitController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_UNITS_VIEW')")
     public UnitDtos.UnitResponse get(@PathVariable Long id) {
         return unitService.get(id);
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_UNITS_CREATE')")
     public UnitDtos.UnitResponse create(@Valid @RequestBody UnitDtos.UnitRequest request) {
         return unitService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_UNITS_EDIT')")
     public UnitDtos.UnitResponse update(@PathVariable Long id, @Valid @RequestBody UnitDtos.UnitRequest request) {
         return unitService.update(id, request);
     }
 
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_UNITS_EDIT')")
     public UnitDtos.UnitResponse updateStatus(@PathVariable Long id, @RequestBody UnitDtos.UnitStatusRequest request) {
         return unitService.updateStatus(id, request.isActive());
     }

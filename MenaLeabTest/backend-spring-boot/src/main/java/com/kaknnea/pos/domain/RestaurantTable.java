@@ -8,7 +8,7 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @Entity
 @Table(name = "tables", indexes = {
-    @Index(name = "idx_tables_table_number", columnList = "table_number", unique = true),
+    @Index(name = "idx_tables_table_number", columnList = "table_number"),
     @Index(name = "idx_tables_status", columnList = "status"),
     @Index(name = "idx_tables_qr_token", columnList = "qr_token", unique = true)
 })
@@ -18,8 +18,16 @@ public class RestaurantTable extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "table_number", nullable = false, length = 20, unique = true)
+    // unique per store, not globally (V177: UNIQUE (store_id, table_number))
+    @Column(name = "table_number", nullable = false, length = 20)
     private String tableNumber;
+
+    /** The store this table belongs to (V177); NULL until someone places it (owners and managers see it meanwhile). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    @lombok.ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Store store;
 
     @Column(name = "display_name", length = 100)
     private String displayName;

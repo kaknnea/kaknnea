@@ -18,6 +18,10 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/supplier-invoices")
 public class SupplierInvoiceController {
+    /** Supplier invoices and payments (V199): FINANCE_PAYABLES_VIEW reads, FINANCE_PAYABLES_MANAGE records / changes / deletes. No purchasing, expense or report permission stands in for them. */
+    private static final String PAYABLES_VIEW = "hasAuthority('PERM_FINANCE_PAYABLES_VIEW')";
+    private static final String PAYABLES_MANAGE = "hasAuthority('PERM_FINANCE_PAYABLES_MANAGE')";
+
     private final PurchasingWorkflowService purchasingWorkflowService;
 
     public SupplierInvoiceController(PurchasingWorkflowService purchasingWorkflowService) {
@@ -25,7 +29,7 @@ public class SupplierInvoiceController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize(PAYABLES_VIEW)
     public Object list(
             @RequestParam(required = false) Integer page,
             @RequestParam(defaultValue = "25") int size,
@@ -33,23 +37,24 @@ public class SupplierInvoiceController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long supplierId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Long storeId) {
         if (page != null) {
             Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 200),
                     Sort.by(Sort.Direction.DESC, "invoiceDate", "id"));
-            return purchasingWorkflowService.listSupplierInvoicesPage(q, status, supplierId, from, to, pageable);
+            return purchasingWorkflowService.listSupplierInvoicesPage(q, status, supplierId, from, to, storeId, pageable);
         }
-        return purchasingWorkflowService.listSupplierInvoices();
+        return purchasingWorkflowService.listSupplierInvoices(storeId);
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize(PAYABLES_VIEW)
     public PurchasingWorkflowDtos.SupplierInvoiceResponse get(@PathVariable Long id) {
         return purchasingWorkflowService.getSupplierInvoice(id);
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
+    @PreAuthorize(PAYABLES_MANAGE)
     public PurchasingWorkflowDtos.SupplierInvoiceResponse create(
             @Valid @RequestBody PurchasingWorkflowDtos.SupplierInvoiceRequest request) {
         try {
@@ -60,7 +65,7 @@ public class SupplierInvoiceController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
+    @PreAuthorize(PAYABLES_MANAGE)
     public PurchasingWorkflowDtos.SupplierInvoiceResponse update(
             @PathVariable Long id,
             @Valid @RequestBody PurchasingWorkflowDtos.SupplierInvoiceRequest request) {
@@ -72,20 +77,20 @@ public class SupplierInvoiceController {
     }
 
     @PostMapping("/{id}/void")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
+    @PreAuthorize(PAYABLES_MANAGE)
     public PurchasingWorkflowDtos.SupplierInvoiceResponse voidInvoice(@PathVariable Long id) {
         return purchasingWorkflowService.voidSupplierInvoice(id);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
+    @PreAuthorize(PAYABLES_MANAGE)
     public void delete(@PathVariable Long id) {
         purchasingWorkflowService.deleteSupplierInvoice(id);
     }
 
     @PostMapping("/{id}/match-check")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize(PAYABLES_VIEW)
     public PurchasingWorkflowDtos.PurchaseMatchWarningResponse matchCheck(@PathVariable Long id) {
         return purchasingWorkflowService.invoiceMatchWarnings(id);
     }

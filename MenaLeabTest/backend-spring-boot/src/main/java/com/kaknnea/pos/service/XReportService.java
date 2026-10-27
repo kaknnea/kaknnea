@@ -9,7 +9,6 @@ import com.kaknnea.pos.repository.PaymentRepository;
 import com.kaknnea.pos.repository.SaleRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.UserRepository;
-import com.kaknnea.pos.util.RoleUtil;
 import com.kaknnea.pos.util.SecurityUtil;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -72,7 +71,7 @@ public class XReportService {
 
     /**
      * A named shift - current or historical. Knowing an id is not enough: the shift's own cashier, or someone who
-     * may manage any shift (OWNER / MANAGER / ADMIN / SHIFT_MANAGE) or view reports, may read it.
+     * may force-close any shift or read every shift's reports (SHIFTS_REPORTS_VIEW_ALL), may read it.
      *
      * @param registerId optional: when given, the shift must be on that register
      */
@@ -83,7 +82,7 @@ public class XReportService {
         ShiftResolver.effectiveRegisterId();
         Shift shift = shiftRepository.findById(shiftId).orElseThrow(() -> new ApiException("Shift not found"));
         boolean own = shift.getOpenedBy() != null && shift.getOpenedBy().getId().equals(actor.getId());
-        if (!own && !ShiftResolver.canManageAnyShift() && !RoleUtil.hasAuthority("PERM_REPORTS_VIEW")) {
+        if (!own && !ShiftResolver.mayViewAnyShiftReport()) {
             throw new AccessDeniedException("Not allowed to view this shift's report");
         }
         if (registerId != null && (shift.getRegister() == null || !registerId.equals(shift.getRegister().getId()))) {

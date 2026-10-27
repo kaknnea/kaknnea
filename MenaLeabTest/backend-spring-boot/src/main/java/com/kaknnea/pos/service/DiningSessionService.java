@@ -58,6 +58,10 @@ public class DiningSessionService {
     private final SaleRepository saleRepository;
     private final SettingsService settingsService;
     private final TableRepository tableRepository;
+
+    /** Store scope of dining sessions - a session belongs to its table's store (AUDIT / ENFORCE). Optional so plain unit tests can build the service. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StoreScopeGuard storeScope;
     private final KitchenTicketRepository kitchenTicketRepository;
     private final KitchenTicketService kitchenTicketService;
 
@@ -109,6 +113,25 @@ public class DiningSessionService {
                 });
     }
 
+    private static Long storeIdOfSession(DiningSession session) {
+        return session.getTable() == null || session.getTable().getStore() == null ? null : session.getTable().getStore().getId();
+    }
+
+    /** The caller may work on this session: its table's store is theirs (AUDIT logs, ENFORCE 403); a table with no store is for owners and managers. */
+    private void authorizeSession(DiningSession session) {
+        if (storeScope != null) {
+            storeScope.authorizeTicket(storeIdOfSession(session), "dining session " + session.getId());
+        }
+    }
+
+    private void authorizeTableId(Long tableId) {
+        if (storeScope == null || tableId == null) {
+            return;
+        }
+        tableRepository.findById(tableId).ifPresent(t ->
+                storeScope.authorizeTicket(t.getStore() == null ? null : t.getStore().getId(), "table " + tableId));
+    }
+
     @Transactional(readOnly = true)
     public Optional<DiningSession> findActiveSession(Long tableId) {
         return diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(tableId, OPEN);
@@ -116,6 +139,7 @@ public class DiningSessionService {
 
     @Transactional(readOnly = true)
     public DiningSessionDtos.DiningSessionResponse getActiveSessionResponse(Long tableId) {
+        authorizeTableId(tableId);
         return findActiveSession(tableId).map(this::toResponse).orElse(null);
     }
 
@@ -130,8 +154,15 @@ public class DiningSessionService {
      * payment to do with it.
      */
     @Transactional(readOnly = true)
-    public List<DiningSessionDtos.DiningSessionResponse> listEligibleOpenBills() {
-        return diningSessionRepository.findByStatusOrderByIdAsc(OPEN).stream()
+    public List<DiningSessionDtos.DiningSessionResponse> listEligibleOpenBills(Long storeFilter) {
+        List<DiningSession> open = diningSessionRepository.findByStatusOrderByIdAsc(OPEN);
+        if (storeScope != null) {
+            // the caller's stores by default (AUDIT: all, the excess logged); an owner / all-stores caller may filter; a table with no store = owners and managers
+            StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "dining session");
+            open = storeScope.filterRows(scope, open, DiningSessionService::storeIdOfSession);
+            open = storeScope.hideUnassigned(open, DiningSessionService::storeIdOfSession);
+        }
+        return open.stream()
                 .map(this::toResponse)
                 .filter(r -> r.getOpenBill() != null
                         && r.getOpenBill().getBalanceDue() != null
@@ -141,7 +172,9 @@ public class DiningSessionService {
 
     @Transactional(readOnly = true)
     public DiningSessionDtos.DiningSessionResponse getResponseById(Long id) {
-        return toResponse(requireSession(id));
+        DiningSession session = requireSession(id);
+        authorizeSession(session);
+        return toResponse(session);
     }
 
     /**
@@ -198,6 +231,7 @@ public class DiningSessionService {
         if (!OPEN.equals(session.getStatus())) {
             throw new ApiException("Dining session is already closed");
         }
+        authorizeSession(session);
         RestaurantTable source = session.getTable();
         if (source.getId().equals(targetTableId)) {
             throw new ApiException("The order is already on this table");
@@ -212,7 +246,12 @@ public class DiningSessionService {
                 target = locked;
             }
         }
-
+        // a tab stays in its store: moving it to a table of another store is a different operation
+        Long sourceStore = source.getStore() == null ? null : source.getStore().getId();
+        Long targetStore = target.getStore() == null ? null : target.getStore().getId();
+        if (sourceStore != null && targetStore != null && !sourceStore.equals(targetStore)) {
+            throw new ApiException("A tab cannot be moved to a table of another store");
+        }
         if ("OCCUPIED".equals(target.getStatus())
                 || diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(targetTableId, OPEN).isPresent()
                 || saleRepository.countActiveByTableIdExcluding(targetTableId, null) > 0) {
@@ -310,6 +349,7 @@ public class DiningSessionService {
             throw new ApiException("Kitchen sending is currently off");
         }
         DiningSession session = requireSession(sessionId);
+        authorizeSession(session);
         List<Sale> sales = saleRepository.findByDiningSessionIdOrderByIdAsc(session.getId());
         List<Sale> unsent = billableSales(sales).stream()
                 .filter(sale -> !kitchenTicketRepository.existsBySaleId(sale.getId()))

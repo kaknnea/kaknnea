@@ -74,7 +74,7 @@ class PurchasingWorkflowIntegrationTest {
     private SupplierInvoiceRepository supplierInvoiceRepository;
 
     @Test
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_PURCHASE_MANAGE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_PURCHASE_MANAGE", "PERM_FINANCE_PAYABLES_VIEW", "PERM_FINANCE_PAYABLES_MANAGE"})
     void purchasingDocuments_followCanonicalPoToReturnFlow() throws Exception {
         Supplier supplier = createSupplier();
         Store store = createStore("Integration Main");
@@ -208,7 +208,7 @@ class PurchasingWorkflowIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_PURCHASE_MANAGE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_PURCHASE_MANAGE", "PERM_FINANCE_PAYABLES_VIEW", "PERM_FINANCE_PAYABLES_MANAGE"})
     void legacyPurchaseApi_staysAvailableButMarkedDeprecated() throws Exception {
         mockMvc.perform(get("/api/purchases"))
                 .andExpect(status().isOk())
@@ -217,7 +217,7 @@ class PurchasingWorkflowIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_PURCHASE_MANAGE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_PURCHASE_MANAGE", "PERM_FINANCE_PAYABLES_VIEW", "PERM_FINANCE_PAYABLES_MANAGE"})
     void goodsReceipt_requiresApprovedPurchaseOrder() throws Exception {
         Supplier supplier = createSupplier();
         Store store = createStore("Receipt Rule Store");
@@ -259,7 +259,7 @@ class PurchasingWorkflowIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_PURCHASE_MANAGE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_PURCHASE_MANAGE", "PERM_FINANCE_PAYABLES_VIEW", "PERM_FINANCE_PAYABLES_MANAGE"})
     void supplierPayment_cannotExceedRemainingBalance() throws Exception {
         Supplier supplier = createSupplier();
         Store store = createStore("Payment Rule Store");
@@ -341,7 +341,7 @@ class PurchasingWorkflowIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_PURCHASE_MANAGE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_PURCHASE_MANAGE", "PERM_FINANCE_PAYABLES_VIEW", "PERM_FINANCE_PAYABLES_MANAGE"})
     void purchaseOrder_sendMarksSentAt() throws Exception {
         Supplier supplier = createSupplier();
         Store store = createStore("Send Rule Store");
@@ -380,7 +380,7 @@ class PurchasingWorkflowIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_PURCHASE_MANAGE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_PURCHASE_MANAGE", "PERM_FINANCE_PAYABLES_VIEW", "PERM_FINANCE_PAYABLES_MANAGE"})
     void zeroTotalSupplierBill_isPaidWhenSaved() throws Exception {
         Supplier supplier = createSupplier();
         Store store = createStore("Zero Bill Store");
@@ -408,7 +408,7 @@ class PurchasingWorkflowIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = "owner@kaknnea.local", authorities = "PERM_PURCHASE_MANAGE")
+    @WithMockUser(username = "owner@kaknnea.local", authorities = {"PERM_PURCHASE_MANAGE", "PERM_FINANCE_PAYABLES_VIEW", "PERM_FINANCE_PAYABLES_MANAGE"})
     void directSupplierBill_receivesStockImmediatelyWithoutGrn() throws Exception {
         Supplier supplier = createSupplier();
         Store store = createStore("Direct Bill Store");

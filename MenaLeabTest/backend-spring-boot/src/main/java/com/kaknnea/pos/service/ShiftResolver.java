@@ -79,9 +79,17 @@ public final class ShiftResolver {
         return header;
     }
 
-    /** Holders of SHIFT_MANAGE (the OWNER role holds every permission) may act on any cashier's shift. */
+    /**
+     * Holders of SHIFTS_CURRENT_FORCE_CLOSE (the OWNER role holds every permission) may act on any cashier's shift:
+     * close it, or work on its tickets. Reading a shift's report is a different, wider right: {@link #mayViewAnyShiftReport()}.
+     */
     public static boolean canManageAnyShift() {
-        return RoleUtil.hasAuthority("PERM_SHIFT_MANAGE");
+        return ShiftPermissions.callerHoldsAny(ShiftPermissions.FORCE_CLOSE);
+    }
+
+    /** May the caller read the X / Z report of a shift somebody else opened? SHIFTS_REPORTS_VIEW_ALL. */
+    public static boolean mayViewAnyShiftReport() {
+        return ShiftPermissions.callerHoldsAny(ShiftPermissions.REPORTS_VIEW_ALL);
     }
 
     /**

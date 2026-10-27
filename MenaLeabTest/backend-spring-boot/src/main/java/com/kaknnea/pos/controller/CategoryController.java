@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import com.kaknnea.pos.dto.CategoryDtos;
+import com.kaknnea.pos.security.AuthConstants;
 import com.kaknnea.pos.service.CategoryService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,19 +19,19 @@ public class CategoryController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_CATEGORY_MANAGE', 'PERM_POS_SALE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_CATEGORIES_VIEW', 'PERM_CATALOG_ITEMS_CREATE', 'PERM_CATALOG_ITEMS_EDIT', 'PERM_CATEGORY_MANAGE', " + AuthConstants.ANY_POS_REGISTER_AUTHORITIES + ", " + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES + ")")
     public List<CategoryDtos.CategoryResponse> list() {
         return categoryService.list();
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_CATEGORY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_CATEGORIES_CREATE', 'PERM_CATEGORY_MANAGE')")
     public CategoryDtos.CategoryResponse create(@Valid @RequestBody CategoryDtos.CategoryRequest request) {
         return categoryService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_CATEGORY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_CATEGORIES_EDIT', 'PERM_CATEGORY_MANAGE')")
     public CategoryDtos.CategoryResponse update(@PathVariable Long id, @Valid @RequestBody CategoryDtos.CategoryRequest request) {
         return categoryService.update(id, request);
     }

@@ -13,8 +13,14 @@ public class PredefinedTicket extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "store_id", nullable = false, length = 80)
-    private String storeId;
+    /** The store this slot belongs to (a real foreign key since V176; NULL until a person assigns a legacy slot). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
+
+    /** What the old free-text store column said before V176 (kept for reference only). */
+    @Column(name = "legacy_store_label", length = 80)
+    private String legacyStoreLabel;
 
     @Column(name = "terminal_id", length = 80)
     private String terminalId;

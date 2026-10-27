@@ -144,7 +144,9 @@ class PermissionGuardsIntegrationTest {
 
     @Test
     void aTillPermissionOpensThoseSameEndpoints() throws Exception {
-        RequestPostProcessor till = as("PERM_POS_SALE");
+        // a till user holds POS_SALE and the register permissions (V191); the shared reads (held tickets, predefined tickets) answer to the register
+        // permissions, the sale endpoints (estimates) still to POS_SALE until the sales purge
+        RequestPostProcessor till = as("PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER");
         assertNotEquals(403, status(get("/api/pos/held-tickets"), till));
         assertNotEquals(403, status(get("/api/pos/predefined-tickets"), till));
         assertNotEquals(403, status(get("/api/pos/sales/estimates"), till));

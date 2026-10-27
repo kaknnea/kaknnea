@@ -45,6 +45,7 @@ import com.kaknnea.pos.repository.UnitRepository;
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
 class ReportControllerIntegrationTest {
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationContext openShiftCtx;
 
     @Autowired
     private MockMvc mockMvc;
@@ -99,7 +100,7 @@ class ReportControllerIntegrationTest {
 
     @Test
     // a real (seeded) user: goods receipts are authorized against the order's store
-    @WithMockUser(username = "owner@kaknnea.local", authorities = { "PERM_REPORTS_VIEW", "PERM_PURCHASE_MANAGE" })
+    @WithMockUser(username = "owner@kaknnea.local", authorities = { "PERM_REPORTS_VIEW", "PERM_PURCHASE_MANAGE", "PERM_FINANCE_PAYABLES_VIEW", "PERM_FINANCE_PAYABLES_MANAGE" })
     void purchaseSummaryEndpoint_returnsProcurementTotalsFromRealWorkflow() throws Exception {
         Supplier supplier = createSupplier();
         Store store = createStore("Report Store");
@@ -217,7 +218,7 @@ class ReportControllerIntegrationTest {
 
     @Test
     @WithMockUser(username = "owner@kaknnea.local", authorities = {
-            "PERM_REPORTS_VIEW", "PERM_PURCHASE_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SHIFT_MANAGE"
+            "PERM_REPORTS_VIEW", "PERM_PURCHASE_MANAGE", "PERM_FINANCE_PAYABLES_VIEW", "PERM_FINANCE_PAYABLES_MANAGE", "PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SHIFT_MANAGE"
     })
     void paymentInOutEndpoint_returnsIncomingAndOutgoingMovements() throws Exception {
         Supplier supplier = createSupplier();
@@ -227,7 +228,7 @@ class ReportControllerIntegrationTest {
         LocalDate today = LocalDate.now();
 
         SeededUsersStoreAccess.grantAll();
-        mockMvc.perform(post("/api/shifts/open")
+        mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forStore(openShiftCtx, store.getId()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

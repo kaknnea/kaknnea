@@ -269,6 +269,15 @@ public class Sale extends BaseEntity {
     @JoinColumn(name = "shift_id")
     private Shift shift;
 
+    /**
+     * The store this sale / held ticket belongs to (V176). Set when the ticket is created (device -> register -> store first, else the
+     * caller's own store, else the shift's store); NULL for a ticket nobody could place (see HeldTicketService), which owners and
+     * managers see until it is assigned. Receipts of paid sales still derive their store from the shift as before.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "table_id")
     private RestaurantTable table;

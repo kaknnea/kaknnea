@@ -16,11 +16,13 @@ public class ExpenseCategoryController {
 
     private final ExpenseService expenseService;
 
+    // The category list feeds the expense list filter and the create / edit forms, so those permissions read it too.
     private static final String READ_ACCESS =
-        "hasAuthority('PERM_EXPENSE_MANAGE')";
+        "hasAnyAuthority('PERM_FINANCE_EXPENSES_VIEW', 'PERM_FINANCE_EXPENSES_CREATE', 'PERM_FINANCE_EXPENSES_EDIT', "
+                + "'PERM_FINANCE_EXPENSES_CATEGORIES_MANAGE')";
 
     private static final String WRITE_ACCESS =
-        "hasAuthority('PERM_EXPENSE_MANAGE')";
+        "hasAnyAuthority('PERM_FINANCE_EXPENSES_CATEGORIES_MANAGE')";
 
     @GetMapping
     @PreAuthorize(READ_ACCESS)

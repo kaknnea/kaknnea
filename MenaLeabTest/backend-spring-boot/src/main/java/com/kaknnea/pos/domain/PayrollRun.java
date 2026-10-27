@@ -62,4 +62,9 @@ public class PayrollRun extends BaseEntity {
 
     @OneToMany(mappedBy = "payrollRun", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PayrollLine> lines = new ArrayList<>();
+
+    /** The store this row belongs to (V180); null = company-wide (never allocated automatically). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
 }

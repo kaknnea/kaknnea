@@ -31,6 +31,11 @@ public class OtherIncomeDtos {
 
     @Data
     public static class IncomeRequest {
+        /** Store the row belongs to (an all-stores user may name any store); omit to use the caller's own store. */
+        private Long storeId;
+        /** true = a company-wide row (no store); only a user with access to every store may create one. */
+        private Boolean companyWide;
+
         @NotNull
         private String incomeDate;
         @NotNull
@@ -49,6 +54,11 @@ public class OtherIncomeDtos {
 
     @Data
     public static class IncomeResponse {
+        private Long storeId;
+        private String storeName;
+        /** true = company-wide (no store tag). */
+        private boolean companyWide;
+
         private Long id;
         private String incomeNumber;
         private String incomeDate;
@@ -71,6 +81,10 @@ public class OtherIncomeDtos {
 
     @Data
     public static class Summary {
+        private Long storeId;
+        private String storeName;
+        /** Rows with no store tag, apart from a store's own totals (only when a store is selected). */
+        private FinanceDtos.CompanyWideMonthTotals companyWide;
         private BigDecimal totalThisMonth;
         private BigDecimal totalLastMonth;
         private long countDraft;

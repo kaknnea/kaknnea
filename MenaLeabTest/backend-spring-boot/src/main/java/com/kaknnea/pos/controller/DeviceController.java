@@ -13,7 +13,9 @@ import java.util.List;
 @RequestMapping("/api/devices")
 public class DeviceController {
 
-    private static final String MANAGE = "hasAnyAuthority('PERM_SHIFT_MANAGE', 'PERM_SETTINGS_MANAGE')";
+    // Granular permissions (V193) only; the legacy fallbacks were purged.
+    private static final String BIND = "hasAnyAuthority('PERM_SHIFTS_REGISTERS_BIND_DEVICE')";
+    private static final String LIST = "hasAnyAuthority('PERM_SHIFTS_REGISTERS_VIEW', 'PERM_SHIFTS_REGISTERS_BIND_DEVICE')";
 
     private final DeviceService deviceService;
 
@@ -22,7 +24,7 @@ public class DeviceController {
     }
 
     @GetMapping
-    @PreAuthorize(MANAGE)
+    @PreAuthorize(LIST)
     public List<DeviceDtos.DeviceResponse> list() {
         return deviceService.list();
     }
@@ -34,14 +36,14 @@ public class DeviceController {
     }
 
     @PutMapping("/{id}/register")
-    @PreAuthorize(MANAGE)
+    @PreAuthorize(BIND)
     public DeviceDtos.DeviceResponse bind(@PathVariable Long id,
             @Valid @RequestBody DeviceDtos.BindRegisterRequest request) {
         return deviceService.bind(id, request);
     }
 
     @DeleteMapping("/{id}/register")
-    @PreAuthorize(MANAGE)
+    @PreAuthorize(BIND)
     public DeviceDtos.DeviceResponse unbind(@PathVariable Long id) {
         return deviceService.unbind(id);
     }

@@ -17,6 +17,10 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/supplier-payments")
 public class SupplierPaymentController {
+    /** Supplier invoices and payments (V199): FINANCE_PAYABLES_VIEW reads, FINANCE_PAYABLES_MANAGE records / changes / deletes. No purchasing, expense or report permission stands in for them. */
+    private static final String PAYABLES_VIEW = "hasAuthority('PERM_FINANCE_PAYABLES_VIEW')";
+    private static final String PAYABLES_MANAGE = "hasAuthority('PERM_FINANCE_PAYABLES_MANAGE')";
+
     private final PurchasingWorkflowService purchasingWorkflowService;
 
     public SupplierPaymentController(PurchasingWorkflowService purchasingWorkflowService) {
@@ -24,7 +28,7 @@ public class SupplierPaymentController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize(PAYABLES_VIEW)
     public Object list(
             @RequestParam(required = false) Integer page,
             @RequestParam(defaultValue = "25") int size,
@@ -41,20 +45,20 @@ public class SupplierPaymentController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize(PAYABLES_VIEW)
     public PurchasingWorkflowDtos.SupplierPaymentResponse get(@PathVariable Long id) {
         return purchasingWorkflowService.getSupplierPayment(id);
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
+    @PreAuthorize(PAYABLES_MANAGE)
     public PurchasingWorkflowDtos.SupplierPaymentResponse create(
             @Valid @RequestBody PurchasingWorkflowDtos.SupplierPaymentRequest request) {
         return purchasingWorkflowService.createSupplierPayment(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
+    @PreAuthorize(PAYABLES_MANAGE)
     public PurchasingWorkflowDtos.SupplierPaymentResponse update(
             @PathVariable Long id,
             @Valid @RequestBody PurchasingWorkflowDtos.SupplierPaymentRequest request) {
@@ -63,7 +67,7 @@ public class SupplierPaymentController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAnyAuthority('PERM_PURCHASE_MANAGE', 'PERM_EXPENSE_MANAGE')")
+    @PreAuthorize(PAYABLES_MANAGE)
     public void delete(@PathVariable Long id) {
         purchasingWorkflowService.deleteSupplierPayment(id);
     }

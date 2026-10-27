@@ -45,7 +45,7 @@ public class HeldTicketStaleReleaseScheduler {
      */
     @Scheduled(cron = "0 */5 * * * ?")
     public void releaseStaleInProgressTickets() {
-        int timeoutMinutes = heldTicketService.staleTimeoutMinutes();
+        int timeoutMinutes = heldTicketService.shortestStaleTimeoutMinutes();
         Instant cutoff = Instant.now().minus(Duration.ofMinutes(timeoutMinutes));
 
         List<Long> candidates = heldTicketService.findStaleInProgressTicketIds(cutoff);

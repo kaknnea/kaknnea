@@ -32,19 +32,56 @@ public class SecurityPolicyService {
         return "ENFORCE".equalsIgnoreCase(setting(KEY_MODE)) ? Mode.ENFORCE : Mode.AUDIT;
     }
 
-    /** Percent a till user may discount without approval: the store setting (business_settings), else the V169 key, else 10. */
+    /** The store of the current request (bound device / single store); null when unclear. Resolved lazily: the resolver reaches PolicyGate, which reaches this class. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.beans.factory.ObjectProvider<SettingsResolver> resolver;
+
+    private Long currentStore() {
+        SettingsResolver r = resolver == null ? null : resolver.getIfAvailable();
+        return r == null ? null : r.currentStoreId();
+    }
+
+    /** Percent a till user may discount without approval - the current store's value (else the company's). */
     public BigDecimal discountLimitPercent() {
-        return storeLimit("discount_limit_percent", decimal(KEY_DISCOUNT_LIMIT, new BigDecimal("10")));
+        return discountLimitPercent(currentStore());
     }
 
-    /** Cash-out above this needs approval; in the store's currency (business_settings.currency). Else the V169 key, else 100. */
+    /** The same for a given store (the sale's, the shift's): the store's own value, else business_settings, else the V169 key, else 10. */
+    public BigDecimal discountLimitPercent(Long storeId) {
+        return limit("discount_limit_percent", decimal(KEY_DISCOUNT_LIMIT, new BigDecimal("10")), storeId);
+    }
+
+    /** Cash-out above this needs approval; in the store's currency. Else the V169 key, else 100. */
     public BigDecimal cashEventLimit() {
-        return storeLimit("cash_out_limit", decimal(KEY_CASH_LIMIT, new BigDecimal("100")));
+        return cashEventLimit(currentStore());
     }
 
-    /** A holder of POS_REFUND refunds CASH up to this amount without a second person (business_settings.refund_approval_limit; 50 if unreadable). */
+    public BigDecimal cashEventLimit(Long storeId) {
+        return limit("cash_out_limit", decimal(KEY_CASH_LIMIT, new BigDecimal("100")), storeId);
+    }
+
+    /** A holder of POS_REFUND refunds CASH up to this amount without a second person (50 if unreadable). */
     public BigDecimal refundApprovalLimit() {
-        return storeLimit("refund_approval_limit", new BigDecimal("50"));
+        return refundApprovalLimit(currentStore());
+    }
+
+    public BigDecimal refundApprovalLimit(Long storeId) {
+        return limit("refund_approval_limit", new BigDecimal("50"), storeId);
+    }
+
+    /** The store's own value of a limit column when it has one (store_settings), else the company value (business_settings), else the fallback. */
+    private BigDecimal limit(String column, BigDecimal fallback, Long storeId) {
+        if (storeId != null) {
+            try {
+                List<BigDecimal> own = jdbc.queryForList("select " + column + " from store_settings where store_id = ?", BigDecimal.class, storeId);
+                if (!own.isEmpty() && own.get(0) != null) {
+                    return own.get(0);
+                }
+            } catch (RuntimeException e) {
+                // no store_settings yet (an older schema): the company value applies
+            }
+        }
+        return storeLimit(column, fallback);
     }
 
     private BigDecimal storeLimit(String column, BigDecimal fallback) {

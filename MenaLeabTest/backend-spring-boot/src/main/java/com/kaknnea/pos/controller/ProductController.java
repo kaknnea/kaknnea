@@ -1,7 +1,9 @@
 package com.kaknnea.pos.controller;
 
 import com.kaknnea.pos.dto.ProductDtos;
+import com.kaknnea.pos.security.AuthConstants;
 import com.kaknnea.pos.dto.ProductConversionDtos;
+import com.kaknnea.pos.security.PermissionUtil;
 import com.kaknnea.pos.service.ProductService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -19,7 +21,7 @@ public class ProductController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_PRODUCT_MANAGE', 'PERM_POS_SALE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_VIEW', 'PERM_PRODUCT_MANAGE', " + AuthConstants.ANY_POS_REGISTER_AUTHORITIES + ", " + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES + ", 'PERM_INV_STOCK_LEVELS_VIEW', 'PERM_INV_PURCHASES_VIEW', 'PERM_INV_TRANSFERS_VIEW', 'PERM_INV_ADJUSTMENTS_VIEW', 'PERM_INV_COUNTS_VIEW', 'PERM_INV_PRODUCTION_VIEW', 'PERM_INV_HISTORY_VIEW')")
     public Page<ProductDtos.ProductResponse> search(@RequestParam(defaultValue = "") String q,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Boolean active,
@@ -35,35 +37,59 @@ public class ProductController {
     }
 
     @GetMapping("/pos-catalog")
-    @PreAuthorize("hasAnyAuthority('PERM_PRODUCT_MANAGE', 'PERM_POS_SALE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_VIEW', 'PERM_PRODUCT_MANAGE', " + AuthConstants.ANY_POS_REGISTER_AUTHORITIES + ", " + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES + ", 'PERM_INV_STOCK_LEVELS_VIEW', 'PERM_INV_PURCHASES_VIEW', 'PERM_INV_TRANSFERS_VIEW', 'PERM_INV_ADJUSTMENTS_VIEW', 'PERM_INV_COUNTS_VIEW', 'PERM_INV_PRODUCTION_VIEW', 'PERM_INV_HISTORY_VIEW')")
     public java.util.List<ProductDtos.ProductResponse> posCatalog(@RequestParam(required = false) Long storeId,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String q,
-            @RequestParam(required = false) Long categoryId) {
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Long tableId) {
         // No page/size → the whole catalog (unchanged); with either → one page.
         // q / categoryId (waiter grid) narrow it, and page the narrowed result.
-        return productService.posCatalog(storeId, page, size, q, categoryId);
+        // Stock is for ONE store: the store sent, else the table's (tableId), else the caller's own (bound device / single membership);
+        // a caller with several stores (or none) still sees every store together.
+        return productService.posCatalogForCaller(storeId, tableId, page, size, q, categoryId);
     }
 
     @GetMapping("/inventory-catalog")
-    @PreAuthorize("hasAnyAuthority('PERM_PRODUCT_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_VIEW', 'PERM_PRODUCT_MANAGE', 'PERM_INV_STOCK_LEVELS_VIEW', "
+            + "'PERM_INV_ADJUSTMENTS_VIEW', 'PERM_INV_COUNTS_VIEW', 'PERM_INV_TRANSFERS_VIEW', 'PERM_INV_PRODUCTION_VIEW', "
+            + "'PERM_INV_SUMMARY_VIEW', "
+            + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
+            + ")")
     public java.util.List<ProductDtos.ProductResponse> inventoryCatalog(@RequestParam(required = false) Long storeId) {
         return productService.inventoryCatalog(storeId);
     }
 
     @GetMapping("/purchasable-catalog")
-    @PreAuthorize(
-            "hasAnyAuthority('PERM_PRODUCT_MANAGE', 'PERM_PURCHASE_MANAGE', 'PERM_INVENTORY_MANAGE', 'PERM_REPORTS_VIEW')"
-    )
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_VIEW', 'PERM_PRODUCT_MANAGE', 'PERM_INV_PURCHASES_VIEW', "
+            + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
+            + ")")
     public java.util.List<ProductDtos.ProductResponse> purchasableCatalog(@RequestParam(required = false) Long storeId) {
         return productService.purchasableCatalog(storeId);
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_CREATE', 'PERM_PRODUCT_MANAGE')")
     public ProductDtos.ProductResponse create(@Valid @RequestBody ProductDtos.ProductRequest request) {
+        if (!mayWriteOpeningStock()) {
+            // Creating a product is a catalog action; its opening stock is a stock movement, which needs a stock permission. Without
+            // one the stock request is ignored (not refused): the product is created with no stock, and the store - which is only
+            // used to place that opening stock - is dropped with it.
+            request.setInitialStock(null);
+            request.setStoreId(null);
+        }
         return productService.create(request);
+    }
+
+    /**
+     * May the caller put stock on a shelf? The same people who may post a stock-in or a manual adjustment: {@code INV_ADJUSTMENTS_STOCK_IN},
+     * or {@code INVENTORY_ADJUST}. OWNER holds every
+     * permission, so it always may.
+     */
+    private static boolean mayWriteOpeningStock() {
+        return PermissionUtil.hasPermission("INV_ADJUSTMENTS_STOCK_IN")
+                || PermissionUtil.hasPermission("INVENTORY_ADJUST");
     }
 
     /**
@@ -72,57 +98,58 @@ public class ProductController {
      * one, so "generate-sku"/"generate-barcode" never get parsed as an id.
      */
     @GetMapping("/generate-sku")
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_CREATE', 'PERM_CATALOG_ITEMS_EDIT', 'PERM_PRODUCT_MANAGE')")
     public java.util.Map<String, String> generateSku() {
         return java.util.Map.of("sku", productService.generateSku());
     }
 
     @GetMapping("/generate-barcode")
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_CREATE', 'PERM_CATALOG_ITEMS_EDIT', 'PERM_PRODUCT_MANAGE')")
     public java.util.Map<String, String> generateBarcode() {
         return java.util.Map.of("barcode", productService.generateBarcode());
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_PRODUCT_MANAGE', 'PERM_POS_SALE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_VIEW', 'PERM_PRODUCT_MANAGE', " + AuthConstants.ANY_POS_REGISTER_AUTHORITIES + ", " + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES + ", 'PERM_INV_STOCK_LEVELS_VIEW', 'PERM_INV_PURCHASES_VIEW', 'PERM_INV_TRANSFERS_VIEW', 'PERM_INV_ADJUSTMENTS_VIEW', 'PERM_INV_COUNTS_VIEW', 'PERM_INV_PRODUCTION_VIEW', 'PERM_INV_HISTORY_VIEW')")
     public ProductDtos.ProductResponse getById(@PathVariable Long id) {
         return productService.getById(id);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_EDIT', 'PERM_PRODUCT_MANAGE')")
     public ProductDtos.ProductResponse update(@PathVariable Long id,
             @Valid @RequestBody ProductDtos.ProductRequest request) {
         return productService.update(id, request);
     }
 
     @PutMapping("/{id}/cost")
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_COST_ADJUST', 'PERM_PRODUCT_MANAGE')")
     public ProductDtos.ProductResponse adjustCost(@PathVariable Long id,
             @Valid @RequestBody ProductDtos.CostAdjustRequest request) {
         return productService.adjustCost(id, request);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_DELETE', 'PERM_PRODUCT_MANAGE')")
     public void delete(@PathVariable Long id) {
         productService.delete(id);
     }
 
     @PostMapping("/{id}/archive")
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_DELETE', 'PERM_PRODUCT_MANAGE')")
     public ProductDtos.ProductResponse archive(@PathVariable Long id) {
         return productService.archive(id);
     }
 
     @GetMapping("/{id}/history")
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_INVENTORY_MANAGE') or hasAuthority('PERM_PURCHASE_MANAGE') or hasAuthority('PERM_TRANSFER_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_VIEW', 'PERM_PRODUCT_MANAGE', 'PERM_INV_STOCK_LEVELS_VIEW', 'PERM_INV_HISTORY_VIEW', "
+            + "'PERM_INV_PURCHASES_VIEW', 'PERM_INV_TRANSFERS_VIEW', 'PERM_TRANSFER_MANAGE')")
     public ProductConversionDtos.ProductHistoryResponse history(@PathVariable Long id) {
         return productService.history(id);
     }
 
     @PostMapping("/seed-samples")
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAuthority('PERM_CATALOG_ITEMS_SEED')")
     public ProductDtos.SampleSeedResponse seedSamples(@RequestBody ProductDtos.SampleSeedRequest request) {
         return productService.seedSampleProducts(request);
     }

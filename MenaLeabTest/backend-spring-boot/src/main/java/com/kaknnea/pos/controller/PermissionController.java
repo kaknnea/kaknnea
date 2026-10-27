@@ -19,7 +19,8 @@ public class PermissionController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_ROLE_MANAGE')")
+    // the catalogue is also what the role editor lists, so editing a role reads it too
+    @PreAuthorize("hasAnyAuthority('PERM_ROLES_CATALOG_VIEW', 'PERM_ROLES_PERMISSIONS_EDIT')")
     public List<Permission> list() {
         return permissionRepository.findAll();
     }

@@ -198,7 +198,7 @@ class TaxSnapshotIntegrationTest {
     // ── 1 & 2 & 4: mixed rates, untaxed item, Global ON ─────────────────────
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void differentRatesInOneSale_areTaxedPerItem_andAnUntaxedItemStaysUntaxed() throws Exception {
         long saleId = createSale("", coffee, cake, beer, pizza);
 
@@ -217,7 +217,7 @@ class TaxSnapshotIntegrationTest {
     // ── 3: Global OFF beats item ON ─────────────────────────────────────────
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void globalOff_chargesNoTax_evenWhenEveryItemIsTaxable() throws Exception {
         setGlobalTax(false);
 
@@ -232,7 +232,7 @@ class TaxSnapshotIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void theCatalogAdvertisesTheEffectiveRate_soClientsNeverNeedTheGlobalSwitch() throws Exception {
         mockMvc.perform(get("/api/products/pos-catalog").param("q", coffee.getNameEn()))
                 .andExpect(status().isOk())
@@ -250,7 +250,7 @@ class TaxSnapshotIntegrationTest {
     // ── 5: discount before tax, several rates ───────────────────────────────
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void aDiscountComesOffBeforeTax_spreadOverEveryLine() throws Exception {
         long saleId = createSale("\"invoiceDiscount\": 40", coffee, cake, beer, pizza);
 
@@ -265,7 +265,7 @@ class TaxSnapshotIntegrationTest {
     // ── 6: reward before tax, several rates ─────────────────────────────────
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void aLoyaltyRewardComesOffBeforeTax() throws Exception {
         Customer customer = customer(500);
         Reward reward = reward("FIXED", "20.00", 100);
@@ -280,7 +280,7 @@ class TaxSnapshotIntegrationTest {
     // ── 7 & 8: settings changes never move a completed sale ─────────────────
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void changingAProductsTaxAfterASale_leavesTheOldSaleAsItWas() throws Exception {
         long saleId = createSale("", coffee);
         pay(saleId, "110.00");
@@ -300,7 +300,7 @@ class TaxSnapshotIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void turningGlobalTaxOffAfterASale_leavesTheOldSaleTaxed() throws Exception {
         long saleId = createSale("", coffee);
         pay(saleId, "110.00");
@@ -318,7 +318,7 @@ class TaxSnapshotIntegrationTest {
     // ── 9: reprint ──────────────────────────────────────────────────────────
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void reprintingAnOldReceipt_showsTheTaxItWasSoldWith() throws Exception {
         long saleId = createSale("", coffee, beer);
         pay(saleId, "215.00"); // 200 + 10 + 5
@@ -339,7 +339,7 @@ class TaxSnapshotIntegrationTest {
     // ── 10: refund ──────────────────────────────────────────────────────────
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE", "PERM_POS_REFUND"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE", "PERM_POS_REFUND"})
     void aRefundPaysBackTheOriginalTax_notTodaysRate() throws Exception {
         // 3 coffees at 10.00 each, 10%: line 30.00 + 3.00 tax = 33.00.
         Product cheapCoffee = product("Cheap Coffee", "10.00", true, 0.10);
@@ -370,7 +370,7 @@ class TaxSnapshotIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE", "PERM_POS_REFUND"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE", "PERM_POS_REFUND"})
     void aRefundOfADiscountedLine_includesItsShareOfTheDiscount() throws Exception {
         // (Small amounts: a refund of 50.00 or more needs a manager's approval.)
         // Coffee 10 (10%) + Cake 10 (untaxed), 2.00 off: 1.00 off each.
@@ -391,7 +391,7 @@ class TaxSnapshotIntegrationTest {
     // ── table bill: what the customer pays is what the sales recorded ───────
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_DINING_SESSION_VIEW"})
     void aRewardOnATableBill_asksForTheRepricedTotal_thatMatchesTheRecordedSale() throws Exception {
         RestaurantTable table = new RestaurantTable();
         table.setTableNumber("TAX-T-" + UUID.randomUUID().toString().substring(0, 8));
@@ -477,7 +477,7 @@ class TaxSnapshotIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void aHeldTicketReportsItsFrozenLineTax_soAResumedCartKeepsPricingTheSameWay() throws Exception {
         String body = "{ \"items\": [ { \"product\": { \"id\": %d }, \"qty\": 1, \"unitPrice\": 100 } ] }".formatted(coffee.getId());
         mockMvc.perform(post("/api/pos/open-tickets").contentType(MediaType.APPLICATION_JSON).content(body))
@@ -493,7 +493,7 @@ class TaxSnapshotIntegrationTest {
     // ── Pay Later / Credit ───────────────────────────────────────────────────
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void aCreditSalesTax_isFrozenAtCreditTime_andSurvivesSettingsChangesUntilItIsRepaid() throws Exception {
         Customer customer = customer(0);
         long saleId = createSale("\"customerId\": %d".formatted(customer.getId()), coffee);

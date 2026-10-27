@@ -140,7 +140,23 @@ class RolesMigrationsLegacyDataIntegrationTest {
         }
         // the narrowing is deliberate and limited to SYSTEM_ADMIN
         String sa = singleSystemAdminEmail();
-        assertEquals(Set.of("USERS_MANAGE", "ROLE_MANAGE", "STORE_MANAGE", "SETTINGS_MANAGE"), after.get(sa));
+        assertEquals(Set.of("USERS_MANAGE", "ROLE_MANAGE", "STORE_MANAGE", "SETTINGS_MANAGE", "DEVICE_TERMINATE", "DEVICE_TERMINATE_ALL",
+                "CATALOG_UNITS_VIEW", "CATALOG_UNITS_CREATE", "CATALOG_UNITS_EDIT",
+                // V193: SETTINGS_MANAGE has always opened the register / device administration
+                "SHIFTS_REGISTERS_VIEW", "SHIFTS_REGISTERS_MANAGE", "SHIFTS_REGISTERS_BIND_DEVICE",
+                // V194: ... and every Settings category (SETTINGS_MAINTENANCE_RUN is the OWNER's alone)
+                "SETTINGS_GENERAL_VIEW", "SETTINGS_COMPANY_VIEW", "SETTINGS_TAX_VIEW",
+                "SETTINGS_PAYMENT_METHODS_VIEW", "SETTINGS_CURRENCIES_VIEW", "SETTINGS_PRINTERS_VIEW",
+                "SETTINGS_POS_VIEW", "SETTINGS_STORE_VIEW", "SETTINGS_GENERAL_MANAGE",
+                "SETTINGS_COMPANY_MANAGE", "SETTINGS_TAX_MANAGE", "SETTINGS_PAYMENT_METHODS_MANAGE",
+                "SETTINGS_CURRENCIES_MANAGE", "SETTINGS_CURRENCIES_RATE_MANAGE", "SETTINGS_PRINTERS_MANAGE",
+                "SETTINGS_POS_MANAGE", "SETTINGS_POS_SECURITY_MANAGE", "SETTINGS_STORE_MANAGE",
+                "SETTINGS_COMPANY_DEFAULTS_MANAGE", "SETTINGS_LIMITS_MANAGE",
+                // V198: USERS_MANAGE and ROLE_MANAGE became the user and role rights (never the employee ones, never ROLES_GRANT_ALL)
+                "USERS_VIEW", "USERS_CREATE", "USERS_STATUS_MANAGE", "USERS_ROLE_ASSIGN", "USERS_PERMISSIONS_MANAGE", "USERS_STORES_MANAGE",
+                "HR_POSITIONS_MANAGE", "HR_DEPARTMENTS_MANAGE", "ROLES_VIEW", "ROLES_PERMISSIONS_EDIT", "ROLES_AUDIT_VIEW", "ROLES_CATALOG_VIEW",
+                // V199: the Top Management scope
+                "SYSTEM_GLOBAL_ACCESS"), after.get(sa));
         // nothing but the ADMIN holder's role changed in user_roles
         assertEquals(userRolesBefore, count("select count(*) from user_roles ur join users u on u.id = ur.user_id where u.email <> 'admin@legacy.test'"));
         assertEquals(List.of("CASHIER", "ACCOUNTANT").stream().sorted().toList(), rolesOf("multi@legacy.test"));
@@ -227,7 +243,8 @@ class RolesMigrationsLegacyDataIntegrationTest {
         int perms = count("select count(*) from permissions");
         int grants = count("select count(*) from role_permissions");
         Path dir = Path.of("src/main/resources/db/migration");
-        for (String f : new String[] {"V164__roles_permission_catalog.sql", "V165__roles_permission_matrix.sql"}) {
+        for (String f : new String[] {"V164__roles_permission_catalog.sql", "V165__roles_permission_matrix.sql",
+                "V187__seed_device_terminate_perms.sql"}) {
             exec(Files.readString(dir.resolve(f)));
         }
         assertEquals(perms, count("select count(*) from permissions"));

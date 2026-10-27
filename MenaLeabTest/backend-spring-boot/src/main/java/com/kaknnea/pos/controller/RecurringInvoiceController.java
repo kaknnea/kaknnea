@@ -12,6 +12,9 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/recurring-invoices")
 public class RecurringInvoiceController {
+    /** Recurring invoices (V199): their own permission, separate from the till. Running the generator by hand stays SETTINGS_MAINTENANCE_RUN. */
+    private static final String RECURRING = "hasAuthority('PERM_POS_RECURRING_INVOICE_MANAGE')";
+
 
     private final RecurringInvoiceService recurringInvoiceService;
 
@@ -20,39 +23,40 @@ public class RecurringInvoiceController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(RECURRING)
     public List<RecurringInvoiceDtos.TemplateResponse> list() {
         return recurringInvoiceService.listAll();
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(RECURRING)
     public RecurringInvoiceDtos.TemplateResponse getById(@PathVariable Long id) {
         return recurringInvoiceService.getById(id);
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(RECURRING)
     public RecurringInvoiceDtos.TemplateResponse create(@Valid @RequestBody RecurringInvoiceDtos.CreateRequest request) {
         return recurringInvoiceService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(RECURRING)
     public RecurringInvoiceDtos.TemplateResponse update(@PathVariable Long id,
                                                          @Valid @RequestBody RecurringInvoiceDtos.UpdateRequest request) {
         return recurringInvoiceService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(RECURRING)
     public Map<String, Object> delete(@PathVariable Long id) {
         recurringInvoiceService.delete(id);
         return Map.of("success", true);
     }
 
     @PostMapping("/generate-now")
-    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    // strictly SETTINGS_MAINTENANCE_RUN
+    @PreAuthorize("hasAuthority('PERM_SETTINGS_MAINTENANCE_RUN')")
     public Map<String, Object> generateNow() {
         int count = recurringInvoiceService.generateDueInvoices();
         return Map.of("success", true, "generated", count);

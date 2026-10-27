@@ -18,26 +18,26 @@ public class ProductConversionController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_INVENTORY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_ADJUSTMENTS_VIEW', 'PERM_INV_ADJUSTMENTS_CONVERT')")
     public List<ProductConversionDtos.ConversionResponse> list(@RequestParam Long productId) {
         return productConversionService.listForProduct(productId);
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_INVENTORY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_ADJUSTMENTS_CONVERT')")
     public ProductConversionDtos.ConversionResponse create(@Valid @RequestBody ProductConversionDtos.ConversionRequest request) {
         return productConversionService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE') or hasAuthority('PERM_INVENTORY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_ADJUSTMENTS_CONVERT')")
     public ProductConversionDtos.ConversionResponse update(@PathVariable Long id,
                                                            @Valid @RequestBody ProductConversionDtos.ConversionRequest request) {
         return productConversionService.update(id, request);
     }
 
     @PostMapping("/execute")
-    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_ADJUSTMENTS_CONVERT')")
     public void execute(@Valid @RequestBody ProductConversionDtos.ConversionExecuteRequest request) {
         productConversionService.execute(request);
     }

@@ -74,8 +74,39 @@ public class SettingsService {
         return toResponse(settings);
     }
 
+    /** Optional so hand-built unit-test instances keep working. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StoreScopeGuard storeScope;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PolicyGate policyGate;
+
+    /**
+     * Company-level limits (discount, cash-out, refund, require-shift, ...) are changed only by a caller who may use EVERY store
+     * (decision 27), wherever they are edited; AUDIT logs and allows, ENFORCE 403. Sending the value a limit already has is not a change.
+     */
+    private void requireAllStoresForLimit(String what) {
+        if (storeScope != null) {
+            storeScope.requireAllStores("company limit: " + what);
+        }
+    }
+
+    private static boolean changed(java.math.BigDecimal requested, java.math.BigDecimal current) {
+        return requested != null && (current == null || requested.compareTo(current) != 0);
+    }
+
+    private static <T> boolean changed(T requested, T current) {
+        return requested != null && !requested.equals(current);
+    }
+
+    private void guardRequireShift(Boolean requested, BusinessSettings current) {
+        if (requested != null && (current == null || requested != current.isRequireShiftForSales())) {
+            requireAllStoresForLimit("require shift");
+        }
+    }
+
     @Transactional
     public SettingsDtos.SettingsResponse update(SettingsDtos.SettingsRequest request) {
+        guardRequireShift(request.getRequireShiftForSales(), findSettingsRecord().orElse(null));
         BusinessSettings before = findSettingsRecord().orElse(null);
         BusinessSettings settings = before != null ? before : new BusinessSettings();
         settings.setBusinessName(request.getBusinessName());
@@ -96,11 +127,46 @@ public class SettingsService {
     }
 
     public SettingsDtos.BusinessSettingsResponse getBusiness() {
-        return toBusinessResponse(getOrCreateBusinessSettings());
+        return getBusiness(null);
+    }
+
+    /** Per-store settings and the device's store (optional so hand-built unit-test instances keep working). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SettingsResolver settingsResolver;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.security.StoreAccessService storeAccess;
+
+    /**
+     * The business info the apps print on receipts and reports. For a store - the one sent, else the one a bound POS device belongs to -
+     * the store's own name / address / phone / footer replace the company's where it has them. A caller with no store (an admin form that
+     * saves this back) gets the company values untouched, so a store value never leaks into the company by a round trip.
+     */
+    public SettingsDtos.BusinessSettingsResponse getBusiness(Long storeId) {
+        SettingsDtos.BusinessSettingsResponse resp = toBusinessResponse(getOrCreateBusinessSettings());
+        Long store = storeId;
+        if (store == null && storeAccess != null && com.kaknnea.pos.service.ShiftResolver.boundRegisterId() != null) {
+            store = storeAccess.trustedStoreId();
+        }
+        if (store == null && policyGate != null && storeAccess != null && storeAccess.onlyStoreId() == null
+                && com.kaknnea.pos.security.AuthConstants.ANY_POS_REGISTER.stream().anyMatch(p -> com.kaknnea.pos.util.RoleUtil.hasAuthority("PERM_" + p))) {
+            // a till (or waiter) whose store is not known prints the company header: several stores, no register, nothing picked
+            policyGate.logNoticeDurably(PolicyGate.Rule.RECEIPT_HEADER_WITHOUT_STORE, null,
+                    "receipt header asked for by " + com.kaknnea.pos.util.SecurityUtil.currentUsername() + " with no known store: company header used");
+        }
+        if (store != null && settingsResolver != null) {
+            SettingsResolver.ReceiptHeader h = settingsResolver.receiptHeader(store);
+            if (h.businessName() != null) resp.setBusinessName(h.businessName());
+            if (h.address() != null) resp.setAddress(h.address());
+            if (h.phone() != null) resp.setPhone(h.phone());
+            if (h.footer() != null) resp.setReceiptFooter(h.footer());
+            resp.setTaxIdLine(h.taxIdLine());
+        }
+        return resp;
     }
 
     @Transactional
     public SettingsDtos.BusinessSettingsResponse updateBusiness(SettingsDtos.BusinessSettingsRequest request) {
+        guardRequireShift(request.getRequireShiftForSales(), findSettingsRecord().orElse(null));
         BusinessSettings before = findSettingsRecord().orElse(null);
         BusinessSettings settings = before != null ? before : new BusinessSettings();
         settings.setBusinessName(request.getBusinessName());
@@ -246,6 +312,7 @@ public class SettingsService {
 
     @Transactional
     public SettingsDtos.GeneralSettingsResponse updateGeneral(SettingsDtos.GeneralSettingsRequest request) {
+        guardRequireShift(request.getRequireShiftForSales(), findSettingsRecord().orElse(null));
         BusinessSettings businessSettings = getOrCreateBusinessSettings();
         InvoiceSettings invoiceSettings = getOrCreateInvoiceSettings();
         if (request.getDefaultLanguage() != null) {
@@ -492,6 +559,8 @@ public class SettingsService {
     @Transactional
     public SettingsDtos.CurrencyResponse createCurrency(SettingsDtos.CurrencyRequest request) {
         CurrencySetting currency = new CurrencySetting();
+        // a new currency always sets a rate
+        SettingsPermissions.require(SettingsPermissions.CURRENCY_RATE_MANAGE, "an exchange rate");
         applyCurrency(currency, request);
         return toCurrencyResponse(currencySettingRepository.save(currency));
     }
@@ -499,6 +568,9 @@ public class SettingsService {
     @Transactional
     public SettingsDtos.CurrencyResponse updateCurrency(Long id, SettingsDtos.CurrencyRequest request) {
         CurrencySetting currency = findCurrency(id);
+        if (changed(request.getExchangeRate(), currency.getExchangeRate())) {
+            SettingsPermissions.require(SettingsPermissions.CURRENCY_RATE_MANAGE, "an exchange rate");
+        }
         applyCurrency(currency, request);
         return toCurrencyResponse(currencySettingRepository.save(currency));
     }
@@ -932,6 +1004,25 @@ public class SettingsService {
     @Transactional
     public SettingsDtos.PosSettingsResponse updatePosSettings(SettingsDtos.PosSettingsRequest request) {
         BusinessSettings s = getOrCreateBusinessSettings();
+        // Field-level rules on top of the endpoint's SETTINGS_POS_MANAGE: sending the value a field already has is not a change.
+        if (changed(request.getRequirePinForPos(), s.isRequirePinForPos())
+                || changed(request.getRequireDiscountReason(), s.isRequireDiscountReason())) {
+            SettingsPermissions.require(SettingsPermissions.POS_SECURITY_MANAGE, "the PIN and discount-reason requirements");
+        }
+        if (changed(request.getLoyaltyEnabled(), s.isLoyaltyEnabled())
+                || changed(request.getLoyaltyEarnRate(), s.getLoyaltyEarnRate())
+                || changed(request.getLoyaltyMinRedeemPoints(), s.getLoyaltyMinRedeemPoints())
+                || changed(request.getLoyaltyCombinedRedeemEnabled(), s.isLoyaltyCombinedRedeemEnabled())) {
+            SettingsPermissions.require(SettingsPermissions.REWARDS_MANAGE, "the loyalty options");
+        }
+        if (changed(request.getDiscountLimitPercent(), s.getDiscountLimitPercent())
+                || changed(request.getCashOutLimit(), s.getCashOutLimit())
+                || changed(request.getRefundApprovalLimit(), s.getRefundApprovalLimit())) {
+            SettingsPermissions.require(SettingsPermissions.LIMITS_MANAGE, "the approval limits");
+        }
+        if (changed(request.getDiscountLimitPercent(), s.getDiscountLimitPercent())) requireAllStoresForLimit("discount limit");
+        if (changed(request.getCashOutLimit(), s.getCashOutLimit())) requireAllStoresForLimit("cash-out limit");
+        if (changed(request.getRefundApprovalLimit(), s.getRefundApprovalLimit())) requireAllStoresForLimit("refund approval limit");
         if (request.getSaleScreenLayout() != null) s.setSaleScreenLayout(request.getSaleScreenLayout());
         if (request.getProductGridColumns() != null) s.setProductGridColumns(request.getProductGridColumns());
         if (request.getCashRoundingMode() != null) s.setCashRoundingMode(request.getCashRoundingMode());

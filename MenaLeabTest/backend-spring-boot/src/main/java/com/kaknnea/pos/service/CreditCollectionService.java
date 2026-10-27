@@ -68,6 +68,9 @@ public class CreditCollectionService {
     private CustomerAdjustmentRepository adjustmentRepository;
     @Autowired
     private BusinessSettingsRepository businessSettingsRepository;
+    @Autowired(required = false)
+    private SettingsResolver settingsResolver;
+
     @Autowired
     private ShiftRepository shiftRepository;
     @Autowired
@@ -210,9 +213,9 @@ public class CreditCollectionService {
             // resolve -> lock -> revalidate (see ShiftResolver#lockForReceiving)
             return ShiftResolver.lockForReceiving(shiftRepository, currentShift);
         }
-        boolean shiftRequired = businessSettingsRepository.findFirstByOrderByIdAsc()
-                .map(BusinessSettings::isRequireShiftForSales)
-                .orElse(true);
+        boolean shiftRequired = settingsResolver != null
+                ? settingsResolver.requireShift(settingsResolver.currentStoreId())
+                : businessSettingsRepository.findFirstByOrderByIdAsc().map(BusinessSettings::isRequireShiftForSales).orElse(true);
         if (shiftRequired) {
             throw new ApiException("Open a shift before collecting customer payments");
         }
@@ -667,9 +670,14 @@ public class CreditCollectionService {
         adj.setReason(request.getReason().trim());
         adj.setNote(request.getNote());
         adj.setCreatedBy(SecurityUtil.currentUsername());
+        // the adjustment records the store it was made in (decision 7: customer credit is shared, each transaction knows its store)
+        Long adjustmentStore = settingsResolver == null ? null : settingsResolver.currentStoreId();
+        if (adjustmentStore != null && storeRepository != null) {
+            adj.setStore(storeRepository.findById(adjustmentStore).orElse(null));
+        }
         adj.setReferenceNumber("ADJ-PENDING-" + java.util.UUID.randomUUID());
         adj = adjustmentRepository.save(adj);
-        adj.setReferenceNumber(DocumentNumberUtil.format("ADJ", adj.getId()));
+        adj.setReferenceNumber(DocumentNumberUtil.format("ADJ", adj.getId(), adj.getCreatedAt()));
         adjustmentRepository.save(adj);
         recalculateCustomerCreditBalance(customer);
         return toAdjustmentResponse(adj);

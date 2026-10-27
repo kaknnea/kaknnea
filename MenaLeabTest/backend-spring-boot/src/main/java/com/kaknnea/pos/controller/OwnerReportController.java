@@ -22,31 +22,35 @@ public class OwnerReportController {
     @GetMapping("/eod")
     @PreAuthorize("hasAuthority('PERM_OWNER_REPORT_VIEW')")
     public ReportDtos.EodReportResponse getEodReport(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return reportService.getEodReport(date);
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) Long storeId) {
+        return reportService.getEodReport(date, storeId);
     }
 
     @PostMapping("/eod/run")
     @PreAuthorize("hasAuthority('PERM_OWNER_REPORT_VIEW')")
     public ReportDtos.EodRunResponse runEodReport(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) Long storeId,
             Authentication authentication) {
         LocalDate eodDate = date != null ? date : BusinessTime.today().minusDays(1);
         String processedBy = authentication.getName();
-        return reportService.runEodReport(eodDate, processedBy);
+        return reportService.runEodReport(eodDate, processedBy, storeId);
     }
 
     @GetMapping("/aging-summary")
     @PreAuthorize("hasAuthority('PERM_OWNER_REPORT_VIEW')")
     public ReportDtos.EodReportResponse getAgingSummary(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return reportService.getEodReport(date);
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) Long storeId) {
+        return reportService.getEodReport(date, storeId);
     }
 
     @GetMapping("/customer-credit")
     @PreAuthorize("hasAuthority('PERM_OWNER_REPORT_VIEW')")
     public ReportDtos.EodReportResponse getCustomerCredit(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        return reportService.getEodReport(date);
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam(required = false) Long storeId) {
+        return reportService.getEodReport(date, storeId);
     }
 }

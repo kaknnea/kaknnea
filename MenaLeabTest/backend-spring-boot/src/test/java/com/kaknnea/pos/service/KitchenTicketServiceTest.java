@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -38,6 +39,9 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 @ExtendWith(MockitoExtension.class)
 class KitchenTicketServiceTest {
+    /** What the service passes for "no store filter" (no StoreScopeGuard in a plain unit test): the scoped queries behave like the old unscoped ones. */
+    private static final java.util.Set<Long> NO_STORE_FILTER = java.util.Set.of(-1L);
+
 
     @Mock private KitchenTicketRepository kitchenTicketRepository;
     @Mock private SaleRepository saleRepository;
@@ -392,8 +396,8 @@ class KitchenTicketServiceTest {
 
     @Test
     void list_defaultsToEveryNonCancelledStatus_whenNoFilterGiven() {
-        when(kitchenTicketRepository.findByStatusInOrderByCreatedAtAsc(
-                List.of("WAITING", "COOKING", "FINISHED", "CUSTOMER_RECEIVED")))
+        when(kitchenTicketRepository.findScopedByStatusIn(
+                eq(List.of("WAITING", "COOKING", "FINISHED", "CUSTOMER_RECEIVED")), eq(false), eq(NO_STORE_FILTER), eq(true)))
                 .thenReturn(List.of(ticket(500L, "WAITING")));
 
         List<KitchenTicketDtos.KitchenTicketResponse> results = service.list(null);
@@ -404,7 +408,7 @@ class KitchenTicketServiceTest {
 
     @Test
     void list_withStatusFilter_passesItThrough() {
-        when(kitchenTicketRepository.findByStatusInOrderByCreatedAtAsc(List.of("FINISHED")))
+        when(kitchenTicketRepository.findScopedByStatusIn(eq(List.of("FINISHED")), eq(false), eq(NO_STORE_FILTER), eq(true)))
                 .thenReturn(List.of(ticket(501L, "FINISHED")));
 
         List<KitchenTicketDtos.KitchenTicketResponse> results = service.list(List.of("FINISHED"));
@@ -416,18 +420,18 @@ class KitchenTicketServiceTest {
     @Test
     void list_withPage_asksTheRepositoryForThatPageOnly() {
         List<String> statuses = List.of("WAITING", "COOKING", "FINISHED", "CUSTOMER_RECEIVED");
-        when(kitchenTicketRepository.findPageByStatusIn(statuses, PageRequest.of(2, 20)))
+        when(kitchenTicketRepository.findScopedPageByStatusIn(eq(statuses), eq(false), eq(NO_STORE_FILTER), eq(true), eq(PageRequest.of(2, 20))))
                 .thenReturn(new SliceImpl<>(List.of(ticket(510L, "WAITING"), ticket(511L, "COOKING"))));
 
         List<KitchenTicketDtos.KitchenTicketResponse> results = service.list(null, 2, 20);
 
         assertEquals(List.of(510L, 511L), results.stream().map(KitchenTicketDtos.KitchenTicketResponse::getId).toList());
-        verify(kitchenTicketRepository, never()).findByStatusInOrderByCreatedAtAsc(any());
+        verify(kitchenTicketRepository, never()).findScopedByStatusIn(any(), anyBoolean(), any(), anyBoolean());
     }
 
     @Test
     void list_withPageAndStatusFilter_passesBothThrough() {
-        when(kitchenTicketRepository.findPageByStatusIn(List.of("CUSTOMER_RECEIVED"), PageRequest.of(0, 24)))
+        when(kitchenTicketRepository.findScopedPageByStatusIn(eq(List.of("CUSTOMER_RECEIVED")), eq(false), eq(NO_STORE_FILTER), eq(true), eq(PageRequest.of(0, 24))))
                 .thenReturn(new SliceImpl<>(List.of(ticket(520L, "CUSTOMER_RECEIVED"))));
 
         List<KitchenTicketDtos.KitchenTicketResponse> results =
@@ -439,7 +443,7 @@ class KitchenTicketServiceTest {
 
     @Test
     void list_withSizeButNoPage_startsAtThePageZero() {
-        when(kitchenTicketRepository.findPageByStatusIn(any(), eq(PageRequest.of(0, 5))))
+        when(kitchenTicketRepository.findScopedPageByStatusIn(any(), eq(false), any(), eq(true), eq(PageRequest.of(0, 5))))
                 .thenReturn(new SliceImpl<>(List.of()));
 
         assertEquals(0, service.list(null, null, 5).size());
@@ -447,7 +451,7 @@ class KitchenTicketServiceTest {
 
     @Test
     void list_withPageButNoSize_usesTheDefaultPageSize() {
-        when(kitchenTicketRepository.findPageByStatusIn(any(), eq(PageRequest.of(1, 20))))
+        when(kitchenTicketRepository.findScopedPageByStatusIn(any(), eq(false), any(), eq(true), eq(PageRequest.of(1, 20))))
                 .thenReturn(new SliceImpl<>(List.of()));
 
         assertEquals(0, service.list(null, 1, null).size());
@@ -455,9 +459,9 @@ class KitchenTicketServiceTest {
 
     @Test
     void list_withAbsurdPageAndSize_isClamped() {
-        when(kitchenTicketRepository.findPageByStatusIn(any(), eq(PageRequest.of(0, 500))))
+        when(kitchenTicketRepository.findScopedPageByStatusIn(any(), eq(false), any(), eq(true), eq(PageRequest.of(0, 500))))
                 .thenReturn(new SliceImpl<>(List.of()));
-        when(kitchenTicketRepository.findPageByStatusIn(any(), eq(PageRequest.of(0, 1))))
+        when(kitchenTicketRepository.findScopedPageByStatusIn(any(), eq(false), any(), eq(true), eq(PageRequest.of(0, 1))))
                 .thenReturn(new SliceImpl<>(List.of()));
 
         assertEquals(0, service.list(null, -3, 100000).size());

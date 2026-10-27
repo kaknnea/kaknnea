@@ -29,7 +29,8 @@ class CustomerControllerIntegrationTest {
     private MockMvc mockMvc;
 
     @Test
-    @WithMockUser(authorities = "PERM_CUSTOMER_MANAGE")
+    // the credit limit is in the payload, so the caller also needs the credit permission (see CustomerGranularPermissionsIntegrationTest)
+    @WithMockUser(authorities = {"PERM_CUSTOMER_MANAGE", "PERM_CUSTOMER_CREDIT_MANAGE"})
     void createUpdateListAndSearchCustomers_workWithExpandedFields() throws Exception {
         String created = mockMvc.perform(post("/api/customers")
                         .contentType(MediaType.APPLICATION_JSON)

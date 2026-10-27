@@ -44,6 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
 class CustomerHistoryPagingIntegrationTest {
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationContext openShiftCtx;
 
     @Autowired
     private MockMvc mockMvc;
@@ -101,7 +102,7 @@ class CustomerHistoryPagingIntegrationTest {
             "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_CUSTOMER_MANAGE"
     })
     void history_canBePagedNewestFirst_scopedToTheCustomer_andUnpagedStillReturnsEverything() throws Exception {
-        mockMvc.perform(post("/api/shifts/open")
+        mockMvc.perform(post("/api/shifts/open").header(StoreTerminals.HEADER, OpenShiftTerminal.forOnlyStore(openShiftCtx))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"openingCash\":100.00}"))
                 .andExpect(status().isOk());

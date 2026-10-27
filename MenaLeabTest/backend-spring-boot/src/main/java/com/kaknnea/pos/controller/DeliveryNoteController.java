@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/delivery-notes")
 public class DeliveryNoteController {
+    /** Delivery notes (V199): their own permission, separate from the till and the customer permissions. */
+    private static final String DELIVERY = "hasAuthority('PERM_POS_DELIVERY_MANAGE')";
+
     private final DeliveryNoteService deliveryNoteService;
 
     public DeliveryNoteController(DeliveryNoteService deliveryNoteService) {
@@ -23,19 +26,19 @@ public class DeliveryNoteController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_POS_SALE') or hasAuthority('PERM_CUSTOMER_MANAGE')")
-    public List<DeliveryNoteDtos.DeliveryNoteResponse> list() {
-        return deliveryNoteService.list();
+    @PreAuthorize(DELIVERY)
+    public List<DeliveryNoteDtos.DeliveryNoteResponse> list(@org.springframework.web.bind.annotation.RequestParam(required = false) Long storeId) {
+        return deliveryNoteService.list(storeId);
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(DELIVERY)
     public DeliveryNoteDtos.DeliveryNoteResponse create(@Valid @RequestBody DeliveryNoteDtos.DeliveryNoteRequest request) {
         return deliveryNoteService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(DELIVERY)
     public DeliveryNoteDtos.DeliveryNoteResponse updateStatus(
             @PathVariable Long id,
             @Valid @RequestBody DeliveryNoteDtos.DeliveryNoteStatusRequest request) {
@@ -43,7 +46,7 @@ public class DeliveryNoteController {
     }
 
     @PutMapping("/{id}/details")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize(DELIVERY)
     public DeliveryNoteDtos.DeliveryNoteResponse updateDetails(
             @PathVariable Long id,
             @Valid @RequestBody DeliveryNoteDtos.DeliveryNoteRequest request) {

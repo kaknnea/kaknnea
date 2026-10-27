@@ -19,6 +19,25 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/reports")
 public class ReportController {
+
+    // Granular permissions (V196) only. The store filter of every scoped report is applied by ReportStoreScopeConfig for a caller holding
+    // ANY of these (see ReportPermissions).
+    private static final String DAILY = "hasAnyAuthority('PERM_REPORTS_DAILY_VIEW')";
+    private static final String DAILY_EXPORT = "hasAnyAuthority('PERM_REPORTS_DAILY_EXPORT')";
+    private static final String SALES = "hasAnyAuthority('PERM_REPORTS_SALES_VIEW')";
+    private static final String SALES_EXPORT = "hasAnyAuthority('PERM_REPORTS_SALES_EXPORT')";
+    private static final String STAFF = "hasAnyAuthority('PERM_REPORTS_STAFF_VIEW')";
+    private static final String TAXES = "hasAnyAuthority('PERM_REPORTS_TAXES_VIEW')";
+    private static final String INVENTORY = "hasAnyAuthority('PERM_REPORTS_INVENTORY_VIEW', 'PERM_INV_SUMMARY_VIEW')";
+    private static final String INVENTORY_EXPORT = "hasAnyAuthority('PERM_REPORTS_INVENTORY_EXPORT', 'PERM_INV_SUMMARY_VIEW')";
+    /** Reports that never took INV_SUMMARY_VIEW: the stock adjustment audit and the stock count variance. */
+    private static final String INVENTORY_STRICT = "hasAnyAuthority('PERM_REPORTS_INVENTORY_VIEW')";
+    /** The stock valuation shows cost: the inventory category AND the product-cost permission. */
+    private static final String INVENTORY_COST = "hasAnyAuthority('PERM_REPORTS_INVENTORY_VIEW') and hasAuthority('PERM_COST_VIEW')";
+    private static final String FINANCE = "hasAnyAuthority('PERM_REPORTS_FINANCE_VIEW')";
+    private static final String AUDIT = "hasAnyAuthority('PERM_REPORTS_AUDIT_VIEW')";
+    /** Profit and cost reports: the profit permission alone. */
+    private static final String PROFIT = "hasAuthority('PERM_REPORTS_PROFIT_VIEW')";
     private final ReportService reportService;
     private final InventoryService inventoryService;
     private final PurchaseCostReportService purchaseCostReportService;
@@ -36,7 +55,7 @@ public class ReportController {
     }
 
     @GetMapping("/daily")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(DAILY)
     public ReportDtos.DailyReportResponse daily(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) Long storeId,
@@ -48,7 +67,7 @@ public class ReportController {
     }
 
     @GetMapping(value = "/daily-z-report.pdf", produces = "application/pdf")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(DAILY_EXPORT)
     public byte[] dailyZReportPdf(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         LocalDate reportDate = date != null ? date : BusinessTime.today();
@@ -56,7 +75,7 @@ public class ReportController {
     }
 
     @GetMapping("/sales")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(SALES)
     public ReportDtos.SalesReportResponse salesReport(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -73,7 +92,7 @@ public class ReportController {
     }
 
     @GetMapping("/sales-summary")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(SALES)
     public ReportDtos.SalesSummaryReportResponse salesSummary(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -88,7 +107,7 @@ public class ReportController {
     }
 
     @GetMapping("/sales-by-item")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(SALES)
     public Page<ReportDtos.SalesByItemRow> salesByItem(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -102,7 +121,7 @@ public class ReportController {
     }
 
     @GetMapping("/sales-by-modifier")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(SALES)
     public Page<ReportDtos.ModifierPerformance> salesByModifier(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -115,7 +134,7 @@ public class ReportController {
     }
 
     @GetMapping("/discounts")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(STAFF)
     public ReportDtos.DiscountReportResponse discounts(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -128,7 +147,7 @@ public class ReportController {
     }
 
     @GetMapping("/tax-report")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(TAXES)
     public ReportDtos.TaxRangeReportResponse taxRangeReport(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -141,7 +160,7 @@ public class ReportController {
     }
 
     @GetMapping("/purchase-summary")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(INVENTORY)
     public ReportDtos.PurchaseSummaryReportResponse purchaseSummary(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -151,7 +170,7 @@ public class ReportController {
     }
 
     @GetMapping("/payment-in-out")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(FINANCE)
     public ReportDtos.PaymentMovementReportResponse paymentInOut(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -164,7 +183,7 @@ public class ReportController {
     }
 
     @GetMapping("/expense")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(FINANCE)
     public ReportDtos.ExpenseReportResponse expenseReport(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -180,7 +199,7 @@ public class ReportController {
      * {@code /purchase-cost}. [includeDailyPurchases] (default true) expenses daily purchases.
      */
     @GetMapping("/profit-loss")
-    @PreAuthorize("(hasAuthority('PERM_REPORTS_VIEW')) and hasAuthority('PERM_COST_VIEW')")
+    @PreAuthorize(PROFIT)
     public FinancialReportDtos.ProfitLossResponse profitLossReport(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -190,7 +209,7 @@ public class ReportController {
 
     /** Cost of goods sold per sale line, from the cost frozen when the sale was made. */
     @GetMapping("/cogs")
-    @PreAuthorize("(hasAuthority('PERM_REPORTS_VIEW')) and hasAuthority('PERM_COST_VIEW')")
+    @PreAuthorize(PROFIT)
     public FinancialReportDtos.CogsReportResponse cogsReport(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -203,7 +222,7 @@ public class ReportController {
 
     /** Sales revenue and other income, kept apart, with channel (POS / QR / WAITER) and cash-vs-owed. */
     @GetMapping("/income")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(FINANCE)
     public FinancialReportDtos.IncomeReportResponse incomeReport(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -213,7 +232,7 @@ public class ReportController {
 
     /** Revenue, COGS, gross profit and margin by day, product, category, channel and store. */
     @GetMapping("/gross-profit")
-    @PreAuthorize("(hasAuthority('PERM_REPORTS_VIEW')) and hasAuthority('PERM_COST_VIEW')")
+    @PreAuthorize(PROFIT)
     public FinancialReportDtos.GrossProfitResponse grossProfitReport(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -226,7 +245,7 @@ public class ReportController {
      * supplier) added in. [costBasis] is BILLED (default) or RECEIVED.
      */
     @GetMapping("/purchase-cost")
-    @PreAuthorize("(hasAuthority('PERM_REPORTS_VIEW')) and hasAuthority('PERM_COST_VIEW')")
+    @PreAuthorize(PROFIT)
     public ReportDtos.PurchaseCostReportResponse purchaseCost(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -235,7 +254,7 @@ public class ReportController {
     }
 
     @GetMapping(value = "/daily.csv", produces = "text/csv")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(DAILY_EXPORT)
     public String dailyCsv(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         ReportDtos.DailyReportResponse report = reportService.dailyReport(date);
         StringBuilder sb = new StringBuilder();
@@ -248,7 +267,7 @@ public class ReportController {
     }
 
     @GetMapping(value = "/top-products.csv", produces = "text/csv")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(SALES_EXPORT)
     public String topProductsCsv(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         ReportDtos.DailyReportResponse report = reportService.dailyReport(date);
         StringBuilder sb = new StringBuilder();
@@ -264,7 +283,7 @@ public class ReportController {
     }
 
     @GetMapping(value = "/cashiers.csv", produces = "text/csv")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(SALES_EXPORT)
     public String cashiersCsv(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         ReportDtos.DailyReportResponse report = reportService.dailyReport(date);
         StringBuilder sb = new StringBuilder();
@@ -279,25 +298,25 @@ public class ReportController {
     }
 
     @GetMapping("/tax")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(TAXES)
     public ReportDtos.TaxReport tax(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return reportService.taxReport(date);
     }
 
     @GetMapping("/payables")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(FINANCE)
     public java.util.List<ReportDtos.PayableSummary> payables() {
         return reportService.payables();
     }
 
     @GetMapping("/monthly")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(SALES)
     public java.util.List<ReportDtos.MonthlySales> monthly(@RequestParam int year) {
         return reportService.monthlySales(year);
     }
 
     @GetMapping("/top-products")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(SALES)
     public java.util.List<ReportDtos.TopProduct> topProducts(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -309,7 +328,7 @@ public class ReportController {
     }
 
     @GetMapping("/payment-mix")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(SALES)
     public Page<ReportDtos.PaymentBreakdown> paymentMix(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -322,7 +341,7 @@ public class ReportController {
     }
 
     @GetMapping("/cashier-performance")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(STAFF)
     public Page<ReportDtos.CashierPerformance> cashierPerformance(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -335,7 +354,7 @@ public class ReportController {
     }
 
     @GetMapping("/inventory-valuation")
-    @PreAuthorize("(hasAuthority('PERM_REPORTS_VIEW')) and hasAuthority('PERM_COST_VIEW')")
+    @PreAuthorize(INVENTORY_COST)
     public com.kaknnea.pos.dto.InventoryDtos.StockValuationResponse inventoryValuation(
             @RequestParam(required = false) Long storeId) {
         // Only the stores the caller may see: every store for an owner / all-stores caller, else their own stores; a store id the
@@ -345,7 +364,7 @@ public class ReportController {
     }
 
     @GetMapping("/category-performance")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(SALES)
     public Page<ReportDtos.CategoryPerformance> categoryPerformance(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -358,7 +377,7 @@ public class ReportController {
     }
 
     @GetMapping("/stock-movements")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(INVENTORY)
     public java.util.List<ReportDtos.StockMovementRow> stockMovements(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -366,7 +385,7 @@ public class ReportController {
     }
 
     @GetMapping("/audit-trail")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(AUDIT)
     public java.util.List<ReportDtos.AuditTrailRow> auditTrail(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -374,7 +393,7 @@ public class ReportController {
     }
 
     @GetMapping("/audit-category")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(AUDIT)
     public java.util.List<ReportDtos.AuditTrailRow> auditCategory(
             @RequestParam String category,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -383,7 +402,7 @@ public class ReportController {
     }
 
     @GetMapping("/login-history")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(AUDIT)
     public java.util.List<ReportDtos.LoginHistoryRow> loginHistory(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -391,7 +410,7 @@ public class ReportController {
     }
 
     @GetMapping("/stock-adjustments-audit")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(INVENTORY_STRICT)
     public java.util.List<ReportDtos.StockAdjustmentAuditRow> stockAdjustmentsAudit(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -399,7 +418,7 @@ public class ReportController {
     }
 
     @GetMapping("/stock-count-variance")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(INVENTORY_STRICT)
     public java.util.List<ReportDtos.StockCountVarianceRow> stockCountVariance(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -407,7 +426,7 @@ public class ReportController {
     }
 
     @GetMapping("/cash-adjustments")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(FINANCE)
     public java.util.List<ReportDtos.CashAdjustmentRow> cashAdjustments(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -415,7 +434,7 @@ public class ReportController {
     }
 
     @GetMapping(value = "/stock-movements.csv", produces = "text/csv")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(INVENTORY_EXPORT)
     public String stockMovementsCsv(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
@@ -438,7 +457,7 @@ public class ReportController {
     }
 
     @GetMapping("/shift-summary")
-    @PreAuthorize("hasAuthority('PERM_REPORTS_VIEW')")
+    @PreAuthorize(DAILY)
     public Map<String, Object> shiftSummary(@RequestParam Long shiftId) {
         return reportService.getShiftSummary(shiftId);
     }

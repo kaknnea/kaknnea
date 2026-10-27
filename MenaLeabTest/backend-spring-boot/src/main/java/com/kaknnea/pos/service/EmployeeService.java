@@ -1,5 +1,8 @@
 package com.kaknnea.pos.service;
 
+import java.util.Set;
+import org.springframework.security.access.AccessDeniedException;
+import com.kaknnea.pos.security.StoreAccessService;
 import com.kaknnea.pos.domain.*;
 import com.kaknnea.pos.util.BusinessTime;
 import com.kaknnea.pos.dto.EmployeeDtos;
@@ -35,6 +38,9 @@ public class EmployeeService {
     private final PayrollLineRepository payrollLineRepository;
     private final UserRepository userRepository;
     private final SystemSettingRepository systemSettingRepository;
+    private final StoreRepository storeRepository;
+    private final StoreAccessService storeAccess;
+    private final UserStoreRepository userStoreRepository;
 
     @Transactional(readOnly = true)
     public List<EmployeeDtos.EmployeeResponse> listEmployees(String q, String status, String department) {
@@ -43,7 +49,10 @@ public class EmployeeService {
                 : employeeRepository.findAllByActiveTrue(Sort.by("fullName"));
         String needle = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
         String dept = department == null ? "" : department.trim().toLowerCase(Locale.ROOT);
+        // A general (no global access) sees only the employees of their own stores; an employee with no store is not theirs to see.
+        Set<Long> myStores = storeAccess.hasAllStoresAccess() ? null : storeAccess.usableStoreIds();
         return rows.stream()
+                .filter(e -> myStores == null || inStores(e, myStores))
                 .filter(e -> needle.isBlank()
                         || safe(e.getFullName()).toLowerCase(Locale.ROOT).contains(needle)
                         || safe(e.getPhone()).toLowerCase(Locale.ROOT).contains(needle)
@@ -55,22 +64,24 @@ public class EmployeeService {
 
     @Transactional(readOnly = true)
     public EmployeeDtos.EmployeeResponse getEmployee(Long id) {
-        return toEmployeeResponse(findEmployee(id));
+        return toEmployeeResponse(findEmployeeInScope(id));
     }
 
     @Transactional(readOnly = true)
     public EmployeeDtos.EmployeeProfileResponse profile(Long id) {
-        Employee employee = findEmployee(id);
+        Employee employee = findEmployeeInScope(id);
         EmployeeDtos.EmployeeProfileResponse response = new EmployeeDtos.EmployeeProfileResponse();
         response.setEmployee(toEmployeeResponse(employee));
         response.setOpenAdvanceBalance(openAdvanceBalance(id));
         response.setUnpaidExpenseTotal(unpaidExpenseTotal(id));
-        response.setCurrentMonthPayroll(currentMonthPayroll(id));
+        // the payroll figures are the salary seen another way: without the salary right they are left out too
+        boolean salary = maySeeSalary();
+        response.setCurrentMonthPayroll(salary ? currentMonthPayroll(id) : null);
         response.setExpenses(expenseRepository.findAllByActiveTrueAndEmployeeId(id, Sort.by(Sort.Direction.DESC, "expenseDate", "id"))
                 .stream().map(this::toExpenseResponse).collect(Collectors.toList()));
         response.setAdvances(advanceRepository.findAllByActiveTrueAndEmployeeId(id, Sort.by(Sort.Direction.DESC, "advanceDate", "id"))
                 .stream().map(this::toAdvanceResponse).collect(Collectors.toList()));
-        response.setPayrollLines(payrollLineRepository.findAllByEmployeeIdOrderByPayrollRunPayDateDesc(id)
+        response.setPayrollLines(!salary ? new java.util.ArrayList<>() : payrollLineRepository.findAllByEmployeeIdOrderByPayrollRunPayDateDesc(id)
                 .stream().map(this::toPayrollLineResponse).collect(Collectors.toList()));
         return response;
     }
@@ -88,21 +99,21 @@ public class EmployeeService {
 
     @Transactional
     public EmployeeDtos.EmployeeResponse updateEmployee(Long id, EmployeeDtos.EmployeeRequest request) {
-        Employee employee = findEmployee(id);
+        Employee employee = findEmployeeInScope(id);
         applyEmployee(employee, request);
         return toEmployeeResponse(employeeRepository.save(employee));
     }
 
     @Transactional
     public EmployeeDtos.EmployeeResponse setEmployeeStatus(Long id, String status) {
-        Employee employee = findEmployee(id);
+        Employee employee = findEmployeeInScope(id);
         employee.setStatus(status == null ? "ACTIVE" : status.toUpperCase(Locale.ROOT));
         return toEmployeeResponse(employeeRepository.save(employee));
     }
 
     @Transactional
     public void deleteEmployee(Long id) {
-        Employee employee = findEmployee(id);
+        Employee employee = findEmployeeInScope(id);
         employee.setActive(false);
         employeeRepository.save(employee);
     }
@@ -389,12 +400,79 @@ public class EmployeeService {
         employee.setPosition(blankToNull(normalizeMasterValue(request.getPosition())));
         employee.setDepartment(blankToNull(normalizeMasterValue(request.getDepartment())));
         employee.setHireDate(request.getHireDate() != null && !request.getHireDate().isBlank() ? LocalDate.parse(request.getHireDate()) : null);
-        employee.setBaseSalary(safe(request.getBaseSalary()));
+        // Without the salary right the caller cannot see the salary, so they cannot set it either: an update keeps the stored salary (the form
+        // sent back what it was shown - nothing), a new employee starts at zero.
+        if (maySeeSalary()) {
+            employee.setBaseSalary(safe(request.getBaseSalary()));
+        } else if (employee.getId() == null) {
+            employee.setBaseSalary(BigDecimal.ZERO);
+        }
         employee.setPayType(defaultText(request.getPayType(), "MONTHLY").toUpperCase(Locale.ROOT));
         employee.setStatus(defaultText(request.getStatus(), "ACTIVE").toUpperCase(Locale.ROOT));
-        employee.setLinkedUser(request.getLinkedUserId() != null ? userRepository.findById(request.getLinkedUserId()).orElseThrow(() -> new ApiException("User not found")) : null);
+        boolean global = storeAccess.hasSystemGlobalAccess();
+        User linked = request.getLinkedUserId() != null ? userRepository.findById(request.getLinkedUserId()).orElseThrow(() -> new ApiException("User not found")) : null;
+        // A caller without SYSTEM_GLOBAL_ACCESS links only an account of their own store(s). A link that is already there is left alone
+        // (an edit sends it back unchanged), so only a NEW link is checked.
+        if (!global && linked != null && (employee.getLinkedUser() == null || !employee.getLinkedUser().getId().equals(linked.getId()))) {
+            requireUserInMyStores(linked);
+        }
+        employee.setLinkedUser(linked);
+        // A store sent is checked and set; none sent leaves the employee's current store as it is - except on create by a caller without
+        // SYSTEM_GLOBAL_ACCESS, whose employee always belongs to one of their stores (see defaultStoreId). A general may only use a store of
+        // their own: naming another one is refused with 403 before anything is saved.
+        Long storeId = request.getStoreId();
+        if (storeId == null && employee.getId() == null && !global) {
+            storeId = defaultStoreId();
+        }
+        if (storeId != null) {
+            if (!storeAccess.hasAllStoresAccess() && !storeAccess.canUseStore(storeId)) {
+                throw new AccessDeniedException("Not authorized for this store");
+            }
+            employee.setStore(storeRepository.findById(storeId).orElseThrow(() -> new ApiException("Store not found")));
+        }
         employee.setNotes(request.getNotes());
         employee.setActive(true);
+    }
+
+    /**
+     * The store of a new employee when the caller (not a SYSTEM_GLOBAL_ACCESS holder) sent none: the store of their register's device, else
+     * their only store. With several stores and no device store nothing is picked for them - they must choose (400); with none they cannot hire.
+     */
+    private Long defaultStoreId() {
+        Long device = storeAccess.trustedStoreId();
+        if (device != null) {
+            return device;
+        }
+        Set<Long> mine = storeAccess.usableStoreIds();
+        if (mine.isEmpty()) {
+            throw new ApiException("You are not assigned to a store, so you cannot create an employee");
+        }
+        if (mine.size() > 1) {
+            throw new ApiException("Choose the store for this employee");
+        }
+        return mine.iterator().next();
+    }
+
+    /** 403 unless {@code target} holds an ACTIVE membership in one of the caller's stores (the same rule as UserService#requireSharesStore). */
+    private void requireUserInMyStores(User target) {
+        Set<Long> mine = storeAccess.usableStoreIds();
+        boolean shared = !mine.isEmpty() && userStoreRepository.findActiveUserIdsByStoreIds(mine).contains(target.getId());
+        if (!shared) {
+            throw new AccessDeniedException("This user is not in your store");
+        }
+    }
+
+    private static boolean inStores(Employee employee, Set<Long> storeIds) {
+        return employee.getStore() != null && storeIds.contains(employee.getStore().getId());
+    }
+
+    /** {@link #findEmployee}, refused with 403 for a general when the employee is not in one of their stores. */
+    private Employee findEmployeeInScope(Long id) {
+        Employee employee = findEmployee(id);
+        if (!storeAccess.hasAllStoresAccess() && !inStores(employee, storeAccess.usableStoreIds())) {
+            throw new AccessDeniedException("Not authorized for this employee's store");
+        }
+        return employee;
     }
 
     private void addMasterOption(Map<String, EmployeeDtos.EmployeeMasterDataOption> options, String value, String source) {
@@ -584,6 +662,11 @@ public class EmployeeService {
                 .map(line -> safe(line.getNetPay())).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /** May the caller see (and so set) an employee's salary? See {@link HrPermissions#SALARY_VIEW}. */
+    private static boolean maySeeSalary() {
+        return ShiftPermissions.callerHoldsAny(HrPermissions.SALARY_VIEW);
+    }
+
     private EmployeeDtos.EmployeeResponse toEmployeeResponse(Employee e) {
         EmployeeDtos.EmployeeResponse r = new EmployeeDtos.EmployeeResponse();
         r.setId(e.getId());
@@ -594,11 +677,14 @@ public class EmployeeService {
         r.setPosition(e.getPosition());
         r.setDepartment(e.getDepartment());
         r.setHireDate(e.getHireDate() != null ? e.getHireDate().toString() : null);
-        r.setBaseSalary(safe(e.getBaseSalary()));
+        // field-level split: the salary is part of the response only for HR_EMPLOYEES_SALARY_VIEW
+        r.setBaseSalary(maySeeSalary() ? safe(e.getBaseSalary()) : null);
         r.setPayType(e.getPayType());
         r.setStatus(e.getStatus());
         r.setLinkedUserId(e.getLinkedUser() != null ? e.getLinkedUser().getId() : null);
         r.setLinkedUserName(e.getLinkedUser() != null ? e.getLinkedUser().getFullName() : null);
+        r.setStoreId(e.getStore() != null ? e.getStore().getId() : null);
+        r.setStoreName(e.getStore() != null ? e.getStore().getName() : null);
         r.setNotes(e.getNotes());
         r.setOpenAdvanceBalance(openAdvanceBalance(e.getId()));
         r.setUnpaidExpenseTotal(unpaidExpenseTotal(e.getId()));

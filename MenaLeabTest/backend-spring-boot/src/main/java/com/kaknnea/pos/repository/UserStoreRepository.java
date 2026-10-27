@@ -14,6 +14,10 @@ public interface UserStoreRepository extends JpaRepository<UserStore, Long> {
     Optional<UserStore> findByUserIdAndStoreId(Long userId, Long storeId);
 
     /** The ids of the stores the user holds an ACTIVE membership for (used to scope lists). Read on every request. */
+    /** The ids of the users that hold an ACTIVE membership in any of {@code storeIds}. */
+    @Query("select distinct us.user.id from UserStore us where us.active = true and us.store.id in :storeIds")
+    List<Long> findActiveUserIdsByStoreIds(java.util.Collection<Long> storeIds);
+
     @Query("select us.store.id from UserStore us where us.user.id = :userId and us.active = true")
     List<Long> findActiveStoreIdsByUserId(Long userId);
 

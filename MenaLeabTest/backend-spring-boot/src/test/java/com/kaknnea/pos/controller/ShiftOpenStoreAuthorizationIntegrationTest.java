@@ -41,8 +41,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>bound POS device: the register it is bound to (and that register's store) - unchanged, no membership needed;</li>
  *   <li>unbound caller naming a store, or a register (whose store is resolved server-side): needs an ACTIVE membership
  *       for that store; an unknown register and a register of a store the caller may not use look the same;</li>
- *   <li>naming neither: 400 when several stores exist (no "first store"); legacy single-store deployments keep working
- *       because exactly one store is unambiguous.</li>
+ *   <li>naming neither: 400 when several stores exist (no "first store"); a single-store deployment is refused too, because the
+ *       register is never guessed (12.1.b: DEVICE_NOT_REGISTERED).</li>
  * </ul>
  */
 @SpringBootTest
@@ -141,10 +141,14 @@ class ShiftOpenStoreAuthorizationIntegrationTest {
     // ── unbound caller (Mobile) ─────────────────────────────────────────
 
     @Test
-    void aMemberOpensAShiftInTheirStore_namingTheStore() throws Exception {
-        MvcResult r = open(cashier(member), ",\"storeId\":" + storeA.getId(), null);
+    void aMemberOpensAShiftInTheirStore_namingTheStoreAndTheRegister_butNeverTheStoreAlone() throws Exception {
+        MvcResult r = open(cashier(member), ",\"storeId\":" + storeA.getId() + ",\"registerId\":" + registerA.getId(), null);
         assertEquals(200, r.getResponse().getStatus(), r.getResponse().getContentAsString());
         assertEquals(storeA.getId().longValue(), storeOf(r));
+        // 12.1.b: a store alone picks no register - the device is not bound to one
+        MvcResult alone = open(cashier(member), ",\"storeId\":" + storeA.getId(), null);
+        assertEquals(400, alone.getResponse().getStatus());
+        assertEquals("DEVICE_NOT_REGISTERED", JsonPath.read(alone.getResponse().getContentAsString(), "$.code"));
     }
 
     @Test
@@ -157,7 +161,7 @@ class ShiftOpenStoreAuthorizationIntegrationTest {
 
     @Test
     void aMemberCannotOpenAShiftInAStoreTheyWereNotGranted() throws Exception {
-        MvcResult r = open(cashier(member), ",\"storeId\":" + storeB.getId(), null);
+        MvcResult r = open(cashier(member), ",\"storeId\":" + storeB.getId() + ",\"registerId\":" + registerB.getId(), null);
         assertEquals(403, r.getResponse().getStatus());
         assertEquals(0, shiftsOpenedBy(member));
     }
@@ -186,7 +190,7 @@ class ShiftOpenStoreAuthorizationIntegrationTest {
         UserStore us = userStoreRepository.findByUserIdAndStoreId(member.getId(), storeA.getId()).orElseThrow();
         us.setActive(false);
         userStoreRepository.saveAndFlush(us);
-        assertEquals(403, open(cashier(member), ",\"storeId\":" + storeA.getId(), null).getResponse().getStatus());
+        assertEquals(403, open(cashier(member), ",\"storeId\":" + storeA.getId() + ",\"registerId\":" + registerA.getId(), null).getResponse().getStatus());
         assertEquals(403, open(cashier(member), ",\"registerId\":" + registerA.getId(), null).getResponse().getStatus());
         assertEquals(0, shiftsOpenedBy(member));
     }
@@ -196,7 +200,7 @@ class ShiftOpenStoreAuthorizationIntegrationTest {
         User owner = newUser("shiftowner");
         RequestPostProcessor ownerCaller = user(owner.getEmail()).authorities(
                 new SimpleGrantedAuthority("ROLE_OWNER"), new SimpleGrantedAuthority("PERM_SHIFT_MANAGE"), new SimpleGrantedAuthority("PERM_POS_SALE"), new SimpleGrantedAuthority("PERM_PAYMENT_PROCESS"), new SimpleGrantedAuthority("PERM_SHIFT_OPEN"), new SimpleGrantedAuthority("PERM_SHIFT_CLOSE"), new SimpleGrantedAuthority("PERM_CASH_EVENT"));
-        assertEquals(403, open(ownerCaller, ",\"storeId\":" + storeA.getId(), null).getResponse().getStatus());
+        assertEquals(403, open(ownerCaller, ",\"storeId\":" + storeA.getId() + ",\"registerId\":" + registerA.getId(), null).getResponse().getStatus());
         assertEquals(403, open(ownerCaller, ",\"registerId\":" + registerA.getId(), null).getResponse().getStatus());
         assertEquals(0, shiftsOpenedBy(owner));
     }
@@ -211,12 +215,14 @@ class ShiftOpenStoreAuthorizationIntegrationTest {
     }
 
     @Test
-    void legacySingleStoreDeploymentsStillOpenWithoutNamingAStore() throws Exception {
+    void aSingleStoreDeploymentNoLongerOpensWithoutARegister() throws Exception {
+        // 12.1.b: the store is unambiguous, but the register is not guessed (no "only register", no auto-created MAIN)
         User legacy = newUser("legacy");
         doReturn(List.of(storeA)).when(storeRepository).findAll();
         MvcResult r = open(cashier(legacy), "", null);
-        assertEquals(200, r.getResponse().getStatus(), r.getResponse().getContentAsString());
-        assertEquals(storeA.getId().longValue(), storeOf(r));
+        assertEquals(400, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        assertEquals("DEVICE_NOT_REGISTERED", JsonPath.read(r.getResponse().getContentAsString(), "$.code"));
+        assertEquals(0, shiftsOpenedBy(legacy));
     }
 
     @Test
@@ -224,7 +230,7 @@ class ShiftOpenStoreAuthorizationIntegrationTest {
         User legacy = newUser("legacy");
         doReturn(List.of(storeA)).when(storeRepository).findAll();
         // naming the store is an authorization request like any other: it needs the membership
-        assertEquals(403, open(cashier(legacy), ",\"storeId\":" + storeA.getId(), null).getResponse().getStatus());
+        assertEquals(403, open(cashier(legacy), ",\"registerId\":" + registerA.getId(), null).getResponse().getStatus());
         assertEquals(0, shiftsOpenedBy(legacy));
     }
 

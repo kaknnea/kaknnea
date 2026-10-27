@@ -36,7 +36,7 @@ class FinanceControllerIntegrationTest {
     }
 
     @Test
-    @WithMockUser(authorities = "PERM_CUSTOMER_MANAGE")
+    @WithMockUser(authorities = "PERM_CUSTOMERS_CREDIT_VIEW")
     void receivablesSummaryEndpoint_returnsSummaryShape() throws Exception {
         mockMvc.perform(get("/api/finance/ar-summary"))
                 .andExpect(status().isOk())

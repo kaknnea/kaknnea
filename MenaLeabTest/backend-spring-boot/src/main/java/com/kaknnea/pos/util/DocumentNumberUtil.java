@@ -21,21 +21,38 @@ public final class DocumentNumberUtil {
      * Returns the current year as a four-digit string (e.g., "2026").
      */
     private static String currentYear() {
-        return String.valueOf(java.time.Year.now().getValue());
+        return String.valueOf(java.time.Year.now(clock).getValue());
+    }
+
+    /** The year a number shows: the year of the document's creation day in the shop's time zone; today's year only for a document with no creation date yet. */
+    private static String yearOf(java.time.Instant createdAt) {
+        return createdAt == null ? currentYear() : String.valueOf(createdAt.atZone(BusinessTime.ZONE).getYear());
+    }
+
+    private static String yearOf(java.time.LocalDateTime createdAt) {
+        return createdAt == null ? currentYear() : String.valueOf(createdAt.getYear());
+    }
+
+    /** The clock behind "now" (the year of a document that has no creation date yet). */
+    private static volatile java.time.Clock clock = java.time.Clock.systemDefaultZone();
+
+    /** Tests only: sets the clock {@link #format} falls back on; null restores the system clock. */
+    public static void useClockForTests(java.time.Clock testClock) {
+        clock = testClock == null ? java.time.Clock.systemDefaultZone() : testClock;
     }
 
     public static String saleNumber(Sale sale) {
         if (sale == null) {
             return null;
         }
-        return normalizeGeneratedNumber(sale.getSaleNumber(), "INV", sale.getId(), Set.of("INV", "SALE"));
+        return normalizeGeneratedNumber(sale.getSaleNumber(), "INV", sale.getId(), Set.of("INV", "SALE"), yearOf(sale.getCreatedAt()));
     }
 
     public static String saleReceiptNumber(Sale sale) {
         if (sale == null) {
             return null;
         }
-        return normalizeGeneratedNumber(sale.getSaleNumber(), "SR", sale.getId(), Set.of("INV", "SALE", "SR"));
+        return normalizeGeneratedNumber(sale.getSaleNumber(), "SR", sale.getId(), Set.of("INV", "SALE", "SR"), yearOf(sale.getCreatedAt()));
     }
 
     /**
@@ -70,7 +87,7 @@ public final class DocumentNumberUtil {
         if (sale == null) {
             return null;
         }
-        return normalizeGeneratedNumber(sale.getSaleNumber(), "TKT", sale.getId(), Set.of("TKT", "TICKET"));
+        return normalizeGeneratedNumber(sale.getSaleNumber(), "TKT", sale.getId(), Set.of("TKT", "TICKET"), yearOf(sale.getCreatedAt()));
     }
 
     public static String estimateNumber(Sale sale) {
@@ -81,7 +98,7 @@ public final class DocumentNumberUtil {
         if (raw != null && raw.toUpperCase(Locale.ROOT).startsWith("EST-")) {
             return raw;
         }
-        return format("EST", sale.getId());
+        return format("EST", sale.getId(), yearOf(sale.getCreatedAt()));
     }
 
     public static String paymentReference(Payment payment) {
@@ -90,11 +107,11 @@ public final class DocumentNumberUtil {
         }
         String raw = trimToNull(payment.getReferenceNumber());
         if (raw == null) {
-            return format("PAY", payment.getId());
+            return format("PAY", payment.getId(), yearOf(payment.getCreatedAt()));
         }
         String normalized = raw.toUpperCase(Locale.ROOT);
         if (normalized.startsWith("PAY-") || normalized.startsWith("COLLECT-")) {
-            return format("PAY", payment.getId());
+            return format("PAY", payment.getId(), yearOf(payment.getCreatedAt()));
         }
         return raw;
     }
@@ -104,7 +121,7 @@ public final class DocumentNumberUtil {
         if (session == null) {
             return null;
         }
-        return format("BILL", session.getId());
+        return format("BILL", session.getId(), yearOf(session.getCreatedAt()));
     }
 
     /**
@@ -120,7 +137,7 @@ public final class DocumentNumberUtil {
         if (session == null) {
             return null;
         }
-        return format("TK", session.getId());
+        return format("TK", session.getId(), yearOf(session.getCreatedAt()));
     }
 
     /**
@@ -134,25 +151,30 @@ public final class DocumentNumberUtil {
         return format("CBILL", anchorSessionId);
     }
 
+    /** The combined bill number of an anchor session created at {@code anchorCreatedAt}: it shows the year of that creation. */
+    public static String combinedBillNumber(Long anchorSessionId, java.time.Instant anchorCreatedAt) {
+        return format("CBILL", anchorSessionId, yearOf(anchorCreatedAt));
+    }
+
     public static String purchaseOrderNumber(PurchaseOrder order) {
         if (order == null) {
             return null;
         }
-        return normalizeGeneratedNumber(order.getReferenceNumber(), "PO", order.getId(), Set.of("PO"));
+        return normalizeGeneratedNumber(order.getReferenceNumber(), "PO", order.getId(), Set.of("PO"), yearOf(order.getCreatedAt()));
     }
 
     public static String goodsReceiptNumber(GoodsReceipt receipt) {
         if (receipt == null) {
             return null;
         }
-        return normalizeGeneratedNumber(receipt.getReferenceNumber(), "GRN", receipt.getId(), Set.of("GRN"));
+        return normalizeGeneratedNumber(receipt.getReferenceNumber(), "GRN", receipt.getId(), Set.of("GRN"), yearOf(receipt.getCreatedAt()));
     }
 
     public static String adjustmentNumber(CustomerAdjustment adjustment) {
         if (adjustment == null) {
             return null;
         }
-        return normalizeGeneratedNumber(adjustment.getReferenceNumber(), "ADJ", adjustment.getId(), Set.of("ADJ"));
+        return normalizeGeneratedNumber(adjustment.getReferenceNumber(), "ADJ", adjustment.getId(), Set.of("ADJ"), yearOf(adjustment.getCreatedAt()));
     }
 
     /**
@@ -160,20 +182,30 @@ public final class DocumentNumberUtil {
      * Example: INV-2026-00019
      */
     public static String format(String prefix, Long id) {
+        return format(prefix, id, currentYear());
+    }
+
+    /** {@code year} is the year of the document's CREATION (see {@link #yearOf}); a number never takes the year of the day it is displayed. */
+    public static String format(String prefix, Long id, String year) {
         if (id == null) {
             return null;
         }
-        return prefix + "-" + currentYear() + "-" + String.format("%0" + DEFAULT_WIDTH + "d", id);
+        return prefix + "-" + year + "-" + String.format("%0" + DEFAULT_WIDTH + "d", id);
     }
 
-    private static String normalizeGeneratedNumber(String rawValue, String targetPrefix, Long id, Set<String> legacyPrefixes) {
+    /** {@link #format(String, Long, String)} for a document created at {@code createdAt}. */
+    public static String format(String prefix, Long id, java.time.Instant createdAt) {
+        return format(prefix, id, yearOf(createdAt));
+    }
+
+    private static String normalizeGeneratedNumber(String rawValue, String targetPrefix, Long id, Set<String> legacyPrefixes, String year) {
         String raw = trimToNull(rawValue);
         if (raw == null) {
-            return format(targetPrefix, id);
+            return format(targetPrefix, id, year);
         }
         String normalized = raw.toUpperCase(Locale.ROOT);
         if (normalized.matches("\\d+")) {
-            return format(targetPrefix, id != null ? id : Long.valueOf(normalized));
+            return format(targetPrefix, id != null ? id : Long.valueOf(normalized), year);
         }
 
         Set<String> allowedPrefixes = new LinkedHashSet<>(legacyPrefixes);
@@ -181,7 +213,7 @@ public final class DocumentNumberUtil {
         for (String prefix : allowedPrefixes) {
             if (normalized.matches(prefix + "-\\d+")
                     || normalized.matches(prefix + "-\\d{4}-\\d+")) {
-                return format(targetPrefix, id);
+                return format(targetPrefix, id, year);
             }
         }
 

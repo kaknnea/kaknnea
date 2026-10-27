@@ -17,6 +17,8 @@ public class TableDtos {
         private Integer capacity = 4;
         private String section;
         private String notes;
+        /** The table's store; when left out, the caller's own store (bound device, single store) - none when that cannot be said. */
+        private Long storeId;
     }
 
     @Data
@@ -34,6 +36,12 @@ public class TableDtos {
     }
 
     @Data
+    public static class AssignStoreRequest {
+        @NotNull
+        private Long storeId;
+    }
+
+    @Data
     public static class TableResponse {
         private Long id;
         private String tableNumber;
@@ -46,6 +54,8 @@ public class TableDtos {
         private String createdAt;
         private String updatedAt;
         private String qrToken;
+        private Long storeId;
+        private String storeName;
     }
 
     @Data
@@ -60,6 +70,8 @@ public class TableDtos {
         private String status;
         private String section;
         private Boolean isActive;
+        /** Optional store filter (owners / all-stores callers); the default is the caller's own store. */
+        private Long storeId;
         private Integer page = 0;
         private Integer size = 20;
     }

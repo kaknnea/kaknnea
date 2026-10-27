@@ -58,4 +58,9 @@ public class Expense extends BaseEntity {
 
     @Column(name = "active", nullable = false)
     private boolean active = true;
+
+    /** The store this row belongs to (V180); null = company-wide (never allocated automatically). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
 }

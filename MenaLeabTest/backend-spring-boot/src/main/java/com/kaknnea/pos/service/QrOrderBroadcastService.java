@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,11 +18,19 @@ import org.springframework.web.socket.WebSocketSession;
 
 /**
  * Broadcast room for the /ws/qr-orders feed: every authenticated staff
- * terminal that is connected gets every event, fanned out unfiltered (no
- * per-client subscriptions/rooms) — a client filters by its own {@code
- * type} field client-side. Unlike CustomerDisplayWebSocketHandler/
+ * terminal that is connected gets the events — a client filters by its own
+ * {@code type} field client-side. Unlike CustomerDisplayWebSocketHandler/
  * ScannerRelayWebSocketHandler (strict 1:1 session-code pairing), this is
  * deliberately many-listeners since any terminal might need to know.
+ *
+ * <p>Per store (multi-store): each connection belongs to a store (worked out when
+ * it connects, see {@link RealtimeStoreResolver}) and an order / kitchen event
+ * is sent only to the connections of the store it belongs to (its sale's store,
+ * else its table's, else its shift's). Events that are not about an order
+ * (catalog changes) still go to everyone. A connection whose store could not be
+ * identified, and an event whose store is unknown, are handled by the
+ * enforcement mode: AUDIT keeps sending (and logs it), ENFORCE sends nothing
+ * (and logs it). In a one-store database nothing is filtered.
  *
  * Originally QR-order-only (hence the class/endpoint name — kept as-is so
  * the already-shipped Flutter POS client, which connects to this exact
@@ -40,15 +47,47 @@ import org.springframework.web.socket.WebSocketSession;
 public class QrOrderBroadcastService {
     private final ObjectMapper objectMapper;
     private final SettingsService settingsService;
-    private final Set<WebSocketSession> sessions = ConcurrentHashMap.newKeySet();
+    /** Value = the connection's store id, or {@link #NO_STORE} when it could not be identified. */
+    private final Map<WebSocketSession, Long> sessions = new ConcurrentHashMap<>();
+    private static final Long NO_STORE = -1L;
+    /** An OWNER's / all-stores user's unbound screen: every store's events (decision 23). */
+    private static final Long ALL_STORES = -2L;
+
+    /** Optional so plain unit tests can build the service: without them every event goes to every connection (the old behaviour). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PolicyGate policyGate;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.repository.StoreRepository storeRepository;
 
     public QrOrderBroadcastService(ObjectMapper objectMapper, SettingsService settingsService) {
         this.objectMapper = objectMapper;
         this.settingsService = settingsService;
     }
 
+    /** A connection whose store is not known (the old signature, kept for callers that never had one). */
     public void register(WebSocketSession session) {
-        sessions.add(session);
+        sessions.put(session, NO_STORE);
+    }
+
+    /**
+     * @param storeId the connection's store, or null when it could not be identified (AUDIT: it keeps getting everything; ENFORCE: nothing)
+     */
+    public void register(WebSocketSession session, Long storeId, String who, String how) {
+        register(session, storeId, who, how, false);
+    }
+
+    /** @param allStores true for an OWNER's / all-stores user's screen that is not fixed to a store: it gets every store's events, in both modes */
+    public void register(WebSocketSession session, Long storeId, String who, String how, boolean allStores) {
+        if (allStores) {
+            sessions.put(session, ALL_STORES);
+            return;
+        }
+        sessions.put(session, storeId == null ? NO_STORE : storeId);
+        if (storeId == null && policyGate != null) {
+            policyGate.logViolationDurably(PolicyGate.Rule.STORE_SCOPE_VIOLATION, null, null, null,
+                    "realtime feed: connection of " + who + " has no identifiable store (" + how + "); "
+                            + (policyGate.enforcing() ? "sends it nothing" : "keeps sending it everything"));
+        }
     }
 
     public void unregister(WebSocketSession session) {
@@ -66,7 +105,7 @@ public class QrOrderBroadcastService {
      */
     public void broadcast(String type, Sale sale, int deltaItemCount) {
         Map<String, Object> payload = orderPayload(type, sale, deltaItemCount, Instant.now());
-        send(payload, sale.getId());
+        send(payload, sale.getId(), SaleStores.idOf(sale), true);
     }
 
     /**
@@ -88,6 +127,7 @@ public class QrOrderBroadcastService {
         payload.put("tableNumber", sale.getTable() == null ? null : sale.getTable().getTableNumber());
         payload.put("section", sale.getTable() == null ? null : sale.getTable().getSection());
         payload.put("orderSource", sale.getOrderSource());
+        payload.put("storeId", SaleStores.idOf(sale));
         payload.put("itemCount", sale.getLines().stream()
                 .mapToInt(line -> line.getQuantity().intValue())
                 .sum());
@@ -115,7 +155,8 @@ public class QrOrderBroadcastService {
         payload.put("tableNumber", sale.getTable() == null ? null : sale.getTable().getTableNumber());
         payload.put("orderSource", sale.getOrderSource());
         payload.put("timestamp", Instant.now().toString());
-        send(payload, sale.getId());
+        payload.put("storeId", SaleStores.idOf(sale));
+        send(payload, sale.getId(), SaleStores.idOf(sale), true);
     }
 
     /**
@@ -138,7 +179,8 @@ public class QrOrderBroadcastService {
         payload.put("tableNumber", sale.getTable() == null ? null : sale.getTable().getTableNumber());
         payload.put("orderSource", sale.getOrderSource());
         payload.put("timestamp", Instant.now().toString());
-        send(payload, sale.getId());
+        payload.put("storeId", SaleStores.idOf(sale));
+        send(payload, sale.getId(), SaleStores.idOf(sale), true);
     }
 
     /**
@@ -165,7 +207,8 @@ public class QrOrderBroadcastService {
         payload.put("orderSource", sale.getOrderSource());
         payload.put("status", ticket.getStatus());
         payload.put("timestamp", Instant.now().toString());
-        send(payload, sale.getId());
+        payload.put("storeId", SaleStores.idOf(sale));
+        send(payload, sale.getId(), SaleStores.idOf(sale), true);
     }
 
     /**
@@ -180,7 +223,7 @@ public class QrOrderBroadcastService {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", "CATALOG_UPDATED");
         payload.put("timestamp", Instant.now().toString());
-        send(payload, null);
+        send(payload, null, null, false);
     }
 
     /**
@@ -203,20 +246,20 @@ public class QrOrderBroadcastService {
      * correctly sends nothing, matching what {@code SaleService#accept}'s
      * own doc comment already assumed happened.
      */
-    private void send(Map<String, Object> payload, Long saleIdForLogging) {
+    private void send(Map<String, Object> payload, Long saleIdForLogging, Long eventStoreId, boolean aboutAnOrder) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    doSend(payload, saleIdForLogging);
+                    doSend(payload, saleIdForLogging, eventStoreId, aboutAnOrder);
                 }
             });
         } else {
-            doSend(payload, saleIdForLogging);
+            doSend(payload, saleIdForLogging, eventStoreId, aboutAnOrder);
         }
     }
 
-    private void doSend(Map<String, Object> payload, Long saleIdForLogging) {
+    private void doSend(Map<String, Object> payload, Long saleIdForLogging, Long eventStoreId, boolean aboutAnOrder) {
         String json;
         try {
             json = objectMapper.writeValueAsString(payload);
@@ -226,7 +269,21 @@ public class QrOrderBroadcastService {
         }
 
         TextMessage message = new TextMessage(json);
-        for (WebSocketSession session : sessions) {
+        // Routing needs the enforcement mode and whether the database has one store only; read them once per event, not per connection.
+        boolean route = aboutAnOrder && policyGate != null && storeRepository != null && !sessions.isEmpty();
+        boolean enforce = route && policyGate.enforcing();
+        boolean singleStore = route && storeRepository.count() == 1;
+        boolean eventWithoutStoreCounted = false;
+        for (Map.Entry<WebSocketSession, Long> entry : sessions.entrySet()) {
+            WebSocketSession session = entry.getKey();
+            if (route && !singleStore && !deliver(entry.getValue(), eventStoreId, enforce)) {
+                continue;
+            }
+            if (route && !singleStore && eventStoreId == null && !eventWithoutStoreCounted) {
+                eventWithoutStoreCounted = true;
+                policyGate.logViolationDurably(PolicyGate.Rule.STORE_SCOPE_VIOLATION, null, saleIdForLogging, null,
+                        "realtime feed: " + payload.get("type") + " has no store; " + (enforce ? "sent to nobody" : "sent to everyone"));
+            }
             try {
                 if (session.isOpen()) {
                     session.sendMessage(message);
@@ -235,5 +292,20 @@ public class QrOrderBroadcastService {
                 log.debug("Failed to deliver broadcast to session {}: {}", session.getId(), e.getMessage());
             }
         }
+        if (route && !singleStore && eventStoreId == null && enforce && !eventWithoutStoreCounted) {
+            policyGate.logViolationDurably(PolicyGate.Rule.STORE_SCOPE_VIOLATION, null, saleIdForLogging, null,
+                    "realtime feed: " + payload.get("type") + " has no store; sent to nobody");
+        }
+    }
+
+    /** Does a connection of {@code connectionStore} (NO_STORE = unidentified) get an event of {@code eventStoreId} (null = unknown)? */
+    private static boolean deliver(Long connectionStore, Long eventStoreId, boolean enforce) {
+        if (ALL_STORES.equals(connectionStore)) {
+            return true;
+        }
+        if (NO_STORE.equals(connectionStore) || eventStoreId == null) {
+            return !enforce; // AUDIT keeps sending everything, ENFORCE sends nothing
+        }
+        return connectionStore.equals(eventStoreId);
     }
 }

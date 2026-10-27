@@ -100,6 +100,7 @@ public class ProductService {
         private final QrOrderBroadcastService staffBroadcastService;
         private final CatalogBroadcastService catalogBroadcastService;
         private final BusinessSettingsRepository businessSettingsRepository;
+        private final StoreScopeGuard storeScope;
 
         // A catalog listing maps hundreds of products, each needing the shop's
         // Tax Mode for its effectiveTaxRate — read it once every couple of
@@ -133,7 +134,9 @@ public class ProductService {
                         CartItemRepository cartItemRepository,
                         QrOrderBroadcastService staffBroadcastService,
                         CatalogBroadcastService catalogBroadcastService,
-                        BusinessSettingsRepository businessSettingsRepository) {
+                        BusinessSettingsRepository businessSettingsRepository,
+                        StoreScopeGuard storeScope) {
+                this.storeScope = storeScope;
                 this.productRepository = productRepository;
                 this.categoryRepository = categoryRepository;
                 this.productMapper = productMapper;
@@ -275,12 +278,17 @@ public class ProductService {
                         QuantityMath.requireStockMovementQuantity(request.getInitialStock(), "Initial stock",
                                         ProductUnitRules.stockAllowsFraction(product));
                 }
-                Product saved = productRepository.save(product);
-                if (saved.isTrackInventory()
+                // The opening stock goes to an explicit store: the one sent, else the caller's own (device -> register -> store,
+                // or their single permitted store). With none, or several, the answer is a 400 and nothing is saved - never
+                // "store 1" or "the first store". A product without opening stock needs no store.
+                boolean hasOpeningStock = product.isTrackInventory()
                                 && request.getInitialStock() != null
-                                && request.getInitialStock().compareTo(BigDecimal.ZERO) > 0) {
-                        ensureStockItem(saved, request.getInitialStock());
-                        recordInitialStockMovement(saved, request.getInitialStock());
+                                && request.getInitialStock().compareTo(BigDecimal.ZERO) > 0;
+                Store stockStore = hasOpeningStock ? storeScope.resolveForWrite(request.getStoreId(), "initial stock") : null;
+                Product saved = productRepository.save(product);
+                if (hasOpeningStock) {
+                        ensureStockItem(saved, request.getInitialStock(), stockStore);
+                        recordInitialStockMovement(saved, request.getInitialStock(), stockStore);
                 }
                 var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
                 auditService.log(actor, "PRODUCT_CREATE", "Product", String.valueOf(saved.getId()), null, saved);
@@ -385,6 +393,30 @@ public class ProductService {
                 auditService.log(actor, "PRODUCT_ARCHIVE", "Product", String.valueOf(saved.getId()), null, saved);
                 broadcastCatalogUpdated();
                 return toProductResponse(saved);
+        }
+
+        /** Field-injected and optional so plain unit tests can build the service: a table's store for the waiter catalog. */
+        @org.springframework.beans.factory.annotation.Autowired(required = false)
+        private com.kaknnea.pos.repository.TableRepository tableRepository;
+
+        /**
+         * {@link #posCatalog(Long, Integer, Integer, String, Long)} for a signed-in caller: the stock shown is one store's - the store
+         * sent, else the store of {@code tableId}, else the caller's own (bound device -> register -> store, or single membership).
+         * With none of those (several stores or none) it is every store together, as before.
+         */
+        @Transactional(readOnly = true)
+        public List<ProductDtos.ProductResponse> posCatalogForCaller(Long sentStoreId, Long tableId, Integer page, Integer size,
+                        String q, Long categoryId) {
+                Long store = sentStoreId;
+                if (store == null && tableId != null && tableRepository != null) {
+                        store = tableRepository.findById(tableId)
+                                        .map(t -> t.getStore() == null ? null : t.getStore().getId())
+                                        .orElse(null);
+                }
+                if (store == null) {
+                        store = storeScope.catalogStore(null);
+                }
+                return posCatalog(store, page, size, q, categoryId);
         }
 
         @Transactional(readOnly = true)
@@ -554,6 +586,7 @@ public class ProductService {
                         categoryMap.put(categoryNameEn, category);
                 }
 
+                Store seedStore = null;
                 for (SeedProduct item : plan.products) {
                         Category category = categoryMap.get(item.categoryNameEn);
                         if (category == null) {
@@ -585,7 +618,11 @@ public class ProductService {
                                 productsCreated.incrementAndGet();
                         }
                         if (item.initialStock != null && item.trackInventory) {
-                                ensureStockItem(saved, item.initialStock);
+                                if (seedStore == null) {
+                                        // sample stock goes to the caller's own store; 400 when none can be resolved
+                                        seedStore = storeScope.resolveForWrite(null, "sample products");
+                                }
+                                ensureStockItem(saved, item.initialStock, seedStore);
                         }
                 }
 
@@ -737,24 +774,15 @@ public class ProductService {
                                 .orElseGet(this::defaultUnit);
         }
 
-        private Store resolvePrimaryStore() {
-                return storeRepository.findById(1L)
-                                .orElseGet(() -> storeRepository.findAll().stream().findFirst().orElseGet(() -> {
-                                        Store store = new Store();
-                                        store.setName("Main Store");
-                                        return storeRepository.save(store);
-                                }));
-        }
-
         /**
          * Puts the stock a new item starts with into the movement log, so
          * Inventory History adds up to the quantity on hand — without this the
          * first quantity existed only on the stock row and no history entry
          * ever explained it.
          */
-        private void recordInitialStockMovement(Product product, BigDecimal quantity) {
+        private void recordInitialStockMovement(Product product, BigDecimal quantity, Store store) {
                 StockMovement movement = new StockMovement();
-                movement.setStore(resolvePrimaryStore());
+                movement.setStore(store);
                 movement.setProduct(product);
                 movement.setQuantity(quantity);
                 movement.setMovementType("STOCK_IN");
@@ -763,8 +791,7 @@ public class ProductService {
                 stockMovementRepository.save(movement);
         }
 
-        private void ensureStockItem(Product product, BigDecimal quantity) {
-                Store store = resolvePrimaryStore();
+        private void ensureStockItem(Product product, BigDecimal quantity, Store store) {
                 StockItem stockItem = stockItemRepository.findByProductIdAndStoreId(product.getId(), store.getId())
                                 .orElseGet(() -> {
                                         StockItem item = new StockItem();

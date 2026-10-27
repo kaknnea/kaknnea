@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import com.kaknnea.pos.domain.PaymentMethod;
+import com.kaknnea.pos.security.AuthConstants;
 import com.kaknnea.pos.repository.PaymentMethodRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,7 +30,9 @@ public class PaymentMethodController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_SETTINGS_MANAGE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_SETTINGS_PAYMENT_METHODS_VIEW', 'PERM_SETTINGS_PAYMENT_METHODS_MANAGE', "
+            + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
+            + ")")
     public ResponseEntity<List<PaymentMethod>> getAll() {
         return ResponseEntity.ok(paymentMethodRepository.findAllByOrderByDisplayOrderAscNameAsc());
     }

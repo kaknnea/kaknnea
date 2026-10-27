@@ -38,6 +38,32 @@ public interface SupplierInvoiceRepository extends JpaRepository<SupplierInvoice
             """)
     List<SupplierInvoice> findOpenPayables(Pageable pageable);
 
+    /** {@link #findOpenPayables} for the bills tagged to one store. */
+    @Query("""
+            select i from SupplierInvoice i
+            join fetch i.supplier
+            where i.outstandingAmount > 0 and i.store.id = :storeId
+            order by i.dueDate asc nulls last, i.invoiceDate asc, i.id asc
+            """)
+    List<SupplierInvoice> findOpenPayablesInStore(@org.springframework.data.repository.query.Param("storeId") Long storeId, Pageable pageable);
+
+    /** Open bills per store: (store id or null for company-wide, outstanding, total, count). */
+    @Query("""
+            select i.store.id, coalesce(sum(i.outstandingAmount), 0), coalesce(sum(i.totalAmount), 0), count(i)
+            from SupplierInvoice i
+            where i.outstandingAmount > 0
+            group by i.store.id
+            """)
+    List<Object[]> summarizeOpenPayablesByStore();
+
+    @Query("""
+            select i from SupplierInvoice i
+            join fetch i.supplier
+            where i.store.id = :storeId
+            order by i.createdAt desc, i.id desc
+            """)
+    List<SupplierInvoice> findRecentForLedgerInStore(@org.springframework.data.repository.query.Param("storeId") Long storeId, Pageable pageable);
+
     @Query("select count(i) from SupplierInvoice i where i.outstandingAmount > 0")
     long countOpenPayables();
 
@@ -57,6 +83,15 @@ public interface SupplierInvoiceRepository extends JpaRepository<SupplierInvoice
             group by i.supplier.id
             """)
     List<Object[]> summarizeOpenPayablesBySupplier();
+
+    /** {@link #summarizeOpenPayablesBySupplier} for the bills tagged to one store (a bill with no store is company-wide and not in it). */
+    @Query("""
+            select i.supplier.id, coalesce(sum(i.outstandingAmount), 0)
+            from SupplierInvoice i
+            where i.outstandingAmount > 0 and i.store.id = :storeId
+            group by i.supplier.id
+            """)
+    List<Object[]> summarizeOpenPayablesBySupplierInStore(@org.springframework.data.repository.query.Param("storeId") Long storeId);
 
     @Query("""
             select coalesce(sum(i.outstandingAmount), 0)

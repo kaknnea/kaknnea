@@ -157,7 +157,29 @@ public class CustomerService {
         customer.setContactPerson(normalizeNullable(request.getContactPerson()));
         customer.setPaymentTerms(normalizeNullable(request.getPaymentTerms()));
         customer.setTaxNumber(normalizeNullable(request.getTaxNumber()));
-        customer.setCreditLimit(request.getCreditLimit() == null ? BigDecimal.ZERO : request.getCreditLimit());
+        applyCredit(customer, request, createMode);
+    }
+
+    /**
+     * The credit fields of a customer are NOT part of "edit customer": changing the limit (0 = unlimited) or the credit hold needs its own
+     * permission on top of the one that opened the endpoint. Sending the value a customer already has is not a change, and a field that is not
+     * sent is left alone (a new customer starts at limit 0, no hold).
+     */
+    private void applyCredit(Customer customer, CustomerDtos.CustomerRequest request, boolean createMode) {
+        BigDecimal currentLimit = createMode || customer.getCreditLimit() == null ? BigDecimal.ZERO : customer.getCreditLimit();
+        BigDecimal requestedLimit = request.getCreditLimit();
+        if (requestedLimit != null && requestedLimit.compareTo(currentLimit) != 0) {
+            CustomerPermissions.require(CustomerPermissions.CREDIT_LIMIT_MANAGE, "a customer's credit limit");
+            customer.setCreditLimit(requestedLimit);
+        } else if (createMode) {
+            customer.setCreditLimit(BigDecimal.ZERO);
+        }
+        boolean currentHold = !createMode && customer.isCreditHold();
+        Boolean requestedHold = request.getCreditHold();
+        if (requestedHold != null && requestedHold != currentHold) {
+            CustomerPermissions.require(CustomerPermissions.CREDIT_HOLD_MANAGE, "a customer's credit hold");
+            customer.setCreditHold(requestedHold);
+        }
     }
 
     private void ensureUniqueCode(String code, Long currentId) {

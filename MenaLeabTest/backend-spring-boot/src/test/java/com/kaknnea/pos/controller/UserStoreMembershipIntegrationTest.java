@@ -418,13 +418,14 @@ class UserStoreMembershipIntegrationTest {
     }
 
     @Test
-    void myStoresIsEmptyWhenNothingWasGranted_andIsNotAllStores() throws Exception {
+    void myStoresIsEmptyWhenNothingWasGranted_andIsNotAllStores_exceptForAnOwner() throws Exception {
         MvcResult r = mockMvc.perform(get("/api/users/me/stores").with(as(newUser("nobody", true)))).andReturn();
         assertEquals(200, r.getResponse().getStatus());
         assertEquals("[]", r.getResponse().getContentAsString());
-        // an OWNER with no grant gets an empty list too - roles do not list stores
+        // an OWNER lists every store (multi-store step 3: an owner's app offers a store picker); nobody else gets "all stores"
         MvcResult owner = mockMvc.perform(get("/api/users/me/stores").with(as(newUser("owner", true), "ROLE_OWNER"))).andReturn();
-        assertEquals("[]", owner.getResponse().getContentAsString());
+        List<Object> ownerIds = JsonPath.read(owner.getResponse().getContentAsString(), "$[*].id");
+        assertTrue(ownerIds.contains(storeA.getId().intValue()) && ownerIds.contains(storeB.getId().intValue()), owner.getResponse().getContentAsString());
     }
 
     @Test

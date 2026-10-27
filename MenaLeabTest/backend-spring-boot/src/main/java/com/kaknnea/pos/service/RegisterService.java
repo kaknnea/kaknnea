@@ -15,10 +15,6 @@ import java.util.List;
 @Service
 public class RegisterService {
 
-    /** Created on demand for a store that has no register yet, so apps that don't pick one keep working. */
-    static final String DEFAULT_CODE = "MAIN";
-    static final String DEFAULT_NAME = "Main Register";
-
     private final RegisterRepository registerRepository;
     private final StoreRepository storeRepository;
     private final ShiftRepository shiftRepository;
@@ -69,38 +65,24 @@ public class RegisterService {
     }
 
     /**
-     * The register a new shift opens on: the requested one (must exist, be active and belong to {@code store}),
-     * else the store's only active register - created as "MAIN" if the store has none. A store with several
-     * registers needs an explicit choice.
+     * The register a new shift opens on: the one NAMED (it must exist, be active and belong to {@code store}). Nothing is picked on the
+     * caller's behalf - not a store's only register, and no "MAIN" register is created: a request that names no register comes from a
+     * device that is not bound to one, and is refused with {@code DEVICE_NOT_REGISTERED}.
      */
-    @Transactional
+    @Transactional(readOnly = true)
     public Register resolveForOpen(Store store, Long registerId) {
-        if (registerId != null) {
-            Register register = registerRepository.findById(registerId)
-                    .orElseThrow(() -> new ApiException("Register not found"));
-            if (!register.isActive()) {
-                throw new ApiException("This register is inactive");
-            }
-            if (!register.getStore().getId().equals(store.getId())) {
-                throw new ApiException("This register belongs to a different store");
-            }
-            return register;
+        if (registerId == null) {
+            throw new com.kaknnea.pos.exception.DeviceNotRegisteredException();
         }
-        List<Register> active = registerRepository.findByStoreIdAndActiveTrueOrderByCodeAsc(store.getId());
-        if (active.size() == 1) {
-            return active.get(0);
+        Register register = registerRepository.findById(registerId)
+                .orElseThrow(() -> new ApiException("Register not found"));
+        if (!register.isActive()) {
+            throw new ApiException("This register is inactive");
         }
-        if (active.size() > 1) {
-            throw new ApiException("This store has several registers - choose one to open the shift on");
+        if (!register.getStore().getId().equals(store.getId())) {
+            throw new ApiException("This register belongs to a different store");
         }
-        if (!registerRepository.findByStoreIdOrderByCodeAsc(store.getId()).isEmpty()) {
-            throw new ApiException("This store has no active register");
-        }
-        Register created = new Register();
-        created.setStore(store);
-        created.setCode(DEFAULT_CODE);
-        created.setName(DEFAULT_NAME);
-        return registerRepository.save(created);
+        return register;
     }
 
     /** The store a register belongs to. */

@@ -21,4 +21,9 @@ public class CustomerAdjustment extends BaseEntity {
         CREDIT_NOTE("Credit Note"), DEBIT_NOTE("Debit Note");
         private final String label;
     }
+
+    /** The store this row belongs to (V180); null = company-wide (never allocated automatically). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
 }

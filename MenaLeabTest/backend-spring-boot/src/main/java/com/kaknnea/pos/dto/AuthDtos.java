@@ -44,6 +44,8 @@ public class AuthDtos {
         private java.math.BigDecimal cashEventLimit;
         /** A holder of POS_REFUND refunds up to this amount without a second person (store currency). */
         private java.math.BigDecimal refundApprovalLimit;
+        /** True when the caller may use every store (an OWNER, a member of all of them, or anyone in a one-store shop): they may edit the company settings. */
+        private boolean allStoresAccess;
         /** True for the OWNER: refunds never need a second person. */
         private boolean refundApprovalExempt;
     }

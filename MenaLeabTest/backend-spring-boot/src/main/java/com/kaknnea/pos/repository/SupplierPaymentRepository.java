@@ -22,6 +22,16 @@ public interface SupplierPaymentRepository extends JpaRepository<SupplierPayment
             """)
     List<SupplierPayment> findRecentForLedger(Pageable pageable);
 
+    /** {@link #findRecentForLedger} for the payments of bills tagged to one store. */
+    @Query("""
+            select p from SupplierPayment p
+            join fetch p.supplierInvoice i
+            join fetch i.supplier
+            where i.store.id = :storeId
+            order by p.paidAt desc, p.id desc
+            """)
+    List<SupplierPayment> findRecentForLedgerInStore(@org.springframework.data.repository.query.Param("storeId") Long storeId, Pageable pageable);
+
     @Query("""
             select p from SupplierPayment p
             join fetch p.supplierInvoice i

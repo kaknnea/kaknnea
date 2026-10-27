@@ -73,6 +73,42 @@ public class ExpenseService {
 
     @Transactional(readOnly = true)
     public List<ExpenseDtos.ExpenseResponse> list(String from, String to, Long categoryId, String status) {
+        return list(from, to, categoryId, status, null);
+    }
+
+    /** Field-injected and optional so plain unit tests can build the service. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private FinanceStoreService financeStores;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StoreScopeGuard storeScope;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private AuditService auditService;
+
+    /** What the audit trail keeps of an expense: amount, category, store, date and status (null store = company-wide). */
+    private static java.util.Map<String, Object> snapshot(Expense e) {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("expenseNumber", e.getExpenseNumber());
+        m.put("amount", e.getAmount());
+        m.put("category", e.getCategory() == null ? null : e.getCategory().getNameEn() + " (#" + e.getCategory().getId() + ")");
+        m.put("store", e.getStore() == null ? "company-wide" : e.getStore().getName() + " (#" + e.getStore().getId() + ")");
+        m.put("expenseDate", e.getExpenseDate() == null ? null : e.getExpenseDate().toString());
+        m.put("description", e.getDescription());
+        m.put("paymentMethod", e.getPaymentMethod());
+        m.put("reference", e.getReference());
+        m.put("status", e.getStatus());
+        m.put("active", e.isActive());
+        return m;
+    }
+
+    private void audit(User actor, String action, Expense e, Object before, Object after) {
+        if (auditService != null) {
+            auditService.log(actor, action, "Expense", String.valueOf(e.getId()), before, after);
+        }
+    }
+
+    /** The expenses the caller may see: their store(s) by default (AUDIT: all, the excess logged); an all-stores caller may pass {@code storeFilter}. */
+    @Transactional(readOnly = true)
+    public List<ExpenseDtos.ExpenseResponse> list(String from, String to, Long categoryId, String status, Long storeFilter) {
         Sort sort = Sort.by(Sort.Direction.DESC, "expenseDate", "id");
 
         List<Expense> expenses;
@@ -92,6 +128,11 @@ public class ExpenseService {
             expenses = expenseRepository.findAllByActiveTrue(sort);
         }
 
+        if (storeScope != null) {
+            StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "expense");
+            expenses = storeScope.hideUnassigned(storeScope.filterRows(scope, expenses, e -> e.getStore() == null ? null : e.getStore().getId()),
+                    e -> e.getStore() == null ? null : e.getStore().getId());
+        }
         return expenses.stream().map(this::toResponse).collect(Collectors.toList());
     }
 
@@ -102,6 +143,7 @@ public class ExpenseService {
                 .orElseThrow(() -> new ApiException("Expense category not found"));
 
         Expense expense = new Expense();
+        expense.setStore(financeStores == null ? null : financeStores.storeForNewRow(request.getStoreId(), request.getCompanyWide(), "expense"));
         expense.setExpenseDate(LocalDate.parse(request.getExpenseDate()));
         expense.setCategory(category);
         expense.setDescription(request.getDescription().trim());
@@ -118,15 +160,25 @@ public class ExpenseService {
         Expense saved = expenseRepository.save(expense);
         // Generate expense number after save
         saved.setExpenseNumber("EXP-" + String.format("%06d", saved.getId()));
-        return withWarnings(toResponse(expenseRepository.save(saved)));
+        Expense numbered = expenseRepository.save(saved);
+        audit(actor, "EXPENSE_CREATE", numbered, null, snapshot(numbered));
+        return withWarnings(toResponse(numbered));
     }
 
     @Transactional
     public ExpenseDtos.ExpenseResponse update(Long id, ExpenseDtos.ExpenseRequest request) {
+        User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         Expense expense = expenseRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Expense not found"));
+        Object beforeSnapshot = snapshot(expense);
         ExpenseCategory category = categoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new ApiException("Expense category not found"));
+        if (financeStores != null) {
+            financeStores.authorizeRow(expense.getStore() == null ? null : expense.getStore().getId(), "expense " + id);
+            com.kaknnea.pos.domain.Store before = expense.getStore();
+            expense.setStore(financeStores.storeForEdit(before, request.getStoreId(), request.getCompanyWide(), "expense " + id));
+            financeStores.logRetag("EXPENSE_STORE_RETAG", "Expense", id, before, expense.getStore());
+        }
 
         expense.setExpenseDate(LocalDate.parse(request.getExpenseDate()));
         expense.setCategory(category);
@@ -135,7 +187,9 @@ public class ExpenseService {
         expense.setPaymentMethod(request.getPaymentMethod() != null ? request.getPaymentMethod() : "CASH");
         expense.setReference(request.getReference());
         expense.setNote(request.getNote());
-        return withWarnings(toResponse(expenseRepository.save(expense)));
+        Expense saved = expenseRepository.save(expense);
+        audit(actor, "EXPENSE_UPDATE", saved, beforeSnapshot, snapshot(saved));
+        return withWarnings(toResponse(saved));
     }
 
     @Transactional
@@ -143,13 +197,19 @@ public class ExpenseService {
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
         Expense expense = expenseRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Expense not found"));
+        if (financeStores != null) {
+            financeStores.authorizeRow(expense.getStore() == null ? null : expense.getStore().getId(), "expense " + id);
+        }
         if ("APPROVED".equals(expense.getStatus())) {
             return toResponse(expense);
         }
+        Object before = snapshot(expense);
         expense.setStatus("APPROVED");
         expense.setApprovedBy(actor);
         expense.setApprovedAt(Instant.now());
-        return toResponse(expenseRepository.save(expense));
+        Expense saved = expenseRepository.save(expense);
+        audit(actor, "EXPENSE_APPROVE", saved, before, snapshot(saved));
+        return toResponse(saved);
     }
 
     @Transactional
@@ -161,25 +221,54 @@ public class ExpenseService {
 
     @Transactional
     public void delete(Long id) {
+        User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         Expense expense = expenseRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Expense not found"));
+        if (financeStores != null) {
+            financeStores.authorizeRow(expense.getStore() == null ? null : expense.getStore().getId(), "expense " + id);
+        }
+        Object before = snapshot(expense);
         expense.setActive(false);
-        expenseRepository.save(expense);
+        Expense saved = expenseRepository.save(expense);
+        audit(actor, "EXPENSE_DELETE", saved, before, snapshot(saved));
     }
 
     @Transactional(readOnly = true)
     public ExpenseDtos.ExpenseSummary summary() {
+        return summary(null);
+    }
+
+    /** Month totals of one store (the store sent, else the caller's own), the company-wide rows apart; every store together for an all-stores caller. */
+    @Transactional(readOnly = true)
+    public ExpenseDtos.ExpenseSummary summary(Long storeId) {
         YearMonth thisMonth = YearMonth.from(BusinessTime.today());
         YearMonth lastMonth = thisMonth.minusMonths(1);
+        Long scope = financeStores == null ? null : financeStores.summaryStore(storeId, "expense summary");
 
-        BigDecimal totalThisMonth = expenseRepository.sumAmountByDateRange(
-                thisMonth.atDay(1), thisMonth.atEndOfMonth());
-        BigDecimal totalLastMonth = expenseRepository.sumAmountByDateRange(
-                lastMonth.atDay(1), lastMonth.atEndOfMonth());
-
+        BigDecimal totalThisMonth;
+        BigDecimal totalLastMonth;
+        long countApproved;
+        com.kaknnea.pos.dto.FinanceDtos.CompanyWideMonthTotals companyWide = null;
+        if (scope == null) {
+            totalThisMonth = expenseRepository.sumAmountByDateRange(thisMonth.atDay(1), thisMonth.atEndOfMonth());
+            totalLastMonth = expenseRepository.sumAmountByDateRange(lastMonth.atDay(1), lastMonth.atEndOfMonth());
+            countApproved = expenseRepository.countByStatus("APPROVED");
+        } else {
+            totalThisMonth = expenseRepository.sumAmountByDateRangeInStore(thisMonth.atDay(1), thisMonth.atEndOfMonth(), scope);
+            totalLastMonth = expenseRepository.sumAmountByDateRangeInStore(lastMonth.atDay(1), lastMonth.atEndOfMonth(), scope);
+            countApproved = expenseRepository.countByStatusInStore("APPROVED", scope);
+            companyWide = new com.kaknnea.pos.dto.FinanceDtos.CompanyWideMonthTotals();
+            companyWide.setTotalThisMonth(expenseRepository.sumAmountByDateRangeCompanyWide(thisMonth.atDay(1), thisMonth.atEndOfMonth()));
+            companyWide.setTotalLastMonth(expenseRepository.sumAmountByDateRangeCompanyWide(lastMonth.atDay(1), lastMonth.atEndOfMonth()));
+        }
         long countDraft = 0;
-        long countApproved = expenseRepository.countByStatus("APPROVED");
 
+        // this month's totals per category, of the same store (or every store) as the month totals above
+        java.util.Map<Long, BigDecimal> byCategoryTotals = new java.util.HashMap<>();
+        for (Object[] row : scope == null ? expenseRepository.sumByCategory(thisMonth.atDay(1), thisMonth.atEndOfMonth())
+                : expenseRepository.sumByCategoryInStore(thisMonth.atDay(1), thisMonth.atEndOfMonth(), scope)) {
+            byCategoryTotals.put(((Number) row[0]).longValue(), (BigDecimal) row[1]);
+        }
         List<ExpenseDtos.CategoryBreakdown> byCategory = categoryRepository.findAllByActiveOrderByNameEnAsc(true)
                 .stream().map(cat -> {
                     ExpenseDtos.CategoryBreakdown bd = new ExpenseDtos.CategoryBreakdown();
@@ -187,7 +276,7 @@ public class ExpenseService {
                     bd.setCategoryNameEn(cat.getNameEn());
                     bd.setCategoryNameKm(cat.getNameKm());
                     bd.setCategoryColor(cat.getColor());
-                    bd.setTotal(BigDecimal.ZERO); // category-level breakdown requires a custom query — placeholder
+                    bd.setTotal(byCategoryTotals.getOrDefault(cat.getId(), BigDecimal.ZERO));
                     return bd;
                 }).collect(Collectors.toList());
 
@@ -197,6 +286,11 @@ public class ExpenseService {
         summary.setCountDraft(countDraft);
         summary.setCountApproved(countApproved);
         summary.setByCategory(byCategory);
+        if (scope != null) {
+            summary.setStoreId(scope);
+            summary.setStoreName(financeStores.storeName(scope));
+            summary.setCompanyWide(companyWide);
+        }
         return summary;
     }
 
@@ -246,6 +340,9 @@ public class ExpenseService {
         r.setApprovedByName(e.getApprovedBy() != null ? e.getApprovedBy().getFullName() : null);
         r.setApprovedAt(e.getApprovedAt() != null ? e.getApprovedAt().toString() : null);
         r.setCreatedAt(e.getCreatedAt() != null ? e.getCreatedAt().toString() : null);
+        r.setStoreId(e.getStore() == null ? null : e.getStore().getId());
+        r.setStoreName(e.getStore() == null ? null : e.getStore().getName());
+        r.setCompanyWide(e.getStore() == null);
         return r;
     }
 }

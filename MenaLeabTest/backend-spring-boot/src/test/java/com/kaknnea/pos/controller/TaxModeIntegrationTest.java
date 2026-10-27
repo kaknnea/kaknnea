@@ -146,7 +146,7 @@ class TaxModeIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void itemTaxMode_isTheDefault_andBehavesExactlyAsPerItemAlwaysHas() throws Exception {
         long saleId = createSale(coffee, cake);
 
@@ -156,7 +156,7 @@ class TaxModeIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"ROLE_CASHIER", "PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void globalTaxMode_taxesEveryLineAtTheOneFlatRate_ignoringEachItemsOwnSwitchAndRate() throws Exception {
         setTaxMode("{ \"globalTaxModeEnabled\": true, \"taxRate\": 0.05 }");
 
@@ -182,7 +182,7 @@ class TaxModeIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void turningGlobalTaxOn_automaticallyTurnsItemTaxOff_andViceVersa() throws Exception {
         setTaxMode("{ \"globalTaxModeEnabled\": true, \"taxRate\": 0.05 }");
         mockMvc.perform(get("/api/settings/tax"))
@@ -200,7 +200,7 @@ class TaxModeIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void bothTogglesOff_chargesNoTaxAtAll() throws Exception {
         setTaxMode("{ \"itemTaxModeEnabled\": false }");
         mockMvc.perform(get("/api/settings/tax"))
@@ -219,7 +219,7 @@ class TaxModeIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void switchingModesAfterASale_leavesTheOldSaleFrozenAtItsOriginalMode() throws Exception {
         setTaxMode("{ \"globalTaxModeEnabled\": true, \"taxRate\": 0.05 }");
         long globalSaleId = createSale(coffee);
@@ -240,7 +240,7 @@ class TaxModeIntegrationTest {
     }
 
     @Test
-    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
+    @WithMockUser(username = CASHIER, authorities = {"PERM_POS_SALE", "PERM_POS_REGISTER_VIEW", "PERM_POS_REGISTER_SELL", "PERM_POS_REGISTER_PAY", "PERM_POS_REGISTER_PAY_LATER", "PERM_PAYMENT_PROCESS", "PERM_SHIFT_OPEN", "PERM_SHIFT_CLOSE", "PERM_CASH_EVENT", "PERM_SETTINGS_MANAGE"})
     void theOldLegacyTaxEnabledFlag_stillWorks_asAnAliasForItemTaxModeOnGlobalOff() throws Exception {
         setTaxMode("{ \"taxEnabled\": true }");
         mockMvc.perform(get("/api/settings/tax"))

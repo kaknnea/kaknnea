@@ -26,16 +26,21 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/pos/dining-sessions")
 public class DiningSessionController {
-    private static final String VIEW =
-            "hasAnyAuthority('PERM_DINING_SESSION_VIEW', 'PERM_DINING_SESSION_MANAGE')";
-    private static final String MANAGE =
-            "hasAuthority('PERM_DINING_SESSION_MANAGE')";
-    /** Same gate as the single-sale {@code POST /api/pos/sales/{id}/pay} — paying the whole bill is the same cashier action, just at the session level. */
-    private static final String PAY = "hasAuthority('PERM_POS_SALE')";
-    /** Same gate as the single-sale {@code POST /api/pos/sales/{id}/credit} — converting the whole bill to debt is the same cashier action, just at the session level. */
-    private static final String CREDIT = "hasAuthority('PERM_POS_SALE')";
+    // Each guard accepts the new granular permission (V192 / Step 3) OR the legacy one, so the other apps keep working.
+    /** Reading a table's bill / the open bills: the table bill belongs to Held Tickets, the Register and table management. */
+    private static final String VIEW = "hasAnyAuthority('PERM_DINING_TICKETS_VIEW', 'PERM_POS_REGISTER_VIEW', 'PERM_DINING_TABLES_VIEW', "
+            + "'PERM_DINING_SESSION_VIEW')";
+    private static final String MOVE = "hasAnyAuthority('PERM_DINING_TICKETS_MOVE')";
+    private static final String CLOSE = "hasAnyAuthority('PERM_DINING_TICKETS_CLOSE_SESSION')";
+    /** Same gate as the single-sale {@code POST /api/pos/sales/{id}/pay} - paying the whole bill is the same cashier action, just at the session level. */
+    private static final String PAY = "hasAnyAuthority('PERM_POS_REGISTER_PAY')";
+    /**
+     * Same gate as the single-sale {@code POST /api/pos/sales/{id}/credit} - converting the whole bill to debt is the same cashier action, just at the
+     * session level. It once admitted every till user, which let a user without Pay Later put a table on credit.
+     */
+    private static final String CREDIT = "hasAnyAuthority('PERM_POS_REGISTER_PAY_LATER')";
     /** Same gate as the existing single-sale {@code POST /api/pos/sales/{id}/kitchen-ticket}. */
-    private static final String SEND_TO_KITCHEN = "hasAuthority('PERM_POS_SALE')";
+    private static final String SEND_TO_KITCHEN = "hasAnyAuthority('PERM_DINING_KITCHEN_SEND')";
 
     private final DiningSessionService diningSessionService;
     private final SaleService saleService;
@@ -60,8 +65,8 @@ public class DiningSessionController {
      */
     @GetMapping("/open")
     @PreAuthorize(VIEW)
-    public List<DiningSessionDtos.DiningSessionResponse> openBills() {
-        return diningSessionService.listEligibleOpenBills();
+    public List<DiningSessionDtos.DiningSessionResponse> openBills(@RequestParam(required = false) Long storeId) {
+        return diningSessionService.listEligibleOpenBills(storeId);
     }
 
     @GetMapping("/{id}")
@@ -75,14 +80,14 @@ public class DiningSessionController {
      * {@link DiningSessionService#moveTable}.
      */
     @PostMapping("/{id}/move-table")
-    @PreAuthorize(MANAGE)
+    @PreAuthorize(MOVE)
     public DiningSessionDtos.DiningSessionResponse moveTable(
             @PathVariable Long id, @Valid @RequestBody DiningSessionDtos.MoveTableRequest request) {
         return diningSessionService.moveTable(id, request.getTargetTableId());
     }
 
     @PostMapping("/{id}/close")
-    @PreAuthorize(MANAGE)
+    @PreAuthorize(CLOSE)
     public DiningSessionDtos.DiningSessionResponse close(@PathVariable Long id) {
         return diningSessionService.closeSession(id);
     }

@@ -39,4 +39,38 @@ public interface KitchenTicketRepository extends JpaRepository<KitchenTicket, Lo
                      kt.id asc
             """)
     Slice<KitchenTicket> findPageByStatusIn(@Param("statuses") Collection<String> statuses, Pageable pageable);
+
+    /**
+     * {@link #findByStatusInOrderByCreatedAtAsc} narrowed to a store scope IN THE QUERY (see {@code StoreScopeGuard.QueryScope}):
+     * a ticket's store is its order's store, else its table's, else its shift's (or that shift's register's). {@code restrict}
+     * false = every store; {@code storeIds} is never empty; {@code includeUnassigned} = tickets whose store is unknown.
+     */
+    @Query("""
+            select kt from KitchenTicket kt
+              join kt.sale s left join s.table tb left join s.shift sh left join sh.register shr
+            where kt.status in :statuses
+              and ((:restrict = false and (:includeUnassigned = true or coalesce(s.store.id, tb.store.id, sh.store.id, shr.store.id) is not null))
+                   or (:restrict = true and ((coalesce(s.store.id, tb.store.id, sh.store.id, shr.store.id) is not null and coalesce(s.store.id, tb.store.id, sh.store.id, shr.store.id) in :storeIds)
+                                             or (:includeUnassigned = true and coalesce(s.store.id, tb.store.id, sh.store.id, shr.store.id) is null))))
+            order by kt.createdAt asc, kt.id asc
+            """)
+    List<KitchenTicket> findScopedByStatusIn(@Param("statuses") Collection<String> statuses, @Param("restrict") boolean restrict,
+            @Param("storeIds") Collection<Long> storeIds, @Param("includeUnassigned") boolean includeUnassigned);
+
+    /** {@link #findPageByStatusIn} (same order) narrowed to a store scope in the query, so a page is a full page of the caller's store. */
+    @Query("""
+            select kt from KitchenTicket kt
+              join kt.sale s left join s.table tb left join s.shift sh left join sh.register shr
+            where kt.status in :statuses
+              and ((:restrict = false and (:includeUnassigned = true or coalesce(s.store.id, tb.store.id, sh.store.id, shr.store.id) is not null))
+                   or (:restrict = true and ((coalesce(s.store.id, tb.store.id, sh.store.id, shr.store.id) is not null and coalesce(s.store.id, tb.store.id, sh.store.id, shr.store.id) in :storeIds)
+                                             or (:includeUnassigned = true and coalesce(s.store.id, tb.store.id, sh.store.id, shr.store.id) is null))))
+            order by case when kt.status = 'CUSTOMER_RECEIVED' then 1 else 0 end asc,
+                     case when kt.status = 'CUSTOMER_RECEIVED' then kt.createdAt end desc,
+                     case when kt.status = 'CUSTOMER_RECEIVED' then kt.id end desc,
+                     kt.createdAt asc,
+                     kt.id asc
+            """)
+    Slice<KitchenTicket> findScopedPageByStatusIn(@Param("statuses") Collection<String> statuses, @Param("restrict") boolean restrict,
+            @Param("storeIds") Collection<Long> storeIds, @Param("includeUnassigned") boolean includeUnassigned, Pageable pageable);
 }

@@ -3,6 +3,7 @@ package com.kaknnea.pos.service;
 import com.kaknnea.pos.domain.Customer;
 import com.kaknnea.pos.domain.Reservation;
 import com.kaknnea.pos.domain.RestaurantTable;
+import com.kaknnea.pos.domain.Store;
 import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.dto.ReservationDtos;
 import com.kaknnea.pos.exception.ApiException;
@@ -54,6 +55,9 @@ public class ReservationService {
     private final UserRepository userRepository;
     private final SettingsService settingsService;
 
+    /** Store scope of reservations (AUDIT / ENFORCE). Field-injected and optional so plain unit tests can build the service without it. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StoreScopeGuard storeScope;
     public ReservationService(ReservationRepository reservationRepository,
             TableRepository tableRepository,
             CustomerRepository customerRepository,
@@ -83,11 +87,12 @@ public class ReservationService {
             throw new ApiException("Reservation date/time must be in the future");
         }
 
+        Store store = reservationStore(table, request.getStoreId());
         int gracePeriodMinutes = settingsService.getReservationGracePeriodMinutes();
         assertNoConflict(table.getId(), date, time, gracePeriodMinutes, null);
-
         Reservation reservation = new Reservation();
         reservation.setTable(table);
+        reservation.setStore(store);
         reservation.setCustomer(customer);
         reservation.setCustomerName(request.getCustomerName());
         reservation.setCustomerPhone(request.getCustomerPhone());
@@ -104,7 +109,7 @@ public class ReservationService {
     }
 
     @Transactional(readOnly = true)
-    public List<ReservationDtos.ReservationResponse> list(String status, String scope, String search) {
+    public List<ReservationDtos.ReservationResponse> list(String status, String scope, String search, Long storeFilter) {
         int gracePeriodMinutes = settingsService.getReservationGracePeriodMinutes();
         LocalDate today = LocalDate.now(BUSINESS_ZONE);
         LocalDate dateFrom = null;
@@ -116,10 +121,18 @@ public class ReservationService {
             dateFrom = today;
         }
         String normalizedSearch = (search == null || search.isBlank()) ? null : "%" + search.trim().toLowerCase() + "%";
-        return reservationRepository.search(
+        List<Reservation> rows = reservationRepository.search(
                 (status == null || status.isBlank()) ? null : status.toUpperCase(),
-                dateFrom, dateTo, normalizedSearch)
-                .stream()
+                dateFrom, dateTo, normalizedSearch);
+        if (storeScope != null) {
+            // the caller's stores by default (AUDIT: all, the excess logged); an owner / all-stores caller may filter; no store = owners and managers
+            StoreScopeGuard.ListScope listScope = storeScope.listScope(storeFilter, "reservation");
+            rows = storeScope.filterRows(listScope, rows, r -> r.getStore() == null ? null : r.getStore().getId());
+            rows = storeScope.hideUnassigned(rows, r -> r.getStore() == null ? null : r.getStore().getId());
+        } else if (storeFilter != null) {
+            rows = rows.stream().filter(r -> r.getStore() != null && storeFilter.equals(r.getStore().getId())).toList();
+        }
+        return rows.stream()
                 .map(r -> toResponse(r, gracePeriodMinutes))
                 .toList();
     }
@@ -204,8 +217,29 @@ public class ReservationService {
     }
 
     private Reservation requireReservation(Long id) {
-        return reservationRepository.findById(id)
+        Reservation reservation = reservationRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Reservation not found"));
+        if (storeScope != null) {
+            storeScope.authorizeTicket(reservation.getStore() == null ? null : reservation.getStore().getId(), "reservation " + id);
+        }
+        return reservation;
+    }
+
+    /**
+     * The store of a new reservation: its table's store - the caller must be allowed to use it (AUDIT logs, ENFORCE 403) and a different
+     * store sent with it is a 400. A table with no store: the store sent (authorized), else the caller's own, else none.
+     */
+    private Store reservationStore(RestaurantTable table, Long sentStoreId) {
+        if (table.getStore() != null) {
+            if (sentStoreId != null && !sentStoreId.equals(table.getStore().getId())) {
+                throw new ApiException("A reservation must be in the same store as its table");
+            }
+            if (storeScope != null) {
+                storeScope.authorize(table.getStore().getId(), "table " + table.getId());
+            }
+            return table.getStore();
+        }
+        return storeScope == null ? null : storeScope.storeForNewTicket(sentStoreId, "reservation");
     }
 
     private User currentUser() {
@@ -239,6 +273,8 @@ public class ReservationService {
         resp.setTableId(r.getTable() == null ? null : r.getTable().getId());
         resp.setTableNumber(r.getTable() == null ? null : r.getTable().getTableNumber());
         resp.setTableDisplayName(r.getTable() == null ? null : r.getTable().getDisplayName());
+        resp.setStoreId(r.getStore() == null ? null : r.getStore().getId());
+        resp.setStoreName(r.getStore() == null ? null : r.getStore().getName());
         resp.setCustomerId(r.getCustomer() == null ? null : r.getCustomer().getId());
         resp.setCustomerName(r.getCustomerName());
         resp.setCustomerPhone(r.getCustomerPhone());

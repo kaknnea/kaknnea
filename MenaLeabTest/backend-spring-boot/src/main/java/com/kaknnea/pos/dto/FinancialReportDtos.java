@@ -76,6 +76,13 @@ public final class FinancialReportDtos {
 
     @Data
     public static class ProfitLossResponse {
+        /** The store this report is for; null = every store together (or a one-store shop). */
+        private Long storeId;
+        private String storeName;
+        /** Rows with no store tag (company-wide, never allocated): shown apart from a store's figures. Null in a one-store shop. */
+        private StoreSection companyWide;
+        /** The combined view's breakdown: one section per store. Null for a single store's report and in a one-store shop. */
+        private List<StoreSection> byStore;
         private LocalDate fromDate;
         private LocalDate toDate;
         private String timezone;
@@ -83,6 +90,24 @@ public final class FinancialReportDtos {
         private ProfitLossTotals totals;
         private List<ProfitLossDayRow> daily;
         private List<AmountBucket> expenseByCategory;
+    }
+
+    /** The figures of one store (or of the company-wide rows) inside a profit and loss or income report. */
+    @Data
+    public static class StoreSection {
+        private Long storeId;
+        private String storeName;
+        private long saleCount;
+        private BigDecimal salesRevenue = BigDecimal.ZERO;
+        private BigDecimal cogs = BigDecimal.ZERO;
+        private BigDecimal grossProfit = BigDecimal.ZERO;
+        private BigDecimal otherIncome = BigDecimal.ZERO;
+        private BigDecimal expenses = BigDecimal.ZERO;
+        private BigDecimal payroll = BigDecimal.ZERO;
+        private BigDecimal employeeExpenses = BigDecimal.ZERO;
+        private BigDecimal dailyPurchases = BigDecimal.ZERO;
+        private BigDecimal operatingExpenses = BigDecimal.ZERO;
+        private BigDecimal netProfit = BigDecimal.ZERO;
     }
 
     // ── COGS ─────────────────────────────────────────────────────────────
@@ -200,6 +225,10 @@ public final class FinancialReportDtos {
 
     @Data
     public static class IncomeReportResponse {
+        private Long storeId;
+        private String storeName;
+        /** Other income with no store tag (company-wide), apart from the store's own. Null in a one-store shop. */
+        private StoreSection companyWide;
         private LocalDate fromDate;
         private LocalDate toDate;
         private List<IncomeRow> rows;

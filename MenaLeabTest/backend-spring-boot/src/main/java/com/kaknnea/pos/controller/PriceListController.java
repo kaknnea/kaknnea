@@ -18,19 +18,19 @@ public class PriceListController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_PRICE_LISTS_VIEW', 'PERM_PRODUCT_MANAGE')")
     public List<PriceListDtos.PriceListResponse> list() {
         return priceListService.list();
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_PRICE_LISTS_MANAGE', 'PERM_PRODUCT_MANAGE')")
     public PriceListDtos.PriceListResponse create(@Valid @RequestBody PriceListDtos.PriceListRequest request) {
         return priceListService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_PRICE_LISTS_MANAGE', 'PERM_PRODUCT_MANAGE')")
     public PriceListDtos.PriceListResponse update(@PathVariable Long id, @Valid @RequestBody PriceListDtos.PriceListRequest request) {
         return priceListService.update(id, request);
     }

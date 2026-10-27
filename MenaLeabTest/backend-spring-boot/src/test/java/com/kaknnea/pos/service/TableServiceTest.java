@@ -105,7 +105,8 @@ class TableServiceTest {
     void update_renamesTheTable() {
         RestaurantTable table = table(1L);
         when(tableRepository.findById(1L)).thenReturn(Optional.of(table));
-        when(tableRepository.findByTableNumber("A1")).thenReturn(Optional.empty());
+        // numbers are unique per store; this table has none, so the check is among the tables without a store
+        when(tableRepository.findUnassignedByTableNumber("A1")).thenReturn(java.util.List.of());
 
         TableDtos.TableResponse response = tableService.update(1L, update("  A1  "));
 
@@ -121,7 +122,7 @@ class TableServiceTest {
         tableService.update(1L, update(null));
 
         assertEquals("T05", table.getTableNumber());
-        verify(tableRepository, never()).findByTableNumber(anyString());
+        verify(tableRepository, never()).findUnassignedByTableNumber(anyString());
     }
 
     @Test
@@ -130,7 +131,7 @@ class TableServiceTest {
         RestaurantTable other = table(2L);
         other.setTableNumber("A1");
         when(tableRepository.findById(1L)).thenReturn(Optional.of(table));
-        when(tableRepository.findByTableNumber("A1")).thenReturn(Optional.of(other));
+        when(tableRepository.findUnassignedByTableNumber("A1")).thenReturn(java.util.List.of(other));
 
         assertThrows(com.kaknnea.pos.exception.ApiException.class,
                 () -> tableService.update(1L, update("A1")));
@@ -147,7 +148,7 @@ class TableServiceTest {
         tableService.update(1L, update("T05"));
 
         assertEquals("T05", table.getTableNumber());
-        verify(tableRepository, never()).findByTableNumber(anyString());
+        verify(tableRepository, never()).findUnassignedByTableNumber(anyString());
     }
 
     @Test

@@ -8,10 +8,12 @@ import com.kaknnea.pos.repository.RegisterRepository;
 import com.kaknnea.pos.repository.StoreRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.repository.UserStoreRepository;
+import com.kaknnea.pos.service.PolicyGate;
 import com.kaknnea.pos.service.ShiftResolver;
 import com.kaknnea.pos.util.RoleUtil;
 import com.kaknnea.pos.util.SecurityUtil;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -41,13 +43,16 @@ public class StoreAccessService {
     private final RegisterRepository registerRepository;
     private final UserRepository userRepository;
     private final UserStoreRepository userStoreRepository;
+    private final PolicyGate policyGate;
 
     public StoreAccessService(StoreRepository storeRepository, RegisterRepository registerRepository,
-                              UserRepository userRepository, UserStoreRepository userStoreRepository) {
+                              UserRepository userRepository, UserStoreRepository userStoreRepository,
+                              @org.springframework.context.annotation.Lazy PolicyGate policyGate) {
         this.storeRepository = storeRepository;
         this.registerRepository = registerRepository;
         this.userRepository = userRepository;
         this.userStoreRepository = userStoreRepository;
+        this.policyGate = policyGate;
     }
 
     /**
@@ -74,48 +79,143 @@ public class StoreAccessService {
     }
 
     /**
-     * The store id to use for a request: the one the client sent, or, when it sent none, the caller's single permitted
-     * store (a bound device's register store, or the only ACTIVE membership). With none or several permitted stores the
-     * answer is a 400 that says so - a store is never guessed. The result still has to pass {@link #requireStoreAccess}.
+     * {@link #requireStoreAccess} as a plain answer (plus the only-store fallback, which {@code requireStoreAccess} does not
+     * have): true when the caller may use {@code storeId}. It never
+     * throws, so a caller that wants to log or allow a refusal (AUDIT mode) can do so without the exception marking the
+     * surrounding transaction rollback-only.
      */
     @Transactional(readOnly = true)
-    public Long resolveStoreId(Long requestedStoreId) {
-        if (requestedStoreId != null) {
-            return requestedStoreId;
+    public boolean canUseStore(Long storeId) {
+        if (storeId == null) {
+            return false;
         }
-        Set<Long> permitted = permittedStoreIds();
-        if (permitted.size() == 1) {
-            return permitted.iterator().next();
+        if (ShiftResolver.boundRegisterId() != null) {
+            Long trusted = trustedStoreId();
+            if (trusted != null) {
+                return trusted.equals(storeId);
+            }
+        } else if (hasSystemGlobalAccess() || hasActiveMembership(storeId)) {
+            // a SYSTEM_GLOBAL_ACCESS holder on a device that is not bound to a register may use any store; a bound device is fixed to its store
+            return true;
         }
-        if (permitted.isEmpty()) {
-            throw new ApiException("Store is required: send storeId (this user has no assigned store)");
+        // no device store and no membership: a one-store database still lets its only store be used (see resolve())
+        return permittedStoreIds().isEmpty() && storeId.equals(onlyStoreId());
+    }
+
+    /** The outcome of {@link #resolve}: the store, and whether it is only "the only store in the database". */
+    public record Resolution(Long storeId, boolean onlyStoreFallback) {}
+
+    /**
+     * THE store-resolution order, shared by every path that needs a store (stops at the first that applies):
+     * <ol>
+     *   <li>the store the client SENT (the caller still has to be allowed to use it);</li>
+     *   <li>the bound device's store (device -> register -> store) and</li>
+     *   <li>the caller's single permitted store (both are {@link #permittedStoreIds()} with one element);</li>
+     *   <li>the ONLY store in the database - for a shop whose users have no membership yet; logged as
+     *       {@code STORE_FALLBACK_ONLY_STORE}; never used when two or more stores exist;</li>
+     *   <li>otherwise a 400 "choose a store". Never store 1, never "the first store".</li>
+     * </ol>
+     */
+    @Transactional(readOnly = true)
+    public Resolution resolve(Long requestedStoreId) {
+        Resolution r = tryResolve(requestedStoreId);
+        if (r != null) {
+            return r;
         }
-        throw new ApiException("Store is required: this user has several stores, send storeId");
+        if (permittedStoreIds().size() > 1) {
+            throw new ApiException("Store is required: this user has several stores, choose a store (send storeId)");
+        }
+        throw new ApiException("Store is required: choose a store (send storeId; this user has no assigned store)");
     }
 
     /**
-     * The one entry point for a request that names a store but may leave it out: resolves it with {@link #resolveStoreId}
-     * (sent id, else the caller's single permitted store, else a 400) and then authorizes it with {@link #requireStoreAccess}.
-     * Controllers and services use this instead of repeating the rule.
+     * {@link #resolve} that answers {@code null} instead of a 400 when no store can be resolved (several permitted stores, or none
+     * in a database with several). For callers that must carry on without a store - a held ticket is held even when nobody can say
+     * which store it belongs to. It throws nothing, so it cannot mark a surrounding transaction rollback-only.
+     */
+    @Transactional(readOnly = true)
+    public Resolution tryResolve(Long requestedStoreId) {
+        if (requestedStoreId != null) {
+            return new Resolution(requestedStoreId, false);
+        }
+        Set<Long> permitted = permittedStoreIds();
+        if (permitted.size() == 1) {
+            return new Resolution(permitted.iterator().next(), false);
+        }
+        if (permitted.size() > 1) {
+            return null;
+        }
+        Long only = onlyStoreId();
+        if (only != null) {
+            policyGate.logNoticeDurably(PolicyGate.Rule.STORE_FALLBACK_ONLY_STORE, only,
+                    "no store sent, no device store, no membership: the only store was used");
+            return new Resolution(only, true);
+        }
+        return null;
+    }
+
+    /** The id of the only store, or null when there are none or several. (The table has no "active" flag: every row counts.) */
+    @Transactional(readOnly = true)
+    public Long onlyStoreId() {
+        List<Store> stores = storeRepository.findAll();
+        return stores.size() == 1 ? stores.get(0).getId() : null;
+    }
+
+    /**
+     * The store id to use for a request (see {@link #resolve}). The result still has to be authorized, except when it is the
+     * only-store fallback, which needs no membership.
+     */
+    @Transactional(readOnly = true)
+    public Long resolveStoreId(Long requestedStoreId) {
+        return resolve(requestedStoreId).storeId();
+    }
+
+    /**
+     * The one entry point for a request that names a store but may leave it out: resolves it with {@link #resolve} and then
+     * authorizes it with {@link #requireStoreAccess} (the only-store fallback needs no membership).
      */
     @Transactional(readOnly = true)
     public Store requireStoreAccessOrDefault(Long requestedStoreId) {
-        return requireStoreAccess(resolveStoreId(requestedStoreId));
+        Resolution r = resolve(requestedStoreId);
+        if (r.onlyStoreFallback()) {
+            return storeRepository.findById(r.storeId()).orElseThrow(() -> new ApiException("Store not found"));
+        }
+        return requireStoreAccess(r.storeId());
+    }
+
+    /**
+     * The stores a caller may READ or choose among: {@link #permittedStoreIds()}, or - for a caller with none, in a database with
+     * exactly one store - that store (the same fallback as {@link #resolve}, so a one-store shop behaves as before memberships).
+     */
+    @Transactional(readOnly = true)
+    public Set<Long> usableStoreIds() {
+        Set<Long> permitted = permittedStoreIds();
+        if (!permitted.isEmpty()) {
+            return permitted;
+        }
+        Long only = onlyStoreId();
+        return only == null ? Set.of() : Set.of(only);
     }
 
     /** What a read-only, report-style endpoint may show: every store, or exactly these stores (possibly none). */
     public record ReadScope(boolean allStores, Set<Long> storeIds) {}
 
+    /** True when the caller holds the SYSTEM_GLOBAL_ACCESS permission (V199: the OWNER and SYSTEM_ADMIN roles hold it). A permission, never a role name. */
+    public boolean hasSystemGlobalAccess() {
+        return RoleUtil.hasAuthority(AuthConstants.PERM_SYSTEM_GLOBAL_ACCESS);
+    }
+
     /**
-     * True when the caller may see every store at once: the OWNER role, or a caller whose permitted stores include every store
-     * that exists (the {@code stores} table has no "active" flag, so every row counts). Roles other than OWNER grant nothing.
+     * True when the caller may see every store at once: they hold SYSTEM_GLOBAL_ACCESS, or their permitted stores include every store
+     * that exists (the {@code stores} table has no "active" flag, so every row counts). No role name grants anything. This is the scope half of
+     * "Top Management": a guard asks for its endpoint permission AND this.
      */
     @Transactional(readOnly = true)
     public boolean hasAllStoresAccess() {
-        if (RoleUtil.hasRole("OWNER")) {
+        if (hasSystemGlobalAccess()) {
             return true;
         }
-        Set<Long> permitted = permittedStoreIds();
+        Set<Long> permitted = usableStoreIds();
         if (permitted.isEmpty()) {
             return false;
         }

@@ -59,6 +59,14 @@ public class WaiterOrderService {
     private final QrOrderService qrOrderService;
     private final OrderAuditLogService orderAuditLogService;
 
+    /** Store scope of waiter orders (AUDIT / ENFORCE) and the no-store notice. Optional so plain unit tests can build the service. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StoreScopeGuard storeScope;
+    /** Per-store document numbers (optional so plain unit tests can build the service). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DocumentNumberService documentNumbers;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PolicyGate policyGate;
     public WaiterOrderService(TableRepository tableRepository,
             SaleRepository saleRepository,
             UserRepository userRepository,
@@ -95,7 +103,10 @@ public class WaiterOrderService {
 
         User waiter = userRepository.findByEmail(SecurityUtil.currentUsername())
                 .orElseThrow(() -> new ApiException("Waiter not found"));
-
+        // the waiter must be allowed to work on this table's store (AUDIT logs, ENFORCE 403); a table with no store is for owners and managers
+        if (storeScope != null) {
+            storeScope.authorizeTicket(table.getStore() == null ? null : table.getStore().getId(), "waiter order, table " + table.getTableNumber());
+        }
         // Idempotency: a retried submission (e.g. a flaky connection on the
         // waiter's device) with the same roundId returns the original
         // order instead of creating a duplicate — same convention as
@@ -112,6 +123,11 @@ public class WaiterOrderService {
         sale.setOrderSource("WAITER");
         sale.setOrderMode("DINE_IN");
         sale.setTable(table);
+        // the table's store, recorded on arrival; a table with no store keeps today's behaviour and the case is logged
+        sale.setStore(table.getStore());
+        if (table.getStore() == null && policyGate != null) {
+            policyGate.logNoticeDurably(PolicyGate.Rule.TABLE_WITHOUT_STORE, null, "waiter order: table " + table.getTableNumber() + " has no store");
+        }
         sale.setCreatedBy(waiter);
         // Always a NEW sale on its shared session — see this class's doc
         // comment for why (unlike QrOrderService, which finds-or-creates
@@ -140,7 +156,9 @@ public class WaiterOrderService {
 
         Sale saved = saleRepository.save(sale);
         if (saved.getSaleNumber() == null || saved.getSaleNumber().isBlank()) {
-            saved.setSaleNumber(DocumentNumberUtil.heldTicketNumber(saved));
+            final Sale numbered = saved;
+            saved.setSaleNumber(documentNumbers == null ? DocumentNumberUtil.heldTicketNumber(numbered)
+                    : documentNumbers.saleNumber(numbered, () -> DocumentNumberUtil.heldTicketNumber(numbered)));
             saved = saleRepository.save(saved);
         }
 

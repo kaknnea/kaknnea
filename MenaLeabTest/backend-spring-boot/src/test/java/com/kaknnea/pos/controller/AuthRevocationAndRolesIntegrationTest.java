@@ -98,7 +98,9 @@ class AuthRevocationAndRolesIntegrationTest {
         assertTrue(perms.contains("POS_SALE"));
         assertEquals(perms, effective);
         assertFalse(perms.contains("PRICE_OVERRIDE"));
-        assertTrue(((List<?>) JsonPath.read(json, "$.stores")).isEmpty());
+        // no membership: no stores - except in a one-store database, where the only store is the user's (multi-store step 3)
+        int storeCount = jdbc.queryForObject("select count(*) from stores", Integer.class);
+        assertEquals(storeCount == 1 ? 1 : 0, ((List<?>) JsonPath.read(json, "$.stores")).size());
     }
 
     @Test

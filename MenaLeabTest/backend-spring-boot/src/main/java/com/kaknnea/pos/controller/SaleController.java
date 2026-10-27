@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import com.kaknnea.pos.dto.KitchenTicketDtos;
+import com.kaknnea.pos.security.AuthConstants;
 import com.kaknnea.pos.dto.SaleDtos;
 import com.kaknnea.pos.service.EmailService;
 import com.kaknnea.pos.service.KitchenTicketService;
@@ -31,51 +32,51 @@ public class SaleController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_SELL')")
     public SaleDtos.SaleResponse create(@Valid @RequestBody SaleDtos.SaleCreateRequest request) {
         return saleService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_SELL')")
     public SaleDtos.SaleResponse update(@PathVariable Long id, @Valid @RequestBody SaleDtos.SaleCreateRequest request) {
         return saleService.update(id, request);
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_VIEW', 'PERM_POS_RECEIPTS_VIEW')")
     public SaleDtos.SaleResponse getById(@PathVariable Long id) {
         return saleService.getById(id);
     }
 
     @PostMapping("/{id}/hold")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAuthority('PERM_POS_REGISTER_SELL')")
     public SaleDtos.SaleResponse hold(@PathVariable Long id) {
         return saleService.hold(id);
     }
 
     @PutMapping("/{id}/hold")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAuthority('PERM_POS_REGISTER_SELL')")
     public SaleDtos.SaleResponse holdPut(@PathVariable Long id) {
         return saleService.hold(id);
     }
 
     @PutMapping("/{id}/resume")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAuthority('PERM_POS_REGISTER_SELL')")
     public SaleDtos.SaleResponse resume(@PathVariable Long id) {
         return saleService.resume(id);
     }
 
     /** Accepts a customer/waiter-submitted order (SUBMITTED -> ACCEPTED). */
     @PostMapping("/{id}/accept")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_DINING_KITCHEN_SEND')")
     public SaleDtos.SaleResponse accept(@PathVariable Long id) {
         return saleService.accept(id);
     }
 
     /** Rejects a customer/waiter-submitted order (SUBMITTED -> REJECTED). */
     @PostMapping("/{id}/reject")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_DINING_KITCHEN_SEND')")
     public SaleDtos.SaleResponse reject(@PathVariable Long id) {
         return saleService.reject(id);
     }
@@ -87,27 +88,27 @@ public class SaleController {
      * offline. See {@link com.kaknnea.pos.service.SaleService#pendingOrderNotifications}.
      */
     @GetMapping("/pending-review-notifications")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority(" + AuthConstants.ANY_POS_REGISTER_AUTHORITIES + ")")
     public java.util.List<java.util.Map<String, Object>> pendingReviewNotifications() {
         return saleService.pendingOrderNotifications();
     }
 
     /** Creates the kitchen's copy of this (already-ACCEPTED) order. One per sale — a second call is rejected. */
     @PostMapping("/{id}/kitchen-ticket")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_DINING_KITCHEN_SEND')")
     public KitchenTicketDtos.KitchenTicketResponse createKitchenTicket(@PathVariable Long id) {
         return kitchenTicketService.createForManualSend(id);
     }
 
     /** The kitchen ticket for this sale, or null if none has been created yet. */
     @GetMapping("/{id}/kitchen-ticket")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_DINING_KITCHEN_VIEW')")
     public KitchenTicketDtos.KitchenTicketResponse getKitchenTicket(@PathVariable Long id) {
         return kitchenTicketService.getBySaleId(id);
     }
 
     @PutMapping("/{id}/void")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_RECEIPTS_VOID', 'PERM_POS_RECEIPTS_VIEW')")
     public SaleDtos.SaleResponse voidSale(@PathVariable Long id,
             @RequestBody(required = false) java.util.Map<String, String> body) {
         String reason = body != null ? body.get("reason") : null;
@@ -117,14 +118,14 @@ public class SaleController {
 
     /** Reverses a mistaken void/delete — see SaleService#restore's doc comment. */
     @PostMapping("/{id}/restore")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_RECEIPTS_RESTORE', 'PERM_POS_RECEIPTS_VIEW')")
     public SaleDtos.SaleResponse restore(@PathVariable Long id,
             @Valid @RequestBody SaleDtos.RestoreRequest request) {
         return saleService.restore(id, request);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAuthority('PERM_POS_REGISTER_SELL')")
     public SaleDtos.SaleResponse deleteSale(@PathVariable Long id,
             @RequestParam(required = false) String reason,
             @RequestBody(required = false) java.util.Map<String, String> body) {
@@ -134,66 +135,66 @@ public class SaleController {
     }
 
     @PostMapping("/{id}/pay")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_PAY')")
     public SaleDtos.SaleResponse pay(@PathVariable Long id, @Valid @RequestBody SaleDtos.PayRequest request) {
         return saleService.pay(id, request);
     }
 
     @PostMapping("/{id}/credit")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_PAY_LATER')")
     public SaleDtos.SaleResponse credit(@PathVariable Long id,
             @RequestBody(required = false) SaleDtos.CreditRequest request) {
         return saleService.credit(id, request);
     }
 
     @PostMapping("/{id}/confirm")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_PAY')")
     public SaleDtos.SaleResponse confirm(@PathVariable Long id) {
         return saleService.confirmInvoice(id);
     }
 
     @PostMapping("/{id}/refund")
-    @PreAuthorize("hasAnyAuthority('PERM_POS_REFUND', 'PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_RECEIPTS_REFUND', 'PERM_POS_RECEIPTS_VIEW', 'PERM_POS_REFUND')")
     public SaleDtos.SaleResponse refund(@PathVariable Long id, @Valid @RequestBody SaleDtos.RefundRequest request) {
         return saleService.refund(id, request);
     }
 
     @PostMapping("/{id}/repayments")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_CREDIT_COLLECT')")
     public SaleDtos.SaleResponse repay(@PathVariable Long id,
             @Valid @RequestBody SaleDtos.CreditRepaymentRequest request) {
         return saleService.repayCreditSale(id, request);
     }
 
     @GetMapping("/{id}/receipt")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_VIEW', 'PERM_POS_RECEIPTS_VIEW')")
     public com.kaknnea.pos.dto.ReceiptDtos.ReceiptResponse receipt(@PathVariable Long id) {
         return saleService.receipt(id);
     }
 
     /** Combined bill view by billNumber (e.g. "BILL-2026-00039") — see SaleService#getBillByNumber's doc comment. Never collides with GET /{id} above: that pattern only ever matches a single path segment, this one always has two ("bill" + the number). */
     @GetMapping("/bill/{billNumber}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_VIEW', 'PERM_POS_RECEIPTS_VIEW')")
     public com.kaknnea.pos.dto.DiningSessionDtos.BillDetailResponse billByNumber(@PathVariable String billNumber) {
         return saleService.getBillByNumber(billNumber);
     }
 
     /** Combined multi-table bill view by combinedBillNumber (e.g. "CBILL-2026-00048") — see SaleService#getCombinedBillByNumber's doc comment. */
     @GetMapping("/combined-bill/{combinedBillNumber}")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_VIEW', 'PERM_POS_RECEIPTS_VIEW')")
     public com.kaknnea.pos.dto.DiningSessionDtos.BillDetailResponse combinedBillByNumber(@PathVariable String combinedBillNumber) {
         return saleService.getCombinedBillByNumber(combinedBillNumber);
     }
 
     @GetMapping(value = "/{id}/invoice.pdf", produces = "application/pdf")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_VIEW', 'PERM_POS_RECEIPTS_VIEW')")
     public byte[] invoicePdf(@PathVariable Long id,
             @RequestParam(required = false, defaultValue = "false") Boolean thermal) {
         return saleService.invoicePdf(id, thermal);
     }
 
     @PostMapping("/{id}/email")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_VIEW', 'PERM_POS_RECEIPTS_VIEW')")
     public Map<String, Object> emailInvoice(@PathVariable Long id,
             @RequestBody Map<String, String> body) {
         String recipientEmail = body.get("email");
@@ -208,7 +209,7 @@ public class SaleController {
     }
 
     @GetMapping("/active-shift")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_VIEW', 'PERM_POS_RECEIPTS_VIEW')")
     public java.util.List<SaleDtos.SaleResponse> listByActiveShift(
             @RequestParam(required = false, defaultValue = "PAID") String status,
             @RequestParam(required = false) Integer page,
@@ -223,24 +224,26 @@ public class SaleController {
 
     /** The waiter app's "Submitted"/"Accepted" orders: on hold with no kitchen ticket yet. */
     @GetMapping("/awaiting-kitchen")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority('PERM_DINING_KITCHEN_VIEW', 'PERM_DINING_KITCHEN_SEND', " + AuthConstants.ANY_POS_REGISTER_AUTHORITIES + ")")
     public java.util.List<SaleDtos.SaleResponse> listAwaitingKitchenTicket() {
         return saleService.listAwaitingKitchenTicket();
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_POS_SALE', 'PERM_REPORTS_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_POS_RECEIPTS_VIEW', 'PERM_POS_RECEIPTS_VIEW_ALL')")
     public java.util.List<SaleDtos.SaleResponse> listSales(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long shiftId,
             @RequestParam(required = false) Instant dateFrom,
             @RequestParam(required = false) Instant dateTo,
-            @RequestParam(required = false) String query) {
-        return saleService.listFiltered(shiftId, status, dateFrom, dateTo, query);
+            @RequestParam(required = false) String query,
+            @RequestParam(required = false) Long storeId) {
+        return saleService.listFiltered(shiftId, status, dateFrom, dateTo, query, storeId);
     }
 
     @PostMapping("/maintenance/migrate-legacy-confirmed-holds")
-    @PreAuthorize("hasAuthority('PERM_SETTINGS_MANAGE')")
+    // strictly SETTINGS_MAINTENANCE_RUN
+    @PreAuthorize("hasAuthority('PERM_SETTINGS_MAINTENANCE_RUN')")
     public java.util.Map<String, Object> migrateLegacyConfirmedHolds() {
         int migrated = saleService.migrateLegacyConfirmedHolds();
         return java.util.Map.of("migratedCount", migrated);
@@ -249,14 +252,14 @@ public class SaleController {
     // ── Deprecated: estimate endpoints moved to EstimateController ─────────
     // Keep backward-compatible aliases during migration.
     @PostMapping("/estimates")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAuthority('PERM_POS_REGISTER_SELL')")
     @Deprecated
     public SaleDtos.SaleResponse createEstimate(@Valid @RequestBody SaleDtos.SaleCreateRequest request) {
         return saleService.createEstimate(request);
     }
 
     @GetMapping("/estimates")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority(" + AuthConstants.ANY_POS_REGISTER_AUTHORITIES + ")")
     @Deprecated
     public List<SaleDtos.SaleResponse> listEstimates(
             @RequestParam(required = false) String status) {
@@ -264,21 +267,21 @@ public class SaleController {
     }
 
     @PostMapping("/{id}/send-estimate")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAuthority('PERM_POS_REGISTER_SELL')")
     @Deprecated
     public SaleDtos.SaleResponse sendEstimate(@PathVariable Long id) {
         return saleService.sendEstimate(id);
     }
 
     @PostMapping("/{id}/accept-estimate")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAuthority('PERM_POS_REGISTER_SELL')")
     @Deprecated
     public SaleDtos.SaleResponse acceptEstimate(@PathVariable Long id) {
         return saleService.acceptEstimate(id);
     }
 
     @PostMapping("/{id}/decline-estimate")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAuthority('PERM_POS_REGISTER_SELL')")
     @Deprecated
     public SaleDtos.SaleResponse declineEstimate(@PathVariable Long id,
             @Valid @RequestBody SaleDtos.DeclineEstimateRequest request) {
@@ -286,14 +289,14 @@ public class SaleController {
     }
 
     @PostMapping("/{id}/convert-from-estimate")
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAuthority('PERM_POS_REGISTER_SELL')")
     @Deprecated
     public SaleDtos.SaleResponse convertEstimateToSale(@PathVariable Long id) {
         return saleService.convertEstimateToSale(id);
     }
 
     @GetMapping(value = "/{id}/estimate.pdf", produces = MediaType.APPLICATION_PDF_VALUE)
-    @PreAuthorize("hasAuthority('PERM_POS_SALE')")
+    @PreAuthorize("hasAnyAuthority(" + AuthConstants.ANY_POS_REGISTER_AUTHORITIES + ")")
     @Deprecated
     public byte[] estimatePdf(@PathVariable Long id) {
         return saleService.estimatePdf(id);

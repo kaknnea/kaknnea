@@ -16,6 +16,16 @@ public class ZReportDtos {
 
     @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class ZStoreHeader {
+        private String businessName;
+        private String address;
+        private String phone;
+        private String taxIdLine;
+        private String footer;
+    }
+
+    @Data
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public static class ZReportSnapshot {
         private String reportNumber;
         private int schemaVersion;
@@ -31,6 +41,8 @@ public class ZReportDtos {
          */
         private String figuresBasis;
         private ZShift shift;
+        /** The header of the shift's store (its own settings over the company's), frozen at finalization; absent in older reports. */
+        private ZStoreHeader storeHeader;
         private ZApproval approval;
         /** Present only when another cashier's shift was force-closed by a manager. */
         private ZForceClose forceClose;

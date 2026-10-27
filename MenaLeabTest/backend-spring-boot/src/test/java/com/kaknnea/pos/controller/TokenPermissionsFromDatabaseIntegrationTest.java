@@ -52,15 +52,16 @@ class TokenPermissionsFromDatabaseIntegrationTest {
     void aTokenIssuedBeforeARoleChangeLosesTheRemovedPermissionWithinTheCacheWindow() throws Exception {
         User u = cashier();
         // the token claims what the cashier had at login
-        String token = jwtUtil.generateToken(u.getEmail(), List.of("CASHIER"), List.of("POS_SALE", "PAYMENT_PROCESS"));
-        assertEquals(200, status(token, "/api/pos/held-tickets"));
+        String token = jwtUtil.generateToken(u.getEmail(), List.of("CASHIER"), List.of("POS_REGISTER_VIEW", "POS_REGISTER_PAY"));
+        // (an endpoint only the register permissions open)
+        assertEquals(200, status(token, "/api/pos/sales/pending-review-notifications"));
 
-        // an administrator removes POS_SALE from the CASHIER role (straight in the database: no cache invalidation helps)
+        // an administrator removes the register permissions from the CASHIER role (straight in the database: no cache invalidation helps)
         jdbc.update("delete rp from role_permissions rp join roles r on r.id = rp.role_id join permissions p on p.id = rp.permission_id "
-                + "where r.name = 'CASHIER' and p.name = 'POS_SALE'");
+                + "where r.name = 'CASHIER' and p.name in ('POS_REGISTER_VIEW', 'POS_REGISTER_SELL', 'POS_REGISTER_PAY', 'POS_REGISTER_PAY_LATER', 'POS_SALE', 'PAYMENT_PROCESS')");
         em.flush();
         Thread.sleep(1300); // longer than the 1 s cache window
-        assertEquals(403, status(token, "/api/pos/held-tickets"));
+        assertEquals(403, status(token, "/api/pos/sales/pending-review-notifications"));
     }
 
     @Test

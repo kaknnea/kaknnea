@@ -42,6 +42,10 @@ public class KitchenTicketService {
     private final QrOrderBroadcastService broadcastService;
     private final SettingsService settingsService;
 
+    /** Store scope of kitchen tickets (AUDIT / ENFORCE). Field-injected and optional so plain unit tests can build the service without it. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StoreScopeGuard storeScope;
+
     public KitchenTicketService(KitchenTicketRepository kitchenTicketRepository,
             SaleRepository saleRepository,
             UserRepository userRepository,
@@ -199,6 +203,12 @@ public class KitchenTicketService {
         return list(statuses, null, null);
     }
 
+    /** {@link #list(List, Integer, Integer, Long)} with no store filter. */
+    @Transactional(readOnly = true)
+    public List<KitchenTicketDtos.KitchenTicketResponse> list(List<String> statuses, Integer page, Integer size) {
+        return list(statuses, page, size, null);
+    }
+
     /**
      * {@link #list(List)}, optionally one page at a time (the waiter's ticket
      * list loads a first page and fetches more as the waiter scrolls). With
@@ -207,28 +217,44 @@ public class KitchenTicketService {
      * {@link KitchenTicketRepository#findPageByStatusIn}: tickets in play
      * first (oldest on top), delivered ones after (newest first). A page past
      * the end is empty; a page shorter than {@code size} is the last.
+     *
+     * <p>Store scope: the tickets of the caller's store(s) - AUDIT shows every ticket and logs how many belong to other stores,
+     * ENFORCE narrows. An owner / all-stores caller may pass {@code storeFilter}. The narrowing is part of the query, so a page is
+     * a full page of the caller's own tickets.
      */
     @Transactional(readOnly = true)
-    public List<KitchenTicketDtos.KitchenTicketResponse> list(List<String> statuses, Integer page, Integer size) {
+    public List<KitchenTicketDtos.KitchenTicketResponse> list(List<String> statuses, Integer page, Integer size, Long storeFilter) {
         List<String> effectiveStatuses = (statuses == null || statuses.isEmpty())
                 ? List.of("WAITING", "COOKING", "FINISHED", "CUSTOMER_RECEIVED")
                 : statuses;
+        StoreScopeGuard.ListScope scope = storeScope == null ? null : storeScope.listScope(storeFilter, "kitchen ticket");
+        StoreScopeGuard.QueryScope q = scope == null ? new StoreScopeGuard.QueryScope(false, java.util.Set.of(-1L), true)
+                : storeScope.queryScope(scope);
         List<KitchenTicket> tickets;
         if (page == null && size == null) {
-            tickets = kitchenTicketRepository.findByStatusInOrderByCreatedAtAsc(effectiveStatuses);
+            tickets = kitchenTicketRepository.findScopedByStatusIn(effectiveStatuses, q.restrict(), q.storeIds(), q.includeUnassigned());
         } else {
             int safeSize = Math.min(Math.max(size == null ? LIST_DEFAULT_PAGE_SIZE : size, 1), LIST_MAX_PAGE_SIZE);
             int safePage = Math.max(page == null ? 0 : page, 0);
             tickets = kitchenTicketRepository
-                    .findPageByStatusIn(effectiveStatuses, PageRequest.of(safePage, safeSize))
+                    .findScopedPageByStatusIn(effectiveStatuses, q.restrict(), q.storeIds(), q.includeUnassigned(), PageRequest.of(safePage, safeSize))
                     .getContent();
+        }
+        if (scope != null) {
+            // already narrowed by the query; in AUDIT mode this only counts (and logs) the rows of other stores that were shown
+            tickets = storeScope.filterRows(scope, tickets, ticket -> SaleStores.idOf(ticket.getSale()));
         }
         return tickets.stream().map(this::toResponse).toList();
     }
 
     private KitchenTicket requireTicket(Long id) {
-        return kitchenTicketRepository.findById(id)
+        KitchenTicket ticket = kitchenTicketRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Kitchen ticket not found"));
+        // the caller may work on this ticket: its store is theirs (AUDIT logs, ENFORCE 403)
+        if (storeScope != null) {
+            storeScope.authorizeTicket(SaleStores.idOf(ticket.getSale()), "kitchen ticket " + id);
+        }
+        return ticket;
     }
 
     private void requireStatus(KitchenTicket ticket, String requiredStatus, String action) {
@@ -269,6 +295,9 @@ public class KitchenTicketService {
         resp.setSaleNumber(sale.getSaleNumber());
         resp.setTableId(sale.getTable() != null ? sale.getTable().getId() : null);
         resp.setTableNumber(sale.getTable() != null ? sale.getTable().getTableNumber() : null);
+        com.kaknnea.pos.domain.Store ticketStore = SaleStores.of(sale);
+        resp.setStoreId(ticketStore == null ? null : ticketStore.getId());
+        resp.setStoreName(ticketStore == null ? null : ticketStore.getName());
         resp.setOrderSource(sale.getOrderSource());
         resp.setCreatedAt(ticket.getCreatedAt() != null ? ticket.getCreatedAt().toString() : null);
         resp.setCreatedByName(ticket.getCreatedBy() != null ? ticket.getCreatedBy().getFullName() : null);

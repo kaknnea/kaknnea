@@ -27,20 +27,20 @@ public class ProductionController {
     }
 
     @GetMapping("/recipes")
-    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE') or hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PRODUCTION_VIEW')")
     public List<ProductionDtos.RecipeResponse> listRecipes() {
         return productionService.listRecipes();
     }
 
     @PostMapping("/recipes")
-    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE') or hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PRODUCTION_RECIPE_MANAGE')")
     public ProductionDtos.RecipeResponse createRecipe(
             @Valid @RequestBody ProductionDtos.RecipeRequest request) {
         return productionService.createRecipe(request);
     }
 
     @PutMapping("/recipes/{id}")
-    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE') or hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PRODUCTION_RECIPE_MANAGE')")
     public ProductionDtos.RecipeResponse updateRecipe(
             @PathVariable Long id,
             @Valid @RequestBody ProductionDtos.RecipeUpdateRequest request) {
@@ -48,40 +48,41 @@ public class ProductionController {
     }
 
     @DeleteMapping("/recipes/{id}")
-    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE') or hasAuthority('PERM_PRODUCT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PRODUCTION_RECIPE_MANAGE')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deactivateRecipe(@PathVariable Long id) {
         productionService.deactivateRecipe(id);
     }
 
     @GetMapping("/orders")
-    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE')")
-    public List<ProductionDtos.ProductionOrderResponse> listOrders(@RequestParam(required = false) Long storeId) {
-        return productionService.listOrders(storeId);
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PRODUCTION_VIEW')")
+    public List<ProductionDtos.ProductionOrderResponse> listOrders(@RequestParam(required = false) Long storeId,
+            @RequestParam(defaultValue = "false") boolean allStores) {
+        return productionService.listOrders(storeId, allStores);
     }
 
     @PostMapping("/orders")
-    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PRODUCTION_CREATE')")
     public ProductionDtos.ProductionOrderResponse createOrder(
             @Valid @RequestBody ProductionDtos.ProductionOrderRequest request) {
         return productionService.createOrder(request);
     }
 
     @PostMapping("/orders/check-availability")
-    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PRODUCTION_CREATE')")
     public ProductionDtos.AvailabilityCheckResponse checkAvailability(
             @Valid @RequestBody ProductionDtos.AvailabilityCheckRequest request) {
         return productionService.checkAvailability(request);
     }
 
     @PostMapping("/orders/{id}/start")
-    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PRODUCTION_START')")
     public ProductionDtos.ProductionOrderResponse startOrder(@PathVariable Long id) {
         return productionService.startOrder(id);
     }
 
     @PostMapping("/orders/{id}/complete")
-    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PRODUCTION_COMPLETE')")
     public ProductionDtos.ProductionOrderResponse completeOrder(
             @PathVariable Long id,
             @Valid @RequestBody ProductionDtos.CompleteOrderRequest request) {
@@ -89,7 +90,7 @@ public class ProductionController {
     }
 
     @PostMapping("/orders/{id}/cancel")
-    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PRODUCTION_CANCEL')")
     public ProductionDtos.ProductionOrderResponse cancelOrder(
             @PathVariable Long id,
             @RequestBody(required = false) ProductionDtos.CancelOrderRequest request) {

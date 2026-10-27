@@ -36,10 +36,13 @@ public class QrMenuController {
     public List<QrPublicDtos.ProductResponse> listProducts(@RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
             @RequestParam(required = false) String q,
-            @RequestParam(required = false) Long categoryId) {
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String tableToken) {
         // No page/size → the whole menu (unchanged, older builds rely on it);
         // with either → one page. q / categoryId narrow it, and page the result.
-        return qrOrderService.listProducts(page, size, q, categoryId);
+        // With a tableToken the availability shown is that table's store's;
+        // without one (older menu builds) it is every store together, as before.
+        return qrOrderService.listProducts(page, size, q, categoryId, tableToken);
     }
 
     @PostMapping("/orders")

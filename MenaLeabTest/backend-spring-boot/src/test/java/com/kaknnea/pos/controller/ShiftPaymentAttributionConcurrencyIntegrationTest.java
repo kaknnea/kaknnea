@@ -179,7 +179,7 @@ class ShiftPaymentAttributionConcurrencyIntegrationTest {
 
     private static void asManager() {
         List<SimpleGrantedAuthority> auths = new ArrayList<>();
-        for (String a : new String[] {"ROLE_MANAGER", "PERM_POS_SALE", "PERM_SHIFT_MANAGE"}) {
+        for (String a : new String[] {"ROLE_MANAGER", "PERM_POS_SALE", "PERM_SHIFT_MANAGE", "PERM_SHIFTS_CURRENT_FORCE_CLOSE"}) {
             auths.add(new SimpleGrantedAuthority(a));
         }
         SecurityContextHolder.getContext()

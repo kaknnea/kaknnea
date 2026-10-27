@@ -62,6 +62,9 @@ public class AuthorityService {
         Set<String> perms = new LinkedHashSet<>(jdbc.queryForList("select distinct p.name from users u join user_roles ur on ur.user_id = u.id "
                 + "join role_permissions rp on rp.role_id = ur.role_id join permissions p on p.id = rp.permission_id where u.email = ? order by p.name",
                 String.class, email));
+        // permissions granted to this one user on top of the role (user_permissions, V185)
+        perms.addAll(jdbc.queryForList("select distinct p.name from users u join user_permissions up on up.user_id = u.id "
+                + "join permissions p on p.id = up.permission_id where u.email = ?", String.class, email));
         if (roles.contains("OWNER")) {
             perms.addAll(allPermissionNames());
         }

@@ -120,7 +120,7 @@ class ShiftForceCloseConcurrencyIntegrationTest {
     }
 
     private static final String[] CASHIER = {"ROLE_CASHIER", "PERM_POS_SALE"};
-    private static final String[] OWNER = {"ROLE_OWNER", "PERM_SHIFT_MANAGE", "PERM_POS_SALE"};
+    private static final String[] OWNER = {"ROLE_OWNER", "PERM_SHIFT_MANAGE", "PERM_POS_SALE", "PERM_SHIFTS_CURRENT_FORCE_CLOSE", "PERM_SHIFTS_REPORTS_VIEW_ALL", "PERM_SHIFTS_VARIANCE_APPROVE"};
 
     private ShiftDtos.CloseShiftRequest force(String count) {
         ShiftDtos.CloseShiftRequest r = new ShiftDtos.CloseShiftRequest();

@@ -23,7 +23,7 @@ public class InventorySnapshotController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('PERM_INVENTORY_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_COUNTS_START')")
     public void snapshot(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) Long storeId

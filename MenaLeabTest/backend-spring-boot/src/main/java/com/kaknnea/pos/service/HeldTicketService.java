@@ -56,6 +56,10 @@ public class HeldTicketService {
     private final ProductRepository productRepository;
     private final CustomerRepository customerRepository;
     private final ShiftRepository shiftRepository;
+
+    /** Store scope of held tickets (AUDIT / ENFORCE). Field-injected and optional so plain unit tests can build the service without it. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StoreScopeGuard storeScope;
     private final TableRepository tableRepository;
     private final UserRepository userRepository;
     private final PredefinedTicketRepository predefinedTicketRepository;
@@ -125,11 +129,71 @@ public class HeldTicketService {
     }
 
     @Transactional
-    public List<HeldTicketDtos.HeldTicketResponse> list(String storeId, String terminalId, Long shiftId) {
-        return saleRepository.findOpenTickets(shiftId).stream()
-                .filter(sale -> matchesScope(sale, storeId, terminalId))
-                .map(this::toHeldTicketResponse)
+    public List<HeldTicketDtos.HeldTicketResponse> list(Long storeFilter, String terminalId, Long shiftId) {
+        List<Sale> rows = saleRepository.findOpenTickets(shiftId).stream()
+                .filter(sale -> matchesTerminal(sale, terminalId))
                 .toList();
+        if (storeScope != null) {
+            // the caller's stores by default (AUDIT: everything, the excess logged); an owner / all-stores caller may filter or see all;
+            // a ticket with no store is for owners and managers (ENFORCE)
+            StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "held ticket");
+            rows = storeScope.filterRows(scope, rows, HeldTicketService::storeIdOf);
+            rows = storeScope.hideUnassigned(rows, HeldTicketService::storeIdOf);
+        }
+        return rows.stream().map(this::toHeldTicketResponse).toList();
+    }
+
+    /**
+     * A new ticket records its store - the store sent, else the resolution order (bound device -> register -> store first, then the
+     * caller's single store, then the only store); when none can be resolved, the store of its shift; else it stays without one. A
+     * ticket that has none yet is given one the same way when it is next saved by someone who can say.
+     */
+    private void assignStoreIfMissing(Sale sale, Long sentStoreId) {
+        if (sale.getStore() != null || storeScope == null) {
+            return;
+        }
+        com.kaknnea.pos.domain.Store store = storeScope.storeForNewTicket(sentStoreId, "held ticket");
+        if (store == null && sale.getShift() != null) {
+            store = sale.getShift().getStore() != null ? sale.getShift().getStore()
+                    : sale.getShift().getRegister() == null ? null : sale.getShift().getRegister().getStore();
+        }
+        sale.setStore(store);
+    }
+
+    /** The table with this number in the ticket's store (a number alone no longer names a table once two stores each have a "1"). */
+    private RestaurantTable findTableByName(String name, Sale sale) {
+        if (sale.getStore() != null) {
+            List<RestaurantTable> inStore = tableRepository.findByStore_IdAndTableNumber(sale.getStore().getId(), name);
+            if (!inStore.isEmpty()) {
+                return inStore.get(0);
+            }
+        }
+        return tableRepository.findByTableNumber(name).orElse(null);
+    }
+
+    /**
+     * A ticket on a table belongs to the table's store: the caller must be allowed to use it (AUDIT logs, ENFORCE 403) and the ticket takes it.
+     * A table with no store leaves the ticket's own store as it is.
+     */
+    private void alignStoreWithTable(Sale sale, RestaurantTable table) {
+        if (table == null || table.getStore() == null) {
+            return;
+        }
+        if (storeScope != null && !Objects.equals(storeIdOf(sale), table.getStore().getId())) {
+            storeScope.authorize(table.getStore().getId(), "ticket on table " + table.getTableNumber());
+        }
+        sale.setStore(table.getStore());
+    }
+
+    private static Long storeIdOf(Sale sale) {
+        return sale.getStore() == null ? null : sale.getStore().getId();
+    }
+
+    /** The caller may work on this ticket: its store is theirs (AUDIT logs, ENFORCE 403); a ticket with no store is for owners and managers. */
+    private void authorizeTicket(Sale sale) {
+        if (storeScope != null) {
+            storeScope.authorizeTicket(storeIdOf(sale), "held ticket " + sale.getId());
+        }
     }
 
     @Transactional
@@ -142,6 +206,9 @@ public class HeldTicketService {
         Sale sale = idOverride == null
                 ? resolveSaleForUpsert(request)
                 : saleRepository.findById(idOverride).orElseThrow(() -> new ApiException("Ticket not found"));
+        if (sale.getId() != null) {
+            authorizeTicket(sale);
+        }
         // Frozen once, only on the very first save of a brand-new ticket —
         // never on a later update to the same one (a ticket held, edited,
         // and re-held must keep showing the rate that was actually in
@@ -212,6 +279,8 @@ public class HeldTicketService {
             sale.setShift(ShiftResolver.resolveReceivingShift(shiftRepository, currentActor, null, false));
         }
 
+        assignStoreIfMissing(sale, request.getStoreId());
+
         if (request.getCustomerId() != null) {
             sale.setCustomer(customerRepository.findById(request.getCustomerId())
                     .orElseThrow(() -> new ApiException("Customer not found")));
@@ -220,7 +289,7 @@ public class HeldTicketService {
         }
 
         if (request.getTableName() != null && !request.getTableName().isBlank()) {
-            RestaurantTable newTable = tableRepository.findByTableNumber(request.getTableName()).orElse(null);
+            RestaurantTable newTable = findTableByName(request.getTableName(), sale);
             RestaurantTable previousTable = sale.getTable();
             boolean tableChanged = !Objects.equals(
                     newTable == null ? null : newTable.getId(),
@@ -240,7 +309,7 @@ public class HeldTicketService {
             }
 
             sale.setTable(newTable);
-
+            alignStoreWithTable(sale, newTable);
             if (newTable != null) {
                 // Idempotent per table — joins the table's already-open
                 // session if one exists, opens a new one otherwise. Runs on
@@ -330,7 +399,7 @@ public class HeldTicketService {
 
         Sale saved = saleRepository.save(sale);
         if (saved.getSaleNumber() == null || saved.getSaleNumber().isBlank()) {
-            saved.setSaleNumber(defaultCode(saved));
+            saved.setSaleNumber(numberFor(saved));
             saved = saleRepository.save(saved);
         }
         // Same SaleDiscount audit-row bookkeeping SaleService.create/update
@@ -397,6 +466,10 @@ public class HeldTicketService {
         if (policyGate == null || !voidNeedsApproval(sale)) {
             return null;
         }
+        // the Dining & Tickets void right (or a legacy void right) lets the caller delete a sent / paid ticket alone
+        if (policyGate.callerAny(DiningPermissions.TICKET_VOID)) {
+            return null;
+        }
         Long storeId = sale.getShift() != null && sale.getShift().getStore() != null ? sale.getShift().getStore().getId() : null;
         return policyGate.require(PolicyGate.Rule.VOID_WITHOUT_APPROVAL, tokens, sale.getId(),
                 sale.getGrandTotal() == null ? BigDecimal.ZERO : sale.getGrandTotal(), storeId, sale.getId(),
@@ -453,6 +526,7 @@ public class HeldTicketService {
     public HeldTicketDtos.HeldTicketResponse release(Long ticketId, HeldTicketDtos.ReleaseRequest request) {
         Sale sale = saleRepository.findByIdForUpdate(ticketId)
                 .orElseThrow(() -> new ApiException("Ticket not found"));
+        authorizeTicket(sale);
         if (!"IN_PROGRESS".equals(sale.getStatus())) {
             throw new ApiException(
                     "Only an in-progress ticket can be released — this ticket is " + sale.getStatus());
@@ -508,6 +582,32 @@ public class HeldTicketService {
         return settings == null ? defaultStaleTimeoutMinutes : settings.getHeldTicketStaleTimeoutMinutes();
     }
 
+    /** Per-store settings (optional so hand-built unit-test instances keep working). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SettingsResolver settingsResolver;
+
+    /** The timeout of one store: its own value, else the company's ({@link #staleTimeoutMinutes()}); no store: the company's. */
+    public int staleTimeoutMinutes(Long storeId) {
+        if (storeId == null || settingsResolver == null) {
+            return staleTimeoutMinutes();
+        }
+        Object own = settingsResolver.storeValue(SettingKey.HELD_TICKET_STALE_TIMEOUT_MINUTES, storeId);
+        return own instanceof Number n && n.intValue() > 0 ? n.intValue() : staleTimeoutMinutes();
+    }
+
+    /** The shortest timeout any store has: the sweep's first, coarse cut-off (each ticket is then re-checked against its own store's). */
+    public int shortestStaleTimeoutMinutes() {
+        int shortest = staleTimeoutMinutes();
+        if (settingsResolver != null) {
+            for (Number n : settingsResolver.allStoreValues(SettingKey.HELD_TICKET_STALE_TIMEOUT_MINUTES)) {
+                if (n.intValue() > 0) {
+                    shortest = Math.min(shortest, n.intValue());
+                }
+            }
+        }
+        return shortest;
+    }
+
     /**
      * Automatic counterpart to {@link #release} — recovers a ticket stuck
      * IN_PROGRESS because the terminal that resumed it disappeared
@@ -543,6 +643,12 @@ public class HeldTicketService {
             return false;
         }
         Instant lastActivityAt = sale.getLastActivityAt();
+        // the cut-off the sweep passes is the shortest of all stores'; this ticket's own store may allow longer
+        Long ticketStoreId = sale.getStore() == null ? null : sale.getStore().getId();
+        int ownTimeout = staleTimeoutMinutes(ticketStoreId);
+        if (ownTimeout > shortestStaleTimeoutMinutes() && lastActivityAt != null) {
+            cutoff = java.time.Instant.now().minus(java.time.Duration.ofMinutes(ownTimeout));
+        }
         if (lastActivityAt == null || !lastActivityAt.isBefore(cutoff)) {
             // Touched again since the candidate query ran (or never had an
             // activity timestamp at all, e.g. mid-resume right now) — no
@@ -557,7 +663,7 @@ public class HeldTicketService {
         auditService.log(systemActor(), "AUTO_RELEASE_STALE_TICKET", "Sale", String.valueOf(saved.getId()),
                 Map.of("ticketId", ticketId, "status", "IN_PROGRESS"),
                 Map.of("ticketId", saved.getId(), "status", saved.getStatus(),
-                        "reason", "No activity for " + staleTimeoutMinutes() + " minutes"));
+                        "reason", "No activity for " + staleTimeoutMinutes(ticketStoreId) + " minutes"));
         logOperation(saved, "AUTO_RELEASE", null,
                 Map.of("ticketId", saved.getId(), "previousStatus", "IN_PROGRESS"));
         return true;
@@ -661,6 +767,7 @@ public class HeldTicketService {
             target.setStatus("HOLD");
             target.setCreatedBy(source.getCreatedBy());
             target.setShift(source.getShift());
+            target.setStore(source.getStore());
             target.setCustomer(source.getCustomer());
             target.setTable(source.getTable());
             target.setDiningSession(source.getDiningSession());
@@ -736,7 +843,7 @@ public class HeldTicketService {
             target.getLines().addAll(targetLines);
             recalculateTotals(target);
             Sale created = saleRepository.save(target);
-            created.setSaleNumber(defaultCode(created));
+            created.setSaleNumber(numberFor(created));
             created = saleRepository.save(created);
             createdTickets.add(toHeldTicketResponse(created));
         }
@@ -863,19 +970,33 @@ public class HeldTicketService {
     }
 
     @Transactional
-    public List<HeldTicketDtos.PredefinedTicketResponse> listPredefined(String storeId, String terminalId) {
-        List<PredefinedTicket> rows = terminalId == null || terminalId.isBlank()
-                ? predefinedTicketRepository.findByStoreIdAndActiveTrueOrderBySortOrderAscIdAsc(storeId)
-                : predefinedTicketRepository.findByStoreIdAndTerminalIdAndActiveTrueOrderBySortOrderAscIdAsc(
-                        storeId,
-                        terminalId);
-        return rows.stream().map(this::toPredefinedResponse).toList();
+    public List<HeldTicketDtos.PredefinedTicketResponse> listPredefined(Long storeFilter, String terminalId) {
+        return scopedSlots(storeFilter, terminalId).stream().map(this::toPredefinedResponse).toList();
+    }
+
+    /** The active slots of the caller's stores (an owner / all-stores caller: all, or the one filtered), for one terminal if given. */
+    private List<PredefinedTicket> scopedSlots(Long storeFilter, String terminalId) {
+        List<PredefinedTicket> rows = predefinedTicketRepository.findByActiveTrueOrderBySortOrderAscIdAsc().stream()
+                .filter(slot -> terminalId == null || terminalId.isBlank() || terminalId.equals(slot.getTerminalId()))
+                .toList();
+        if (storeScope != null) {
+            StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "predefined ticket");
+            rows = storeScope.filterRows(scope, rows, HeldTicketService::slotStoreId);
+            rows = storeScope.hideUnassigned(rows, HeldTicketService::slotStoreId);
+        } else if (storeFilter != null) {
+            rows = rows.stream().filter(slot -> storeFilter.equals(slotStoreId(slot))).toList();
+        }
+        return rows;
+    }
+
+    private static Long slotStoreId(PredefinedTicket slot) {
+        return slot.getStore() == null ? null : slot.getStore().getId();
     }
 
     @Transactional
     public HeldTicketDtos.PredefinedTicketResponse createPredefined(HeldTicketDtos.PredefinedTicketRequest request) {
         PredefinedTicket slot = new PredefinedTicket();
-        slot.setStoreId(request.getStoreId());
+        slot.setStore(slotStore(request));
         slot.setTerminalId(request.getTerminalId());
         slot.setName(request.getName());
         slot.setSortOrder(request.getSortOrder());
@@ -887,7 +1008,10 @@ public class HeldTicketService {
     public HeldTicketDtos.PredefinedTicketResponse updatePredefined(Long id, HeldTicketDtos.PredefinedTicketRequest request) {
         PredefinedTicket slot = predefinedTicketRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Predefined ticket not found"));
-        slot.setStoreId(request.getStoreId());
+        if (storeScope != null) {
+            storeScope.authorizeTicket(slotStoreId(slot), "predefined ticket " + id);
+        }
+        slot.setStore(slotStore(request));
         slot.setTerminalId(request.getTerminalId());
         slot.setName(request.getName());
         slot.setSortOrder(request.getSortOrder());
@@ -895,10 +1019,21 @@ public class HeldTicketService {
         return toPredefinedResponse(predefinedTicketRepository.save(slot));
     }
 
+    /** The store a slot is saved for: the one sent, authorized for the caller (AUDIT logs, ENFORCE 403). */
+    private com.kaknnea.pos.domain.Store slotStore(HeldTicketDtos.PredefinedTicketRequest request) {
+        if (storeScope == null) {
+            throw new ApiException("Store scope is not available");
+        }
+        return storeScope.resolveForWrite(request.getStoreId(), "predefined ticket");
+    }
+
     @Transactional
     public void deletePredefined(Long id) {
         PredefinedTicket slot = predefinedTicketRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Predefined ticket not found"));
+        if (storeScope != null) {
+            storeScope.authorizeTicket(slotStoreId(slot), "predefined ticket " + id);
+        }
         long count = saleRepository.countActiveByPredefinedTicketId(slot.getId());
         if (count > 0) {
             throw new ApiException("Cannot delete occupied predefined ticket");
@@ -907,12 +1042,8 @@ public class HeldTicketService {
     }
 
     @Transactional
-    public List<HeldTicketDtos.OccupancyResponse> occupancy(String storeId, String terminalId) {
-        List<PredefinedTicket> slots = terminalId == null || terminalId.isBlank()
-                ? predefinedTicketRepository.findByStoreIdAndActiveTrueOrderBySortOrderAscIdAsc(storeId)
-                : predefinedTicketRepository.findByStoreIdAndTerminalIdAndActiveTrueOrderBySortOrderAscIdAsc(
-                        storeId,
-                        terminalId);
+    public List<HeldTicketDtos.OccupancyResponse> occupancy(Long storeFilter, String terminalId) {
+        List<PredefinedTicket> slots = scopedSlots(storeFilter, terminalId);
         List<Sale> activeTickets = saleRepository.findOpenTickets(null).stream()
                 .filter(sale -> sale.getPredefinedTicket() != null)
                 .toList();
@@ -949,14 +1080,8 @@ public class HeldTicketService {
         return sale;
     }
 
-    private boolean matchesScope(Sale sale, String storeId, String terminalId) {
-        if (storeId == null || storeId.isBlank()) {
-            return true;
-        }
-        String saleStore = sale.getPredefinedTicket() == null ? null : sale.getPredefinedTicket().getStoreId();
-        if (saleStore != null && !saleStore.equals(storeId)) {
-            return false;
-        }
+    /** The terminal filter of the list (the store is scoped by the ticket's own store, see {@link #list}). */
+    private boolean matchesTerminal(Sale sale, String terminalId) {
         if (terminalId == null || terminalId.isBlank()) {
             return true;
         }
@@ -1129,7 +1254,7 @@ public class HeldTicketService {
         response.setCart(lines);
         response.setTableName(sale.getTable() == null ? null : sale.getTable().getTableNumber());
         response.setOrderMode(sale.getOrderMode());
-        response.setStoreId(sale.getPredefinedTicket() == null ? null : sale.getPredefinedTicket().getStoreId());
+        response.setStoreId(storeIdOf(sale));
         response.setTerminalId(sale.getTerminalId() != null
                 ? sale.getTerminalId()
                 : (sale.getPredefinedTicket() == null ? null : sale.getPredefinedTicket().getTerminalId()));
@@ -1189,7 +1314,7 @@ public class HeldTicketService {
     private HeldTicketDtos.PredefinedTicketResponse toPredefinedResponse(PredefinedTicket slot) {
         HeldTicketDtos.PredefinedTicketResponse response = new HeldTicketDtos.PredefinedTicketResponse();
         response.setId(slot.getId());
-        response.setStoreId(slot.getStoreId());
+        response.setStoreId(slotStoreId(slot));
         response.setTerminalId(slot.getTerminalId());
         response.setName(slot.getName());
         response.setSortOrder(slot.getSortOrder());
@@ -1202,6 +1327,7 @@ public class HeldTicketService {
         if (!OPEN_STATUSES.contains(sale.getStatus())) {
             throw new ApiException("Ticket is not open");
         }
+        authorizeTicket(sale);
         return sale;
     }
 
@@ -1332,6 +1458,15 @@ public class HeldTicketService {
 
     private String defaultCode(Sale sale) {
         return DocumentNumberUtil.heldTicketNumber(sale);
+    }
+
+    /** Per-store document numbers (optional so hand-built unit-test instances keep working). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DocumentNumberService documentNumbers;
+
+    /** The ticket's number: its store's own next number when the store has a prefix, else today's TKT number. */
+    private String numberFor(Sale sale) {
+        return documentNumbers == null ? defaultCode(sale) : documentNumbers.saleNumber(sale, () -> defaultCode(sale));
     }
 
     private List<HeldTicketDtos.LineRequest> resolveRequestItems(HeldTicketDtos.UpsertRequest request) {

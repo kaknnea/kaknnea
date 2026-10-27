@@ -91,6 +91,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tableHeaderFallback => 'Table';
 
   @override
+  String branchLabel(String name) {
+    return 'Branch: $name';
+  }
+
+  @override
   String tableSection(String section) {
     return '$section';
   }

@@ -29,6 +29,7 @@
   "tableNetworkErrorSubtitle": "សូមពិនិត្យការតភ្ជាប់អ៊ីនធឺណិតរបស់អ្នក ហើយព្យាយាមម្ដងទៀត។",
   "tableCannotOrderBanner": "តុនេះមិនទទួលការកម្មង់ទេឥឡូវនេះ។ សូមសុំជំនួយពីបុគ្គលិក។",
   "tableHeaderFallback": "តុ",
+  "branchLabel": "សាខា៖ {name}",
   "tableSection": "{section}",
   "@tableSection": {
     "placeholders": { "section": { "type": "String" } }

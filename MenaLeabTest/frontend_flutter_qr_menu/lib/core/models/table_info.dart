@@ -13,6 +13,8 @@ class TableInfo {
     required this.logoUrl,
     required this.currencyCode,
     required this.currencySymbol,
+    this.storeId,
+    this.storeName,
   });
 
   factory TableInfo.fromJson(Map<String, dynamic> json) => TableInfo(
@@ -26,6 +28,8 @@ class TableInfo {
     logoUrl: json['logoUrl'] as String?,
     currencyCode: json['currencyCode'] as String? ?? 'USD',
     currencySymbol: json['currencySymbol'] as String? ?? r'$',
+    storeId: (json['storeId'] as num?)?.toInt(),
+    storeName: json['storeName'] as String?,
   );
 
   final int tableId;
@@ -38,6 +42,12 @@ class TableInfo {
   final String? logoUrl;
   final String currencyCode;
   final String currencySymbol;
+
+  /// The branch this table belongs to (`storeId` / `storeName` of the public
+  /// table endpoint); null for a table that has no store yet or an older
+  /// backend that does not send them.
+  final int? storeId;
+  final String? storeName;
 
   /// Friendly label for the persistent table header, e.g. "Table T05".
   String get label =>

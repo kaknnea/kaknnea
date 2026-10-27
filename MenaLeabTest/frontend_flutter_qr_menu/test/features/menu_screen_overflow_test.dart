@@ -38,6 +38,7 @@ class _FakeQrMenuApi extends QrMenuApi {
     int? size,
     String? query,
     int? categoryId,
+    String? tableToken,
   }) async => _products;
 }
 

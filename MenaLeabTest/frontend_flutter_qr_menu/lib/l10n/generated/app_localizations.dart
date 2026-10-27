@@ -254,6 +254,12 @@ abstract class AppLocalizations {
   /// **'Table'**
   String get tableHeaderFallback;
 
+  /// No description provided for @branchLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch: {name}'**
+  String branchLabel(String name);
+
   /// No description provided for @tableSection.
   ///
   /// In en, this message translates to:

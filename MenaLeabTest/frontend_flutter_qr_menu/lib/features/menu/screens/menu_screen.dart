@@ -106,6 +106,17 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
                       ),
                     ),
                   ),
+                if (info.storeName?.isNotEmpty == true)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        l10n.branchLabel(info.storeName!),
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                   child: SizedBox(

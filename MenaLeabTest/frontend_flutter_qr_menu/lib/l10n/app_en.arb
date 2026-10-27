@@ -29,6 +29,10 @@
   "tableNetworkErrorSubtitle": "Check your internet connection and try again.",
   "tableCannotOrderBanner": "This table isn't accepting orders right now. Please ask a staff member for assistance.",
   "tableHeaderFallback": "Table",
+  "branchLabel": "Branch: {name}",
+  "@branchLabel": {
+    "placeholders": { "name": { "type": "String" } }
+  },
   "tableSection": "{section}",
   "@tableSection": {
     "placeholders": { "section": { "type": "String" } }

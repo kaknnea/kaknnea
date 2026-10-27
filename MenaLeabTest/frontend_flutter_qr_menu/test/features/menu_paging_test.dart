@@ -64,6 +64,7 @@ class _FakeQrMenuApi extends QrMenuApi {
     int? size,
     String? query,
     int? categoryId,
+    String? tableToken,
   }) async {
     calls.add((page: page, size: size, query: query, categoryId: categoryId));
     if (gates.isNotEmpty) await gates.removeAt(0).future;

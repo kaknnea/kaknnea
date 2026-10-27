@@ -90,6 +90,11 @@ class AppLocalizationsKm extends AppLocalizations {
   String get tableHeaderFallback => 'តុ';
 
   @override
+  String branchLabel(String name) {
+    return 'សាខា៖ $name';
+  }
+
+  @override
   String tableSection(String section) {
     return '$section';
   }

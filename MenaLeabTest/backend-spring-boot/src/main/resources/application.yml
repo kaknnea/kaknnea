@@ -43,6 +43,10 @@ spring:
 server:
   port: 8081
   forward-headers-strategy: framework
+  # Max size of the request line + all request headers (Tomcat's maxHttpHeaderSize), 64KB so a JWT carrying every
+  # granular permission fits. Spring Boot 3.x name: the old `server.max-http-header-size` is an error-level deprecation
+  # that Boot silently ignores (the default stays 8KB). The ?token=<JWT> of /ws/qr-orders counts against this too.
+  max-http-request-header-size: 64KB
   tomcat:
     max-http-form-post-size: 12MB
     max-swallow-size: 12MB

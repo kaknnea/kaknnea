@@ -13,7 +13,7 @@ void main() {
   test('lists, store-scoped reports and the finance reports get the store; other reads and writes do not', () {
     StoreScopedReads.deviceStoreId = 4;
     for (final path in [
-      '/api/pos/sales', '/api/products/pos-catalog', '/api/tables', '/api/tables/active', '/api/tables/stats', '/api/pos/reservations', '/api/pos/dining-sessions/open', '/api/pos/open-tickets', '/api/pos/held-tickets', '/api/pos/predefined-tickets', '/api/pos/predefined-tickets/occupancy', '/api/shifts', '/api/shifts/history', '/api/shifts/pending-approval', '/api/purchase-orders',
+      '/api/pos/sales', '/api/products/pos-catalog', '/api/products', '/api/tables', '/api/tables/active', '/api/tables/stats', '/api/pos/reservations', '/api/pos/dining-sessions/open', '/api/pos/open-tickets', '/api/pos/held-tickets', '/api/pos/predefined-tickets', '/api/pos/predefined-tickets/occupancy', '/api/shifts', '/api/shifts/history', '/api/shifts/pending-approval', '/api/purchase-orders',
       '/api/purchase-returns', '/api/goods-receipts', '/api/purchases', '/api/purchase-rfqs', '/api/supplier-invoices',
       '/api/reports/daily', '/api/reports/sales', '/api/reports/monthly', '/api/reports/stock-movements',
       // the finance reports are store-scoped on the server (V180)
@@ -23,7 +23,7 @@ void main() {
       StoreScopedReads.addTo(o);
       expect(o.queryParameters['storeId'], 4, reason: path);
     }
-    for (final path in ['/api/reports/expense', '/api/pos/sales/5/receipt', '/api/products']) {
+    for (final path in ['/api/reports/expense', '/api/pos/sales/5/receipt', '/api/products/7']) {
       final o = _req('GET', path);
       StoreScopedReads.addTo(o);
       expect(o.queryParameters.containsKey('storeId'), isFalse, reason: path);
@@ -44,6 +44,18 @@ void main() {
     final again = _req('GET', '/api/products/pos-catalog');
     StoreScopedReads.addTo(again);
     expect(again.queryParameters['storeId'], 2);
+  });
+
+  test('the register search, category filter and barcode lookup follow the switcher like the catalog does', () {
+    StoreScopedReads.deviceStoreId = 1;
+    StoreScopedReads.switcherStoreId = 2;
+    final o = _req('GET', '/api/products', {'q': '8851234', 'page': 0, 'size': 50});
+    StoreScopedReads.addTo(o);
+    expect(o.queryParameters['storeId'], 2);
+    // only a read: creating a product is not store-scoped
+    final post = _req('POST', '/api/products');
+    StoreScopedReads.addTo(post);
+    expect(post.queryParameters.containsKey('storeId'), isFalse);
   });
 
   test('"All stores" leaves the store off the finance reports too (a combined P&L)', () {

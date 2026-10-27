@@ -37,6 +37,8 @@ class StoreScopedReads {
     '/api/pos/sales',
     // the register's catalog: its stock is the selected store's (without this the server falls back to the device's store)
     '/api/products/pos-catalog',
+    // the register's search / category filter / barcode lookup (and the item list): its stock is the selected store's too, not every store's added up
+    '/api/products',
     '/api/tables',
     '/api/tables/active',
     '/api/tables/stats',

@@ -193,6 +193,9 @@ public class ProductService {
         public Page<ProductDtos.ProductResponse> search(String q, Long categoryId, Boolean active, Boolean sellable,
                         Boolean stockTracked, Boolean purchasable, Long storeId, String productType, Pageable pageable) {
                 String normalizedType = productType == null || productType.isBlank() ? null : productType.trim().toUpperCase(Locale.ROOT);
+                // The stock shown is one store's: the store sent (which the caller must be allowed to read), else the caller's own.
+                // Without this a search / category filter / barcode lookup showed every store's stock added together.
+                final Long stockStoreId = storeScope.catalogStore(storeId);
                 Page<Product> page = productRepository.search(
                                 q == null ? "" : q.trim(),
                                 categoryId,
@@ -202,10 +205,10 @@ public class ProductService {
                                 purchasable,
                                 normalizedType,
                                 pageable);
-                Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(storeId, page.getContent());
+                Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(stockStoreId, page.getContent());
                 return page.map(product -> toProductResponse(
                                 product,
-                                storeId,
+                                stockStoreId,
                                 reservedQtyByProductId.getOrDefault(product.getId(), BigDecimal.ZERO)));
         }
 
@@ -407,7 +410,8 @@ public class ProductService {
         @Transactional(readOnly = true)
         public List<ProductDtos.ProductResponse> posCatalogForCaller(Long sentStoreId, Long tableId, Integer page, Integer size,
                         String q, Long categoryId) {
-                Long store = sentStoreId;
+                // a store that is sent must be one the caller may read (a cashier cannot ask for another branch's stock)
+                Long store = sentStoreId == null ? null : storeScope.catalogStore(sentStoreId);
                 if (store == null && tableId != null && tableRepository != null) {
                         store = tableRepository.findById(tableId)
                                         .map(t -> t.getStore() == null ? null : t.getStore().getId())

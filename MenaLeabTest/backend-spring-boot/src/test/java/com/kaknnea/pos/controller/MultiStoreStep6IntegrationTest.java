@@ -66,6 +66,9 @@ class MultiStoreStep6IntegrationTest {
     private static final String[] OWNER = {"ROLE_OWNER", "PERM_POS_SALE", "PERM_REPORTS_VIEW", "PERM_TABLE_MANAGE", "PERM_PRODUCT_MANAGE",
             "PERM_DINING_SESSION_VIEW", "PERM_DINING_SESSION_MANAGE", "PERM_RESERVATION_VIEW"};
 
+    /** The store switcher's caller: holds SYSTEM_GLOBAL_ACCESS, so it may read any store (a role name alone grants nothing). */
+    private static final String[] OWNER_ALL_STORES = {"ROLE_OWNER", "PERM_SYSTEM_GLOBAL_ACCESS", "PERM_POS_SALE", "PERM_PRODUCT_MANAGE"};
+
     @Autowired private MockMvc mockMvc;
     @Autowired private ApplicationContext ctx;
     @Autowired private JdbcTemplate jdbc;
@@ -266,9 +269,47 @@ class MultiStoreStep6IntegrationTest {
     }
 
     @Test
-    void aStoreSentToTheCatalogStillWins() throws Exception {
-        assertEquals(0, new BigDecimal("3").compareTo(
-                available(call(get("/api/products/pos-catalog").param("storeId", String.valueOf(storeB.getId())), both, deviceA), inBoth)));
+    void aCashierCannotAskTheCatalogForAnotherBranchesStock() throws Exception {
+        String other = String.valueOf(storeB.getId());
+        for (String m : new String[] {"ENFORCE", "AUDIT"}) {
+            mode(m);
+            // a register bound to A is fixed to A, whatever the cashier is a member of
+            assertEquals(403, call(get("/api/products/pos-catalog").param("storeId", other), both, deviceA).getResponse().getStatus(), m);
+            // a cashier of A only, on no register, cannot name B either
+            assertEquals(403, call(get("/api/products/pos-catalog").param("storeId", other), onlyA).getResponse().getStatus(), m);
+        }
+        // their own store is still fine
+        assertEquals(0, new BigDecimal("5").compareTo(
+                available(call(get("/api/products/pos-catalog").param("storeId", String.valueOf(storeA.getId())), onlyA), inBoth)));
+    }
+
+    @Test
+    void anOwnerMayPointTheCatalogAtAnotherStore_evenOnARegisterBoundToAnother() throws Exception {
+        // the store switcher: SYSTEM_GLOBAL_ACCESS may name any existing store
+        assertEquals(0, new BigDecimal("3").compareTo(available(
+                call(get("/api/products/pos-catalog").param("storeId", String.valueOf(storeB.getId())), owner, deviceA, OWNER_ALL_STORES), inBoth)));
+        int status = call(get("/api/products/pos-catalog").param("storeId", "999999999"), owner, null, OWNER_ALL_STORES).getResponse().getStatus();
+        assertTrue(status >= 400 && status < 500, "an unknown store is refused, not shown as empty: " + status);
+    }
+
+    @Test
+    void theCatalogSearchShowsTheCallersStore_notEveryStoreAddedTogether() throws Exception {
+        String search = "/api/products";
+        // no store sent: the caller's own (bound register, or single membership) - never 5 + 3
+        assertEquals(0, new BigDecimal("3").compareTo(searchAvailable(call(get(search).param("q", "Ms6 in both"), onlyB), inBoth)));
+        assertEquals(0, new BigDecimal("5").compareTo(searchAvailable(call(get(search).param("q", "Ms6 in both"), onlyA), inBoth)));
+        assertEquals(0, new BigDecimal("3").compareTo(searchAvailable(call(get(search).param("q", "Ms6 in both"), both, deviceB), inBoth)));
+        // a store that is sent follows the same rule as the catalog: refused for a cashier of another branch, allowed for the owner
+        assertEquals(403, call(get(search).param("q", "Ms6 in both").param("storeId", String.valueOf(storeB.getId())), both, deviceA).getResponse().getStatus());
+        assertEquals(0, new BigDecimal("3").compareTo(searchAvailable(
+                call(get(search).param("q", "Ms6 in both").param("storeId", String.valueOf(storeB.getId())), owner, deviceA, OWNER_ALL_STORES), inBoth)));
+    }
+
+    private BigDecimal searchAvailable(MvcResult r, Product p) throws Exception {
+        assertEquals(200, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        List<Object> v = JsonPath.read(r.getResponse().getContentAsString(), "$.content[?(@.id==" + p.getId() + ")].availableSaleQty");
+        assertEquals(1, v.size(), "product " + p.getId() + " missing from the search");
+        return new BigDecimal(v.get(0).toString());
     }
 
     // ── 3. open orders reserve stock only in their own store ────────────

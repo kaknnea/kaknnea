@@ -143,12 +143,18 @@ public class StoreScopeGuard {
 
     /**
      * The store whose stock a catalog shows: the store sent, else the caller's one store (bound device -> register -> store, else their
-     * single membership); {@code null} (every store together, as before) when the caller has several stores or none. Reading a catalog is
-     * not a violation, so nothing is logged and the "only store" fallback is not used (one store: the sum IS that store).
+     * single membership); {@code null} (every store together, as before) when the caller has several stores or none.
+     *
+     * <p>A store that is SENT must be one the caller may read, by the same rule as a report's store filter
+     * ({@link StoreAccessService#resolveReadScope}): a caller with all-stores access (OWNER / SYSTEM_GLOBAL_ACCESS - the store switcher) may name
+     * any existing store; anyone else only their own (bound device's store, or an active membership) and otherwise gets a 403, in every
+     * mode - another branch's stock is not theirs to read. Nothing is logged for the fallback and the "only store" fallback is not used
+     * (one store: the sum IS that store).
      */
     @Transactional(readOnly = true)
     public Long catalogStore(Long sentStoreId) {
         if (sentStoreId != null) {
+            storeAccess.resolveReadScope(sentStoreId);
             return sentStoreId;
         }
         Set<Long> permitted = storeAccess.permittedStoreIds();

@@ -62,16 +62,17 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     final l10n = context.l10n;
 
     final String storeCurrency = watchCurrency(ref);
-    // Switching store reloads the catalog (stock is per store).
-    ref.listen<int>(storeContextProvider.select((c) => c.epoch), (_, __) {
-      ref.read(productsProvider.notifier).loadProducts(paged: true);
-    });
-    // The active store changed: nothing of the previous store may stay on the register. The cart is emptied (so its items can't
-    // be checked out in the new store), and held tickets, dining sessions and tables are reloaded for the new store.
+    // The active store changed: nothing of the previous store may stay on the register. The catalog's stock belongs to the store, so it
+    // is reloaded whenever a store becomes the active one - the owner's switch, a device moved to another register, "All stores" left,
+    // and the first store being applied once the register is open (previous == null) - in this one listener, so a switch loads once.
+    // The search box and category chip are reset by their own widgets (_PosAppBarState, _CategoryFilterBarState) on the same change.
     ref.listen<int?>(activeStoreIdProvider, (previous, next) {
-      if (previous == null || next == null || previous == next) return;
-      // the catalog's stock and the category tabs belong to the store (a device moved to another register changes it without the switcher)
+      if (next == null || previous == next) return;
       ref.read(productsProvider.notifier).loadProducts(paged: true);
+      // the first store becoming known: nothing of another store is on the register yet
+      if (previous == null) return;
+      // The cart is emptied (so its items can't be checked out in the new store), and held tickets, dining sessions and tables are
+      // reloaded for the new store.
       ref.read(categoriesProvider.notifier).loadCategories();
       ref.read(cartProvider.notifier).clear();
       ref.read(tableSelectionProvider.notifier).select(null);
@@ -383,6 +384,13 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
 
   @override
   Widget build(BuildContext context) {
+    // A different active store reloads the grid unfiltered (see PosScreen), so the search text that no longer applies is cleared with it.
+    // clear() fires _onSearchChanged, which would reload the grid a second time: cancel that debounce.
+    ref.listen<int?>(activeStoreIdProvider, (previous, next) {
+      if (next == null || previous == next) return;
+      _searchCtl.clear();
+      _searchDebounce?.cancel();
+    });
     // This bar is always brand green (see PosTheme.lightTheme/darkTheme
     // appBarTheme) regardless of light/dark mode, so every foreground
     // element here is a fixed white/near-white — not the theme-aware
@@ -792,6 +800,11 @@ class _CategoryFilterBarState extends ConsumerState<_CategoryFilterBar> {
 
   @override
   Widget build(BuildContext context) {
+    // A different active store reloads the grid unfiltered (see PosScreen), so the chip goes back to "All" with it.
+    ref.listen<int?>(activeStoreIdProvider, (previous, next) {
+      if (next == null || previous == next) return;
+      if (_selectedCategory != null) setState(() => _selectedCategory = null);
+    });
     final l10n = context.l10n;
     final language = ref.watch(appLanguageProvider);
 

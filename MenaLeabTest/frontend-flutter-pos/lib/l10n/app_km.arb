@@ -2586,6 +2586,7 @@
   "storeContextSelectTitle": "ជ្រើសរើសហាង",
   "storeSwitcherAllStores": "គ្រប់ហាង",
   "storeBadgeFixedTooltip": "ហាងត្រូវបានកំណត់សម្រាប់គណនីរបស់អ្នក",
+  "storeRegisterBadgeNoRegister": "គ្មានម៉ាស៊ីនគិតលុយ",
   "ownerEodTitle": "បិទបញ្ជីប្រចាំថ្ងៃរបស់ម្ចាស់",
   "ownerEodRun": "បិទបញ្ជីប្រចាំថ្ងៃ",
   "ownerEodRunConfirm": "បិទបញ្ជីប្រចាំថ្ងៃសម្រាប់ {date}? នេះនឹងរក្សាទុកតួលេខនៃថ្ងៃនេះ។",

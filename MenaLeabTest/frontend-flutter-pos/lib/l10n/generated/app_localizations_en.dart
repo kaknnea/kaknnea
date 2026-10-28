@@ -7781,6 +7781,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storeBadgeFixedTooltip => 'Store is fixed for your account';
 
   @override
+  String get storeRegisterBadgeNoRegister => 'No Register';
+
+  @override
   String get ownerEodTitle => 'Owner end of day';
 
   @override

@@ -111,7 +111,7 @@ void main() {
         final n = DeviceRegisterNotifier(_StubDeviceService());
         // ignore: invalid_use_of_protected_member
         n.state = AsyncValue.data(DeviceRegisterContext(
-            deviceBound: deviceBound, registerId: 10, storeId: deviceBound ? 1 : null, storeName: deviceBound ? 'Store 1' : null));
+            deviceBound: deviceBound, registerId: 10, registerName: deviceBound ? 'Counter 1' : null, storeId: deviceBound ? 1 : null, storeName: deviceBound ? 'Store 1' : null));
         return n;
       }),
       myStoresProvider.overrideWith((ref) async => _stores),
@@ -164,6 +164,16 @@ void main() {
     // choosing the same store again changes nothing
     await switchTo(tester, 'Store 2');
     expect(cart.clears, 1);
+  });
+
+  testWidgets('the app bar names the store and the register this terminal is bound to', (tester) async {
+    await pump(tester, deviceBound: true);
+    expect(find.descendant(of: find.byType(AppBar), matching: find.text('Store 1 • Counter 1')), findsOneWidget);
+  });
+
+  testWidgets('an unpaired terminal\'s app bar says No Register', (tester) async {
+    await pump(tester, deviceBound: false);
+    expect(find.descendant(of: find.byType(AppBar), matching: find.textContaining('No Register')), findsOneWidget);
   });
 
   testWidgets('a store that becomes active because the DEVICE moved (not the switcher) reloads the register without a build-phase error',

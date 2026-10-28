@@ -20,6 +20,7 @@ import '../widgets/product_modifier_sheet.dart';
 import '../widgets/cart_panel.dart';
 import '../../../core/providers/store_context_provider.dart';
 import '../../../core/widgets/store_context_badge.dart';
+import '../../../core/widgets/store_register_badge.dart';
 import '../../../core/widgets/terminal_store_banner.dart';
 import '../providers/held_ticket_provider.dart';
 import '../providers/dining_session_provider.dart';
@@ -514,6 +515,8 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
         ),
       ),
       actions: [
+        // Where this terminal works: the active store and the register it is bound to (read-only).
+        const StoreRegisterBadge(),
         // New customer/waiter order notifications — badge + list, see
         // order_notifications_provider.dart. Was a "coming soon" stub.
         const OrderNotificationsButton(),

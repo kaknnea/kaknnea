@@ -13957,6 +13957,12 @@ abstract class AppLocalizations {
   /// **'Store is fixed for your account'**
   String get storeBadgeFixedTooltip;
 
+  /// No description provided for @storeRegisterBadgeNoRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'No Register'**
+  String get storeRegisterBadgeNoRegister;
+
   /// No description provided for @ownerEodTitle.
   ///
   /// In en, this message translates to:

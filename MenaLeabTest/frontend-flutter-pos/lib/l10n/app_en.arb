@@ -4342,6 +4342,7 @@
   "storeContextSelectTitle": "Select a store",
   "storeSwitcherAllStores": "All stores",
   "storeBadgeFixedTooltip": "Store is fixed for your account",
+  "storeRegisterBadgeNoRegister": "No Register",
   "ownerEodTitle": "Owner end of day",
   "ownerEodRun": "Run end of day",
   "ownerEodRunConfirm": "Run the end of day for {date}? This saves the day's figures.",

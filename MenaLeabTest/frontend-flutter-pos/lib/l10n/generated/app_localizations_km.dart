@@ -7793,6 +7793,9 @@ class AppLocalizationsKm extends AppLocalizations {
   String get storeBadgeFixedTooltip => 'ហាងត្រូវបានកំណត់សម្រាប់គណនីរបស់អ្នក';
 
   @override
+  String get storeRegisterBadgeNoRegister => 'គ្មានម៉ាស៊ីនគិតលុយ';
+
+  @override
   String get ownerEodTitle => 'បិទបញ្ជីប្រចាំថ្ងៃរបស់ម្ចាស់';
 
   @override

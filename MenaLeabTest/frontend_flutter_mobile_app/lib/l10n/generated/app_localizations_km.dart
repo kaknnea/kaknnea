@@ -6748,4 +6748,92 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get deviceRevokedBody =>
       'អ្នកគ្រប់គ្រងបានដកឧបករណ៍នេះចេញ ដូច្នេះវាមិនអាចចូលប្រើបានទៀតទេ។ សូមសុំអ្នកគ្រប់គ្រងឱ្យបើកវាឡើងវិញ។';
+
+  @override
+  String get navHome => 'ផ្ទាំងគ្រប់គ្រង';
+
+  @override
+  String get drawerSectionOperations => 'ប្រតិបត្តិការ';
+
+  @override
+  String get drawerSectionInventoryCatalog => 'ស្តុក និងកាតាឡុក';
+
+  @override
+  String get drawerSectionReportsFinance => 'របាយការណ៍ និងហិរញ្ញវត្ថុ';
+
+  @override
+  String get drawerSectionAdministration => 'រដ្ឋបាល';
+
+  @override
+  String get dashboardStoreTitle => 'ផ្ទាំងគ្រប់គ្រងហាង';
+
+  @override
+  String get dashboardGlobalTitle => 'ផ្ទាំងគ្រប់គ្រងសរុប';
+
+  @override
+  String get dashboardAllStoresSubtitle => 'ហាងទាំងអស់រួមគ្នា';
+
+  @override
+  String get dashboardOpenRegister => 'បើកកន្លែងគិតលុយ';
+
+  @override
+  String get dashboardOpenRegisterHint =>
+      'អ្នកក៏អាចលក់បានដែរ៖ បើកកន្លែងគិតលុយសម្រាប់ហាងនេះ។';
+
+  @override
+  String get dashboardTodaySales => 'ការលក់ថ្ងៃនេះ';
+
+  @override
+  String dashboardOrdersCount(int count) {
+    return '$count ការបញ្ជាទិញ';
+  }
+
+  @override
+  String get dashboardOpenShifts => 'វេនកំពុងបើក';
+
+  @override
+  String dashboardPendingApprovals(int count) {
+    return '$count កំពុងរង់ចាំការអនុម័ត';
+  }
+
+  @override
+  String get dashboardNoPendingApprovals => 'គ្មានអ្វីរង់ចាំការអនុម័តទេ';
+
+  @override
+  String get dashboardHeldTickets => 'សំបុត្រដែលបានរក្សាទុក';
+
+  @override
+  String get dashboardPurchasesMonth => 'ការទិញខែនេះ';
+
+  @override
+  String dashboardPurchaseOrdersCount(int count) {
+    return '$count ការបញ្ជាទិញពីអ្នកផ្គត់ផ្គង់';
+  }
+
+  @override
+  String get dashboardFinanceMonth => 'ហិរញ្ញវត្ថុខែនេះ';
+
+  @override
+  String dashboardExpensesLine(String amount) {
+    return 'ចំណាយ $amount';
+  }
+
+  @override
+  String dashboardIncomeLine(String amount) {
+    return 'ចំណូលផ្សេងៗ $amount';
+  }
+
+  @override
+  String get dashboardPickStoreHint =>
+      'វេន និងសំបុត្រដែលបានរក្សាទុកជាកម្មសិទ្ធិរបស់ហាងមួយ៖ សូមជ្រើសរើសហាងនៅរបារខាងលើដើម្បីមើលពួកវា។';
+
+  @override
+  String get dashboardNothingToShow =>
+      'សិទ្ធិរបស់អ្នកមិនផ្តល់អ្វីសម្រាប់បង្ហាញនៅលើផ្ទាំងនេះទេ។ សូមប្រើម៉ឺនុយដើម្បីបើកទំព័រដែលអ្នកអាចប្រើបាន។';
+
+  @override
+  String get dashboardTileFailed => 'មិនអាចផ្ទុកបានទេ';
+
+  @override
+  String get navFinance => 'ហិរញ្ញវត្ថុ';
 }

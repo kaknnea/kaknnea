@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
 import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'package:frontend_flutter_pos/core/providers/store_context_provider.dart';
 import 'package:frontend_flutter_pos/core/utils/hr_access.dart';
 import 'package:frontend_flutter_pos/features/pos/models/employee_model.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/employee_provider.dart';
@@ -14,6 +15,7 @@ import 'package:frontend_flutter_pos/core/utils/l10n_extensions.dart';
 import 'package:frontend_flutter_pos/core/widgets/admin_list_skeleton.dart';
 import 'package:frontend_flutter_pos/core/widgets/pos_filter_chip.dart';
 import 'package:frontend_flutter_pos/core/widgets/pos_filter_dropdown.dart';
+import 'package:frontend_flutter_pos/core/widgets/store_filter_dropdown.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/store_assignment_field.dart';
 
 class EmployeeManagementScreen extends ConsumerStatefulWidget {
@@ -43,6 +45,10 @@ class _EmployeeManagementScreenState
   /// this), so it doesn't need a reload.
   EmployeeSalarySort _salarySort = EmployeeSalarySort.none;
 
+  /// Top management's store filter (see [StoreFilter]): applied on the client to the employees the server returned (every store's, for
+  /// them). Null = every store.
+  int? _storeFilter;
+
   // Selected employee IDs remain selected when changing pages.
   final Set<int> _selectedEmployeeIds = {};
 
@@ -68,8 +74,12 @@ class _EmployeeManagementScreenState
     super.dispose();
   }
 
-  /// The badge for an employee: the store they work in (`employees.store_id`, as the server names it), else "No store". It needs no
-  /// extra permission, so a branch manager sees it too.
+  /// Top management (all-stores access) sees the Store column and the store filter. A branch manager's list is already only their own
+  /// store (the server scopes it), so the column would say the same thing on every row: they see neither.
+  bool get _crossStore => ref.watch(canSwitchStoreProvider);
+
+  /// The badge for an employee: the store they work in (`employees.store_id`, as the server names it), else "No store" - top management
+  /// only (see [_crossStore]).
   (String label, bool muted) _storeBadge(EmployeeResponse employee) {
     final name = employee.storeName;
     if (name != null && name.trim().isNotEmpty) return (name, false);
@@ -385,7 +395,10 @@ class _EmployeeManagementScreenState
     // that field's doc comment); the salary sort only re-orders on top of
     // that, client-side — so the count/paging/select-all below all follow
     // it too.
-    final allEmployees = _salarySort.apply(loadedEmployees);
+    final inStore = _crossStore
+        ? loadedEmployees.where((e) => StoreFilter.matches(_storeFilter, [if (e.storeId != null) e.storeId!])).toList()
+        : loadedEmployees;
+    final allEmployees = _salarySort.apply(inStore);
     final totalItems = allEmployees.length;
     final totalPages = math.max(1, (totalItems / _pageSize).ceil());
 
@@ -492,6 +505,16 @@ class _EmployeeManagementScreenState
                           spacing: 12,
                           runSpacing: 12,
                           children: [
+                            if (_crossStore)
+                              StoreFilterDropdown(
+                                stores: StoreFilter.storesOf<EmployeeResponse>(
+                                    ref.watch(employeeProvider).employees, (e) => e.storeId, (e) => e.storeName),
+                                value: _storeFilter,
+                                onChanged: (v) => setState(() {
+                                  _storeFilter = v;
+                                  _currentPage = 0;
+                                }),
+                              ),
                             _buildStatusFilter(),
                             if (_canSeeSalary) _buildSalarySortChip(),
                             SizedBox(
@@ -695,12 +718,14 @@ class _EmployeeManagementScreenState
                                   color: Colors.black54,
                                 ),
                               ),
-                              const SizedBox(height: 6),
-                              Builder(builder: (context) {
-                                final (label, muted) = _storeBadge(employee);
-                                return StoreBadge(
-                                    key: ValueKey('employee-store-badge-${employee.id}'), label: label, muted: muted);
-                              }),
+                              if (_crossStore) ...[
+                                const SizedBox(height: 6),
+                                Builder(builder: (context) {
+                                  final (label, muted) = _storeBadge(employee);
+                                  return StoreBadge(
+                                      key: ValueKey('employee-store-badge-${employee.id}'), label: label, muted: muted);
+                                }),
+                              ],
                             ],
                           ),
                         ),

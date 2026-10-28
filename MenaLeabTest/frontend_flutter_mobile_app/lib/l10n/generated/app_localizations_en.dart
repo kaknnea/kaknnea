@@ -6733,4 +6733,92 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deviceRevokedBody =>
       'A manager removed this device, so it can no longer sign in. Ask a manager to reinstate it.';
+
+  @override
+  String get navHome => 'Dashboard';
+
+  @override
+  String get drawerSectionOperations => 'Operations';
+
+  @override
+  String get drawerSectionInventoryCatalog => 'Inventory & Catalog';
+
+  @override
+  String get drawerSectionReportsFinance => 'Reports & Finance';
+
+  @override
+  String get drawerSectionAdministration => 'Administration';
+
+  @override
+  String get dashboardStoreTitle => 'Store Dashboard';
+
+  @override
+  String get dashboardGlobalTitle => 'Global Dashboard';
+
+  @override
+  String get dashboardAllStoresSubtitle => 'All stores combined';
+
+  @override
+  String get dashboardOpenRegister => 'Open Register';
+
+  @override
+  String get dashboardOpenRegisterHint =>
+      'You can also sell: open the register for this store.';
+
+  @override
+  String get dashboardTodaySales => 'Today\'s sales';
+
+  @override
+  String dashboardOrdersCount(int count) {
+    return '$count orders';
+  }
+
+  @override
+  String get dashboardOpenShifts => 'Open shifts';
+
+  @override
+  String dashboardPendingApprovals(int count) {
+    return '$count awaiting approval';
+  }
+
+  @override
+  String get dashboardNoPendingApprovals => 'Nothing awaiting approval';
+
+  @override
+  String get dashboardHeldTickets => 'Held tickets';
+
+  @override
+  String get dashboardPurchasesMonth => 'Purchases this month';
+
+  @override
+  String dashboardPurchaseOrdersCount(int count) {
+    return '$count purchase orders';
+  }
+
+  @override
+  String get dashboardFinanceMonth => 'Finance this month';
+
+  @override
+  String dashboardExpensesLine(String amount) {
+    return 'Expenses $amount';
+  }
+
+  @override
+  String dashboardIncomeLine(String amount) {
+    return 'Other income $amount';
+  }
+
+  @override
+  String get dashboardPickStoreHint =>
+      'Shifts and held tickets belong to one store: pick a store in the bar above to see them.';
+
+  @override
+  String get dashboardNothingToShow =>
+      'Your permissions give this dashboard nothing to show. Use the menu to open the pages you can use.';
+
+  @override
+  String get dashboardTileFailed => 'Could not load';
+
+  @override
+  String get navFinance => 'Finance';
 }

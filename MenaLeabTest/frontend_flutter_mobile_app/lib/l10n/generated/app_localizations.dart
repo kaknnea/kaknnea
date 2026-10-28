@@ -12058,6 +12058,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A manager removed this device, so it can no longer sign in. Ask a manager to reinstate it.'**
   String get deviceRevokedBody;
+
+  /// No description provided for @navHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard'**
+  String get navHome;
+
+  /// No description provided for @drawerSectionOperations.
+  ///
+  /// In en, this message translates to:
+  /// **'Operations'**
+  String get drawerSectionOperations;
+
+  /// No description provided for @drawerSectionInventoryCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Inventory & Catalog'**
+  String get drawerSectionInventoryCatalog;
+
+  /// No description provided for @drawerSectionReportsFinance.
+  ///
+  /// In en, this message translates to:
+  /// **'Reports & Finance'**
+  String get drawerSectionReportsFinance;
+
+  /// No description provided for @drawerSectionAdministration.
+  ///
+  /// In en, this message translates to:
+  /// **'Administration'**
+  String get drawerSectionAdministration;
+
+  /// No description provided for @dashboardStoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Store Dashboard'**
+  String get dashboardStoreTitle;
+
+  /// No description provided for @dashboardGlobalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Global Dashboard'**
+  String get dashboardGlobalTitle;
+
+  /// No description provided for @dashboardAllStoresSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All stores combined'**
+  String get dashboardAllStoresSubtitle;
+
+  /// No description provided for @dashboardOpenRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Register'**
+  String get dashboardOpenRegister;
+
+  /// No description provided for @dashboardOpenRegisterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can also sell: open the register for this store.'**
+  String get dashboardOpenRegisterHint;
+
+  /// No description provided for @dashboardTodaySales.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s sales'**
+  String get dashboardTodaySales;
+
+  /// No description provided for @dashboardOrdersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} orders'**
+  String dashboardOrdersCount(int count);
+
+  /// No description provided for @dashboardOpenShifts.
+  ///
+  /// In en, this message translates to:
+  /// **'Open shifts'**
+  String get dashboardOpenShifts;
+
+  /// No description provided for @dashboardPendingApprovals.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} awaiting approval'**
+  String dashboardPendingApprovals(int count);
+
+  /// No description provided for @dashboardNoPendingApprovals.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing awaiting approval'**
+  String get dashboardNoPendingApprovals;
+
+  /// No description provided for @dashboardHeldTickets.
+  ///
+  /// In en, this message translates to:
+  /// **'Held tickets'**
+  String get dashboardHeldTickets;
+
+  /// No description provided for @dashboardPurchasesMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchases this month'**
+  String get dashboardPurchasesMonth;
+
+  /// No description provided for @dashboardPurchaseOrdersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} purchase orders'**
+  String dashboardPurchaseOrdersCount(int count);
+
+  /// No description provided for @dashboardFinanceMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Finance this month'**
+  String get dashboardFinanceMonth;
+
+  /// No description provided for @dashboardExpensesLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Expenses {amount}'**
+  String dashboardExpensesLine(String amount);
+
+  /// No description provided for @dashboardIncomeLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Other income {amount}'**
+  String dashboardIncomeLine(String amount);
+
+  /// No description provided for @dashboardPickStoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shifts and held tickets belong to one store: pick a store in the bar above to see them.'**
+  String get dashboardPickStoreHint;
+
+  /// No description provided for @dashboardNothingToShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Your permissions give this dashboard nothing to show. Use the menu to open the pages you can use.'**
+  String get dashboardNothingToShow;
+
+  /// No description provided for @dashboardTileFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load'**
+  String get dashboardTileFailed;
+
+  /// No description provided for @navFinance.
+  ///
+  /// In en, this message translates to:
+  /// **'Finance'**
+  String get navFinance;
 }
 
 class _AppLocalizationsDelegate

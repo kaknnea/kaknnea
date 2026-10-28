@@ -10,11 +10,17 @@ import '../pos/screens/drawer_permissions.dart';
 import '../pos/screens/held_tickets_page.dart';
 import '../pos/screens/receipts_page.dart';
 import '../pos/screens/register_page.dart';
+import '../home/app_landing.dart';
+import '../home/screens/home_dashboard_screen.dart';
 import 'more_page.dart';
 
-/// The phone's main navigation: a bottom bar with Register, Tickets, Receipts and More.
-/// Register, Tickets and Receipts are shown by permission (the same map as the drawer and the More page, `POS_SALE`): a
-/// user who cannot sell, such as an accountant or a system administrator, sees only More. More lists the other areas.
+/// The phone's main navigation: a bottom bar with Home (the Dashboard), Register, Tickets, Receipts and More.
+/// Home, Register, Tickets and Receipts are shown by permission (the same map as the POS app's drawer and the More page): a
+/// user who cannot sell, such as an accountant, has no till tabs, and one with neither a dashboard nor the till (a system
+/// administrator) sees only More. More lists the other areas.
+///
+/// The app opens on the user's landing tab (see [landingRouteProvider]): managers and owners on Home, cashiers on Register,
+/// anyone else on More - the same landing as the POS app.
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
 
@@ -22,10 +28,22 @@ class AppShell extends ConsumerStatefulWidget {
   ConsumerState<AppShell> createState() => _AppShellState();
 }
 
-enum _Tab { register, tickets, receipts, more }
+enum _Tab { home, register, tickets, receipts, more }
 
 class _AppShellState extends ConsumerState<AppShell> {
-  _Tab _current = _Tab.register;
+  /// The tab picked by the user; null until they pick one (the landing tab is shown).
+  _Tab? _current;
+
+  static _Tab _landingTab(String route) => switch (route) {
+        AppLanding.home => _Tab.home,
+        AppLanding.register => _Tab.register,
+        _ => _Tab.more,
+      };
+
+  void _open(_Tab tab) {
+    setState(() => _current = tab);
+    _reloadTab(tab);
+  }
 
   /// The tabs are kept alive (IndexedStack), so each page's own initState load
   /// only ran once at startup. Reload the data a tab shows every time it is
@@ -49,15 +67,22 @@ class _AppShellState extends ConsumerState<AppShell> {
     final user = ref.watch(currentUserProvider);
     bool shows(String route) => DrawerPermissions.canOpen(user, route);
     final tabs = <_Tab>[
+      if (shows('home')) _Tab.home,
       if (shows('pos')) _Tab.register,
       if (shows('open-tickets')) _Tab.tickets,
       if (shows('receipts')) _Tab.receipts,
       _Tab.more,
     ];
     // The user's permissions can change while the app is open (a role edit): never stay on a tab that is gone.
-    final current = tabs.contains(_current) ? _current : tabs.first;
+    final landing = _landingTab(ref.watch(landingRouteProvider));
+    final picked = _current;
+    final current = picked != null && tabs.contains(picked) ? picked : (tabs.contains(landing) ? landing : tabs.first);
     final index = tabs.indexOf(current);
     Widget page(_Tab t) => switch (t) {
+          _Tab.home => HomeDashboardScreen(
+              onOpenRegister: tabs.contains(_Tab.register) ? () => _open(_Tab.register) : null,
+              onOpenTickets: tabs.contains(_Tab.tickets) ? () => _open(_Tab.tickets) : null,
+            ),
           _Tab.register => const RegisterPage(),
           _Tab.tickets => HeldTicketsPage(
               onResumed: () => setState(() => _current = _Tab.register)),
@@ -65,6 +90,11 @@ class _AppShellState extends ConsumerState<AppShell> {
           _Tab.more => const MorePage(),
         };
     NavigationDestination destination(_Tab t) => switch (t) {
+          _Tab.home => NavigationDestination(
+              icon: const Icon(Icons.space_dashboard_outlined),
+              selectedIcon: const Icon(Icons.space_dashboard),
+              label: l10n.navHome,
+            ),
           _Tab.register => NavigationDestination(
               icon: const Icon(Icons.point_of_sale_outlined),
               selectedIcon: const Icon(Icons.point_of_sale),
@@ -93,10 +123,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           ? null
           : NavigationBar(
               selectedIndex: index,
-              onDestinationSelected: (i) {
-                setState(() => _current = tabs[i]);
-                _reloadTab(tabs[i]);
-              },
+              onDestinationSelected: (i) => _open(tabs[i]),
               destinations: [for (final t in tabs) destination(t)],
             ),
     );

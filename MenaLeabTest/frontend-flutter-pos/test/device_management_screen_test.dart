@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/core/models/auth_models.dart';
 import 'package:frontend_flutter_pos/core/models/managed_device.dart';
 import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
+import 'package:frontend_flutter_pos/core/providers/me_provider.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/core/services/device_management_service.dart';
 import 'package:frontend_flutter_pos/core/services/store_scoped_reads.dart';
 import 'package:frontend_flutter_pos/core/services/terminal_id_service.dart';
+import 'package:frontend_flutter_pos/core/widgets/store_filter_dropdown.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/device_management_screen.dart';
 import 'package:frontend_flutter_pos/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,8 +34,8 @@ class _FakeDevices extends DeviceManagementService {
   }
 
   @override
-  Future<List<ManagedDevice>> list() async {
-    calls.add('list');
+  Future<List<ManagedDevice>> list({bool allStores = false}) async {
+    calls.add(allStores ? 'list all' : 'list');
     if (failList) throw ApiException('down');
     return List.of(devices);
   }
@@ -103,7 +105,8 @@ const _owner = ['SHIFTS_REGISTERS_VIEW', 'SHIFTS_REGISTERS_MANAGE', 'DEVICE_TERM
 
 Finder _k(String key) => find.byKey(ValueKey(key));
 
-Future<void> _pump(WidgetTester tester, _FakeDevices fake, User user) async {
+/// [allStores]: the server's all-stores flag (top management): the store filter and each card's store line.
+Future<void> _pump(WidgetTester tester, _FakeDevices fake, User user, {bool allStores = false}) async {
   tester.view.physicalSize = const Size(900, 2000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -111,6 +114,7 @@ Future<void> _pump(WidgetTester tester, _FakeDevices fake, User user) async {
     overrides: [
       deviceManagementServiceProvider.overrideWithValue(fake),
       currentUserProvider.overrideWithValue(user),
+      storePolicyProvider.overrideWith((ref) => StorePolicy(allStoresAccess: allStores)),
     ],
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -132,7 +136,7 @@ void main() {
   });
 
   testWidgets('lists each device with its name, terminal id, status and store', (tester) async {
-    await _pump(tester, _FakeDevices(_devices()), _user(_view));
+    await _pump(tester, _FakeDevices(_devices()), _user(_view), allStores: true);
     final l10n = _l10n(tester);
 
     expect(find.text('Front counter'), findsOneWidget);
@@ -284,7 +288,7 @@ void main() {
   });
 
   testWidgets('a phone that belongs to a store through an assignment shows that store', (tester) async {
-    await _pump(tester, _FakeDevices(_devices()), _user(_view));
+    await _pump(tester, _FakeDevices(_devices()), _user(_view), allStores: true);
     final l10n = _l10n(tester);
     expect(find.descendant(of: _k('device-5'), matching: find.text(l10n.deviceMgmtStore('Airport'))), findsOneWidget);
   });
@@ -320,6 +324,55 @@ void main() {
       final current = _get('/api/devices/current');
       StoreScopedReads.addTo(current);
       expect(current.queryParameters.containsKey('storeId'), isFalse);
+    });
+  });
+
+  group('top management: store filter and store line; a branch manager gets neither', () {
+    Future<void> pickStore(WidgetTester tester, String label) async {
+      await tester.tap(_k('store-filter'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('top management reads every store at once and narrows with the filter (stores offered from the list itself)', (tester) async {
+      final fake = _FakeDevices(_devices());
+      await _pump(tester, fake, _user(_owner), allStores: true);
+      expect(fake.calls, ['list all'], reason: 'no store is sent: every device, the unbound ones included');
+      expect(_k('store-filter'), findsOneWidget);
+      expect([for (final id in [1, 2, 3, 4, 5]) _k('device-$id').evaluate().isNotEmpty], everyElement(isTrue));
+
+      await pickStore(tester, 'Airport');
+      expect(_k('device-5'), findsOneWidget);
+      for (final id in [1, 2, 3, 4]) {
+        expect(_k('device-$id'), findsNothing, reason: 'device $id is not in Airport');
+      }
+
+      await pickStore(tester, 'No store');
+      expect([for (final id in [1, 2, 3, 4, 5]) if (_k('device-$id').evaluate().isNotEmpty) id], [2, 3]);
+
+      await pickStore(tester, 'All stores');
+      expect([for (final id in [1, 2, 3, 4, 5]) _k('device-$id').evaluate().isNotEmpty], everyElement(isTrue));
+    });
+
+    testWidgets('a branch manager: no store filter and no store line (their list is their own store), read with their store', (tester) async {
+      final fake = _FakeDevices(_devices());
+      await _pump(tester, fake, _user(_manager));
+      expect(fake.calls, ['list']);
+      expect(_k('store-filter'), findsNothing);
+      expect(_k('device-1'), findsOneWidget);
+      expect(_k('device-store-1'), findsNothing);
+      expect(_k('device-store-2'), findsNothing);
+    });
+
+    test('StoreFilter.matches: a store, "No store", and every store', () {
+      expect(StoreFilter.matches(null, const []), isTrue);
+      expect(StoreFilter.matches(2, const [2]), isTrue);
+      expect(StoreFilter.matches(2, const [1]), isFalse);
+      expect(StoreFilter.matches(StoreFilter.noStore, const []), isTrue);
+      expect(StoreFilter.matches(StoreFilter.noStore, const [1]), isFalse);
+      expect(StoreFilter.matches(2, const [], everyStore: true), isTrue, reason: 'an all-stores account works in every store');
+      expect(StoreFilter.matches(StoreFilter.noStore, const [], everyStore: true), isFalse);
     });
   });
 }

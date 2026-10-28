@@ -273,16 +273,20 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('change-role-5')));
       await tester.pumpAndSettle();
 
+      // "All stores" in the dialog's store menu (the list's own store filter, behind the dialog, says it too)
+      int inMenu(String text) =>
+          find.text(text).evaluate().length -
+          find.descendant(of: find.byKey(const ValueKey('store-filter')), matching: find.text(text)).evaluate().length;
       await tester.tap(_storeField);
       await tester.pumpAndSettle();
-      expect(find.text('All stores'), findsOneWidget, reason: 'offered to the king whatever the role');
+      expect(inMenu('All stores'), 1, reason: 'offered to the king whatever the role');
       await tester.tap(find.text('Store 1').last);
       await tester.pumpAndSettle();
 
       await _pick(tester, find.byKey(const ValueKey('change-role-dropdown')), 'ADMIN');
       await tester.tap(_storeField);
       await tester.pumpAndSettle();
-      expect(find.text('All stores'), findsOneWidget);
+      expect(inMenu('All stores'), 1);
     });
 
     testWidgets('changing the role and the store together saves both (after confirming the role)', (tester) async {
@@ -414,7 +418,7 @@ void main() {
       expect(badge(4), '[No store]');
     });
 
-    testWidgets('a branch manager (no USERS_STORES_MANAGE, memberships unreadable) still sees the badge', (tester) async {
+    testWidgets('a branch manager (locked to their store) sees no store column: every row would be their own store', (tester) async {
       await _pump(tester, const EmployeeManagementScreen(), [
         currentUserProvider.overrideWithValue(User(id: 2, email: 'mgr@k', fullName: 'Mgr', roles: const ['MANAGER'], permissions: kManagerPermissions)),
         storePolicyProvider.overrideWith((ref) => const StorePolicy()),
@@ -425,7 +429,71 @@ void main() {
         userAccountServiceProvider.overrideWithValue(_FakeUsers(const [])),
         userStoreServiceProvider.overrideWithValue(UserStoreService(_DeniedApi())),
       ]);
-      expect(find.descendant(of: find.byKey(const ValueKey('employee-store-badge-1')), matching: find.text('[Store 2]')), findsOneWidget);
+      expect(find.text('Ann'), findsOneWidget);
+      expect(find.byKey(const ValueKey('employee-store-badge-1')), findsNothing);
+      expect(find.byKey(const ValueKey('store-filter')), findsNothing);
+    });
+  });
+
+  group('Store filter (top management only)', () {
+    Future<void> pickStore(WidgetTester tester, String label) async {
+      await tester.tap(find.byKey(const ValueKey('store-filter')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    List<String> shown(WidgetTester tester, List<String> names) => [for (final n in names) if (find.text(n).evaluate().isNotEmpty) n];
+
+    testWidgets('employees: the filter offers the stores on the list and narrows it; "No store" shows the unplaced ones', (tester) async {
+      EmployeeResponse e(int id, String name, {int? storeId, String? storeName}) =>
+          EmployeeResponse(id: id, fullName: name, baseSalary: 1, payType: 'MONTHLY', status: 'ACTIVE', storeId: storeId, storeName: storeName);
+      await _pump(tester, const EmployeeManagementScreen(), [
+        employeeServiceProvider.overrideWithValue(_FakeEmployees([
+          e(1, 'Ann', storeId: 1, storeName: 'Store 1'),
+          e(2, 'Bo', storeId: 2, storeName: 'Store 2'),
+          e(3, 'Cy'),
+        ])),
+        userAccountServiceProvider.overrideWithValue(_FakeUsers(const [])),
+        userStoreServiceProvider.overrideWithValue(UserStoreService(_FakeApi({}))),
+      ]);
+      const all = ['Ann', 'Bo', 'Cy'];
+      expect(shown(tester, all), all);
+      expect(find.byKey(const ValueKey('employee-store-badge-1')), findsOneWidget, reason: 'the Store column');
+      await pickStore(tester, 'Store 2');
+      expect(shown(tester, all), ['Bo']);
+      await pickStore(tester, 'No store');
+      expect(shown(tester, all), ['Cy']);
+      await pickStore(tester, 'All stores');
+      expect(shown(tester, all), all);
+    });
+
+    testWidgets('user accounts: a store shows its members and the all-stores accounts; "No store" the unplaced ones', (tester) async {
+      await _pump(tester, const UserAccountScreen(), [
+        userAccountServiceProvider.overrideWithValue(
+            _FakeUsers([_user(5, 'Ann', 'CASHIER'), _user(6, 'Bo', 'ADMIN'), _user(7, 'Cy', 'OWNER', allStores: true), _user(8, 'Di', 'CASHIER')])),
+        roleServiceProvider.overrideWithValue(_FakeRoles()),
+        userStoreServiceProvider.overrideWithValue(UserStoreService(_FakeApi({5: {1}, 6: {2}}))),
+      ]);
+      const all = ['Ann', 'Bo', 'Cy', 'Di'];
+      expect(shown(tester, all), all);
+      await pickStore(tester, 'Store 2');
+      expect(shown(tester, all), ['Bo', 'Cy']);
+      await pickStore(tester, 'No store');
+      expect(shown(tester, all), ['Di']);
+    });
+
+    testWidgets('user accounts, a branch manager: no Store column and no filter', (tester) async {
+      await _pump(tester, const UserAccountScreen(), [
+        currentUserProvider.overrideWithValue(const User(id: 2, email: 'mgr@k', fullName: 'Mgr', roles: ['MANAGER'], permissions: kManagerPermissions)),
+        storePolicyProvider.overrideWith((ref) => const StorePolicy()),
+        userAccountServiceProvider.overrideWithValue(_FakeUsers([_user(5, 'Ann', 'CASHIER')])),
+        roleServiceProvider.overrideWithValue(_FakeRoles()),
+        userStoreServiceProvider.overrideWithValue(UserStoreService(_FakeApi({5: {1}}))),
+      ]);
+      expect(find.text('Ann'), findsOneWidget);
+      expect(find.byKey(const ValueKey('store-badge-5')), findsNothing);
+      expect(find.byKey(const ValueKey('store-filter')), findsNothing);
     });
   });
 

@@ -324,6 +324,7 @@ void main() {
     Map<String, bool> tabs(WidgetTester tester) {
       bool has(String t) => find.descendant(of: find.byType(NavigationBar), matching: find.text(t)).evaluate().isNotEmpty;
       return {
+        'Home': has(_l10n.navHome),
         'Register': has(_l10n.posDrawerRegister),
         'Tickets': has(_l10n.mobileNavTickets),
         'Receipts': has(_l10n.navReceipts),
@@ -331,16 +332,21 @@ void main() {
       };
     }
 
-    testWidgets('CASHIER and MANAGER and OWNER: all four', (tester) async {
-      for (final role in ['CASHIER', 'MANAGER', 'OWNER']) {
+    testWidgets('CASHIER: the four till tabs, no Home (Dashboard)', (tester) async {
+      await pumpShell(tester, _user('CASHIER'));
+      expect(tabs(tester), {'Home': false, 'Register': true, 'Tickets': true, 'Receipts': true, 'More': true});
+    });
+
+    testWidgets('MANAGER and OWNER: Home (the Dashboard) and the four till tabs', (tester) async {
+      for (final role in ['MANAGER', 'OWNER']) {
         await pumpShell(tester, _user(role));
-        expect(tabs(tester), {'Register': true, 'Tickets': true, 'Receipts': true, 'More': true}, reason: role);
+        expect(tabs(tester), {'Home': true, 'Register': true, 'Tickets': true, 'Receipts': true, 'More': true}, reason: role);
       }
     });
 
-    testWidgets('ACCOUNTANT: Receipts (the view-all / reprint-any rights open it, as in the POS app) and More, no till tabs', (tester) async {
+    testWidgets('ACCOUNTANT: Home, Receipts (the view-all / reprint-any rights open it, as in the POS app) and More, no till tabs', (tester) async {
       await pumpShell(tester, _user('ACCOUNTANT'));
-      expect(tabs(tester), {'Register': false, 'Tickets': false, 'Receipts': true, 'More': true});
+      expect(tabs(tester), {'Home': true, 'Register': false, 'Tickets': false, 'Receipts': true, 'More': true});
     });
 
     testWidgets('SYSTEM_ADMIN: only More', (tester) async {
@@ -358,7 +364,7 @@ void main() {
               fullName: 'X',
               roles: const ['CUSTOM'],
               permissions: const ['POS_REGISTER_VIEW', 'DINING_TICKETS_VIEW', 'POS_RECEIPTS_VIEW']));
-      expect(tabs(tester), {'Register': true, 'Tickets': true, 'Receipts': true, 'More': true});
+      expect(tabs(tester), {'Home': false, 'Register': true, 'Tickets': true, 'Receipts': true, 'More': true});
     });
   });
 

@@ -1,5 +1,6 @@
 import '../../../core/models/auth_models.dart';
 import '../../../core/utils/customers_access.dart';
+import '../../../core/utils/dashboard_access.dart';
 import '../../../core/utils/dining_access.dart';
 import '../../../core/utils/financial_access.dart';
 import '../../../core/utils/hr_access.dart';
@@ -18,6 +19,8 @@ class DrawerPermissions {
 
   /// route (as in the drawer, without the slash) -> any-of permissions.
   static const Map<String, List<String>> route = <String, List<String>>{
+    // 0 Dashboard (the Home tab, where managers and owners land): any of its tiles' views, see DashboardAccess
+    'home': DashboardAccess.home,
     // 1-2 Register, Held Tickets (3 levels, like Inventory: a screen opens with its _VIEW, see PosAccess)
     'pos': PosAccess.register,
     // Held Tickets is part of the "Dining & Tickets" menu (see below): its own _VIEW, and the Register's permission
@@ -85,6 +88,8 @@ class DrawerPermissions {
     // actions are separate permissions, see CustomersAccess)
     'customers': CustomersAccess.list,
     'add-customer': CustomersAccess.create,
+    // the rewards catalogue
+    'rewards': CustomersAccess.rewards,
     // 9-10 Dining & Tickets (3 levels, like Inventory: this menu shows when ANY entry does - Held Tickets above included; a screen opens with its
     // _VIEW; its sensitive actions are separate permissions, see DiningAccess). "Add Table" and "Needs a store" are shortcuts opened by the
     // EDIT / ASSIGN_STORE action, not by a view.
@@ -107,6 +112,8 @@ class DrawerPermissions {
     'settings': SettingsAccess.menu,
     // company and per-store settings (limits, receipt header, alert hours ...)
     'store-settings': SettingsAccess.storeValues,
+    // POS settings (the POS category's view or manage right)
+    'pos-settings': <String>[SettingsAccess.posView, SettingsAccess.posManage],
   };
 
   /// Entries every signed-in user sees: "My account & device" (their own account and password, language and appearance, this

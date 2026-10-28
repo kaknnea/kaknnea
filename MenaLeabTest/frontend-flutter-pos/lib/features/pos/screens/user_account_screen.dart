@@ -20,6 +20,7 @@ import '../services/user_account_service.dart';
 import '../services/user_store_service.dart';
 import '../utils/role_limits.dart';
 import '../widgets/store_assignment_field.dart';
+import '../../../core/widgets/store_filter_dropdown.dart';
 import '../widgets/user_permissions_dialog.dart';
 
 class UserAccountScreen extends ConsumerStatefulWidget {
@@ -41,6 +42,14 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
   List<StoreRecord> _stores = const [];
   Map<int, Set<int>> _memberships = const {};
   bool _storesAvailable = false;
+
+  /// Top management's store filter (see [StoreFilter]), applied on the client: a user passes when they are a member of the store, or
+  /// when the server flags the account `allStoresAccess`. Null = every store.
+  int? _storeFilter;
+
+  /// The Store column and the store filter: top management only, and only when the memberships could be read. A branch manager's list
+  /// is already only their own store.
+  bool get _crossStore => ref.watch(canSwitchStoreProvider) && _storesAvailable;
 
   @override
   void initState() {
@@ -98,7 +107,12 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
     setState(() => _currentPage = 0);
   }
 
-  List<UserAccountResponse> _filtered(List<UserAccountResponse> users) {
+  List<UserAccountResponse> _filtered(List<UserAccountResponse> all) {
+    final users = _crossStore
+        ? all
+            .where((u) => StoreFilter.matches(_storeFilter, _memberships[u.id] ?? const <int>{}, everyStore: u.allStoresAccess))
+            .toList()
+        : all;
     final needle = _searchCtl.text.trim().toLowerCase();
     if (needle.isEmpty) return users;
     return users
@@ -549,6 +563,17 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                         ),
                       ),
                       const Spacer(),
+                      if (_crossStore) ...[
+                        StoreFilterDropdown(
+                          stores: {for (final s in _stores) s.id: s.name},
+                          value: _storeFilter,
+                          onChanged: (v) => setState(() {
+                            _storeFilter = v;
+                            _currentPage = 0;
+                          }),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
                       SizedBox(
                         width: 260,
                         height: 42,
@@ -707,7 +732,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (_storesAvailable)
+                        if (_crossStore)
                           Builder(builder: (context) {
                             final (label, muted) = _storeBadge(user);
                             return StoreBadge(key: ValueKey('store-badge-${user.id}'), label: label, muted: muted);

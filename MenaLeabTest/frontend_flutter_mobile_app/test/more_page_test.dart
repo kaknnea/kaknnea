@@ -10,7 +10,10 @@ import 'package:frontend_flutter_mobile_app/core/services/api_service.dart';
 import 'package:frontend_flutter_mobile_app/core/services/auth_service.dart';
 import 'package:frontend_flutter_mobile_app/features/shell/company_logo_avatar.dart';
 import 'package:frontend_flutter_mobile_app/features/pos/screens/store_settings_screen.dart';
+import 'package:frontend_flutter_mobile_app/features/pos/screens/drawer_permissions.dart';
 import 'package:frontend_flutter_mobile_app/features/shell/more_page.dart';
+import 'package:frontend_flutter_mobile_app/features/shell/more_registry.dart';
+import 'package:frontend_flutter_mobile_app/l10n/generated/app_localizations_en.dart';
 import 'package:frontend_flutter_mobile_app/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -78,6 +81,20 @@ Future<void> _expandAll(WidgetTester tester) async {
 
 bool _shown(String text) => find.text(text, skipOffstage: false).evaluate().isNotEmpty;
 
+/// The More page's menu [id] is there - as a group, or (left with one entry) as that entry.
+bool _group(String id) => find.byKey(ValueKey('more-group-$id'), skipOffstage: false).evaluate().isNotEmpty;
+
+/// Lets the requests the page starts (company profile, the user's stores) finish before the test ends.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+List<String> _sections() => [
+      for (final s in MoreRegistry.sections)
+        if (find.byKey(ValueKey('more-section-${s.id}'), skipOffstage: false).evaluate().isNotEmpty) s.id,
+    ];
+
 void main() {
   testWidgets('a cashier sees only the till menus: shifts, customers and reservations (no Items, Discounts, Audit Log, Employees, Settings)', (
     tester,
@@ -85,7 +102,7 @@ void main() {
     await _pump(tester, ['CASHIER']);
     await _expandAll(tester);
     expect(find.text('Test Shop'), findsOneWidget);
-    expect(_shown('Shifts'), isTrue);
+    expect(_group('shifts'), isTrue, reason: 'a cashier has the current shift only, so the menu is that one entry');
     expect(_shown('Customers'), isTrue);
     expect(_shown('Reservations'), isTrue, reason: 'inside the Tables menu, which holds only this entry for a cashier');
     expect(_shown('Table List'), isFalse);
@@ -103,7 +120,7 @@ void main() {
     expect(find.text('Discounts'), findsOneWidget);
     expect(find.text('Order Audit Log'), findsOneWidget);
     expect(_shown('Reports'), isTrue);
-    expect(_shown('Employees'), isTrue);
+    expect(_group('employees'), isTrue, reason: 'the employee list only, so the menu is that one entry');
     expect(_shown('Role'), isFalse);
     expect(_shown('User Account'), isFalse);
     expect(_shown('Settings'), isFalse);
@@ -179,5 +196,87 @@ void main() {
       ),
     );
     expect(find.byIcon(Icons.point_of_sale), findsOneWidget);
+  });
+
+  group('the More registry (the POS drawer\'s four sections, progressive disclosure)', () {
+    testWidgets('an owner sees the four fixed sections in order', (tester) async {
+      await _pump(tester, ['OWNER']);
+      await _settle(tester);
+      expect(_sections(), ['operations', 'inventory-catalog', 'reports-finance', 'administration']);
+      expect(find.text('OPERATIONS'), findsOneWidget);
+      expect(find.ancestor(of: find.text('OPERATIONS'), matching: find.byType(ExpansionTile)), findsNothing, reason: 'never collapsible');
+    });
+
+    testWidgets('a cashier sees Operations only', (tester) async {
+      await _pump(tester, ['CASHIER']);
+      await _settle(tester);
+      expect(_sections(), ['operations']);
+    });
+
+    testWidgets('a group left with one entry shows as that entry; with several it stays a collapsible group', (tester) async {
+      await _pump(tester, ['ACCOUNTANT']);
+      await _settle(tester);
+      // an accountant holds the valuation entry of Inventory only
+      expect(_group('inventory-management'), isTrue);
+      expect(find.descendant(of: find.byKey(const ValueKey('more-group-inventory-management')), matching: find.byType(ExpansionTile)), findsNothing);
+      expect(find.byKey(const ValueKey('more-entry-inventory-valuation')), findsOneWidget);
+      // ... and both finance lists: a group
+      expect(find.descendant(of: find.byKey(const ValueKey('more-group-finance')), matching: find.byType(ExpansionTile)), findsOneWidget);
+    });
+
+    testWidgets('the group of the page opened last opens by itself when the page is built again', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(360, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      FakeBackend({'/api/settings/company-profile': {'businessName': 'Test Shop', 'logoUrl': ''}}).install();
+      final container = ProviderContainer(overrides: [
+        authServiceProvider.overrideWithValue(
+            _Auth(User(id: 1, email: 'a@b.c', fullName: 'O', roles: const ['OWNER'], permissions: permissionsForRoles(['OWNER'])))),
+        currencyCodeProvider.overrideWith((ref) async => 'USD'),
+      ]);
+      addTearDown(container.dispose);
+      Widget app(Widget home) => UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: home,
+            ),
+          );
+      await tester.pumpWidget(app(const MorePage()));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('more-entry-units'), skipOffstage: false), findsNothing, reason: 'every group starts closed');
+
+      // a page of Items was opened; the More page is built again (the tab came back after a permission change)
+      container.read(moreLastRouteProvider.notifier).state = 'units';
+      await tester.pumpWidget(app(const SizedBox()));
+      await tester.pumpWidget(app(const MorePage()));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('more-entry-units'), skipOffstage: false), findsOneWidget, reason: 'the Items group is open');
+      expect(find.byKey(const ValueKey('more-entry-suppliers'), skipOffstage: false), findsNothing, reason: 'Inventory stays closed');
+    });
+
+    test('every destination is listed once, each has a permission rule, and no section repeats a label', () {
+      final routes = MoreRegistry.routes.toList();
+      expect(routes.toSet().length, routes.length, reason: routes.toString());
+      for (final r in routes) {
+        expect(DrawerPermissions.route.containsKey(r), isTrue, reason: r);
+      }
+      final en = AppLocalizationsEn();
+      for (final s in MoreRegistry.sections) {
+        final labels = [
+          for (final i in s.items) ...switch (i) {
+            MoreEntry() => [i.label(en)],
+            MoreGroup() => i.entries.map((e) => e.label(en)),
+          },
+        ];
+        expect(labels.toSet().length, labels.length, reason: '${s.id}: $labels');
+      }
+    });
+
+    test('the same four sections, in the same order, as the POS drawer', () {
+      expect([for (final s in MoreRegistry.sections) s.id], ['operations', 'inventory-catalog', 'reports-finance', 'administration']);
+    });
   });
 }

@@ -11,6 +11,7 @@ import '../../../core/services/device_management_service.dart';
 import '../../../core/services/terminal_id_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/register_access.dart';
+import '../../../core/widgets/store_filter_dropdown.dart';
 
 /// Settings -> Devices.
 ///
@@ -18,10 +19,10 @@ import '../../../core/utils/register_access.dart';
 /// active or terminated, which store it belongs to, and whether its register is in use. A manager can give a device a recognisable name
 /// and terminate one (revoke it: it is signed out, cannot sign in again, and the register it held is freed).
 ///
-/// Which devices are listed, and which may be changed, is the backend's decision: top management sees every device (the store switcher
-/// narrows to one store, "All stores" also lists the phones and screens bound to no register); a branch manager only the devices bound to
-/// a register of their own store. This screen only offers the actions a role can try, and shows what the server answered - a refusal
-/// changes nothing.
+/// Which devices are listed, and which may be changed, is the backend's decision: top management reads every device (the phones and
+/// screens bound to no register included) and narrows them with the store filter on top, each card naming its store; a branch manager
+/// only the devices bound to a register of their own store, with no store filter or store line (it would be their store on every card).
+/// This screen only offers the actions a role can try, and shows what the server answered - a refusal changes nothing.
 class DeviceManagementScreen extends ConsumerStatefulWidget {
   const DeviceManagementScreen({super.key});
 
@@ -37,6 +38,12 @@ class _DeviceManagementScreenState extends ConsumerState<DeviceManagementScreen>
 
   /// This installation's own terminal id: it cannot terminate itself (the server refuses too).
   String? _myTerminalId;
+
+  /// Top management's store filter (see [StoreFilter]); null = every store.
+  int? _storeFilter;
+
+  /// The store filter and each card's store line: top management only.
+  bool get _crossStore => ref.watch(canSwitchStoreProvider);
 
   @override
   void initState() {
@@ -60,7 +67,7 @@ class _DeviceManagementScreenState extends ConsumerState<DeviceManagementScreen>
       _loadFailed = false;
     });
     try {
-      final devices = await ref.read(deviceManagementServiceProvider).list();
+      final devices = await ref.read(deviceManagementServiceProvider).list(allStores: ref.read(canSwitchStoreProvider));
       if (!mounted) return;
       setState(() {
         _devices = devices;
@@ -158,8 +165,12 @@ class _DeviceManagementScreenState extends ConsumerState<DeviceManagementScreen>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final user = ref.watch(currentUserProvider);
-    // The store switcher (top management) changed: list that store's devices - or every one for "All stores".
+    // The store context changed (another account's session, a rebound device): read the list again.
     ref.listen<int>(storeContextProvider.select((c) => c.epoch), (_, __) => _load());
+    final crossStore = _crossStore;
+    final shown = crossStore
+        ? _devices.where((d) => StoreFilter.matches(_storeFilter, [if (d.storeId != null) d.storeId!])).toList()
+        : _devices;
 
     final canView = RegisterAccess.canViewRegisters(user);
     final canRename = RegisterAccess.canRenameDevices(user);
@@ -207,7 +218,26 @@ class _DeviceManagementScreenState extends ConsumerState<DeviceManagementScreen>
                         )
                       : ListView(
                           padding: const EdgeInsets.all(16),
-                          children: [for (final d in _devices) _deviceCard(d, canRename, canTerminate, canReinstate)],
+                          children: [
+                            if (crossStore)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: StoreFilterDropdown(
+                                    stores: StoreFilter.storesOf<ManagedDevice>(_devices, (d) => d.storeId, (d) => d.storeName),
+                                    value: _storeFilter,
+                                    onChanged: (v) => setState(() => _storeFilter = v),
+                                  ),
+                                ),
+                              ),
+                            if (shown.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Text(l10n.deviceMgmtEmpty, key: const ValueKey('devices-empty'), textAlign: TextAlign.center),
+                              ),
+                            for (final d in shown) _deviceCard(d, canRename, canTerminate, canReinstate, showStore: crossStore),
+                          ],
                         ),
     );
   }
@@ -231,7 +261,7 @@ class _DeviceManagementScreenState extends ConsumerState<DeviceManagementScreen>
         child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: color)),
       );
 
-  Widget _deviceCard(ManagedDevice d, bool canRename, bool canTerminate, bool canReinstate) {
+  Widget _deviceCard(ManagedDevice d, bool canRename, bool canTerminate, bool canReinstate, {required bool showStore}) {
     final l10n = context.l10n;
     final mine = d.terminalId == _myTerminalId;
     final muted = d.isTerminated ? Colors.black45 : null;
@@ -290,11 +320,12 @@ class _DeviceManagementScreenState extends ConsumerState<DeviceManagementScreen>
             ),
             const SizedBox(height: 8),
             SelectableText(l10n.deviceMgmtTerminalId(d.terminalId), key: ValueKey('device-terminal-${d.deviceId}'), style: detailStyle),
-            Text(
-              d.hasStore ? l10n.deviceMgmtStore(d.storeName ?? '${d.storeId}') : l10n.deviceMgmtNoStore,
-              key: ValueKey('device-store-${d.deviceId}'),
-              style: detailStyle,
-            ),
+            if (showStore)
+              Text(
+                d.hasStore ? l10n.deviceMgmtStore(d.storeName ?? '${d.storeId}') : l10n.deviceMgmtNoStore,
+                key: ValueKey('device-store-${d.deviceId}'),
+                style: detailStyle,
+              ),
             if (d.registerLabel != null) Text(l10n.deviceMgmtRegister(d.registerLabel!), style: detailStyle),
             if (lastUser.isNotEmpty) Text(l10n.deviceMgmtLastUser(lastUser), style: detailStyle),
             if (canReinstate && d.isTerminated)

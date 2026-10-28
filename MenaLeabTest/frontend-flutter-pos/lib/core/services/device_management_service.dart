@@ -5,15 +5,20 @@ import 'api_service.dart';
 
 /// Settings -> Devices: the connected devices, their names, and revoking one.
 ///
-/// `GET /api/devices` carries the store the app is working in (the owner's switcher, else this device's store) through
-/// [StoreScopedReads]; "All stores" leaves it off, which only top management is answered with every device. The backend is the authority
-/// on who may do what: a branch manager is answered only the devices of their own store, and a refused call is an [ApiException] (403).
+/// `GET /api/devices` carries the store the app is working in (this device's store) through [StoreScopedReads]. Top management reads
+/// every device at once ([allStores]: no store is sent, which only an all-stores caller is answered with every device, the phones and
+/// screens bound to no store included) and narrows the list with the screen's own store filter. The backend is the authority on who may
+/// do what: a branch manager is answered only the devices of their own store, and a refused call is an [ApiException] (403).
 class DeviceManagementService {
   DeviceManagementService(this._api);
   final ApiService _api;
 
-  Future<List<ManagedDevice>> list() async {
-    final json = await _api.get<List<dynamic>>('/api/devices');
+  Future<List<ManagedDevice>> list({final bool allStores = false}) async {
+    final json = await _api.get<List<dynamic>>(
+      '/api/devices',
+      // `allStores` keeps StoreScopedReads from adding the active store (the server ignores the flag itself)
+      queryParameters: allStores ? const <String, dynamic>{'allStores': true} : null,
+    );
     return json.map((e) => ManagedDevice.fromJson(e as Map<String, dynamic>)).toList();
   }
 

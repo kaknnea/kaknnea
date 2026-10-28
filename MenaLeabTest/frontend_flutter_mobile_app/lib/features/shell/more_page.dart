@@ -1,55 +1,33 @@
-import '../../core/widgets/store_switcher.dart';
 import 'package:flutter/material.dart';
-import '../pos/screens/needs_store_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/pos_theme.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/providers/company_provider.dart';
 import '../../core/providers/language_provider.dart';
-import '../../core/utils/l10n_extensions.dart';
-import '../auth/widgets/server_address_sheet.dart';
-import '../inventory/screens/daily_purchases_screen.dart';
-import '../inventory/screens/inventory_counts_screen.dart';
-import '../inventory/screens/inventory_history_screen.dart';
-import '../inventory/screens/inventory_hub_screen.dart';
-import '../inventory/screens/inventory_summary_screen.dart';
-import '../inventory/screens/inventory_valuation_screen.dart';
-import '../inventory/screens/productions_screen.dart';
-import '../inventory/screens/purchase_orders_screen.dart';
-import '../inventory/screens/stock_adjustments_screen.dart';
-import '../inventory/screens/suppliers_screen.dart';
-import '../inventory/screens/transfer_orders_screen.dart';
-import '../pos/screens/category_management_screen.dart';
-import '../pos/screens/customer_management_screen.dart';
-import '../pos/screens/discount_management_screen.dart';
-import '../pos/widgets/change_password_dialog.dart';
 import '../../core/providers/theme_provider.dart';
+import '../../core/utils/l10n_extensions.dart';
+import '../../core/widgets/store_switcher.dart';
+import '../auth/widgets/server_address_sheet.dart';
 import '../pos/screens/drawer_permissions.dart';
-import '../pos/screens/employee_management_screen.dart';
-import '../pos/screens/item_management_screen.dart';
-import '../pos/screens/modifier_management.dart';
-import '../pos/screens/order_audit_log_screen.dart';
-import '../pos/screens/permission_screen.dart';
-import '../pos/screens/pos_settings_screen.dart';
-import '../pos/screens/store_settings_screen.dart';
 import '../pos/screens/printer_settings_page.dart';
-import '../pos/screens/reservation_list_screen.dart';
-import '../pos/screens/rewards_management_screen.dart';
-import '../pos/screens/role_management_screen.dart';
-import '../pos/screens/settings_modules_screen.dart';
-import '../pos/screens/shift_history_screen.dart';
-import '../pos/screens/shift_screen.dart';
-import '../pos/screens/table_management_screen.dart';
-import '../pos/screens/unit_management_screen.dart';
-import '../pos/screens/user_account_screen.dart';
-import '../reports/screens/reports_hub_screen.dart';
+import '../pos/widgets/change_password_dialog.dart';
 import 'company_logo_avatar.dart';
+import 'more_registry.dart';
+
+/// The route of the page last opened from More: its group opens by itself when the page is built again (the phone's version of the POS
+/// drawer opening the group of the page on screen).
+final StateProvider<String?> moreLastRouteProvider = StateProvider<String?>((ref) {
+  ref.watch(currentUserProvider.select((u) => u?.id)); // a new session starts with every group closed
+  return null;
+});
 
 /// "More" tab: the account header, language, server address, every
-/// management area (grouped), and logout.
+/// management area ([MoreRegistry]: four sections, grouped), and logout.
 ///
-/// Like the desktop drawer, every entry is shown by permission (see DrawerPermissions); the backend still checks
-/// every request, and a refused request shows its error on the screen.
+/// Like the desktop drawer, every entry is shown by permission (see DrawerPermissions) with progressive disclosure: an entry the
+/// user may not open is left out (and a group or section left empty with it), and a group left with one entry shows as that
+/// entry. The backend still checks every request, and a refused request shows its error on the screen.
 class MorePage extends ConsumerWidget {
   const MorePage({super.key});
 
@@ -85,35 +63,68 @@ class MorePage extends ConsumerWidget {
     final roles = user?.roles ?? const <String>[];
     bool shows(String route) => DrawerPermissions.canOpen(user, route);
 
-    void open(Widget page) => Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => page));
+    final lastRoute = ref.watch(moreLastRouteProvider);
 
-    Widget item(IconData icon, String title, Widget page) => ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => open(page),
-    );
+    void open(MoreEntry e) {
+      ref.read(moreLastRouteProvider.notifier).state = e.route;
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: e.page));
+    }
 
     Widget sub(String title, Widget page) => ListTile(
       contentPadding: const EdgeInsets.only(left: 72, right: 16),
       title: Text(title),
       trailing: const Icon(Icons.chevron_right),
-      onTap: () => open(page),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
     );
 
-    // A menu with only the entries this user may open; nothing at all when none is left.
-    List<Widget> group(IconData icon, String title, List<(String, String, Widget)> entries) {
-      final visible = entries.where((e) => shows(e.$2)).toList();
-      if (visible.isEmpty) return const <Widget>[];
-      return [
-        ExpansionTile(
-          leading: Icon(icon),
-          title: Text(title),
-          children: [for (final e in visible) sub(e.$1, e.$3)],
-        ),
+    Widget entryTile(MoreEntry e, {bool nested = false}) => ListTile(
+      key: ValueKey('more-entry-${e.route}'),
+      contentPadding: nested ? const EdgeInsets.only(left: 72, right: 16) : null,
+      leading: nested ? null : Icon(e.icon),
+      title: Text(e.label(l10n)),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => open(e),
+    );
+
+    // [item] as this user may see it: nothing when they may open none of its entries; a group left with one entry is that entry.
+    Widget? visible(MoreItem item) {
+      switch (item) {
+        case MoreEntry():
+          return shows(item.route) ? entryTile(item) : null;
+        case MoreGroup():
+          final entries = item.entries.where((e) => shows(e.route)).toList();
+          if (entries.isEmpty) return null;
+          return KeyedSubtree(
+            key: ValueKey('more-group-${item.id}'),
+            child: entries.length == 1
+                ? entryTile(entries.single)
+                : ExpansionTile(
+                    leading: Icon(item.icon),
+                    title: Text(item.label(l10n)),
+                    initiallyExpanded: entries.any((e) => e.route == lastRoute),
+                    children: [for (final e in entries) entryTile(e, nested: true)],
+                  ),
+          );
+      }
+    }
+
+    final sections = <Widget>[];
+    for (final section in MoreRegistry.sections) {
+      final items = <Widget>[
+        for (final item in section.items)
+          if (visible(item) case final Widget tile) tile,
       ];
+      if (items.isEmpty) continue;
+      sections
+        ..add(Padding(
+          key: ValueKey('more-section-${section.id}'),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: Text(
+            section.label(l10n).toUpperCase(),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.8, color: PosTheme.textHintOf(context)),
+          ),
+        ))
+        ..addAll(items);
     }
 
     return Scaffold(
@@ -161,59 +172,9 @@ class MorePage extends ConsumerWidget {
           ),
           const Divider(),
           // Every entry is shown by permission only (see DrawerPermissions): staff never see a tile that would 403, and no
-          // role name is looked at. A menu with no usable entry is hidden.
-          ...group(Icons.storefront_outlined, l10n.navShifts, [
-            (l10n.posDrawerManageShift, 'shifts', const ShiftScreen()),
-            (l10n.posDrawerShiftHistory, 'shift-history', const ShiftHistoryScreen()),
-          ]),
-          ...group(Icons.table_restaurant_outlined, l10n.navTables, [
-            (l10n.posDrawerTableList, 'tables', const TableManagementScreen()),
-            (l10n.navReservations, 'reservations', const ReservationListScreen()),
-            (l10n.needsStoreTitle, 'needs-store', const NeedsStoreScreen()),
-          ]),
-          ...group(Icons.sell_outlined, l10n.navItems, [
-            (l10n.posDrawerItemList, 'items', const ItemManagementScreen()),
-            (l10n.navCategories, 'categories', const CategoryManagementScreen()),
-            (l10n.posDrawerModifiers, 'modifiers', const ModifierManagement()),
-            (l10n.posDrawerUnits, 'units', const UnitManagementScreen()),
-            (l10n.posDrawerDiscounts, 'discounts', const DiscountManagementScreen()),
-          ]),
-          ...group(Icons.people_outline, l10n.navCustomers, [
-            (l10n.posDrawerCustomerList, 'customers', const CustomerManagementScreen()),
-            (l10n.rewardsManagementTitle, 'customers', const RewardsManagementScreen()),
-          ]),
-          ...group(Icons.inventory_2_outlined, l10n.posDrawerInventoryManagement, [
-            (l10n.posDrawerStockLookup, 'inventory', const InventoryHubScreen()),
-            (l10n.posDrawerPurchaseOrders, 'purchase-orders', const PurchaseOrdersScreen()),
-            (l10n.posDrawerSuppliers, 'suppliers', const SuppliersScreen()),
-            (l10n.posDrawerTransferOrders, 'transfer-orders', const TransferOrdersScreen()),
-            (l10n.posDrawerStockAdjustments, 'stock-adjustments', const StockAdjustmentsScreen()),
-            (l10n.posDrawerInventoryCounts, 'inventory-counts', const InventoryCountsScreen()),
-            (l10n.posDrawerProductions, 'productions', const ProductionsScreen()),
-            (l10n.posDrawerInventoryHistory, 'inventory-history', const InventoryHistoryScreen()),
-            (l10n.posDrawerInventoryValuation, 'inventory-valuation', const InventoryValuationScreen()),
-            (l10n.posDrawerDailyPurchases, 'daily-purchases', const DailyPurchasesScreen()),
-            (l10n.posDrawerInventorySummary, 'inventory-summary', const InventorySummaryScreen()),
-          ]),
-          if (shows('report-sales-summary') || shows('report-profit-loss') || shows('expenses'))
-            item(Icons.show_chart, l10n.navReports, const ReportsHubScreen()),
-          if (shows('order-audit-log'))
-            item(
-              Icons.fact_check_outlined,
-              l10n.posDrawerOrderAuditLog,
-              const OrderAuditLogScreen(),
-            ),
-          ...group(Icons.badge_outlined, l10n.posDrawerEmployees, [
-            (l10n.posDrawerEmployeesList, 'employeelist', const EmployeeManagementScreen()),
-            (l10n.posDrawerUserAccount, 'useraccount', const UserAccountScreen()),
-            (l10n.posDrawerRole, 'accessRole', const RoleManagementScreen()),
-            (l10n.posDrawerPermission, 'permission', const PermissionScreen()),
-          ]),
-          ...group(Icons.settings_outlined, l10n.navSettings, [
-            (l10n.settingsTitle, 'settings', const SettingsModulesScreen()),
-            (l10n.settingsPosSettings, 'settings', const PosSettingsScreen()),
-            (l10n.storeSettingsTitle, 'settings', const StoreSettingsScreen()),
-          ]),
+          // role name is looked at. A section or menu with no usable entry is hidden.
+          ...sections,
+          const Divider(),
           // Every signed-in user: their own account and password, appearance, and this device's printer. Company, store,
           // limits, roles and modules stay behind SETTINGS_MANAGE in the Settings menu above.
           if (shows('my-account'))

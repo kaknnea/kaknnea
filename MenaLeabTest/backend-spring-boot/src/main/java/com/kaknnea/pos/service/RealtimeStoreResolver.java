@@ -113,7 +113,11 @@ public class RealtimeStoreResolver {
             return null;
         }
         Register register = device.getRegister();
-        if (register == null || !register.isActive() || register.getStore() == null) {
+        if (register == null) {
+            // a waiter phone / kitchen screen: the store top management assigned it, if any
+            return device.getStore() == null ? null : device.getStore().getId();
+        }
+        if (!register.isActive() || register.getStore() == null) {
             return null;
         }
         return register.getStore().getId();

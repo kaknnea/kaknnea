@@ -119,6 +119,60 @@ class StoreResolutionOrderTest {
         assertFalse(r.onlyStoreFallback());
     }
 
+    /** A request from a device that holds no register but has a store assigned (what DeviceContextFilter records). */
+    private void deviceAssignedTo(long storeId) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(DeviceContextFilter.DEVICE_STORE_ATTRIBUTE, storeId);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+    }
+
+    @Test
+    void aPhoneAssignedAStoreIsFixedToIt_membershipOfOtherStoresIsNotConsulted() {
+        storesInDatabase(1, 2, 3);
+        members(1L, 2L); // the waiter belongs to stores 1 and 2 ...
+        deviceAssignedTo(2); // ... but this phone was put in store 2
+
+        assertTrue(access.hasTrustedDevice());
+        assertEquals(2L, access.trustedStoreId());
+        assertEquals(java.util.Set.of(2L), access.permittedStoreIds());
+        assertTrue(access.canUseStore(2L));
+        assertFalse(access.canUseStore(1L), "locked to the phone's store, not to the waiter's memberships");
+        assertEquals(2L, access.requireStoreAccess(2L).getId());
+        assertThrows(org.springframework.security.access.AccessDeniedException.class, () -> access.requireStoreAccess(1L));
+        // and when nothing is sent, the phone's store is the answer (the other memberships are never "several stores")
+        StoreAccessService.Resolution r = access.resolve(null);
+        assertEquals(2L, r.storeId());
+        assertFalse(r.onlyStoreFallback());
+    }
+
+    @Test
+    void aRegisterTakesPrecedenceOverAnAssignedStore() {
+        storesInDatabase(1, 2);
+        Register register = new Register();
+        register.setId(5L);
+        register.setStore(store(1));
+        when(registers.findById(5L)).thenReturn(Optional.of(register));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(DeviceContextFilter.BOUND_REGISTER_ATTRIBUTE, 5L);
+        request.setAttribute(DeviceContextFilter.DEVICE_STORE_ATTRIBUTE, 2L);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+
+        assertEquals(1L, access.trustedStoreId());
+        assertEquals(java.util.Set.of(1L), access.permittedStoreIds());
+    }
+
+    @Test
+    void aDeviceWithNoStoreFixesNothing_membershipDecidesAsBefore() {
+        storesInDatabase(1, 2);
+        members(1L, 2L);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
+
+        assertFalse(access.hasTrustedDevice());
+        assertNull(access.trustedStoreId());
+        assertEquals(java.util.Set.of(1L, 2L), access.permittedStoreIds());
+        assertTrue(access.canUseStore(1L));
+    }
+
     @Test
     void aSinglePermittedStoreIsUsed() {
         storesInDatabase(1, 2);

@@ -246,6 +246,12 @@ public class DeviceService {
         if (previous != null && previous.getId().equals(target.getId())) {
             return toResponse(device); // already bound there
         }
+        // A shift left open on a register (its device was terminated, replaced, lost) belongs to the cashier who opened it: a device bound
+        // now would find that shift through the register and sell and take cash under it. A manager closes (or force-closes) the shift first.
+        if (!shiftRepository.findByRegisterIdAndStatusIn(target.getId(), ShiftResolver.ACTIVE_STATUSES).isEmpty()) {
+            throw new ApiException("Cannot bind to register " + target.getCode()
+                    + ": it has an active shift (open, or waiting for manager approval). Close the shift first.");
+        }
         if (previous != null) {
             requireNoActiveShift(previous, "rebound");
             boolean otherStore = !previous.getStore().getId().equals(target.getStore().getId());

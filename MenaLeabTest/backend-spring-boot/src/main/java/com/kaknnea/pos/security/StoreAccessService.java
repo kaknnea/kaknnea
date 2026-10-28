@@ -66,8 +66,8 @@ public class StoreAccessService {
         if (storeId == null) {
             throw new ApiException("Store is required");
         }
-        if (ShiftResolver.boundRegisterId() != null) {
-            // Bound POS device: only its register's store, exactly as before. Membership is not consulted.
+        if (hasTrustedDevice()) {
+            // A device that fixes the store (bound to a register, or a phone / screen assigned a store): only that store. Membership is not consulted.
             Long trusted = trustedStoreId();
             if (trusted == null || !trusted.equals(storeId)) {
                 throw new AccessDeniedException("Not authorized for this store");
@@ -89,13 +89,13 @@ public class StoreAccessService {
         if (storeId == null) {
             return false;
         }
-        if (ShiftResolver.boundRegisterId() != null) {
+        if (hasTrustedDevice()) {
             Long trusted = trustedStoreId();
             if (trusted != null) {
                 return trusted.equals(storeId);
             }
         } else if (hasSystemGlobalAccess() || hasActiveMembership(storeId)) {
-            // a SYSTEM_GLOBAL_ACCESS holder on a device that is not bound to a register may use any store; a bound device is fixed to its store
+            // a SYSTEM_GLOBAL_ACCESS holder on a device that fixes no store may use any store; a device with a store is fixed to it
             return true;
         }
         // no device store and no membership: a one-store database still lets its only store be used (see resolve())
@@ -247,12 +247,12 @@ public class StoreAccessService {
 
     /**
      * Every store this caller may use right now - the set {@link #requireStoreAccess} would accept - for scoping list
-     * results: a bound device gets exactly its active register's store, anyone else gets their ACTIVE memberships. It
+     * results: a bound device gets exactly its active register's store (a phone / screen with an assigned store, that store), anyone else gets their ACTIVE memberships. It
      * is empty (never "everything") when the caller has no trusted store, so an empty set means an empty list.
      */
     @Transactional(readOnly = true)
     public Set<Long> permittedStoreIds() {
-        if (ShiftResolver.boundRegisterId() != null) {
+        if (hasTrustedDevice()) {
             Long trusted = trustedStoreId();
             return trusted == null ? Set.of() : Set.of(trusted);
         }
@@ -260,12 +260,23 @@ public class StoreAccessService {
         return user == null ? Set.of() : new HashSet<>(userStoreRepository.findActiveStoreIdsByUserId(user.getId()));
     }
 
-    /** The store of the calling device's register, or null when the caller has no trusted store context. */
+    /**
+     * True when the calling device fixes the caller to one store: it is bound to a register, or - a waiter phone, a kitchen screen - top
+     * management assigned it a store. Membership is then not consulted: the device decides.
+     */
+    public boolean hasTrustedDevice() {
+        return ShiftResolver.boundRegisterId() != null || ShiftResolver.assignedDeviceStoreId() != null;
+    }
+
+    /**
+     * The store of the calling device - its register's, else the store assigned to it - or null when the caller has no trusted store
+     * context.
+     */
     @Transactional(readOnly = true)
     public Long trustedStoreId() {
         Long registerId = ShiftResolver.boundRegisterId();
         if (registerId == null) {
-            return null;
+            return ShiftResolver.assignedDeviceStoreId();
         }
         Register register = registerRepository.findById(registerId).orElse(null);
         if (register == null || !register.isActive() || register.getStore() == null) {

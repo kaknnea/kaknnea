@@ -58,6 +58,7 @@ class DeviceManagementIntegrationTest {
     @Autowired private ShiftRepository shifts;
 
     private Phase1Fixtures fx;
+    private StoreTerminals terminals;
     private Store storeA;
     private Store storeB;
     private User managerA;
@@ -69,7 +70,7 @@ class DeviceManagementIntegrationTest {
     @BeforeEach
     void setUp() {
         fx = new Phase1Fixtures(ctx);
-        StoreTerminals terminals = new StoreTerminals(devices, ctx.getBean(com.kaknnea.pos.repository.RegisterRepository.class),
+        terminals = new StoreTerminals(devices, ctx.getBean(com.kaknnea.pos.repository.RegisterRepository.class),
                 ctx.getBean(com.kaknnea.pos.repository.StoreRepository.class));
         storeA = fx.store("Dm A");
         storeB = fx.store("Dm B");
@@ -162,6 +163,7 @@ class DeviceManagementIntegrationTest {
     @Test
     void aLostDeviceIsTerminatedMidShift_itIsLockedOutAtOnce_andTheShiftStaysOpen() throws Exception {
         Device a = devices.findByTerminalId(deviceA).orElseThrow();
+        long registerOfDeviceA = a.getRegister().getId();
         Shift shift = new Shift();
         shift.setOpenedBy(managerA);
         shift.setStore(storeA);
@@ -179,6 +181,24 @@ class DeviceManagementIntegrationTest {
         assertEquals("OPEN", shifts.findById(shiftId).orElseThrow().getStatus(), "the shift is left for a manager to reconcile");
         // locked out on the very next request
         assertEquals(401, status(call(get("/api/devices/current"), managerA, deviceA, BRANCH_MANAGER)));
+
+        // The orphaned shift cannot be hijacked: a replacement device cannot be bound to that register while the shift is active ...
+        long registerId = registerOfDeviceA;
+        String replacement = terminals.unbound();
+        MockHttpServletRequestBuilder bind = put("/api/devices/{id}/register", idOf(replacement)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"registerId\":" + registerId + "}");
+        MvcResult refused = call(bind, owner, null, OWNER);
+        assertEquals(400, status(refused));
+        assertTrue(refused.getResponse().getContentAsString().contains("active shift"), refused.getResponse().getContentAsString());
+        assertNull(devices.findByTerminalId(replacement).orElseThrow().getRegister());
+
+        // ... and can once a manager has closed it
+        Shift orphan = shifts.findById(shiftId).orElseThrow();
+        orphan.setStatus("CLOSED");
+        shifts.saveAndFlush(orphan);
+        MvcResult bound = call(bind, owner, null, OWNER);
+        assertEquals(200, status(bound), bound.getResponse().getContentAsString());
+        assertEquals(registerId, devices.findByTerminalId(replacement).orElseThrow().getRegister().getId());
     }
 
     // ── reinstate ───────────────────────────────────────────────────────

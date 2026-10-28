@@ -45,6 +45,16 @@ final class StoreTerminals {
         return device(null);
     }
 
+    /** A known, active device with NO register that top management put in a store - a waiter phone or a kitchen screen. */
+    String assignedTo(long storeId) {
+        Device d = new Device();
+        d.setTerminalId("T-" + UUID.randomUUID().toString().substring(0, 10));
+        d.setName("Assigned phone");
+        d.setActive(true);
+        d.setStore(stores.findById(storeId).orElseThrow());
+        return devices.saveAndFlush(d).getTerminalId();
+    }
+
     /** A device bound to a register that has been deactivated. */
     String boundToInactiveRegister(long storeId) {
         Register r = new Register();

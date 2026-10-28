@@ -57,6 +57,18 @@ public final class ShiftResolver {
     }
 
     /**
+     * The store assigned to the calling device when it holds no register (set by DeviceContextFilter), or null. A waiter phone or a
+     * kitchen screen is never bound to a register; this is what ties it to a branch.
+     */
+    public static Long assignedDeviceStoreId() {
+        if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs)) {
+            return null;
+        }
+        Object value = attrs.getRequest().getAttribute(com.kaknnea.pos.security.DeviceContextFilter.DEVICE_STORE_ATTRIBUTE);
+        return value instanceof Long id ? id : null;
+    }
+
+    /**
      * Which register this request operates, in priority order:
      * <ol>
      *   <li>the register the calling device is bound to;</li>

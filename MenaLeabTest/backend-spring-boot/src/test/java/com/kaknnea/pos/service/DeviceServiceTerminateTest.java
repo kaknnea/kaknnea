@@ -272,6 +272,56 @@ class DeviceServiceTerminateTest {
         assertEquals(1L, out.getStoreId());
     }
 
+    private DeviceDtos.BindRegisterRequest bindTo(long registerId) {
+        DeviceDtos.BindRegisterRequest request = new DeviceDtos.BindRegisterRequest();
+        request.setRegisterId(registerId);
+        return request;
+    }
+
+    @Test
+    void aRegisterWithAnActiveShiftCannotBeBoundTo_soAnOrphanedShiftCannotBeHijacked() {
+        Register target = register(2, 1);
+        target.setActive(true);
+        Device replacement = device(14, "POS-new", null);
+        when(deviceRepository.findById(14L)).thenReturn(Optional.of(replacement));
+        when(registerRepository.findById(2L)).thenReturn(Optional.of(target));
+        // the device that held it was terminated mid-shift: the shift is still open on the register
+        when(shiftRepository.findByRegisterIdAndStatusIn(eq(2L), anyCollection())).thenReturn(List.of(new Shift()));
+
+        ApiException e = assertThrows(ApiException.class, () -> service.bind(14L, bindTo(2)));
+
+        assertTrue(e.getMessage().contains("active shift"), e.getMessage());
+        assertNull(replacement.getRegister());
+        verify(deviceRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void aRegisterWhoseShiftIsClosedCanBeBoundTo() {
+        Register target = register(2, 1);
+        target.setActive(true);
+        Device replacement = device(14, "POS-new", null);
+        when(deviceRepository.findById(14L)).thenReturn(Optional.of(replacement));
+        when(registerRepository.findById(2L)).thenReturn(Optional.of(target));
+
+        service.bind(14L, bindTo(2));
+
+        assertSame(target, replacement.getRegister());
+    }
+
+    @Test
+    void aDeviceAlreadyOnItsRegisterIsNotBlockedByThatRegistersShift() {
+        Register own = register(2, 1);
+        own.setActive(true);
+        Device d = device(10, "POS-front", own);
+        when(deviceRepository.findById(10L)).thenReturn(Optional.of(d));
+        when(registerRepository.findById(2L)).thenReturn(Optional.of(own));
+        lenient().when(shiftRepository.findByRegisterIdAndStatusIn(eq(2L), anyCollection())).thenReturn(List.of(new Shift()));
+
+        assertEquals(2L, service.bind(10L, bindTo(2)).getRegister().getId());
+
+        verify(deviceRepository, never()).saveAndFlush(any());
+    }
+
     // ── assign a store ──────────────────────────────────────────────────
 
     private DeviceDtos.AssignStoreRequest assign(long storeId) {

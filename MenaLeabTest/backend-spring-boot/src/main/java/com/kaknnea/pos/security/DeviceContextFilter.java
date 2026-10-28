@@ -25,7 +25,8 @@ import java.io.IOException;
  * When the claim exists the header is ignored. Neither is cryptographic device attestation: the terminal id is
  * whatever the client declared at login, so binding is a consistency/safety control (it removes ambiguity and
  * stops a cashier steering money to an arbitrary register), not a defence against a deliberately forged id.
- * Only an ACTIVE device that has a register bound produces a binding; anything else is a legacy, unbound request.
+ * Only an ACTIVE device produces a binding: through the register it holds, or - when it holds none - through the store assigned to it.
+ * Anything else is a legacy, unbound request.
  */
 @Component
 public class DeviceContextFilter extends OncePerRequestFilter {
@@ -34,6 +35,8 @@ public class DeviceContextFilter extends OncePerRequestFilter {
     public static final String TERMINATED_CODE = "DEVICE_TERMINATED";
     public static final String TERMINAL_ATTRIBUTE = "kaknnea.terminalId";
     public static final String BOUND_REGISTER_ATTRIBUTE = "kaknnea.boundRegisterId";
+    /** The store assigned to an active device that holds NO register (a waiter phone, a kitchen screen); see {@code DeviceService#assignStore}. */
+    public static final String DEVICE_STORE_ATTRIBUTE = "kaknnea.deviceStoreId";
     public static final String DEVICE_ATTRIBUTE = "kaknnea.deviceId";
 
     private final DeviceRepository deviceRepository;
@@ -63,6 +66,9 @@ public class DeviceContextFilter extends OncePerRequestFilter {
                 request.setAttribute(DEVICE_ATTRIBUTE, device.getId());
                 if (device.getRegister() != null) {
                     request.setAttribute(BOUND_REGISTER_ATTRIBUTE, device.getRegister().getId());
+                } else if (device.getStore() != null) {
+                    // no register, but top management put it in a store: that store is its physical context, like a register's store
+                    request.setAttribute(DEVICE_STORE_ATTRIBUTE, device.getStore().getId());
                 }
             }
         }

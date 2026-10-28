@@ -8,13 +8,19 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** Devices and their register binding. Binding is a management operation; any signed-in user may ask who they are. */
+/** Devices: their register binding, a recognisable name, and revoking them. These are management operations; any signed-in user may ask who they are. */
 @RestController
 @RequestMapping("/api/devices")
 public class DeviceController {
 
     // Granular permissions (V193) only; the legacy fallbacks were purged.
     private static final String BIND = "hasAnyAuthority('PERM_SHIFTS_REGISTERS_BIND_DEVICE')";
+    private static final String RENAME = "hasAnyAuthority('PERM_SHIFTS_REGISTERS_MANAGE', 'PERM_SHIFTS_REGISTERS_BIND_DEVICE')";
+    // the same pair the register endpoints use to free a device (V187); the owner and system admin hold both
+    private static final String TERMINATE = "hasAnyAuthority('PERM_DEVICE_TERMINATE', 'PERM_DEVICE_TERMINATE_ALL')";
+    // Top management only: the permission here, and all-stores access in the service
+    private static final String REINSTATE = "hasAnyAuthority('PERM_DEVICE_TERMINATE_ALL')";
+    private static final String ASSIGN_STORE = "hasAnyAuthority('PERM_SHIFTS_REGISTERS_BIND_DEVICE')";
     private static final String LIST = "hasAnyAuthority('PERM_SHIFTS_REGISTERS_VIEW', 'PERM_SHIFTS_REGISTERS_BIND_DEVICE')";
 
     private final DeviceService deviceService;
@@ -23,10 +29,38 @@ public class DeviceController {
         this.deviceService = deviceService;
     }
 
+    /** Top management: every device, or one store's with {@code storeId}. Anyone else: only the devices of their own store(s). */
     @GetMapping
     @PreAuthorize(LIST)
-    public List<DeviceDtos.DeviceResponse> list() {
-        return deviceService.list();
+    public List<DeviceDtos.DeviceResponse> list(@RequestParam(required = false) Long storeId) {
+        return deviceService.list(storeId);
+    }
+
+    @PutMapping("/{id}/name")
+    @PreAuthorize(RENAME)
+    public DeviceDtos.DeviceResponse rename(@PathVariable Long id, @Valid @RequestBody DeviceDtos.RenameDeviceRequest request) {
+        return deviceService.rename(id, request);
+    }
+
+    /** Revokes the device (it can no longer sign in or call the API) and frees its register. */
+    @PostMapping("/{id}/terminate")
+    @PreAuthorize(TERMINATE)
+    public DeviceDtos.DeviceResponse terminate(@PathVariable Long id) {
+        return deviceService.terminate(id);
+    }
+
+    /** Lets a terminated device sign in again; it comes back bound to no register. Top management only. */
+    @PostMapping("/{id}/reinstate")
+    @PreAuthorize(REINSTATE)
+    public DeviceDtos.DeviceResponse reinstate(@PathVariable Long id) {
+        return deviceService.reinstate(id);
+    }
+
+    /** Puts a device that holds no register (a waiter phone, a kitchen screen) in a store. Top management only. */
+    @PutMapping("/{id}/store")
+    @PreAuthorize(ASSIGN_STORE)
+    public DeviceDtos.DeviceResponse assignStore(@PathVariable Long id, @Valid @RequestBody DeviceDtos.AssignStoreRequest request) {
+        return deviceService.assignStore(id, request);
     }
 
     @GetMapping("/current")

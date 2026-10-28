@@ -8549,4 +8549,117 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deviceGateLoadFailedBody =>
       'Could not check this device\'s register. Check the connection and try again.';
+
+  @override
+  String get deviceMgmtTitle => 'Devices';
+
+  @override
+  String get deviceMgmtSettingsSubtitle =>
+      'See the connected devices, rename them or terminate one';
+
+  @override
+  String get deviceMgmtNotAllowed =>
+      'You do not have access to the device list.';
+
+  @override
+  String get deviceMgmtLoadFailed => 'Could not load the devices.';
+
+  @override
+  String get deviceMgmtEmpty => 'No devices to show.';
+
+  @override
+  String get deviceMgmtStatusActive => 'Active';
+
+  @override
+  String get deviceMgmtStatusTerminated => 'Terminated';
+
+  @override
+  String get deviceMgmtInUse => 'In use';
+
+  @override
+  String get deviceMgmtThisDevice => 'This device';
+
+  @override
+  String deviceMgmtTerminalId(String id) {
+    return 'Terminal ID: $id';
+  }
+
+  @override
+  String deviceMgmtStore(String store) {
+    return 'Store: $store';
+  }
+
+  @override
+  String get deviceMgmtNoStore => 'No store (not bound to a register)';
+
+  @override
+  String deviceMgmtRegister(String register) {
+    return 'Register: $register';
+  }
+
+  @override
+  String deviceMgmtLastUser(String name) {
+    return 'Last signed in: $name';
+  }
+
+  @override
+  String get deviceMgmtRename => 'Rename device';
+
+  @override
+  String get deviceMgmtNameLabel => 'Device name';
+
+  @override
+  String get deviceMgmtNameRequired => 'Enter a name';
+
+  @override
+  String get deviceMgmtTerminate => 'Terminate device';
+
+  @override
+  String deviceMgmtTerminateTitle(String name) {
+    return 'Terminate $name?';
+  }
+
+  @override
+  String get deviceMgmtTerminateBody =>
+      'This device will be signed out and can no longer sign in. The register it holds is freed for another device.\n\nOnly top management can reinstate it afterwards.';
+
+  @override
+  String get deviceMgmtTerminateConfirm => 'Terminate';
+
+  @override
+  String get deviceMgmtRenamed => 'Device renamed';
+
+  @override
+  String get deviceMgmtTerminated => 'Device terminated';
+
+  @override
+  String get deviceMgmtForbidden =>
+      'You may not do this on a device of another store.';
+
+  @override
+  String deviceMgmtActionFailed(String detail) {
+    return 'That did not work: $detail';
+  }
+
+  @override
+  String get deviceMgmtTerminateShiftNote =>
+      'Its register has an open shift. The shift stays open for a manager to close; the device is locked out at once.';
+
+  @override
+  String get deviceMgmtReinstate => 'Reinstate';
+
+  @override
+  String deviceMgmtReinstateTitle(String name) {
+    return 'Reinstate $name?';
+  }
+
+  @override
+  String get deviceMgmtReinstateBody =>
+      'This device will be able to sign in again. It comes back bound to no register; a manager assigns one before it can sell.';
+
+  @override
+  String get deviceMgmtReinstateConfirm => 'Reinstate';
+
+  @override
+  String get deviceMgmtReinstated => 'Device reinstated';
 }

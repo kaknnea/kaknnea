@@ -39,6 +39,8 @@ class StoreScopedReads {
     '/api/products/pos-catalog',
     // the register's search / category filter / barcode lookup (and the item list): its stock is the selected store's too, not every store's added up
     '/api/products',
+    // Settings -> Devices: the devices bound to the selected store (top management's "All stores" lists every one, unbound phones included)
+    '/api/devices',
     '/api/tables',
     '/api/tables/active',
     '/api/tables/stats',
@@ -112,6 +114,7 @@ class StoreScopedReads {
         p.startsWith('/api/finance/') ||
         p.endsWith('/summary') ||
         p == '/api/shifts/z-report/history' ||
+        p == '/api/devices' ||
         p == '/api/shifts/daily-close' ||
         p == '/api/owner/eod' ||
         p == '/api/expenses' ||

@@ -41,6 +41,10 @@ public class QrOrderBroadcastWebSocketHandler extends TextWebSocketHandler {
             session.close(new CloseStatus(1008, "Invalid or expired token"));
             return;
         }
+        if (storeResolver.isTerminated(user.terminalId())) {
+            session.close(new CloseStatus(1008, "Device terminated"));
+            return;
+        }
         // The branch this connection belongs to (device, single membership, only store, or the optional ?storeId=): from now on it is
         // sent only that branch's events. The URL and the apps are unchanged.
         Long sentStoreId = parseStoreId(UriComponentsBuilder.fromUri(session.getUri()).build().getQueryParams().getFirst("storeId"));

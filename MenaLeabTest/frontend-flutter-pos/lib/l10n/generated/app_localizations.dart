@@ -15426,6 +15426,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not check this device\'s register. Check the connection and try again.'**
   String get deviceGateLoadFailedBody;
+
+  /// No description provided for @deviceMgmtTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get deviceMgmtTitle;
+
+  /// No description provided for @deviceMgmtSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'See the connected devices, rename them or terminate one'**
+  String get deviceMgmtSettingsSubtitle;
+
+  /// No description provided for @deviceMgmtNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have access to the device list.'**
+  String get deviceMgmtNotAllowed;
+
+  /// No description provided for @deviceMgmtLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the devices.'**
+  String get deviceMgmtLoadFailed;
+
+  /// No description provided for @deviceMgmtEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No devices to show.'**
+  String get deviceMgmtEmpty;
+
+  /// No description provided for @deviceMgmtStatusActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get deviceMgmtStatusActive;
+
+  /// No description provided for @deviceMgmtStatusTerminated.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminated'**
+  String get deviceMgmtStatusTerminated;
+
+  /// No description provided for @deviceMgmtInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get deviceMgmtInUse;
+
+  /// No description provided for @deviceMgmtThisDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'This device'**
+  String get deviceMgmtThisDevice;
+
+  /// No description provided for @deviceMgmtTerminalId.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal ID: {id}'**
+  String deviceMgmtTerminalId(String id);
+
+  /// No description provided for @deviceMgmtStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Store: {store}'**
+  String deviceMgmtStore(String store);
+
+  /// No description provided for @deviceMgmtNoStore.
+  ///
+  /// In en, this message translates to:
+  /// **'No store (not bound to a register)'**
+  String get deviceMgmtNoStore;
+
+  /// No description provided for @deviceMgmtRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Register: {register}'**
+  String deviceMgmtRegister(String register);
+
+  /// No description provided for @deviceMgmtLastUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Last signed in: {name}'**
+  String deviceMgmtLastUser(String name);
+
+  /// No description provided for @deviceMgmtRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename device'**
+  String get deviceMgmtRename;
+
+  /// No description provided for @deviceMgmtNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Device name'**
+  String get deviceMgmtNameLabel;
+
+  /// No description provided for @deviceMgmtNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name'**
+  String get deviceMgmtNameRequired;
+
+  /// No description provided for @deviceMgmtTerminate.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminate device'**
+  String get deviceMgmtTerminate;
+
+  /// No description provided for @deviceMgmtTerminateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminate {name}?'**
+  String deviceMgmtTerminateTitle(String name);
+
+  /// No description provided for @deviceMgmtTerminateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This device will be signed out and can no longer sign in. The register it holds is freed for another device.\n\nOnly top management can reinstate it afterwards.'**
+  String get deviceMgmtTerminateBody;
+
+  /// No description provided for @deviceMgmtTerminateConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminate'**
+  String get deviceMgmtTerminateConfirm;
+
+  /// No description provided for @deviceMgmtRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Device renamed'**
+  String get deviceMgmtRenamed;
+
+  /// No description provided for @deviceMgmtTerminated.
+  ///
+  /// In en, this message translates to:
+  /// **'Device terminated'**
+  String get deviceMgmtTerminated;
+
+  /// No description provided for @deviceMgmtForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'You may not do this on a device of another store.'**
+  String get deviceMgmtForbidden;
+
+  /// No description provided for @deviceMgmtActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That did not work: {detail}'**
+  String deviceMgmtActionFailed(String detail);
+
+  /// No description provided for @deviceMgmtTerminateShiftNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Its register has an open shift. The shift stays open for a manager to close; the device is locked out at once.'**
+  String get deviceMgmtTerminateShiftNote;
+
+  /// No description provided for @deviceMgmtReinstate.
+  ///
+  /// In en, this message translates to:
+  /// **'Reinstate'**
+  String get deviceMgmtReinstate;
+
+  /// No description provided for @deviceMgmtReinstateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reinstate {name}?'**
+  String deviceMgmtReinstateTitle(String name);
+
+  /// No description provided for @deviceMgmtReinstateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This device will be able to sign in again. It comes back bound to no register; a manager assigns one before it can sell.'**
+  String get deviceMgmtReinstateBody;
+
+  /// No description provided for @deviceMgmtReinstateConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Reinstate'**
+  String get deviceMgmtReinstateConfirm;
+
+  /// No description provided for @deviceMgmtReinstated.
+  ///
+  /// In en, this message translates to:
+  /// **'Device reinstated'**
+  String get deviceMgmtReinstated;
 }
 
 class _AppLocalizationsDelegate

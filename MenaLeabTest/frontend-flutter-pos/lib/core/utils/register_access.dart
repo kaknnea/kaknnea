@@ -25,6 +25,16 @@ class RegisterAccess {
   /// Who may unbind every device of a store at once (`POST /api/stores/{id}/unbind-all-devices`): `DEVICE_TERMINATE_ALL` only.
   static bool canUnbindAllDevices(User? user) => Permissions.has(user, 'DEVICE_TERMINATE_ALL');
 
+  /// Rename a device (`PUT /api/devices/{id}/name`): `SHIFTS_REGISTERS_MANAGE` or `SHIFTS_REGISTERS_BIND_DEVICE`.
+  static bool canRenameDevices(User? user) => canManageRegisters(user) || canManageDeviceRegister(user);
+
+  /// Terminate (revoke) a device (`POST /api/devices/{id}/terminate`): `DEVICE_TERMINATE` or `DEVICE_TERMINATE_ALL`, the same pair as freeing a register.
+  static bool canTerminateDevices(User? user) => canForceUnbindDevice(user);
+
+  /// Reinstate a terminated device (`POST /api/devices/{id}/reinstate`): `DEVICE_TERMINATE_ALL` (the owner and system admin); the server also
+  /// requires all-stores access.
+  static bool canReinstateDevices(User? user) => canUnbindAllDevices(user);
+
   /// Who may force another device off a register (`POST /api/registers/{id}/unbind`): `DEVICE_TERMINATE` or `DEVICE_TERMINATE_ALL`.
   static bool canForceUnbindDevice(User? user) =>
       Permissions.hasAny(user, const ['DEVICE_TERMINATE', 'DEVICE_TERMINATE_ALL']);

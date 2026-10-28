@@ -123,7 +123,10 @@ class DrawerShell extends StatefulWidget {
   /// every store have their own filter bar, and the global pages (catalogue, users, suppliers, settings) depend on no store.
   static StoreBarMode storeBarMode(String route) {
     if (_singleStorePages.contains(route)) return StoreBarMode.store;
-    if (_combinableReports.contains(route) || route == '/expenses' || route == '/other-income') return StoreBarMode.storeOrAll;
+    // '/devices': one store's devices, or every device (the waiter phones and kitchen screens bound to no store appear only there)
+    if (_combinableReports.contains(route) || route == '/expenses' || route == '/other-income' || route == '/devices') {
+      return StoreBarMode.storeOrAll;
+    }
     return StoreBarMode.none;
   }
 

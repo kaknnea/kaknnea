@@ -1170,11 +1170,31 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _openSubPage('/register-device'),
             ),
+            _devicesTile(l10n),
           ],
         )),
       ],
     };
   }
+
+  /// Settings -> Devices (the connected devices: names, status, terminate). Shown wherever the registers are.
+  Widget _devicesTile(AppLocalizations l10n) => ListTile(
+        key: const ValueKey('settings-devices'),
+        contentPadding: EdgeInsets.zero,
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: PosTheme.primaryGreen.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(Icons.phonelink_setup_outlined, color: PosTheme.primaryGreen, size: 20),
+        ),
+        title: Text(l10n.deviceMgmtTitle),
+        subtitle: Text(l10n.deviceMgmtSettingsSubtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _openSubPage('/devices'),
+      );
 
   Map<_SettingsCategory, List<Widget>> _kingSections(
       AppLocalizations l10n) {
@@ -1564,6 +1584,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _openSubPage('/stores-registers'),
             ),
+            _devicesTile(l10n),
           ],
         )),
         ..._if(CustomersAccess.canViewRewards(user), _SectionCard(

@@ -13,7 +13,9 @@ import java.io.IOException;
 
 /**
  * Works out which device a request comes from and which register that device is bound to, and records the
- * answer as request attributes for {@code ShiftResolver}. It never rejects a request itself.
+ * answer as request attributes for {@code ShiftResolver}. It rejects a request only from a TERMINATED device (a manager revoked it,
+ * see {@code DeviceService#terminate}): 401 {@code DEVICE_TERMINATED}, so the app drops its session. Signing in is left to
+ * {@code AuthService}, which answers with a message the sign-in screen can show.
  *
  * <p>Terminal identity, strongest first:
  * <ol>
@@ -29,6 +31,7 @@ import java.io.IOException;
 public class DeviceContextFilter extends OncePerRequestFilter {
 
     public static final String TERMINAL_HEADER = "X-Terminal-Id";
+    public static final String TERMINATED_CODE = "DEVICE_TERMINATED";
     public static final String TERMINAL_ATTRIBUTE = "kaknnea.terminalId";
     public static final String BOUND_REGISTER_ATTRIBUTE = "kaknnea.boundRegisterId";
     public static final String DEVICE_ATTRIBUTE = "kaknnea.deviceId";
@@ -50,6 +53,12 @@ public class DeviceContextFilter extends OncePerRequestFilter {
             terminalId = terminalId.trim();
             request.setAttribute(TERMINAL_ATTRIBUTE, terminalId);
             Device device = deviceRepository.findByTerminalId(terminalId).orElse(null);
+            if (device != null && !device.isActive() && !isSignIn(request)) {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json");
+                response.getWriter().write("{\"message\":\"This device has been terminated.\",\"code\":\"" + TERMINATED_CODE + "\"}");
+                return;
+            }
             if (device != null && device.isActive()) {
                 request.setAttribute(DEVICE_ATTRIBUTE, device.getId());
                 if (device.getRegister() != null) {
@@ -58,5 +67,9 @@ public class DeviceContextFilter extends OncePerRequestFilter {
             }
         }
         chain.doFilter(request, response);
+    }
+
+    private static boolean isSignIn(HttpServletRequest request) {
+        return request.getRequestURI() != null && request.getRequestURI().endsWith("/api/auth/login");
     }
 }

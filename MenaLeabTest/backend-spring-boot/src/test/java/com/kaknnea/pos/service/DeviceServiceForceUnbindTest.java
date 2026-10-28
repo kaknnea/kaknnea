@@ -9,6 +9,7 @@ import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.DeviceRepository;
 import com.kaknnea.pos.repository.RegisterRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
+import com.kaknnea.pos.repository.StoreRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.security.StoreAccessService;
 import java.util.List;
@@ -36,13 +37,14 @@ class DeviceServiceForceUnbindTest {
     @Mock private UserRepository userRepository;
     @Mock private AuditService auditService;
     @Mock private StoreAccessService storeAccessService;
+    @Mock private StoreRepository storeRepository;
 
     private DeviceService service;
 
     @BeforeEach
     void setUp() {
         service = new DeviceService(deviceRepository, registerRepository, shiftRepository, userRepository, auditService,
-                storeAccessService);
+                storeAccessService, storeRepository);
         lenient().when(userRepository.findByEmail(any())).thenReturn(Optional.empty());
         lenient().when(shiftRepository.findByRegisterIdAndStatusIn(anyLong(), anyCollection())).thenReturn(List.of());
     }

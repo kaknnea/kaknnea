@@ -102,6 +102,8 @@ class DrawerPermissions {
     // this device's register, and the stores and registers list (also reachable from Settings)
     'register-device': ShiftAccess.registers,
     'stores-registers': ShiftAccess.registers,
+    // the connected devices (names, status, terminate): the same view right as the registers; renaming and terminating need their own
+    'devices': ShiftAccess.registers,
     // 12 Settings (3 levels: the menu opens with ANY category _VIEW; the hub then shows each category by its own _VIEW, and a field or button
     // needs its action permission - see SettingsAccess)
     'settings': SettingsAccess.menu,

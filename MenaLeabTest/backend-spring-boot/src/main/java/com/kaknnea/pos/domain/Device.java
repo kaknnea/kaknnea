@@ -30,6 +30,14 @@ public class Device {
     @JoinColumn(name = "register_id")
     private Register register;
 
+    /**
+     * The store of a device that holds no register (a waiter phone, a kitchen screen, a terminated device); NULL otherwise. While a register is
+     * held, the register's store is the device's store and this stays NULL. See {@code DeviceService#effectiveStore}.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "store_id")
+    private Store store;
+
     @Column(name = "last_seen_at")
     private Instant lastSeenAt;
 

@@ -1,6 +1,8 @@
 package com.kaknnea.pos.dto;
 
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.time.Instant;
@@ -21,6 +23,19 @@ public class DeviceDtos {
     }
 
     @Data
+    public static class RenameDeviceRequest {
+        @NotBlank
+        @Size(max = 120)
+        private String name;
+    }
+
+    @Data
+    public static class AssignStoreRequest {
+        @NotNull
+        private Long storeId;
+    }
+
+    @Data
     public static class RegisterSummary {
         private Long id;
         private String code;
@@ -36,7 +51,20 @@ public class DeviceDtos {
         private String terminalId;
         private String name;
         private boolean active;
+        /** ACTIVE, or TERMINATED once a manager revoked the device (it can no longer sign in or call the API). */
+        private String status;
+        /** True while the register this device holds has an open shift (or one waiting for manager approval). */
+        private boolean inUse;
+        /** Who signed in on this device last (the name, else the email); null when nobody has. */
+        private String lastUserName;
+        /** The last SIGN-IN on this device, not its last request. */
         private Instant lastSeenAt;
+        /**
+         * The store the device belongs to: its register's store while it holds one, else the store assigned to it (a waiter phone, a kitchen
+         * screen, a terminated device). NULL when it belongs to none.
+         */
+        private Long storeId;
+        private String storeName;
         /** NULL while the device is not bound to a register (legacy / unassigned). */
         private RegisterSummary register;
     }

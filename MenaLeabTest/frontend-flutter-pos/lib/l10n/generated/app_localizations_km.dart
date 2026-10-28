@@ -8563,4 +8563,116 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get deviceGateLoadFailedBody =>
       'មិនអាចពិនិត្យម៉ាស៊ីនគិតលុយរបស់ឧបករណ៍នេះបានទេ។ សូមពិនិត្យការតភ្ជាប់ ហើយព្យាយាមម្ដងទៀត។';
+
+  @override
+  String get deviceMgmtTitle => 'ឧបករណ៍';
+
+  @override
+  String get deviceMgmtSettingsSubtitle =>
+      'មើលឧបករណ៍ដែលបានភ្ជាប់ ប្តូរឈ្មោះ ឬបញ្ចប់ការប្រើប្រាស់';
+
+  @override
+  String get deviceMgmtNotAllowed => 'អ្នកមិនមានសិទ្ធិមើលបញ្ជីឧបករណ៍ទេ។';
+
+  @override
+  String get deviceMgmtLoadFailed => 'មិនអាចផ្ទុកឧបករណ៍បានទេ។';
+
+  @override
+  String get deviceMgmtEmpty => 'មិនមានឧបករណ៍ត្រូវបង្ហាញទេ។';
+
+  @override
+  String get deviceMgmtStatusActive => 'កំពុងដំណើរការ';
+
+  @override
+  String get deviceMgmtStatusTerminated => 'បានបញ្ចប់';
+
+  @override
+  String get deviceMgmtInUse => 'កំពុងប្រើ';
+
+  @override
+  String get deviceMgmtThisDevice => 'ឧបករណ៍នេះ';
+
+  @override
+  String deviceMgmtTerminalId(String id) {
+    return 'លេខសម្គាល់ស្ថានីយ៍៖ $id';
+  }
+
+  @override
+  String deviceMgmtStore(String store) {
+    return 'ហាង៖ $store';
+  }
+
+  @override
+  String get deviceMgmtNoStore => 'គ្មានហាង (មិនបានភ្ជាប់ម៉ាស៊ីនគិតលុយ)';
+
+  @override
+  String deviceMgmtRegister(String register) {
+    return 'ម៉ាស៊ីនគិតលុយ៖ $register';
+  }
+
+  @override
+  String deviceMgmtLastUser(String name) {
+    return 'ចូលចុងក្រោយ៖ $name';
+  }
+
+  @override
+  String get deviceMgmtRename => 'ប្តូរឈ្មោះឧបករណ៍';
+
+  @override
+  String get deviceMgmtNameLabel => 'ឈ្មោះឧបករណ៍';
+
+  @override
+  String get deviceMgmtNameRequired => 'សូមបញ្ចូលឈ្មោះ';
+
+  @override
+  String get deviceMgmtTerminate => 'បញ្ចប់ឧបករណ៍';
+
+  @override
+  String deviceMgmtTerminateTitle(String name) {
+    return 'បញ្ចប់ $name?';
+  }
+
+  @override
+  String get deviceMgmtTerminateBody =>
+      'ឧបករណ៍នេះនឹងត្រូវចេញពីប្រព័ន្ធ ហើយមិនអាចចូលម្តងទៀតបានទេ។ ម៉ាស៊ីនគិតលុយដែលវាកាន់នឹងត្រូវដោះលែងសម្រាប់ឧបករណ៍ផ្សេង។\n\nមានតែថ្នាក់គ្រប់គ្រងកំពូលប៉ុណ្ណោះដែលអាចស្ដារវាឡើងវិញបាន។';
+
+  @override
+  String get deviceMgmtTerminateConfirm => 'បញ្ចប់';
+
+  @override
+  String get deviceMgmtRenamed => 'បានប្តូរឈ្មោះឧបករណ៍';
+
+  @override
+  String get deviceMgmtTerminated => 'បានបញ្ចប់ឧបករណ៍';
+
+  @override
+  String get deviceMgmtForbidden =>
+      'អ្នកមិនអាចធ្វើដូច្នេះលើឧបករណ៍របស់ហាងផ្សេងបានទេ។';
+
+  @override
+  String deviceMgmtActionFailed(String detail) {
+    return 'សកម្មភាពមិនបានជោគជ័យ៖ $detail';
+  }
+
+  @override
+  String get deviceMgmtTerminateShiftNote =>
+      'ម៉ាស៊ីនគិតលុយរបស់វាមានវេនបើកនៅឡើយ។ វេននោះនៅបើក ដើម្បីឱ្យអ្នកគ្រប់គ្រងបិទ ហើយឧបករណ៍ត្រូវបានចាក់សោភ្លាមៗ។';
+
+  @override
+  String get deviceMgmtReinstate => 'ស្ដារឡើងវិញ';
+
+  @override
+  String deviceMgmtReinstateTitle(String name) {
+    return 'ស្ដារ $name ឡើងវិញ?';
+  }
+
+  @override
+  String get deviceMgmtReinstateBody =>
+      'ឧបករណ៍នេះនឹងអាចចូលម្តងទៀត។ វាត្រឡប់មកវិញដោយមិនទាន់ភ្ជាប់ម៉ាស៊ីនគិតលុយ ត្រូវឱ្យអ្នកគ្រប់គ្រងកំណត់ម៉ាស៊ីនគិតលុយមុនពេលវាអាចលក់។';
+
+  @override
+  String get deviceMgmtReinstateConfirm => 'ស្ដារឡើងវិញ';
+
+  @override
+  String get deviceMgmtReinstated => 'បានស្ដារឧបករណ៍ឡើងវិញ';
 }

@@ -2,12 +2,14 @@ package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.Device;
 import com.kaknnea.pos.domain.Register;
+import com.kaknnea.pos.domain.Store;
 import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.dto.DeviceDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.DeviceRepository;
 import com.kaknnea.pos.repository.RegisterRepository;
 import com.kaknnea.pos.repository.ShiftRepository;
+import com.kaknnea.pos.repository.StoreRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import com.kaknnea.pos.security.DeviceContextFilter;
 import com.kaknnea.pos.security.StoreAccessService;
@@ -36,31 +38,191 @@ public class DeviceService {
     private final UserRepository userRepository;
     private final AuditService auditService;
     private final StoreAccessService storeAccessService;
+    private final StoreRepository storeRepository;
 
     public DeviceService(DeviceRepository deviceRepository, RegisterRepository registerRepository,
             ShiftRepository shiftRepository, UserRepository userRepository, AuditService auditService,
-            StoreAccessService storeAccessService) {
+            StoreAccessService storeAccessService, StoreRepository storeRepository) {
         this.deviceRepository = deviceRepository;
         this.registerRepository = registerRepository;
         this.shiftRepository = shiftRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
         this.storeAccessService = storeAccessService;
+        this.storeRepository = storeRepository;
     }
 
+    /**
+     * The devices the caller may see. A device belongs to a store through its register while it holds one, else through the store assigned
+     * to it (see {@link #effectiveStore}), so:
+     * <ul>
+     *   <li>a caller with all-stores access (top management) sees every device - including those that belong to no store - or, with
+     *       {@code storeId}, only that store's;</li>
+     *   <li>anyone else sees only the devices of their own store(s) and never one that belongs to none; a {@code storeId} that is not theirs
+     *       is a 403 (in every policy mode, like a report's store filter).</li>
+     * </ul>
+     */
     @Transactional(readOnly = true)
-    public List<DeviceDtos.DeviceResponse> list() {
-        return deviceRepository.findAllByOrderByIdAsc().stream().map(this::toResponse).toList();
+    public List<DeviceDtos.DeviceResponse> list(Long storeId) {
+        StoreAccessService.ReadScope scope = storeAccessService.resolveReadScope(storeId);
+        List<Device> devices;
+        if (scope.allStores()) {
+            devices = deviceRepository.findAllByOrderByIdAsc();
+        } else if (scope.storeIds().isEmpty()) {
+            devices = List.of();
+        } else {
+            devices = deviceRepository.findByEffectiveStoreIdIn(scope.storeIds());
+        }
+        return devices.stream().map(this::toResponse).toList();
+    }
+
+    /** The store a device belongs to: its register's while it holds one, else the store assigned to it; null when neither. */
+    private static Store effectiveStore(Device device) {
+        Register register = device.getRegister();
+        return register != null ? register.getStore() : device.getStore();
+    }
+
+    /** Gives a device a name people recognise ("Front counter", "Terrace phone"). Same store rule as {@link #terminate}. */
+    @Transactional
+    public DeviceDtos.DeviceResponse rename(Long deviceId, DeviceDtos.RenameDeviceRequest request) {
+        Device device = requireManageable(deviceId);
+        String name = request.getName() == null ? "" : request.getName().trim();
+        if (name.isEmpty()) {
+            throw new ApiException("A device name is required");
+        }
+        String before = device.getName();
+        device.setName(name);
+        Device saved = deviceRepository.saveAndFlush(device);
+        User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        auditService.log(actor, "DEVICE_RENAME", "Device", String.valueOf(saved.getId()),
+                Map.of("terminalId", saved.getTerminalId(), "name", before == null ? "" : before),
+                Map.of("terminalId", saved.getTerminalId(), "name", name));
+        return toResponse(saved);
+    }
+
+    /**
+     * Revokes a device: it is marked inactive, so from now on none of its requests is accepted (see {@code DeviceContextFilter}), it
+     * cannot sign in again (see {@code AuthService}) and it no longer receives live updates; and the register it held is freed so
+     * another device can take it. The caller needs a terminate permission (checked on the endpoint) AND the device's store (top
+     * management: any). Idempotent.
+     *
+     * <p>Never blocked by an open shift: a lost or stolen device must be locked out at once. The shift stays open on its register for a
+     * manager to reconcile, and its id is written to the audit entry. The device keeps its store (see {@link #effectiveStore}), so the
+     * branch that owned it still sees it - terminated - after the register is freed. Only top management can reinstate it.
+     * Refused only for the device the caller is signed in on.
+     */
+    @Transactional
+    public DeviceDtos.DeviceResponse terminate(Long deviceId) {
+        Device device = requireManageable(deviceId);
+        if (!device.isActive()) {
+            return toResponse(device);
+        }
+        if (device.getTerminalId().equals(currentTerminalId())) {
+            throw new ApiException("You cannot terminate the device you are signed in on");
+        }
+        Register held = device.getRegister();
+        List<Long> openShiftIds = held == null ? List.of()
+                : shiftRepository.findByRegisterIdAndStatusIn(held.getId(), ShiftResolver.ACTIVE_STATUSES).stream()
+                        .map(shift -> shift.getId()).toList();
+        device.setStore(effectiveStore(device));
+        device.setActive(false);
+        device.setRegister(null);
+        Device saved = deviceRepository.saveAndFlush(device);
+        User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        auditService.log(actor, "DEVICE_TERMINATE", "Device", String.valueOf(saved.getId()),
+                Map.of("terminalId", saved.getTerminalId(), "active", true, "registerId", held == null ? "" : held.getId()),
+                Map.of("terminalId", saved.getTerminalId(), "active", false, "registerId", "", "openShiftIds", openShiftIds));
+        return toResponse(saved);
+    }
+
+    /**
+     * Lets a terminated device sign in again. Top management only (all-stores access, on top of the endpoint's permission). It comes back
+     * bound to no register - its store is remembered - so a manager assigns a register again before it can sell. Idempotent.
+     */
+    @Transactional
+    public DeviceDtos.DeviceResponse reinstate(Long deviceId) {
+        requireAllStores();
+        Device device = deviceRepository.findById(deviceId).orElseThrow(() -> new ApiException("Device not found"));
+        if (device.isActive()) {
+            return toResponse(device);
+        }
+        device.setActive(true);
+        Device saved = deviceRepository.saveAndFlush(device);
+        User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        auditService.log(actor, "DEVICE_REINSTATE", "Device", String.valueOf(saved.getId()),
+                Map.of("terminalId", saved.getTerminalId(), "active", false),
+                Map.of("terminalId", saved.getTerminalId(), "active", true));
+        return toResponse(saved);
+    }
+
+    /**
+     * Puts a device that holds no register - a waiter phone, a kitchen screen - in a store, so that store's managers see and manage it.
+     * Top management only. A device that holds a register is in that register's store: unbind it first. Audited.
+     */
+    @Transactional
+    public DeviceDtos.DeviceResponse assignStore(Long deviceId, DeviceDtos.AssignStoreRequest request) {
+        requireAllStores();
+        Device device = deviceRepository.findById(deviceId).orElseThrow(() -> new ApiException("Device not found"));
+        Store store = storeRepository.findById(request.getStoreId()).orElseThrow(() -> new ApiException("Store not found"));
+        if (device.getRegister() != null) {
+            throw new ApiException("This device belongs to " + device.getRegister().getStore().getName()
+                    + " through its register " + device.getRegister().getCode() + "; unbind it from the register first");
+        }
+        Store before = device.getStore();
+        if (before != null && before.getId().equals(store.getId())) {
+            return toResponse(device);
+        }
+        device.setStore(store);
+        Device saved = deviceRepository.saveAndFlush(device);
+        User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        auditService.log(actor, "DEVICE_ASSIGN_STORE", "Device", String.valueOf(saved.getId()),
+                Map.of("terminalId", saved.getTerminalId(), "storeId", before == null ? "" : before.getId()),
+                Map.of("terminalId", saved.getTerminalId(), "storeId", store.getId()));
+        return toResponse(saved);
+    }
+
+    /** Top management only; anyone else is refused before the device is even looked up. */
+    private void requireAllStores() {
+        if (!storeAccessService.hasAllStoresAccess()) {
+            throw new AccessDeniedException("Only top management may do this");
+        }
+    }
+
+    /**
+     * The device, if the caller may manage it: top management any device; anyone else only one that belongs to a store they may use (its
+     * register's, else the one assigned to it) - a device that belongs to no store is for top management only. Authorization is decided
+     * before existence, so "no such device" cannot be used to probe ids.
+     */
+    private Device requireManageable(Long deviceId) {
+        Device device = deviceRepository.findById(deviceId).orElse(null);
+        boolean all = storeAccessService.hasAllStoresAccess();
+        if (device == null) {
+            if (!all) {
+                throw new AccessDeniedException("Not authorized for this store");
+            }
+            throw new ApiException("Device not found");
+        }
+        if (!all) {
+            Store store = effectiveStore(device);
+            if (store == null || !storeAccessService.canUseStore(store.getId())) {
+                throw new AccessDeniedException("Not authorized for this store");
+            }
+        }
+        return device;
+    }
+
+    private String currentTerminalId() {
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+            return (String) attrs.getRequest().getAttribute(DeviceContextFilter.TERMINAL_ATTRIBUTE);
+        }
+        return null;
     }
 
     /** The calling device as the backend sees it (from the login claim or the transition header). */
     @Transactional(readOnly = true)
     public DeviceDtos.CurrentDeviceResponse current() {
         DeviceDtos.CurrentDeviceResponse response = new DeviceDtos.CurrentDeviceResponse();
-        String terminalId = null;
-        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
-            terminalId = (String) attrs.getRequest().getAttribute(DeviceContextFilter.TERMINAL_ATTRIBUTE);
-        }
+        String terminalId = currentTerminalId();
         response.setTerminalId(terminalId);
         if (terminalId != null) {
             deviceRepository.findByTerminalId(terminalId).filter(Device::isActive).ifPresent(device -> {
@@ -99,6 +261,7 @@ public class DeviceService {
             }
         });
         device.setRegister(target);
+        device.setStore(null); // from now on the register's store is the device's store
         return save(device, previous, target);
     }
 
@@ -214,9 +377,21 @@ public class DeviceService {
         r.setTerminalId(device.getTerminalId());
         r.setName(device.getName());
         r.setActive(device.isActive());
+        r.setStatus(device.isActive() ? "ACTIVE" : "TERMINATED");
         r.setLastSeenAt(device.getLastSeenAt());
+        User last = device.getUser();
+        if (last != null) {
+            r.setLastUserName(last.getFullName() != null && !last.getFullName().isBlank() ? last.getFullName() : last.getEmail());
+        }
+        Store store = effectiveStore(device);
+        if (store != null) {
+            r.setStoreId(store.getId());
+            r.setStoreName(store.getName());
+        }
         Register register = device.getRegister();
         if (register != null) {
+            r.setInUse(device.isActive()
+                    && !shiftRepository.findByRegisterIdAndStatusIn(register.getId(), ShiftResolver.ACTIVE_STATUSES).isEmpty());
             DeviceDtos.RegisterSummary s = new DeviceDtos.RegisterSummary();
             s.setId(register.getId());
             s.setCode(register.getCode());

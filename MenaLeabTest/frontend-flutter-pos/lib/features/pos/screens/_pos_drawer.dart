@@ -234,6 +234,7 @@ class PosDrawer extends ConsumerWidget {
       _Entry(Icons.lock_clock_rounded, l10n.zReportTitle, 'report-z'),
       _Entry(Icons.point_of_sale_outlined, l10n.registerDeviceTitle, 'register-device'),
       _Entry(Icons.store_outlined, l10n.storesRegistersTitle, 'stores-registers'),
+      _Entry(Icons.phonelink_setup_outlined, l10n.deviceMgmtTitle, 'devices'),
     ]);
 
     const gap = SizedBox(height: 8);

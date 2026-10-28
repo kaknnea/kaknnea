@@ -97,6 +97,13 @@ public class RealtimeStoreResolver {
         return new Connection(null, memberOf.isEmpty() ? "no store" : "several stores");
     }
 
+    /** True when the token was issued to a device a manager terminated: its live feed is refused. */
+    @Transactional(readOnly = true)
+    public boolean isTerminated(String terminalId) {
+        return terminalId != null && !terminalId.isBlank()
+                && deviceRepository.findByTerminalId(terminalId.trim()).filter(d -> !d.isActive()).isPresent();
+    }
+
     private Long deviceStore(String terminalId) {
         if (terminalId == null || terminalId.isBlank()) {
             return null;

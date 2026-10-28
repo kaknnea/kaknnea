@@ -42,6 +42,7 @@ import 'features/pos/screens/shift_history_screen.dart';
 import 'features/pos/screens/shift_screen.dart';
 import 'features/pos/screens/register_device_screen.dart';
 import 'features/pos/widgets/device_binding_gate.dart';
+import 'features/pos/screens/device_management_screen.dart';
 import 'features/pos/screens/stores_registers_screen.dart';
 import 'features/pos/screens/table_management_screen.dart';
 import 'features/pos/screens/create_table.dart';
@@ -282,6 +283,7 @@ final Map<String, WidgetBuilder> _shellRoutes = <String, WidgetBuilder>{
       const RegisterDeviceScreen(),
   '/stores-registers': (final BuildContext context) =>
       const StoresRegistersScreen(),
+  '/devices': (final BuildContext context) => const DeviceManagementScreen(),
   '/customers': (final BuildContext context) =>
       const CustomerManagementScreen(),
   '/rewards': (final BuildContext context) => const RewardsManagementScreen(),

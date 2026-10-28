@@ -204,6 +204,85 @@ void main() {
     expect(find.byKey(const ValueKey('terminal-store-banner')), findsNothing);
   });
 
+  testWidgets('the banner offers a one-tap way back to the terminal store: it restores the store and re-runs the register reload', (tester) async {
+    final container = await pump(tester, deviceBound: true);
+    const switchBack = ValueKey('terminal-store-switch-back');
+    expect(find.byKey(switchBack), findsNothing, reason: 'nothing to switch back from while the stores match');
+
+    await switchTo(tester, 'Store 2');
+    expect(find.byKey(const ValueKey('terminal-store-banner')), findsOneWidget);
+    expect(find.byKey(switchBack), findsOneWidget);
+    expect(find.text('Switch back to Store 1'), findsOneWidget);
+    final before = [cart.clears, held.loads, dining.loads, tables.searches];
+
+    await tester.tap(find.byKey(switchBack));
+    await tester.pumpAndSettle();
+
+    // back on the terminal's store, in the state and in the requests
+    expect(container.read(storeContextProvider).selectedId, 1);
+    expect(container.read(activeStoreIdProvider), 1);
+    expect(StoreScopedReads.switcherStoreId, 1);
+    expect(container.read(terminalStoreMismatchProvider), isNull);
+    expect(find.byKey(const ValueKey('terminal-store-banner')), findsNothing);
+    expect(find.byKey(switchBack), findsNothing);
+    // the register's active-store listener ran for this switch like for any other: the cart is emptied, tickets / sessions / tables reload
+    expect([cart.clears, held.loads, dining.loads, tables.searches], before.map((n) => n + 1).toList());
+  });
+
+  group('the banner\'s switch-back button', () {
+    Future<void> pumpBanner(
+      WidgetTester tester, {
+      required bool showSwitchBack,
+      required bool canSwitch,
+      String terminalStore = 'Store 1',
+      Size size = const Size(1000, 200),
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          terminalStoreMismatchProvider.overrideWithValue(TerminalStoreMismatch(
+              terminalStoreId: 1, terminalStoreName: terminalStore, activeStoreId: 2, activeStoreName: 'Store 2')),
+          canSwitchStoreProvider.overrideWithValue(canSwitch),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          home: Scaffold(body: TerminalStoreBanner(showSwitchBack: showSwitchBack)),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    const switchBack = ValueKey('terminal-store-switch-back');
+
+    testWidgets('is offered only where the page asks for it (the payment screen does not) and only to someone who can switch stores', (tester) async {
+      await pumpBanner(tester, showSwitchBack: true, canSwitch: true);
+      expect(find.byKey(switchBack), findsOneWidget);
+
+      await pumpBanner(tester, showSwitchBack: false, canSwitch: true);
+      expect(find.byKey(const ValueKey('terminal-store-banner')), findsOneWidget, reason: 'the warning itself stays');
+      expect(find.byKey(switchBack), findsNothing);
+
+      await pumpBanner(tester, showSwitchBack: true, canSwitch: false);
+      expect(find.byKey(const ValueKey('terminal-store-banner')), findsOneWidget);
+      expect(find.byKey(switchBack), findsNothing, reason: 'the switch is ignored for them, so a button would do nothing');
+    });
+
+    testWidgets('fits a narrow screen with a long store name', (tester) async {
+      await pumpBanner(
+        tester,
+        showSwitchBack: true,
+        canSwitch: true,
+        terminalStore: 'Riverside Airport Branch Number Two',
+        size: const Size(320, 480),
+      );
+      expect(find.byKey(switchBack), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'no overflow');
+    });
+  });
+
   testWidgets('an unpaired terminal has no store guard', (tester) async {
     final container = await pump(tester, deviceBound: false);
     await switchTo(tester, 'Store 2');

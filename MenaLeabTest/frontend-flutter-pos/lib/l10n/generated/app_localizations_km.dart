@@ -8675,4 +8675,9 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get deviceMgmtReinstated => 'បានស្ដារឧបករណ៍ឡើងវិញ';
+
+  @override
+  String terminalStoreSwitchBack(String store) {
+    return 'ប្តូរត្រឡប់ទៅ $store';
+  }
 }

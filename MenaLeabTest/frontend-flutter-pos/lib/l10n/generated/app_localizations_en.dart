@@ -8662,4 +8662,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceMgmtReinstated => 'Device reinstated';
+
+  @override
+  String terminalStoreSwitchBack(String store) {
+    return 'Switch back to $store';
+  }
 }

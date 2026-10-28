@@ -4635,5 +4635,7 @@
   "@deviceMgmtReinstateTitle": {"placeholders": {"name": {"type": "String"}}},
   "deviceMgmtReinstateBody": "This device will be able to sign in again. It comes back bound to no register; a manager assigns one before it can sell.",
   "deviceMgmtReinstateConfirm": "Reinstate",
-  "deviceMgmtReinstated": "Device reinstated"
+  "deviceMgmtReinstated": "Device reinstated",
+  "terminalStoreSwitchBack": "Switch back to {store}",
+  "@terminalStoreSwitchBack": {"placeholders": {"store": {"type": "String"}}}
 }

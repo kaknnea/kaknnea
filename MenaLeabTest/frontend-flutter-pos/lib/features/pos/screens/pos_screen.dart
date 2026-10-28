@@ -239,7 +239,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         body: Column(
           children: [
             // Terminal bound to another store than the one selected: checkout is blocked (see CartTotals / PaymentScreen).
-            const TerminalStoreBanner(),
+            const TerminalStoreBanner(showSwitchBack: true),
             Expanded(
               child: Row(
                 children: [

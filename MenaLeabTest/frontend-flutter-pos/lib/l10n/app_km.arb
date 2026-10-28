@@ -2897,5 +2897,6 @@
   "deviceMgmtReinstateTitle": "ស្ដារ {name} ឡើងវិញ?",
   "deviceMgmtReinstateBody": "ឧបករណ៍នេះនឹងអាចចូលម្តងទៀត។ វាត្រឡប់មកវិញដោយមិនទាន់ភ្ជាប់ម៉ាស៊ីនគិតលុយ ត្រូវឱ្យអ្នកគ្រប់គ្រងកំណត់ម៉ាស៊ីនគិតលុយមុនពេលវាអាចលក់។",
   "deviceMgmtReinstateConfirm": "ស្ដារឡើងវិញ",
-  "deviceMgmtReinstated": "បានស្ដារឧបករណ៍ឡើងវិញ"
+  "deviceMgmtReinstated": "បានស្ដារឧបករណ៍ឡើងវិញ",
+  "terminalStoreSwitchBack": "ប្តូរត្រឡប់ទៅ {store}"
 }

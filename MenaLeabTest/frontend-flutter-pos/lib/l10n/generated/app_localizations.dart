@@ -15612,6 +15612,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Device reinstated'**
   String get deviceMgmtReinstated;
+
+  /// No description provided for @terminalStoreSwitchBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch back to {store}'**
+  String terminalStoreSwitchBack(String store);
 }
 
 class _AppLocalizationsDelegate

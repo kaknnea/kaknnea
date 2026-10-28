@@ -2168,5 +2168,7 @@
   "reportStoreLine": "ហាង៖ {name}",
   "reportCompanyWideTitle": "ទូទាំងក្រុមហ៊ុន (មិនបែងចែក)",
   "reportByStoreTitle": "តាមហាង",
-  "storeSwitcherAllStores": "គ្រប់ហាង"
+  "storeSwitcherAllStores": "គ្រប់ហាង",
+  "deviceRevokedTitle": "ឧបករណ៍ត្រូវបានដកសិទ្ធិ",
+  "deviceRevokedBody": "អ្នកគ្រប់គ្រងបានដកឧបករណ៍នេះចេញ ដូច្នេះវាមិនអាចចូលប្រើបានទៀតទេ។ សូមសុំអ្នកគ្រប់គ្រងឱ្យបើកវាឡើងវិញ។"
 }

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/config/app_config.dart';
 import '../../core/services/api_service.dart';
 import '../models/auth_models.dart';
+import 'terminal_id_service.dart';
 
 class AuthService {
   AuthService(this._apiService);
@@ -26,10 +27,12 @@ class AuthService {
     final String password, {
     final String? terminalId,
   }) async {
+    // This installation's own stable id (never typed, never regenerated per login). The backend refuses a staff sign-in without it,
+    // signs it into the token (`tid`), and so can bind this phone to a store and terminate it.
     final request = LoginRequest(
       email: email,
       password: password,
-      terminalId: terminalId,
+      terminalId: terminalId ?? await TerminalIdService.getOrCreate(),
     );
     final response = await _apiService.post<Map<String, dynamic>>(
       '/api/auth/login',

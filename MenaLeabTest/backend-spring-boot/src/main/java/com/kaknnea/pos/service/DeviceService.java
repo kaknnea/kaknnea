@@ -185,7 +185,17 @@ public class DeviceService {
         auditService.log(actor, "DEVICE_ASSIGN_STORE", "Device", String.valueOf(saved.getId()),
                 Map.of("terminalId", saved.getTerminalId(), "storeId", before == null ? "" : before.getId()),
                 Map.of("terminalId", saved.getTerminalId(), "storeId", store.getId()));
+        endLiveFeed(saved, "Device moved to another store");
         return toResponse(saved);
+    }
+
+    /**
+     * A device whose register or store just changed keeps the old store's live feed until it reconnects, so its sockets are closed
+     * (after this transaction commits); the app reconnects and the handshake works out the new store.
+     */
+    private void endLiveFeed(Device device, String reason) {
+        com.kaknnea.pos.websocket.LiveSessionRevocationEvent.publish(events,
+                com.kaknnea.pos.websocket.LiveSessionRevocationEvent.forTerminal(device.getTerminalId(), reason));
     }
 
     /** Top management only; anyone else is refused before the device is even looked up. */
@@ -381,6 +391,7 @@ public class DeviceService {
                     Map.of("terminalId", d.getTerminalId(), "registerId", registerId),
                     Map.of("terminalId", d.getTerminalId(), "registerId", ""));
             response.getTerminalIds().add(d.getTerminalId());
+            endLiveFeed(d, "Device unbound from its register");
         });
         response.setUnboundCount(devices.size());
     }
@@ -417,6 +428,7 @@ public class DeviceService {
         auditService.log(actor, "DEVICE_REGISTER_BIND", "Device", String.valueOf(saved.getId()),
                 Map.of("terminalId", saved.getTerminalId(), "registerId", previous == null ? "" : previous.getId()),
                 Map.of("terminalId", saved.getTerminalId(), "registerId", next == null ? "" : next.getId()));
+        endLiveFeed(saved, next == null ? "Device unbound from its register" : "Device bound to another register");
         return toResponse(saved);
     }
 

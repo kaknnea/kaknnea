@@ -52,6 +52,10 @@ class ApiService {
             // Session is no longer valid: clear the stored token and notify
             // the app so it can route back to login.
             await _clearAuthToken();
+            // A terminated device is told so apart from an ordinary expired session: the login screen then says "Device Revoked".
+            if (_extractCode(error.response?.data) == deviceTerminatedCode) {
+              onDeviceTerminated?.call();
+            }
             onUnauthorized?.call();
           }
           handler.next(error);
@@ -89,6 +93,12 @@ class ApiService {
   /// Optional callback invoked when the backend rejects the session (HTTP
   /// 401). Set this from app startup to trigger logout / navigate to login.
   static void Function()? onUnauthorized;
+
+  /// The backend's `code` for a 401 from a device a manager terminated (see `DeviceContextFilter`), also sent at sign-in.
+  static const String deviceTerminatedCode = 'DEVICE_TERMINATED';
+
+  /// Invoked, before [onUnauthorized], when the 401 says this device was terminated.
+  static void Function()? onDeviceTerminated;
 
   Future<void> _clearAuthToken() async {
     final prefs = await SharedPreferences.getInstance();
@@ -202,7 +212,24 @@ class ApiService {
       message = error.message ?? 'Network error';
     }
 
-    return ApiException(message, statusCode: error.response?.statusCode);
+    return ApiException(
+      message,
+      statusCode: error.response?.statusCode,
+      code: _extractCode(error.response?.data),
+    );
+  }
+
+  /// The backend's machine-readable `code` (e.g. `DEVICE_TERMINATED`, `TERMINAL_ID_REQUIRED`) out of an error body, if it sent one.
+  String? _extractCode(final Object? data) {
+    try {
+      final Object? decoded = data is String ? jsonDecode(data) : data;
+      if (decoded is Map && decoded['code'] != null) {
+        return decoded['code'].toString();
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   String? _extractMessage(final Object? data) {
@@ -227,10 +254,13 @@ class ApiService {
 
 /// A lightweight API error that preserves HTTP status and a friendly message.
 class ApiException implements Exception {
-  ApiException(this.message, {this.statusCode});
+  ApiException(this.message, {this.statusCode, this.code});
 
   final String message;
   final int? statusCode;
+
+  /// The backend's machine-readable reason, when it sent one (e.g. `DEVICE_TERMINATED`).
+  final String? code;
 
   @override
   String toString() => message;

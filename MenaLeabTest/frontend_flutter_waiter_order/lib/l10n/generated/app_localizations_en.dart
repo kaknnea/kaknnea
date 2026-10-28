@@ -307,4 +307,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get changePasswordSubmitButton => 'Update Password';
+
+  @override
+  String get deviceGateAwaitingTitle => 'Waiting for assignment';
+
+  @override
+  String get deviceGateAwaitingBody =>
+      'Waiting for a manager to assign this device to a branch.';
+
+  @override
+  String deviceGateDeviceId(String id) {
+    return 'Device ID: $id';
+  }
+
+  @override
+  String get deviceGateLoadFailedTitle => 'Could not check this device';
+
+  @override
+  String get deviceGateLoadFailedBody => 'Check the connection and try again.';
+
+  @override
+  String get deviceGateRefresh => 'Refresh';
+
+  @override
+  String get deviceGateLogout => 'Sign out';
+
+  @override
+  String get deviceRevokedTitle => 'Device Revoked';
+
+  @override
+  String get deviceRevokedBody =>
+      'A manager removed this device, so it can no longer sign in. Ask a manager to reinstate it.';
 }

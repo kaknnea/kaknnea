@@ -66,6 +66,11 @@ class _MobilePosAppState extends ConsumerState<MobilePosApp> {
       ref.read(sessionEndedNoticeProvider.notifier).state = true;
       appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
     };
+    // 401 DEVICE_TERMINATED: a manager removed this phone. Same landing (the login screen), with its own "Device Revoked" message.
+    ApiService.onDeviceTerminated = () {
+      ref.read(deviceRevokedProvider.notifier).state = true;
+      appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
+    };
     // 403 FORBIDDEN: the user's rights may have changed on the server: re-read them (GET /api/auth/me).
     ApiService.onForbidden = () => ref.read(permissionSyncProvider).refreshNow();
     // Manager approvals (void, refund, discount above the limit, price override, large cash-out) open this dialog.

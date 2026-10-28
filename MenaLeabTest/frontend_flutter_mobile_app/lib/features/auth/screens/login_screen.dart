@@ -45,7 +45,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           .read(authProvider.notifier)
           .login(_email.text.trim(), _password.text.trim());
       ref.read(sessionEndedNoticeProvider.notifier).state = false;
+      ref.read(deviceRevokedProvider.notifier).state = false;
     } catch (error) {
+      if (error is ApiException && error.code == ApiService.deviceTerminatedCode) {
+        // refused at sign-in because a manager terminated this phone: the notice below says so
+        ref.read(deviceRevokedProvider.notifier).state = true;
+        return;
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -130,6 +136,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             const Icon(Icons.info_outline, color: PosTheme.warningAmber),
                             const SizedBox(width: 8),
                             Expanded(child: Text(l10n.sessionEndedNotice)),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (ref.watch(deviceRevokedProvider)) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        key: const ValueKey('device-revoked-notice'),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: PosTheme.errorRed.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: PosTheme.errorRed),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.block, color: PosTheme.errorRed),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(l10n.deviceRevokedTitle,
+                                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                                  const SizedBox(height: 4),
+                                  Text(l10n.deviceRevokedBody),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
                       ),

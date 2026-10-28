@@ -111,6 +111,8 @@ class AppConfig {
   // ignore: public_member_api_docs
   static const String userKey = 'user_data';
   // ignore: public_member_api_docs
+  static const String terminalIdKey = 'terminal_id';
+  // ignore: public_member_api_docs
   static const String cartKey = 'cart_items';
 
   // UI Constants

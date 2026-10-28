@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
@@ -59,7 +60,7 @@ import org.springframework.web.socket.WebSocketSession;
 class LiveSessionRevocationIntegrationTest {
 
     private static final String[] OWNER = {"ROLE_OWNER", "PERM_SYSTEM_GLOBAL_ACCESS", "PERM_SHIFTS_REGISTERS_VIEW", "PERM_DEVICE_TERMINATE",
-            "PERM_DEVICE_TERMINATE_ALL", "PERM_USERS_VIEW", "PERM_USERS_STATUS_MANAGE"};
+            "PERM_DEVICE_TERMINATE_ALL", "PERM_USERS_VIEW", "PERM_USERS_STATUS_MANAGE", "PERM_SHIFTS_REGISTERS_BIND_DEVICE"};
     private static final String OLD_PASSWORD = "old-Passw0rd!";
 
     @Autowired private MockMvc mockMvc;
@@ -180,6 +181,29 @@ class LiveSessionRevocationIntegrationTest {
 
         assertStillOpen(lost);
         assertTrue(devices.findByTerminalId(deviceLost).orElseThrow().isActive(), "the termination itself rolled back");
+    }
+
+    // ── a device is moved ───────────────────────────────────────────────
+
+    @Test
+    void unbindingADevice_andThenGivingItAnotherStore_eachCloseItsOldStoresFeed() throws Exception {
+        long id = devices.findByTerminalId(deviceOther).orElseThrow().getId();
+        WebSocketSession beforeUnbind = connect(victim, deviceOther, 0);
+        WebSocketSession sameUserOtherDevice = connect(victim, deviceLost, 0);
+
+        MvcResult unbound = mockMvc.perform(delete("/api/devices/{id}/register", id).with(Phase1Fixtures.as(owner, OWNER))).andReturn();
+        assertEquals(200, unbound.getResponse().getStatus(), unbound.getResponse().getContentAsString());
+        assertClosedWith1008(beforeUnbind, "Device unbound from its register");
+        assertStillOpen(sameUserOtherDevice);
+
+        // it reconnects (still the old store's scope here), then top management puts it in a different store
+        Store elsewhere = fx.store("Lr elsewhere");
+        WebSocketSession beforeMove = connect(victim, deviceOther, 0);
+        MvcResult moved = mockMvc.perform(put("/api/devices/{id}/store", id).with(Phase1Fixtures.as(owner, OWNER))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"storeId\":" + elsewhere.getId() + "}")).andReturn();
+        assertEquals(200, moved.getResponse().getStatus(), moved.getResponse().getContentAsString());
+        assertClosedWith1008(beforeMove, "Device moved to another store");
+        assertStillOpen(sameUserOtherDevice);
     }
 
     // ── a user is disabled ──────────────────────────────────────────────

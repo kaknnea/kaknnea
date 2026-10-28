@@ -103,5 +103,14 @@
   "changePasswordConfirmLabel": "បញ្ជាក់ពាក្យសម្ងាត់ថ្មី",
   "changePasswordMismatch": "ពាក្យសម្ងាត់ថ្មីមិនត្រូវគ្នាទេ",
   "changePasswordSuccess": "ប្តូរពាក្យសម្ងាត់បានជោគជ័យ",
-  "changePasswordSubmitButton": "កែប្រែពាក្យសម្ងាត់"
+  "changePasswordSubmitButton": "កែប្រែពាក្យសម្ងាត់",
+  "deviceGateAwaitingTitle": "កំពុងរង់ចាំការកំណត់ទៅសាខា",
+  "deviceGateAwaitingBody": "កំពុងរង់ចាំអ្នកគ្រប់គ្រងកំណត់ឧបករណ៍នេះទៅសាខាមួយ។",
+  "deviceGateDeviceId": "លេខសម្គាល់ឧបករណ៍៖ {id}",
+  "deviceGateLoadFailedTitle": "មិនអាចពិនិត្យឧបករណ៍នេះបានទេ",
+  "deviceGateLoadFailedBody": "សូមពិនិត្យការតភ្ជាប់ រួចព្យាយាមម្តងទៀត។",
+  "deviceGateRefresh": "ផ្ទុកឡើងវិញ",
+  "deviceGateLogout": "ចាកចេញ",
+  "deviceRevokedTitle": "ឧបករណ៍ត្រូវបានដកសិទ្ធិ",
+  "deviceRevokedBody": "អ្នកគ្រប់គ្រងបានដកឧបករណ៍នេះចេញ ដូច្នេះវាមិនអាចចូលប្រើបានទៀតទេ។ សូមសុំអ្នកគ្រប់គ្រងឱ្យបើកវាឡើងវិញ។"
 }

@@ -13,8 +13,6 @@ import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.repository.DeviceRepository;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,11 +33,10 @@ import org.springframework.transaction.annotation.Transactional;
  * MANAGER role, no SYSTEM_GLOBAL_ACCESS) must receive Store A data only - never a Store B row, id or name - and Store B's manager the
  * mirror image; top management (SYSTEM_GLOBAL_ACCESS) sees both, which also proves the probes are not vacuous.
  *
- * <p>The HR money endpoints (employee expenses, advances, payroll runs) are a KNOWN GAP: they are not store-filtered yet (Phase C).
- * They are captured as a baseline "ratchet" instead of being left out: {@link #hrMoneyEndpoints_baselineOfKnownLeaks} asserts the
- * EXACT set of endpoints that leak today, so it fails when a NEW endpoint starts leaking and also when Phase C closes one - at which
- * point the endpoint is removed from {@link #KNOWN_HR_LEAKS} (and the test then guards it for good). Do not "fix" the test by
- * widening the set without a decision.
+ * <p>The HR money endpoints (employee expenses and advances, payroll runs) were captured as a known-leak baseline in Phase A and closed
+ * in Phase C: claims and advances are filtered to the caller's stores (a single record of another store is a 403, writes included), and
+ * payroll is Top Management only. {@link #hrMoney_aBranchManagerSeesAndTouchesTheirOwnStoreOnly} now holds them to the same strict rule as
+ * every other row of the matrix.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -47,24 +44,12 @@ import org.springframework.transaction.annotation.Transactional;
 @TestPropertySource(locations = "classpath:application-test.properties")
 class CrossStoreMatrixIntegrationTest {
 
-    /** The seeded branch-manager role: expands to its real permissions (HR view/edit, users, devices, payroll view, catalog ...). */
+    /** The seeded branch-manager role: expands to its real permissions (HR view/edit, users, devices, catalog ...; no payroll since V202). */
     private static final String[] BRANCH_MANAGER = {"ROLE_MANAGER"};
 
     private static final String[] TOP_MANAGEMENT = {"ROLE_OWNER", "PERM_SYSTEM_GLOBAL_ACCESS", "PERM_HR_EMPLOYEES_VIEW", "PERM_HR_EMPLOYEES_CREATE",
             "PERM_HR_EMPLOYEES_EDIT", "PERM_PAYROLL_VIEW", "PERM_PAYROLL_MANAGE", "PERM_USERS_VIEW", "PERM_SHIFTS_REGISTERS_VIEW",
             "PERM_POS_REGISTER_VIEW", "PERM_CATALOG_ITEMS_VIEW", "PERM_INV_STOCK_LEVELS_VIEW"};
-
-    /**
-     * Phase C baseline: the HR money reads that show another store's rows to a branch manager today. REMOVE an entry when its endpoint
-     * is store-filtered; never add one.
-     */
-    private static final Set<String> KNOWN_HR_LEAKS = new TreeSet<>(Set.of(
-            "GET /api/employee-expenses",
-            "GET /api/employee-expenses?employeeId=<other store's employee>",
-            "GET /api/employee-advances",
-            "GET /api/employee-advances/{id of the other store's advance}",
-            "GET /api/payroll-runs (a run built from every store's employees)",
-            "GET /api/payroll-runs/{id} (lines of the other store's employee)"));
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ApplicationContext ctx;
@@ -268,58 +253,60 @@ class CrossStoreMatrixIntegrationTest {
                 ok(get("/api/products/pos-catalog").param("storeId", String.valueOf(storeB.getId())), owner, null, TOP_MANAGEMENT))));
     }
 
-    // ── HR money: the Phase C baseline ──────────────────────────────────
+    // ── HR money (closed in Phase C) ────────────────────────────────────
 
     @Test
-    void hrMoneyEndpoints_baselineOfKnownLeaks() throws Exception {
+    void hrMoney_aBranchManagerSeesAndTouchesTheirOwnStoreOnly() throws Exception {
         // data in BOTH stores, written by top management
-        postJson("/api/employee-expenses", "{\"employeeId\":" + employeeAId + ",\"expenseDate\":\"2026-01-15\",\"description\":\"" + tokenA + " claim\",\"amount\":10}");
-        postJson("/api/employee-expenses", "{\"employeeId\":" + employeeBId + ",\"expenseDate\":\"2026-01-15\",\"description\":\"" + tokenB + " claim\",\"amount\":20}");
-        postJson("/api/employee-advances", "{\"employeeId\":" + employeeAId + ",\"advanceDate\":\"2026-01-15\",\"amount\":30}");
+        long claimA = idOf(postJson("/api/employee-expenses", "{\"employeeId\":" + employeeAId + ",\"expenseDate\":\"2026-01-15\",\"description\":\"" + tokenA + " claim\",\"amount\":10}"));
+        long claimB = idOf(postJson("/api/employee-expenses", "{\"employeeId\":" + employeeBId + ",\"expenseDate\":\"2026-01-15\",\"description\":\"" + tokenB + " claim\",\"amount\":20}"));
+        long advanceA = idOf(postJson("/api/employee-advances", "{\"employeeId\":" + employeeAId + ",\"advanceDate\":\"2026-01-15\",\"amount\":30}"));
         long advanceB = idOf(postJson("/api/employee-advances", "{\"employeeId\":" + employeeBId + ",\"advanceDate\":\"2026-01-15\",\"amount\":40}"));
         long run = idOf(postJson("/api/payroll-runs", "{\"periodStart\":\"2026-01-01\",\"periodEnd\":\"2026-01-31\",\"payDate\":\"2026-01-31\"}"));
         postJson("/api/payroll-runs/" + run + "/generate-lines", "{}");
 
-        // non-vacuity: top management sees both stores' claims and both employees in the run
+        // non-vacuity: top management sees both stores' claims and advances, and both employees in the run
         String allClaims = ok(get("/api/employee-expenses"), owner, null, TOP_MANAGEMENT);
         assertTrue(allClaims.contains(tokenA + " claim") && allClaims.contains(tokenB + " claim"));
+        String allAdvances = ok(get("/api/employee-advances"), owner, null, TOP_MANAGEMENT);
+        assertTrue(allAdvances.contains(tokenA) && allAdvances.contains(tokenB));
         assertTrue(ok(get("/api/payroll-runs/{id}", run), owner, null, TOP_MANAGEMENT).contains(tokenB));
 
-        Set<String> leaks = new TreeSet<>();
-
+        // lists: own store's rows only
         String claims = ok(get("/api/employee-expenses"), managerA, null, BRANCH_MANAGER);
         assertTrue(claims.contains(tokenA + " claim"), "Store A's own claim is visible to Store A's manager");
-        if (claims.contains(tokenB + " claim")) {
-            leaks.add("GET /api/employee-expenses");
-        }
-
-        MvcResult byEmployee = call(get("/api/employee-expenses").param("employeeId", String.valueOf(employeeBId)), managerA, null, BRANCH_MANAGER);
-        if (byEmployee.getResponse().getStatus() == 200 && byEmployee.getResponse().getContentAsString().contains(tokenB + " claim")) {
-            leaks.add("GET /api/employee-expenses?employeeId=<other store's employee>");
-        }
-
+        assertFalse(claims.contains(tokenB), "...and Store B's never");
         String advances = ok(get("/api/employee-advances"), managerA, null, BRANCH_MANAGER);
-        if (advances.contains(tokenB)) {
-            leaks.add("GET /api/employee-advances");
-        }
+        assertTrue(advances.contains(tokenA));
+        assertFalse(advances.contains(tokenB));
 
-        MvcResult advanceById = call(get("/api/employee-advances/{id}", advanceB), managerA, null, BRANCH_MANAGER);
-        if (advanceById.getResponse().getStatus() == 200) {
-            leaks.add("GET /api/employee-advances/{id of the other store's advance}");
-        }
+        // by employee, by id: another store's is refused outright (403), not an empty list
+        assertEquals(403, call(get("/api/employee-expenses").param("employeeId", String.valueOf(employeeBId)), managerA, null, BRANCH_MANAGER).getResponse().getStatus());
+        assertEquals(403, call(get("/api/employee-advances").param("employeeId", String.valueOf(employeeBId)), managerA, null, BRANCH_MANAGER).getResponse().getStatus());
+        assertEquals(403, call(get("/api/employee-advances/{id}", advanceB), managerA, null, BRANCH_MANAGER).getResponse().getStatus());
+        assertEquals(200, call(get("/api/employee-advances/{id}", advanceA), managerA, null, BRANCH_MANAGER).getResponse().getStatus());
 
-        MvcResult runs = call(get("/api/payroll-runs"), managerA, null, BRANCH_MANAGER);
-        if (runs.getResponse().getStatus() == 200 && ((List<Object>) JsonPath.read(runs.getResponse().getContentAsString(), "$[?(@.id==" + run + ")]")).size() == 1) {
-            leaks.add("GET /api/payroll-runs (a run built from every store's employees)");
-        }
+        // writes follow the same rule: no claim or advance for, and no decision on, another store's employee
+        assertEquals(403, call(post("/api/employee-expenses").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"employeeId\":" + employeeBId + ",\"expenseDate\":\"2026-01-16\",\"description\":\"x\",\"amount\":5}"), managerA, null, BRANCH_MANAGER).getResponse().getStatus());
+        assertEquals(403, call(post("/api/employee-advances").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"employeeId\":" + employeeBId + ",\"advanceDate\":\"2026-01-16\",\"amount\":5}"), managerA, null, BRANCH_MANAGER).getResponse().getStatus());
+        assertEquals(403, call(post("/api/employee-expenses/{id}/approve", claimB), managerA, null, BRANCH_MANAGER).getResponse().getStatus());
+        assertEquals(200, call(post("/api/employee-expenses/{id}/approve", claimA), managerA, null, BRANCH_MANAGER).getResponse().getStatus());
+        assertEquals(403, call(post("/api/employee-advances/{id}/cancel", advanceB), managerA, null, BRANCH_MANAGER).getResponse().getStatus());
 
-        MvcResult runDetail = call(get("/api/payroll-runs/{id}", run), managerA, null, BRANCH_MANAGER);
-        if (runDetail.getResponse().getStatus() == 200 && runDetail.getResponse().getContentAsString().contains(tokenB)) {
-            leaks.add("GET /api/payroll-runs/{id} (lines of the other store's employee)");
+        // payroll: Top Management only - the seeded manager does not hold it, and a manager GIVEN it (custom role, per-user grant) is refused too
+        String[] managerWithPayroll = {"ROLE_MANAGER", "PERM_PAYROLL_VIEW", "PERM_PAYROLL_MANAGE"};
+        for (String[] who : new String[][] {BRANCH_MANAGER, managerWithPayroll}) {
+            assertEquals(403, call(get("/api/payroll-runs"), managerA, null, who).getResponse().getStatus(), "payroll runs list");
+            assertEquals(403, call(get("/api/payroll-runs/{id}", run), managerA, null, who).getResponse().getStatus(), "payroll run detail");
+            assertEquals(403, call(post("/api/payroll-runs").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"periodStart\":\"2026-02-01\",\"periodEnd\":\"2026-02-28\",\"payDate\":\"2026-02-28\"}"), managerA, null, who).getResponse().getStatus(), "payroll run create");
+            assertEquals(403, call(post("/api/payroll-runs/{id}/generate-lines", run).contentType(MediaType.APPLICATION_JSON).content("{}"), managerA, null, who)
+                    .getResponse().getStatus(), "payroll generate lines");
         }
-
-        assertEquals(KNOWN_HR_LEAKS, leaks,
-                "The set of HR money endpoints that show another store's rows to a branch manager changed. A NEW entry is a new leak; a MISSING entry "
-                        + "means Phase C closed it - remove it from KNOWN_HR_LEAKS.");
+        assertEquals(200, call(get("/api/payroll-runs"), owner, null, TOP_MANAGEMENT).getResponse().getStatus());
+        assertFalse(jdbc.queryForList("select 1 from role_permissions rp join roles r on r.id = rp.role_id join permissions p on p.id = rp.permission_id "
+                + "where r.name = 'MANAGER' and p.name like 'PAYROLL%'").size() > 0, "the seeded MANAGER role holds no payroll permission (V202)");
     }
 }

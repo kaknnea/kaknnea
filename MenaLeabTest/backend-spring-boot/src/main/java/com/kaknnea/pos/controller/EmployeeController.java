@@ -27,8 +27,11 @@ public class EmployeeController {
     // Employee expense claims and advances have no permissions of their own yet: reading follows the employee view, changing them the employee edit right.
     private static final String EMPLOYEE_READ = "hasAnyAuthority('PERM_HR_EMPLOYEES_VIEW')";
     private static final String EMPLOYEE_WRITE = "hasAnyAuthority('PERM_HR_EMPLOYEES_EDIT')";
-    private static final String PAYROLL_READ = "hasAnyAuthority('PERM_PAYROLL_VIEW', 'PERM_PAYROLL_MANAGE')";
-    private static final String PAYROLL_WRITE = "hasAuthority('PERM_PAYROLL_MANAGE')";
+    // A payroll run is company-wide (it is built from every store's employees and has no store of its own), so payroll is Top Management only:
+    // the payroll permission AND all-stores access. A branch manager holding PAYROLL_* (an old per-user grant, a custom role) is still refused.
+    private static final String ALL_STORES = "hasAuthority('PERM_SYSTEM_GLOBAL_ACCESS')";
+    private static final String PAYROLL_READ = "hasAnyAuthority('PERM_PAYROLL_VIEW', 'PERM_PAYROLL_MANAGE') and " + ALL_STORES;
+    private static final String PAYROLL_WRITE = "hasAuthority('PERM_PAYROLL_MANAGE') and " + ALL_STORES;
 
     @GetMapping("/api/employees")
     @PreAuthorize(HR_VIEW)

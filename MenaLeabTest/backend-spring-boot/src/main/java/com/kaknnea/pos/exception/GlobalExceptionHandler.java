@@ -22,6 +22,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage()));
     }
 
+    @ExceptionHandler(CodedApiException.class)
+    public ResponseEntity<Map<String, String>> handleCodedApi(CodedApiException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage(), "code", ex.getCode()));
+    }
+
     @ExceptionHandler(DeviceNotRegisteredException.class)
     public ResponseEntity<Map<String, String>> handleDeviceNotRegistered(DeviceNotRegisteredException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage(), "code", DeviceNotRegisteredException.CODE));

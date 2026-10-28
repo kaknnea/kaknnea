@@ -155,18 +155,25 @@ public class EmployeeService {
     @Transactional(readOnly = true)
     public List<EmployeeDtos.EmployeeExpenseResponse> listExpenses(Long employeeId, String status) {
         Sort sort = Sort.by(Sort.Direction.DESC, "expenseDate", "id");
+        if (employeeId != null) {
+            findEmployeeInScope(employeeId); // asking for another store's employee is a 403, not an empty list
+        }
+        Set<Long> myStores = storeAccess.hasAllStoresAccess() ? null : storeAccess.usableStoreIds();
         List<EmployeeExpense> rows = employeeId != null
                 ? expenseRepository.findAllByActiveTrueAndEmployeeId(employeeId, sort)
                 : status != null && !status.isBlank()
                     ? expenseRepository.findAllByActiveTrueAndStatus(status.toUpperCase(Locale.ROOT), sort)
                     : expenseRepository.findAllByActiveTrue(sort);
-        return rows.stream().map(this::toExpenseResponse).collect(Collectors.toList());
+        return rows.stream()
+                .filter(row -> myStores == null || inStores(row.getEmployee(), myStores))
+                .map(this::toExpenseResponse)
+                .collect(Collectors.toList());
     }
 
     @Transactional
     public EmployeeDtos.EmployeeExpenseResponse createExpense(EmployeeDtos.EmployeeExpenseRequest request) {
         EmployeeExpense row = new EmployeeExpense();
-        row.setEmployee(findEmployee(request.getEmployeeId()));
+        row.setEmployee(findEmployeeInScope(request.getEmployeeId()));
         row.setExpenseDate(LocalDate.parse(request.getExpenseDate()));
         row.setDescription(request.getDescription().trim());
         row.setAmount(safe(request.getAmount()));
@@ -208,12 +215,19 @@ public class EmployeeService {
     @Transactional(readOnly = true)
     public List<EmployeeDtos.EmployeeAdvanceResponse> listAdvances(Long employeeId, String status) {
         Sort sort = Sort.by(Sort.Direction.DESC, "advanceDate", "id");
+        if (employeeId != null) {
+            findEmployeeInScope(employeeId);
+        }
+        Set<Long> myStores = storeAccess.hasAllStoresAccess() ? null : storeAccess.usableStoreIds();
         List<EmployeeAdvance> rows = employeeId != null
                 ? advanceRepository.findAllByActiveTrueAndEmployeeId(employeeId, sort)
                 : status != null && !status.isBlank()
                     ? advanceRepository.findAllByActiveTrueAndStatus(status.toUpperCase(Locale.ROOT), sort)
                     : advanceRepository.findAllByActiveTrue(sort);
-        return rows.stream().map(this::toAdvanceResponse).collect(Collectors.toList());
+        return rows.stream()
+                .filter(row -> myStores == null || inStores(row.getEmployee(), myStores))
+                .map(this::toAdvanceResponse)
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
@@ -224,7 +238,7 @@ public class EmployeeService {
     @Transactional
     public EmployeeDtos.EmployeeAdvanceResponse createAdvance(EmployeeDtos.EmployeeAdvanceRequest request) {
         EmployeeAdvance row = new EmployeeAdvance();
-        row.setEmployee(findEmployee(request.getEmployeeId()));
+        row.setEmployee(findEmployeeInScope(request.getEmployeeId()));
         row.setAdvanceDate(LocalDate.parse(request.getAdvanceDate()));
         row.setType(defaultText(request.getType(), "ADVANCE").toUpperCase(Locale.ROOT));
         row.setAmount(safe(request.getAmount()));
@@ -244,7 +258,7 @@ public class EmployeeService {
         if (requestedAmount.compareTo(paidAmount) < 0) {
             throw new ApiException("Advance amount cannot be less than amount already repaid");
         }
-        row.setEmployee(findEmployee(request.getEmployeeId()));
+        row.setEmployee(findEmployeeInScope(request.getEmployeeId()));
         row.setAdvanceDate(LocalDate.parse(request.getAdvanceDate()));
         row.setType(defaultText(request.getType(), "ADVANCE").toUpperCase(Locale.ROOT));
         row.setAmount(requestedAmount);
@@ -469,10 +483,14 @@ public class EmployeeService {
     /** {@link #findEmployee}, refused with 403 for a general when the employee is not in one of their stores. */
     private Employee findEmployeeInScope(Long id) {
         Employee employee = findEmployee(id);
+        requireEmployeeInScope(employee);
+        return employee;
+    }
+
+    private void requireEmployeeInScope(Employee employee) {
         if (!storeAccess.hasAllStoresAccess() && !inStores(employee, storeAccess.usableStoreIds())) {
             throw new AccessDeniedException("Not authorized for this employee's store");
         }
-        return employee;
     }
 
     private void addMasterOption(Map<String, EmployeeDtos.EmployeeMasterDataOption> options, String value, String source) {
@@ -627,12 +645,18 @@ public class EmployeeService {
         return employeeRepository.findById(id).filter(Employee::isActive).orElseThrow(() -> new ApiException("Employee not found"));
     }
 
+    /** A claim is its employee's: a general (no global access) reaches it only when that employee is in one of their stores (else 403). */
     private EmployeeExpense findExpense(Long id) {
-        return expenseRepository.findById(id).filter(EmployeeExpense::isActive).orElseThrow(() -> new ApiException("Employee expense not found"));
+        EmployeeExpense row = expenseRepository.findById(id).filter(EmployeeExpense::isActive).orElseThrow(() -> new ApiException("Employee expense not found"));
+        requireEmployeeInScope(row.getEmployee());
+        return row;
     }
 
+    /** Same rule as {@link #findExpense}, for an advance. */
     private EmployeeAdvance findAdvance(Long id) {
-        return advanceRepository.findById(id).filter(EmployeeAdvance::isActive).orElseThrow(() -> new ApiException("Employee advance not found"));
+        EmployeeAdvance row = advanceRepository.findById(id).filter(EmployeeAdvance::isActive).orElseThrow(() -> new ApiException("Employee advance not found"));
+        requireEmployeeInScope(row.getEmployee());
+        return row;
     }
 
     private PayrollRun findPayrollRun(Long id) {

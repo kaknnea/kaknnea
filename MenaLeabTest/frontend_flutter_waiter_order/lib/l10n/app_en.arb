@@ -144,5 +144,21 @@
   "changePasswordConfirmLabel": "Confirm New Password",
   "changePasswordMismatch": "New passwords do not match",
   "changePasswordSuccess": "Password changed successfully",
-  "changePasswordSubmitButton": "Update Password"
+  "changePasswordSubmitButton": "Update Password",
+  "deviceGateAwaitingTitle": "Waiting for assignment",
+  "deviceGateAwaitingBody": "Waiting for a manager to assign this device to a branch.",
+  "deviceGateDeviceId": "Device ID: {id}",
+  "@deviceGateDeviceId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "deviceGateLoadFailedTitle": "Could not check this device",
+  "deviceGateLoadFailedBody": "Check the connection and try again.",
+  "deviceGateRefresh": "Refresh",
+  "deviceGateLogout": "Sign out",
+  "deviceRevokedTitle": "Device Revoked",
+  "deviceRevokedBody": "A manager removed this device, so it can no longer sign in. Ask a manager to reinstate it."
 }

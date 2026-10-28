@@ -15,7 +15,11 @@ public class AuthDtos {
         @NotBlank
         private String password;
 
+        /** The device signing in. Every staff app (POS, mobile, waiter, kitchen) must send it; see {@code ClientIdentityPolicy}. */
         private String terminalId;
+
+        /** Optional alternative to the {@code X-Client} header: {@code web} marks the admin web panel, which has no device. */
+        private String clientType;
     }
 
 

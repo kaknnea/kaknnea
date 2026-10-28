@@ -3885,5 +3885,7 @@
   "reportCompanyWideTitle": "Company-wide (not allocated)",
   "reportByStoreTitle": "By store",
   "@reportStoreLine": {"placeholders": {"name": {"type": "String"}}},
-  "storeSwitcherAllStores": "All stores"
+  "storeSwitcherAllStores": "All stores",
+  "deviceRevokedTitle": "Device Revoked",
+  "deviceRevokedBody": "A manager removed this device, so it can no longer sign in. Ask a manager to reinstate it."
 }

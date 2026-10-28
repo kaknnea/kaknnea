@@ -136,7 +136,12 @@ class RolesMigrationsLegacyDataIntegrationTest {
         Map<String, Set<String>> after = effectivePermissionsByUser();
         for (String email : new String[] {"owner@kaknnea.local", "manager@kaknnea.local", "cashier@kaknnea.local",
                 "accountant@kaknnea.local", "multi@legacy.test"}) {
-            assertTrue(after.get(email).containsAll(before.get(email)), email + " lost: " + diff(before.get(email), after.get(email)));
+            Set<String> expected = new java.util.HashSet<>(before.get(email));
+            if (email.equals("manager@kaknnea.local")) {
+                // V202, deliberate: payroll is Top Management's (a payroll run is company-wide), so the seeded MANAGER role no longer holds it
+                expected.removeAll(Set.of("PAYROLL_VIEW", "PAYROLL_MANAGE"));
+            }
+            assertTrue(after.get(email).containsAll(expected), email + " lost: " + diff(expected, after.get(email)));
         }
         // the narrowing is deliberate and limited to SYSTEM_ADMIN
         String sa = singleSystemAdminEmail();

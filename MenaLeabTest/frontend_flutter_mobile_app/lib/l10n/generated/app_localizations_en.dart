@@ -6726,4 +6726,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storeSwitcherAllStores => 'All stores';
+
+  @override
+  String get deviceRevokedTitle => 'Device Revoked';
+
+  @override
+  String get deviceRevokedBody =>
+      'A manager removed this device, so it can no longer sign in. Ask a manager to reinstate it.';
 }

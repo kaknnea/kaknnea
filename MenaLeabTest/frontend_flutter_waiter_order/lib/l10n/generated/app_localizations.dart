@@ -654,6 +654,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Update Password'**
   String get changePasswordSubmitButton;
+
+  /// No description provided for @deviceGateAwaitingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for assignment'**
+  String get deviceGateAwaitingTitle;
+
+  /// No description provided for @deviceGateAwaitingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a manager to assign this device to a branch.'**
+  String get deviceGateAwaitingBody;
+
+  /// No description provided for @deviceGateDeviceId.
+  ///
+  /// In en, this message translates to:
+  /// **'Device ID: {id}'**
+  String deviceGateDeviceId(String id);
+
+  /// No description provided for @deviceGateLoadFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check this device'**
+  String get deviceGateLoadFailedTitle;
+
+  /// No description provided for @deviceGateLoadFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the connection and try again.'**
+  String get deviceGateLoadFailedBody;
+
+  /// No description provided for @deviceGateRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get deviceGateRefresh;
+
+  /// No description provided for @deviceGateLogout.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get deviceGateLogout;
+
+  /// No description provided for @deviceRevokedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Revoked'**
+  String get deviceRevokedTitle;
+
+  /// No description provided for @deviceRevokedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A manager removed this device, so it can no longer sign in. Ask a manager to reinstate it.'**
+  String get deviceRevokedBody;
 }
 
 class _AppLocalizationsDelegate

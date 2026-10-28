@@ -126,6 +126,10 @@ class ApiService {
                 if (_bodyCode(error.response?.data) == 'SESSION_REVOKED') {
                   onSessionRevoked?.call();
                 }
+                // DEVICE_TERMINATED = a manager removed this phone: the login screen says "Device Revoked".
+                if (_bodyCode(error.response?.data) == deviceTerminatedCode) {
+                  onDeviceTerminated?.call();
+                }
                 onUnauthorized?.call();
               } else if (error.response?.statusCode == 403 &&
                   _bodyCode(error.response?.data) == 'FORBIDDEN') {
@@ -188,6 +192,12 @@ class ApiService {
 
   /// Called (before [onUnauthorized]) when the 401 carries `code: SESSION_REVOKED`.
   static void Function()? onSessionRevoked;
+
+  /// The `code` of a 401 (or of the sign-in refusal) for a device a manager terminated.
+  static const String deviceTerminatedCode = 'DEVICE_TERMINATED';
+
+  /// Called (before [onUnauthorized]) when the 401 carries `code: DEVICE_TERMINATED`.
+  static void Function()? onDeviceTerminated;
 
   /// Called when a 403 carries `code: FORBIDDEN`, so the app can refresh the user's permissions.
   static void Function()? onForbidden;

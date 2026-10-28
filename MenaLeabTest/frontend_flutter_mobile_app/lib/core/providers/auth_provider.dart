@@ -103,6 +103,11 @@ final Provider<User?> currentUserProvider = Provider<User?>(
 final StateProvider<bool> sessionEndedNoticeProvider =
     StateProvider<bool>((final Ref<bool> ref) => false);
 
+/// True after a manager terminated this phone (401 / sign-in refusal `DEVICE_TERMINATED`); the login screen says "Device Revoked" until the
+/// next successful sign-in.
+final StateProvider<bool> deviceRevokedProvider =
+    StateProvider<bool>((final Ref<bool> ref) => false);
+
 final Provider<bool> isAuthenticatedProvider = Provider<bool>(
   (final Ref<bool> ref) => ref.watch(currentUserProvider) != null,
 );

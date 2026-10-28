@@ -3,11 +3,15 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/config/waiter_theme.dart';
+import 'core/models/auth_models.dart';
 import 'core/providers/auth_provider.dart';
+import 'core/providers/device_status_provider.dart';
 import 'core/providers/language_provider.dart';
 import 'core/providers/main_color_provider.dart';
+import 'core/services/api_service.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'features/auth/screens/login_screen.dart';
+import 'features/device/screens/device_gate_screens.dart';
 import 'features/waiter/screens/waiter_home_screen.dart';
 
 void main() {
@@ -54,13 +58,49 @@ class _AuthGate extends ConsumerWidget {
   Widget build(final BuildContext context, final WidgetRef ref) {
     final authState = ref.watch(authProvider);
 
+    // The backend ended this session (401): back to the login screen. When the 401 says a manager terminated this device, the login
+    // screen says "Device Revoked" instead of a bare sign-in form.
+    ApiService.onUnauthorized = () => ref.read(authProvider.notifier).logout();
+    ApiService.onDeviceTerminated =
+        () => ref.read(deviceRevokedProvider.notifier).state = true;
+    // A successful sign-in ends the "Device Revoked" notice.
+    ref.listen<AsyncValue<User?>>(authProvider, (final previous, final next) {
+      if (next.valueOrNull != null) {
+        ref.read(deviceRevokedProvider.notifier).state = false;
+      }
+    });
+
     return authState.when(
-      data: (final user) =>
-          user != null ? const WaiterHomeScreen() : const LoginScreen(),
+      data: (final user) => user != null
+          ? const _DeviceGate(child: WaiterHomeScreen())
+          : const LoginScreen(),
       loading: () => const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       ),
       error: (final _, final _) => const LoginScreen(),
     );
+  }
+}
+
+/// Keeps the app closed until a manager has put this device in a branch. A waiter phone or a kitchen screen holds no register, so the
+/// store assigned to it is what says which branch's tables and tickets it may use; until then nothing store-bound opens (and no live
+/// connection starts, because the screens behind the gate are not built). If the assignment cannot be read the app stays closed too.
+class _DeviceGate extends ConsumerWidget {
+  const _DeviceGate({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(final BuildContext context, final WidgetRef ref) {
+    return ref.watch(deviceAssignmentProvider).when(
+          data: (final DeviceAssignment device) => device.assigned
+              ? child
+              : AwaitingAssignmentScreen(terminalId: device.terminalId),
+          loading: () => const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          ),
+          error: (final _, final _) =>
+              const DeviceCheckFailedScreen(),
+        );
   }
 }

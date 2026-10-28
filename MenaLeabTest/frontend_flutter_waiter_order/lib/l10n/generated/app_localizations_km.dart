@@ -307,4 +307,36 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get changePasswordSubmitButton => 'កែប្រែពាក្យសម្ងាត់';
+
+  @override
+  String get deviceGateAwaitingTitle => 'កំពុងរង់ចាំការកំណត់ទៅសាខា';
+
+  @override
+  String get deviceGateAwaitingBody =>
+      'កំពុងរង់ចាំអ្នកគ្រប់គ្រងកំណត់ឧបករណ៍នេះទៅសាខាមួយ។';
+
+  @override
+  String deviceGateDeviceId(String id) {
+    return 'លេខសម្គាល់ឧបករណ៍៖ $id';
+  }
+
+  @override
+  String get deviceGateLoadFailedTitle => 'មិនអាចពិនិត្យឧបករណ៍នេះបានទេ';
+
+  @override
+  String get deviceGateLoadFailedBody =>
+      'សូមពិនិត្យការតភ្ជាប់ រួចព្យាយាមម្តងទៀត។';
+
+  @override
+  String get deviceGateRefresh => 'ផ្ទុកឡើងវិញ';
+
+  @override
+  String get deviceGateLogout => 'ចាកចេញ';
+
+  @override
+  String get deviceRevokedTitle => 'ឧបករណ៍ត្រូវបានដកសិទ្ធិ';
+
+  @override
+  String get deviceRevokedBody =>
+      'អ្នកគ្រប់គ្រងបានដកឧបករណ៍នេះចេញ ដូច្នេះវាមិនអាចចូលប្រើបានទៀតទេ។ សូមសុំអ្នកគ្រប់គ្រងឱ្យបើកវាឡើងវិញ។';
 }

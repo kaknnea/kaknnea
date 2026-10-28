@@ -79,7 +79,7 @@ public class AuthService {
             // a terminated device stays terminated: signing in must not switch it back on (upsertDevice marks a device active)
             if (deviceRepository.findByTerminalId(request.getTerminalId().trim()).filter(d -> !d.isActive()).isPresent()) {
                 logLogin(user, user.getEmail(), false, ip, userAgent);
-                throw new ApiException("This device has been terminated and can no longer sign in");
+                throw new com.kaknnea.pos.exception.CodedApiException("DEVICE_TERMINATED", "This device has been terminated and can no longer sign in");
             }
             user.setLastLoginTerminal(request.getTerminalId());
             upsertDevice(user, request.getTerminalId());

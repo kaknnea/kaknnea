@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/device_status_provider.dart';
+import '../../../core/services/api_service.dart';
 import '../../../core/widgets/language_switch.dart';
+import '../../../features/device/screens/device_gate_screens.dart';
 import '../../../l10n/generated/app_localizations.dart';
 
 /// Login screen for the Waiter Order app.
@@ -42,11 +45,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(final BuildContext context) {
     final authState = ref.watch(authProvider);
+    final deviceRevoked = ref.watch(deviceRevokedProvider);
     final primary = Theme.of(context).colorScheme.primary;
     final l10n = AppLocalizations.of(context);
 
     ref.listen(authProvider, (final previous, final next) {
       final error = next.hasError ? next.error : null;
+      if (error is ApiException &&
+          error.code == ApiService.deviceTerminatedCode) {
+        // refused at sign-in because a manager terminated this device: the banner below says so
+        ref.read(deviceRevokedProvider.notifier).state = true;
+        return;
+      }
       if (error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -100,6 +110,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 32),
+                    if (deviceRevoked) ...[
+                      const DeviceRevokedBanner(),
+                      const SizedBox(height: 16),
+                    ],
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,

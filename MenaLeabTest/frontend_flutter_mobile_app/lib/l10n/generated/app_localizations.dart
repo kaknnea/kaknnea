@@ -12046,6 +12046,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All stores'**
   String get storeSwitcherAllStores;
+
+  /// No description provided for @deviceRevokedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Revoked'**
+  String get deviceRevokedTitle;
+
+  /// No description provided for @deviceRevokedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A manager removed this device, so it can no longer sign in. Ask a manager to reinstate it.'**
+  String get deviceRevokedBody;
 }
 
 class _AppLocalizationsDelegate

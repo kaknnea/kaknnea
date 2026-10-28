@@ -57,6 +57,7 @@ class ScannerRelayClient {
     required String serverBaseUrl,
     required String sessionCode,
     required ScannerRelayRole role,
+    String? ticket,
   }) async {
     await disconnect();
     _setState(ScannerRelayConnectionState.connecting);
@@ -65,6 +66,7 @@ class ScannerRelayClient {
       serverBaseUrl: serverBaseUrl,
       sessionCode: sessionCode,
       role: role,
+      ticket: ticket,
     );
 
     try {
@@ -180,6 +182,7 @@ Uri buildScannerWebSocketUri({
   required String serverBaseUrl,
   required String sessionCode,
   required ScannerRelayRole role,
+    String? ticket,
 }) {
   final Uri baseUri = Uri.parse(serverBaseUrl.trim());
   if (baseUri.host.isEmpty) {
@@ -195,6 +198,8 @@ Uri buildScannerWebSocketUri({
     queryParameters: <String, String>{
       'session': sessionCode.trim().toUpperCase(),
       'role': role.name,
+      // the POS side proves who it is with a single-use ticket (POST /api/ws/ticket)
+      if (ticket != null) 'ticket': ticket,
     },
   );
 }

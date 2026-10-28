@@ -32,7 +32,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 12.1.b: a shift is never opened on a register the server picked. A device that is not bound to a register (an unknown terminal, or a
  * known one with no register) and names none gets 400 {@code DEVICE_NOT_REGISTERED} - not the store's only register, and no auto-created
- * "MAIN". A bound device opens on its own register; a caller that names a register of a store it may use keeps the administrative path.
+ * "MAIN". A bound device opens on its own register; a caller with NO device that names a register of a store it may use keeps the
+ * administrative path. Since Phase E a known device that belongs to no store is stopped earlier still, by the device gate (403
+ * {@code DEVICE_UNASSIGNED}): it never reaches the shift service, so the same invariants hold - no shift, no register made up.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -119,6 +121,11 @@ class ShiftOpenUnboundDeviceIntegrationTest {
         return ((Number) em.createNativeQuery("select count(*) from registers where store_id = ?1").setParameter(1, s.getId()).getSingleResult()).intValue();
     }
 
+    private void assertUnassigned(MvcResult r) throws Exception {
+        assertEquals(403, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        assertEquals("DEVICE_UNASSIGNED", JsonPath.read(r.getResponse().getContentAsString(), "$.code"));
+    }
+
     private void assertNotRegistered(MvcResult r) throws Exception {
         assertEquals(400, r.getResponse().getStatus(), r.getResponse().getContentAsString());
         assertEquals("DEVICE_NOT_REGISTERED", JsonPath.read(r.getResponse().getContentAsString(), "$.code"));
@@ -126,13 +133,13 @@ class ShiftOpenUnboundDeviceIntegrationTest {
 
     @Test
     void anUnboundDeviceDoesNotGetTheStoresOnlyRegister() throws Exception {
-        assertNotRegistered(open(",\"storeId\":" + storeWithOneRegister.getId(), terminals.unbound()));
+        assertUnassigned(open(",\"storeId\":" + storeWithOneRegister.getId(), terminals.unbound()));
         assertEquals(0, shifts());
     }
 
     @Test
     void aStoreWithNoRegisterIsNotGivenAMainRegister() throws Exception {
-        assertNotRegistered(open(",\"storeId\":" + storeWithNoRegister.getId(), terminals.unbound()));
+        assertUnassigned(open(",\"storeId\":" + storeWithNoRegister.getId(), terminals.unbound()));
         assertEquals(0, registersIn(storeWithNoRegister), "no MAIN register was created");
         assertEquals(0, shifts());
     }
@@ -154,7 +161,11 @@ class ShiftOpenUnboundDeviceIntegrationTest {
 
     @Test
     void namingARegisterOfAStoreTheCallerMayUseStaysTheAdministrativePath() throws Exception {
-        MvcResult r = open(",\"registerId\":" + onlyRegister.getId(), terminals.unbound());
+        // from a device that belongs to no store, not any more (the device gate)
+        assertUnassigned(open(",\"registerId\":" + onlyRegister.getId(), terminals.unbound()));
+        assertEquals(0, shifts());
+        // with no device at all (the administrative path), still
+        MvcResult r = open(",\"registerId\":" + onlyRegister.getId(), null);
         assertEquals(200, r.getResponse().getStatus(), r.getResponse().getContentAsString());
         assertEquals(onlyRegister.getId().intValue(), (Integer) JsonPath.read(r.getResponse().getContentAsString(), "$.registerId"));
     }

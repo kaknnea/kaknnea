@@ -11,6 +11,7 @@ import '../../../core/providers/auth_provider.dart';
 import '../models/qr_order_event.dart';
 import '../services/qr_order_events_client.dart';
 import 'held_ticket_provider.dart';
+import '../../../core/services/ws_ticket.dart';
 
 /// Owns the POS-side connection to `/ws/qr-orders` for the whole app
 /// session: connects once the staff member is logged in, disconnects on
@@ -93,7 +94,8 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
     try {
       await _client.connect(
         serverBaseUrl: AppConfig.apiBaseUrl,
-        authToken: token,
+        // the stored token stays the "signed in?" check; the socket gets a short-lived ticket
+        ticket: await requestWsTicket(),
       );
     } catch (e) {
       debugPrint('QR order events connect failed: $e');

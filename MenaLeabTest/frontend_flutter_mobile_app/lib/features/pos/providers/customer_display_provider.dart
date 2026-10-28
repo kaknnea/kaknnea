@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +6,8 @@ import '../../../core/config/app_config.dart';
 import '../models/cart_models.dart';
 import '../providers/cart_provider.dart' show CartState;
 import '../services/customer_display_relay.dart';
+import '../../../core/services/pairing_codes.dart';
+import '../../../core/services/ws_ticket.dart';
 
 /// Snapshot of the customer-display pairing/connection status, consumed by
 /// the pairing dialog (customer_display_status_button.dart).
@@ -61,7 +62,16 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
   StreamSubscription<CustomerDisplayConnectionState>? _stateSubscription;
 
   Future<void> startSession() async {
-    final String sessionCode = _generateSessionCode();
+    // The code comes from the server now (it used to be made up here): only a server-issued code opens the relay.
+    final String sessionCode;
+    try {
+      sessionCode = await requestPairingCode('CUSTOMER_DISPLAY');
+    } catch (_) {
+      state = const CustomerDisplayStatus(
+        error: 'Could not start the display session',
+      );
+      return;
+    }
     state = CustomerDisplayStatus(sessionCode: sessionCode);
     // A fresh pairing session (new QR code) shouldn't hand a newly-joined
     // display a payload left over from whatever the previous session last
@@ -74,6 +84,7 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
         serverBaseUrl: AppConfig.apiBaseUrl,
         sessionCode: sessionCode,
         role: CustomerDisplayRole.pos,
+        ticket: await requestWsTicket(),
       );
     } catch (_) {
       state = state.copyWith(error: 'Could not start the display session');
@@ -221,14 +232,6 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
     }
   }
 
-  String _generateSessionCode() {
-    const String alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final Random random = Random.secure();
-    return List<String>.generate(
-      8,
-      (_) => alphabet[random.nextInt(alphabet.length)],
-    ).join();
-  }
 
   @override
   void dispose() {

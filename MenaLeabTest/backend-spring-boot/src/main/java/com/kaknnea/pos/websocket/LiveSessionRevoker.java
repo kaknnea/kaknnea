@@ -36,6 +36,10 @@ public class LiveSessionRevoker {
     private final AuthorityService authorityService;
     private final RealtimeStoreResolver storeResolver;
 
+    /** Optional (unit tests build the revoker by hand): a device's pairing codes stop working with its feed. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PairingCodeService pairingCodes;
+
     public LiveSessionRevoker(QrOrderBroadcastService broadcastService, AuthorityService authorityService, RealtimeStoreResolver storeResolver) {
         this.broadcastService = broadcastService;
         this.authorityService = authorityService;
@@ -44,6 +48,9 @@ public class LiveSessionRevoker {
 
     @TransactionalEventListener(fallbackExecution = true)
     public void onRevocation(LiveSessionRevocationEvent event) {
+        if (pairingCodes != null && event.terminalId() != null) {
+            pairingCodes.revokeTerminal(event.terminalId());
+        }
         int closed = broadcastService.closeMatching(event::matches, event.reason());
         if (closed > 0) {
             log.info("Live sessions closed ({}): {} connection(s)", event.reason(), closed);

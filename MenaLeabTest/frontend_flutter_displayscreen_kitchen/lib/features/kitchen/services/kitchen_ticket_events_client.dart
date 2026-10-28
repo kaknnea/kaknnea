@@ -21,7 +21,8 @@ enum KitchenTicketEventsConnectionState {
 /// Modeled directly on `frontend-flutter-pos`'s
 /// `qr_order_events_client.dart` — same connect/reconnect/dispose shape,
 /// same `ws`/`wss` scheme derivation from the REST base URL, same
-/// `?token=<bearer JWT>` auth query param (the backend parses this as any
+/// `?ticket=` query param (a single-use ticket from `POST /api/ws/ticket`, see
+/// `core/services/ws_ticket.dart`; the bearer JWT itself no longer goes in the URL) (the backend parses this as any
 /// valid staff JWT — no special permission beyond being logged in, see
 /// `QrOrderBroadcastWebSocketHandler`).
 class KitchenTicketEventsClient {
@@ -46,14 +47,14 @@ class KitchenTicketEventsClient {
 
   Future<void> connect({
     required final String serverBaseUrl,
-    required final String authToken,
+    required final String ticket,
   }) async {
     await disconnect();
     _setState(KitchenTicketEventsConnectionState.connecting);
 
     final Uri uri = buildKitchenTicketEventsWebSocketUri(
       serverBaseUrl: serverBaseUrl,
-      authToken: authToken,
+      ticket: ticket,
     );
 
     try {
@@ -144,7 +145,7 @@ class KitchenTicketEventsClient {
 
 Uri buildKitchenTicketEventsWebSocketUri({
   required final String serverBaseUrl,
-  required final String authToken,
+  required final String ticket,
 }) {
   final Uri baseUri = Uri.parse(serverBaseUrl.trim());
   if (baseUri.host.isEmpty) {
@@ -158,7 +159,7 @@ Uri buildKitchenTicketEventsWebSocketUri({
     scheme: webSocketScheme,
     path: '/ws/qr-orders',
     queryParameters: <String, String>{
-      'token': authToken,
+      'ticket': ticket,
     },
   );
 }

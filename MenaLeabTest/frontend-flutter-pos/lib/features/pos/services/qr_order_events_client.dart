@@ -18,8 +18,8 @@ enum QrOrderEventsConnectionState {
 ///
 /// Modeled directly on `scanner_relay_role.dart`'s `ScannerRelayClient`
 /// (same connect/reconnect/dispose shape, same `ws`/`wss` scheme
-/// derivation), except the query param is `token` (this app's stored
-/// bearer auth token — see `qr_order_events_provider.dart`) instead of a
+/// derivation), except the query param is `ticket` (a single-use ticket from
+/// `POST /api/ws/ticket` — see `core/services/ws_ticket.dart`) instead of a
 /// pairing session code, and there's no `role` — every connection is a
 /// staff/POS listener, nothing sends anything back over this socket.
 class QrOrderEventsClient {
@@ -43,14 +43,14 @@ class QrOrderEventsClient {
 
   Future<void> connect({
     required String serverBaseUrl,
-    required String authToken,
+    required String ticket,
   }) async {
     await disconnect();
     _setState(QrOrderEventsConnectionState.connecting);
 
     final Uri uri = buildQrOrderEventsWebSocketUri(
       serverBaseUrl: serverBaseUrl,
-      authToken: authToken,
+      ticket: ticket,
     );
 
     try {
@@ -140,7 +140,7 @@ class QrOrderEventsClient {
 
 Uri buildQrOrderEventsWebSocketUri({
   required String serverBaseUrl,
-  required String authToken,
+  required String ticket,
 }) {
   final Uri baseUri = Uri.parse(serverBaseUrl.trim());
   if (baseUri.host.isEmpty) {
@@ -154,7 +154,7 @@ Uri buildQrOrderEventsWebSocketUri({
     scheme: webSocketScheme,
     path: '/ws/qr-orders',
     queryParameters: <String, String>{
-      'token': authToken,
+      'ticket': ticket,
     },
   );
 }

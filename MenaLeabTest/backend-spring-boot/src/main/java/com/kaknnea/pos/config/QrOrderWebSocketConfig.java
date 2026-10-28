@@ -12,11 +12,14 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 @RequiredArgsConstructor
 public class QrOrderWebSocketConfig implements WebSocketConfigurer {
     private final QrOrderBroadcastWebSocketHandler qrOrderBroadcastWebSocketHandler;
+    private final com.kaknnea.pos.websocket.WsTicketHandshakeInterceptor ticketInterceptor;
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry
                 .addHandler(qrOrderBroadcastWebSocketHandler, "/ws/qr-orders")
+                // ?ticket= from POST /api/ws/ticket (the legacy ?token= only while ws.legacy-token.enabled)
+                .addInterceptors(ticketInterceptor)
                 // Restrict this to your deployed app origins in production.
                 .setAllowedOriginPatterns("*");
     }

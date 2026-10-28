@@ -33,6 +33,8 @@ public class DeviceContextFilter extends OncePerRequestFilter {
 
     public static final String TERMINAL_HEADER = "X-Terminal-Id";
     public static final String TERMINATED_CODE = "DEVICE_TERMINATED";
+    /** 403 code: the request came from a device no manager has placed anywhere yet (no register, no store). */
+    public static final String UNASSIGNED_CODE = "DEVICE_UNASSIGNED";
     public static final String TERMINAL_ATTRIBUTE = "kaknnea.terminalId";
     public static final String BOUND_REGISTER_ATTRIBUTE = "kaknnea.boundRegisterId";
     /** The store assigned to an active device that holds NO register (a waiter phone, a kitchen screen); see {@code DeviceService#assignStore}. */
@@ -62,17 +64,54 @@ public class DeviceContextFilter extends OncePerRequestFilter {
                 response.getWriter().write("{\"message\":\"This device has been terminated.\",\"code\":\"" + TERMINATED_CODE + "\"}");
                 return;
             }
+            boolean placed = false;
             if (device != null && device.isActive()) {
                 request.setAttribute(DEVICE_ATTRIBUTE, device.getId());
                 if (device.getRegister() != null) {
                     request.setAttribute(BOUND_REGISTER_ATTRIBUTE, device.getRegister().getId());
+                    placed = true;
                 } else if (device.getStore() != null) {
                     // no register, but top management put it in a store: that store is its physical context, like a register's store
                     request.setAttribute(DEVICE_STORE_ATTRIBUTE, device.getStore().getId());
+                    placed = true;
                 }
+            }
+            // A device that belongs to no store (unknown, or never bound / assigned) gets nothing: it must NOT fall back to the
+            // user's own store membership. It may only ask about itself and be set up.
+            if (!placed && !isSignIn(request) && !mayRunUnplaced(request)) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setContentType("application/json");
+                response.getWriter().write("{\"message\":\"This device has not been assigned to a branch yet.\",\"code\":\"" + UNASSIGNED_CODE + "\"}");
+                return;
             }
         }
         chain.doFilter(request, response);
+    }
+
+    /**
+     * What an unplaced device may still do:
+     * <ul>
+     *   <li>ask who it is and whether it is placed: {@code /api/auth/me}, {@code /api/auth/logout}, {@code /api/devices/current};</li>
+     *   <li>be set up: a manager on a brand-new POS binds THIS device to a register from it ({@code /api/devices/**}, and the store /
+     *       register lists that screen reads). Each of those endpoints still checks its own permission and the target store;</li>
+     *   <li>anything, for Top Management (SYSTEM_GLOBAL_ACCESS): their device never fixes their store (they switch stores), so an owner's
+     *       phone or an unbound owner terminal is not "unassigned".</li>
+     * </ul>
+     */
+    private static boolean mayRunUnplaced(HttpServletRequest request) {
+        String path = request.getRequestURI() == null ? "" : request.getRequestURI();
+        String context = request.getContextPath() == null ? "" : request.getContextPath();
+        if (!context.isEmpty() && path.startsWith(context)) {
+            path = path.substring(context.length());
+        }
+        if (path.equals("/api/auth/me") || path.equals("/api/auth/logout") || path.startsWith("/api/devices/") || path.equals("/api/devices")) {
+            return true;
+        }
+        boolean read = "GET".equalsIgnoreCase(request.getMethod());
+        if (read && (path.equals("/api/registers") || path.equals("/api/stores") || path.equals("/api/users/me/stores"))) {
+            return true;
+        }
+        return com.kaknnea.pos.util.RoleUtil.hasAuthority(AuthConstants.PERM_SYSTEM_GLOBAL_ACCESS);
     }
 
     private static boolean isSignIn(HttpServletRequest request) {

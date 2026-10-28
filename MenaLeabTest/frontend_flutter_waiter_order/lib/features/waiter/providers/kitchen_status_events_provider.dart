@@ -8,6 +8,7 @@ import '../../../core/config/app_config.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/kitchen_status_event.dart';
 import '../services/kitchen_status_events_client.dart';
+import '../../../core/services/ws_ticket.dart';
 
 /// Owns this app's single `/ws/qr-orders` connection: connects once staff
 /// are logged in, disconnects on logout. Modeled on
@@ -36,7 +37,8 @@ class KitchenStatusEventsNotifier
     try {
       await _client.connect(
         serverBaseUrl: AppConfig.apiBaseUrl,
-        authToken: token,
+        // the stored token stays the "signed in?" check; the socket gets a short-lived ticket
+        ticket: await requestWsTicket(),
       );
     } catch (e) {
       debugPrint('Kitchen status events connect failed: $e');

@@ -356,9 +356,11 @@ class UserStoreMembershipIntegrationTest {
         assertEquals(403, status(get("/api/inventory/stocks").param("storeId", "" + storeA.getId())
                 .header("X-Register-Id", registerOfA), nobody, null));
         assertEquals(403, status(get("/api/inventory/stocks").param("storeId", "" + storeA.getId()), nobody, terminals.unbound()));
-        // an unbound device does not remove a real membership either
+        // a real member on such a device is refused too: since Phase E a device that belongs to no store never falls back to the
+        // user's membership (403 DEVICE_UNASSIGNED); the same member with no device at all keeps their store
         grant(member, storeA);
-        assertEquals(200, status(get("/api/inventory/stocks").param("storeId", "" + storeA.getId()), as(member, INVENTORY), terminals.unbound()));
+        assertEquals(403, status(get("/api/inventory/stocks").param("storeId", "" + storeA.getId()), as(member, INVENTORY), terminals.unbound()));
+        assertEquals(200, status(get("/api/inventory/stocks").param("storeId", "" + storeA.getId()), as(member, INVENTORY), null));
     }
 
     // ── missing / unknown stores ────────────────────────────────────────

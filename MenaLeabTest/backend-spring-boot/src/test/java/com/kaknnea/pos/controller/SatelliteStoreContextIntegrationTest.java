@@ -111,8 +111,8 @@ class SatelliteStoreContextIntegrationTest {
 
     @Test
     void aPhoneAssignedAStoreSeesThatStoresStock_notTheSumOfTheWaitersStores() throws Exception {
-        // the waiter is a member of A and B, so memberships alone would leave the store open: the sum of both (8)
-        assertEquals(0, new BigDecimal("8").compareTo(availableInCatalog(call(get("/api/products/pos-catalog"), waiterOfBoth, phoneWithNoStore, WAITER))));
+        // on a phone no manager has placed: refused (Phase E device gate) - it used to fall back to the waiter's memberships (A + B = 8)
+        assertEquals(403, call(get("/api/products/pos-catalog"), waiterOfBoth, phoneWithNoStore, WAITER).getResponse().getStatus());
         // on the phone top management put in A: A's stock
         assertEquals(0, new BigDecimal("5").compareTo(availableInCatalog(call(get("/api/products/pos-catalog"), waiterOfBoth, phoneInA, WAITER))));
     }
@@ -124,9 +124,8 @@ class SatelliteStoreContextIntegrationTest {
         // its own store, named explicitly, is fine
         assertEquals(0, new BigDecimal("5").compareTo(availableInCatalog(
                 call(get("/api/products/pos-catalog").param("storeId", String.valueOf(storeA.getId())), waiterOfBoth, phoneInA, WAITER))));
-        // the same waiter on a phone with no store is not locked (they belong to both)
-        assertEquals(0, new BigDecimal("3").compareTo(availableInCatalog(
-                call(get("/api/products/pos-catalog").param("storeId", other), waiterOfBoth, phoneWithNoStore, WAITER))));
+        // the same waiter on a phone with no store gets nothing at all any more (Phase E device gate), not "both stores"
+        assertEquals(403, call(get("/api/products/pos-catalog").param("storeId", other), waiterOfBoth, phoneWithNoStore, WAITER).getResponse().getStatus());
     }
 
     @Test

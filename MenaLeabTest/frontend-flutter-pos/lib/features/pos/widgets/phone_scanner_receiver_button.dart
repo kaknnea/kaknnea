@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +12,8 @@ import '../../../core/utils/pairing_qr_data.dart';
 import '../providers/cart_provider.dart';
 import '../services/scanner_relay_role.dart';
 import 'pairing_qr_section.dart';
+import '../../../core/services/pairing_codes.dart';
+import '../../../core/services/ws_ticket.dart';
 
 class PhoneScannerReceiverButton extends ConsumerStatefulWidget {
   const PhoneScannerReceiverButton({super.key});
@@ -104,6 +105,7 @@ class _PhoneScannerReceiverButtonState
         serverBaseUrl: AppConfig.apiBaseUrl,
         sessionCode: sessionCode,
         role: ScannerRelayRole.pos,
+        ticket: await requestWsTicket(),
       );
     } catch (_) {
       // The relay's own connectionStates stream already reports
@@ -148,9 +150,17 @@ class _PhoneScannerReceiverButtonState
       return;
     }
 
-    final String sessionCode = _generateSessionCode();
-    _sessionCode = sessionCode;
     final l10n = context.l10n;
+    // The code comes from the server now (it used to be made up here): only a server-issued code opens the relay.
+    final String sessionCode;
+    try {
+      sessionCode = await requestPairingCode('SCANNER');
+    } catch (_) {
+      _status.value = _PhoneScannerStatus(error: l10n.phoneScannerStartFailed);
+      if (mounted) setState(() {});
+      return;
+    }
+    _sessionCode = sessionCode;
     _status.value = _PhoneScannerStatus(
       message: l10n.phoneScannerConnecting,
     );
@@ -165,6 +175,7 @@ class _PhoneScannerReceiverButtonState
         serverBaseUrl: AppConfig.apiBaseUrl,
         sessionCode: sessionCode,
         role: ScannerRelayRole.pos,
+        ticket: await requestWsTicket(),
       );
       _status.value = _PhoneScannerStatus(
         relayConnected: true,
@@ -384,14 +395,6 @@ class _PhoneScannerReceiverButtonState
     }
   }
 
-  String _generateSessionCode() {
-    const String alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    final Random random = Random.secure();
-    return List<String>.generate(
-      8,
-      (_) => alphabet[random.nextInt(alphabet.length)],
-    ).join();
-  }
 
   @override
   Widget build(BuildContext context) {

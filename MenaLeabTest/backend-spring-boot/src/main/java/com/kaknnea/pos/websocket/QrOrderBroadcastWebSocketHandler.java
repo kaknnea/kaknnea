@@ -31,6 +31,23 @@ public class QrOrderBroadcastWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+        // The normal path: a ticket from POST /api/ws/ticket, checked and consumed by WsTicketHandshakeInterceptor. It was issued under a
+        // token that passed JwtAuthFilter at most 30 seconds ago; the device and the user are checked once more here, as on the old path.
+        if (session.getAttributes().get(WsTicketHandshakeInterceptor.TICKET_ATTRIBUTE) instanceof WsTicketService.Ticket ticket) {
+            ConnInfo info = ticket.connection();
+            if (storeResolver.isTerminated(info.terminalId())) {
+                session.close(new CloseStatus(1008, "Device terminated"));
+                return;
+            }
+            AuthorityService.AuthState state = info.email() == null ? null : authorityService.authState(info.email()).orElse(null);
+            if (state == null || !state.active() || state.tokenVersion() != info.tokenVersion()) {
+                session.close(new CloseStatus(1008, "Session no longer valid"));
+                return;
+            }
+            broadcastService.register(session, info, ticket.how());
+            return;
+        }
+        // The legacy path (?token=<JWT>), only while ws.legacy-token.enabled; the interceptor refuses it otherwise.
         String token = extractToken(session.getUri());
         if (token == null || token.isBlank()) {
             session.close(new CloseStatus(1008, "Missing auth token"));

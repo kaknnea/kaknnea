@@ -428,10 +428,11 @@ class DeviceRegisterBindingIntegrationTest {
     }
 
     @Test
-    void unboundDeviceWithAnExplicitRegisterKeepsWorking() throws Exception {
+    void unboundDeviceIsRefused_butNoDeviceAtAllKeepsTheExplicitRegister() throws Exception {
+        // Phase E device gate: a device that belongs to no store does not fall back to anything, an explicit register included
         Device unbound = device();
         openWithHeader(john, unbound, regA1, "{\"openingCash\":100,\"registerId\":" + regA1 + "}")
-                .andExpect(status().isOk()).andExpect(jsonPath("$.registerId").value(regA1.intValue()));
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("DEVICE_UNASSIGNED"));
         // and with no device identity at all (a legacy session)
         openWithHeader(manager, null, regA2, "{\"openingCash\":100,\"registerId\":" + regA2 + "}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.registerId").value(regA2.intValue()));
@@ -450,17 +451,14 @@ class DeviceRegisterBindingIntegrationTest {
     // ── legacy (unbound) devices ─────────────────────────────────────────
 
     @Test
-    void anUnboundDeviceKeepsTheLegacyFallbackButNeverGuessesBetweenShifts() throws Exception {
+    void anUnboundDeviceNoLongerGetsTheLegacyFallback() throws Exception {
+        // it used to open a shift with an explicit registerId and pay into "the" shift; since Phase E it is refused before any of that
         Device unbound = device();
-        Long only = openShift(john, unbound, regA1, "100"); // legacy: explicit registerId still works
-        long sale = createSale(john, unbound, product("1000"));
-        pay(john, unbound, null, sale, "CASH", "1000").andExpect(status().isOk()); // one shift: used
-        assertEquals(only, paymentShiftOf(sale));
-
-        openShift(john, unbound, regA2, "100"); // now two active shifts
-        long second = createSale(john, unbound, product("1000"));
-        pay(john, unbound, null, second, "CASH", "1000").andExpect(status().isBadRequest()); // no context: fails
-        pay(john, unbound, regA2, second, "CASH", "1000").andExpect(status().isOk()); // legacy header
+        openWithHeader(john, unbound, regA1, "{\"openingCash\":100,\"registerId\":" + regA1 + "}")
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("DEVICE_UNASSIGNED"));
+        entityManager.flush();
+        assertEquals(0, ((Number) entityManager.createNativeQuery("select count(*) from shifts where register_id = ?1")
+                .setParameter(1, regA1).getSingleResult()).intValue(), "no shift was opened");
     }
 
     @Test

@@ -2,7 +2,6 @@ package com.kaknnea.pos.config;
 
 
 import com.kaknnea.pos.websocket.ScannerRelayWebSocketHandler;
-import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
@@ -10,9 +9,18 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 
 @Configuration
 @EnableWebSocket
-@RequiredArgsConstructor
 public class ScannerWebSocketConfig implements WebSocketConfigurer {
     private final ScannerRelayWebSocketHandler scannerRelayWebSocketHandler;
+    private final com.kaknnea.pos.websocket.PairingHandshakeInterceptor pairing;
+
+    public ScannerWebSocketConfig(ScannerRelayWebSocketHandler scannerRelayWebSocketHandler, com.kaknnea.pos.websocket.PairingCodeService codes,
+            com.kaknnea.pos.websocket.WsTicketService tickets, com.kaknnea.pos.websocket.PairingRateLimiter limiter,
+            @org.springframework.beans.factory.annotation.Value("${ws.legacy-pairing.enabled:false}") boolean legacyPairing) {
+        this.scannerRelayWebSocketHandler = scannerRelayWebSocketHandler;
+        // only a server-issued code opens the room (POST /api/pairing-codes); the POS side also needs a ticket of the code's device
+        this.pairing = new com.kaknnea.pos.websocket.PairingHandshakeInterceptor(com.kaknnea.pos.websocket.PairingCodeService.Kind.SCANNER,
+                codes, tickets, limiter, legacyPairing);
+    }
 
     @Override
     public void registerWebSocketHandlers(
@@ -23,6 +31,7 @@ public class ScannerWebSocketConfig implements WebSocketConfigurer {
                         scannerRelayWebSocketHandler,
                         "/ws/scanner"
                 )
+                .addInterceptors(pairing)
                 // Restrict this to your deployed app origins in production.
                 .setAllowedOriginPatterns("*");
     }

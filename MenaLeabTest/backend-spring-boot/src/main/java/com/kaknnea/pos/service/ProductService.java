@@ -404,7 +404,8 @@ public class ProductService {
 
         /**
          * {@link #posCatalog(Long, Integer, Integer, String, Long)} for a signed-in caller: the stock shown is one store's - the store
-         * sent, else the store of {@code tableId}, else the caller's own (bound device -> register -> store, or single membership).
+         * sent, else the store of {@code tableId}, else the caller's own (bound device -> register -> store, or single membership). A store
+         * named either way (sent, or a table's) must be one the caller may read: all-stores access reads any, anyone else only their own (403).
          * With none of those (several stores or none) it is every store together, as before.
          */
         @Transactional(readOnly = true)
@@ -413,9 +414,12 @@ public class ProductService {
                 // a store that is sent must be one the caller may read (a cashier cannot ask for another branch's stock)
                 Long store = sentStoreId == null ? null : storeScope.catalogStore(sentStoreId);
                 if (store == null && tableId != null && tableRepository != null) {
-                        store = tableRepository.findById(tableId)
+                        Long tableStore = tableRepository.findById(tableId)
                                         .map(t -> t.getStore() == null ? null : t.getStore().getId())
                                         .orElse(null);
+                        // The table's store is a store the caller names, so it gets the same rule as a sent storeId: a table of another
+                        // branch is a 403, not that branch's stock. A table with no store (or none found) falls back to the caller's own store.
+                        store = tableStore == null ? null : storeScope.catalogStore(tableStore);
                 }
                 if (store == null) {
                         store = storeScope.catalogStore(null);

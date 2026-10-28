@@ -296,6 +296,31 @@ class MultiStoreStep6IntegrationTest {
     }
 
     @Test
+    void aCashierCannotReadAnotherBranchesStockThroughItsTableId() throws Exception {
+        String tableOfB = String.valueOf(tableB);
+        for (String m : new String[] {"ENFORCE", "AUDIT"}) {
+            mode(m);
+            // a cashier of store A only, on no register: the table of store B is not theirs - a 403, not B's stock
+            assertEquals(403, call(get("/api/products/pos-catalog").param("tableId", tableOfB), onlyA).getResponse().getStatus(), m);
+            // a member of both stores on a register bound to A is fixed to A
+            assertEquals(403, call(get("/api/products/pos-catalog").param("tableId", tableOfB), both, deviceA).getResponse().getStatus(), m);
+        }
+        // a table of their own branch is fine and shows that store's stock
+        assertEquals(0, new BigDecimal("5").compareTo(
+                available(call(get("/api/products/pos-catalog").param("tableId", String.valueOf(tableA)), onlyA), inBoth)));
+    }
+
+    @Test
+    void topManagementReadsAnyTablesStock_andAnUnknownTableStillFallsBackToTheCallersOwnStore() throws Exception {
+        // SYSTEM_GLOBAL_ACCESS (the store switcher) may read any branch's tables, even from a register bound to another
+        assertEquals(0, new BigDecimal("3").compareTo(available(
+                call(get("/api/products/pos-catalog").param("tableId", String.valueOf(tableB)), owner, deviceA, OWNER_ALL_STORES), inBoth)));
+        // unchanged: a table id that matches no table names no store, so the caller's own store is shown (not an error)
+        assertEquals(0, new BigDecimal("5").compareTo(
+                available(call(get("/api/products/pos-catalog").param("tableId", "999999999"), onlyA), inBoth)));
+    }
+
+    @Test
     void theCatalogSearchShowsTheCallersStore_notEveryStoreAddedTogether() throws Exception {
         String search = "/api/products";
         // no store sent: the caller's own (bound register, or single membership) - never 5 + 3

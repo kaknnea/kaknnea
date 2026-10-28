@@ -134,6 +134,55 @@ POST /api/inventory/stocks/in
 
 The Flutter apps (version 1.1.0+2 and later) send `X-App-Version` (`1.1.0+2`), `X-App-Name` (`kaknnea-pos` or `kaknnea-mobile`) and `X-App-Platform` (`android`, `iOS`, ...) on every call. The backend only **logs** them (logger `com.kaknnea.pos.access`, one line per request, no query string) and never rejects a request because of them; a missing header is logged as `-`. Another client may send its own `X-App-Name` and `X-App-Version` so its traffic can be told apart in the logs.
 
+## 5c. Multi-store changes (settings and document numbers)
+
+**(a) Company limits need access to every store.** `PUT /api/settings/pos` that *changes* the discount limit, the cash-out limit or the refund approval limit now needs a caller who may use **every** store (the OWNER, a member of all stores, or anyone in a one-store shop), on top of `PERM_SETTINGS_MANAGE`. In AUDIT mode (the default) the change is allowed and logged (`STORE_SCOPE_VIOLATION`); in ENFORCE mode it is refused with **403**. The same rule applies to a change of `requireShiftForSales` on `PUT /api/settings`, `/business` and `/general`. Sending a limit with the value it already has is not a change. **An admin web app (Angular) that saves these fields from a user with one store will get 403 in ENFORCE mode** - send the limit fields only when they were edited, and show the 403 message.
+
+New endpoints: `GET/PUT /api/settings/company` (company values, all-stores access), `GET/PUT /api/settings/stores/{id}` and `GET/PUT /api/settings/store[?storeId=]` (a store's own values; `null` = use the company value; `clear` puts a value back). `GET /api/auth/me` returns the limits of the caller's current store and `allStoresAccess`. `GET /api/settings/business` returns a bound device's store header (name, address, phone, `taxIdLine`, footer) and the company values to everyone else; `GET /api/pos/sales/{id}/receipt` carries the sale's store header and `taxIdLine`.
+
+**(b) Document numbers may now carry a store prefix.** A store with an invoice prefix (store setting `invoicePrefix`) numbers its documents from its own counter: sale / ticket / invoice `A-00007`, refund payment reference `A-R00002`, dining bill `A-B00031`, combined bill `A-C00004` (prefix + optional letter + at least 5 digits). A store with **no** prefix - and every one-store shop - keeps today's formats (`TKT-2026-00012`, `SR-...`, `INV-...`, `BILL-...`, `PAY-...`). Numbers already issued never change. **A client must treat a document number as an opaque string**: do not parse the year or the id out of it, do not assume it starts with `INV-` / `SR-` / `TKT-`, and allow at least 40 characters. Searching by number (`GET /api/pos/sales?query=`) matches part of the number, with or without the prefix.
+
+## 5d. Multi-store API changes (steps 2-12, V176-V181)
+
+**Written for:** developers of any other client. Every change below is additive for a ONE-store shop: its requests, answers and numbers are unchanged (proved by the single-store tests of each step; see `local-release-reports/MULTISTORE_STEP12_FINAL_REPORT.md`).
+
+### The store rules (all store-scoped endpoints)
+* Resolution order for "which store": the `storeId` sent (checked) -> the bound device's register's store -> the caller's single membership -> the only store of a one-store shop -> none (a write answers 400 "choose a store"; a read answers every store the caller may see).
+* **AUDIT mode (default):** a request for a store the caller may not use is **allowed** and logged (`STORE_SCOPE_VIOLATION` in `permission_violations`). **ENFORCE mode:** the same request is **403** (and logged); lists are narrowed to the caller's stores. Switch only after `release-prep/MULTISTORE_ENFORCE_CHECKLIST.md`.
+* Users with access to every store (OWNER, or a member of all stores) may pass any `storeId` and, with none, get the combined view.
+
+### New optional `storeId` query parameter (read endpoints; default = the caller's store)
+Sales list and receipts; shifts, shift history, pending approval; purchase orders, RFQs, purchases, goods receipts, supplier invoices, purchase returns; held tickets and predefined slots; tables, reservations, dining sessions; kitchen tickets; delivery notes (step 12); expenses, other income, daily purchases (and their `/summary`); Z Report history (`/api/shifts/z-report/history`); `/api/finance/ap-summary`, `ar-summary`, `ap-ledger`; `GET /api/owner/eod`, `aging-summary`, `customer-credit`; the reports `daily`, `sales`, `sales-summary`, `sales-by-item`, `sales-by-modifier`, `discounts`, `tax-report`, `purchase-summary`, `payment-in-out`, `cogs`, `tax`, `monthly`, `top-products`, `payment-mix`, `cashier-performance`, `category-performance`, `stock-movements`, `profit-loss`, `income`, `gross-profit`, `expense`, `purchase-cost`, `payables`, `cash-adjustments`, `stock-adjustments-audit`, `stock-count-variance`, `daily-z-report.pdf` (step 12), `inventory-valuation`. The three CSV exports ignore a `storeId` and use the caller's own store.
+
+### New and changed endpoints
+| Endpoint | Change |
+|---|---|
+| `PUT /api/tables/{id}/store` (new) | places or moves a table (`TABLE_MANAGE` or `PRODUCT_MANAGE`) |
+| `GET /api/pos/needs-store` (new) | rows that have no store yet (held tickets, tables, reservations) for managers |
+| `GET /api/settings/stores/{id}`, `PUT` (new); `GET/PUT /api/settings/store[?storeId=]` (new); `GET/PUT /api/settings/company` | per-store settings (limits, header, footer, require-shift, invoice prefix). Company limits need access to every store |
+| `GET /api/auth/me` | effective limits of the current store; `allStoresAccess` flag |
+| `POST /api/expenses`, `/api/other-incomes`, `/api/daily-purchases` and their `PUT` | request `storeId` or `companyWide: true` (all-stores users only); answers carry `storeId`, `storeName`, `companyWide`. Changing a row's store is audit-logged (`*_STORE_RETAG`) |
+| `GET /api/shifts/{id}/z-report` | store-checked (AUDIT logs / ENFORCE 403); the snapshot has `storeHeader` (business name, address, phone, tax-id line, footer) |
+| `GET /api/shifts/daily-close?date=&storeId=` (new; `SHIFT_MANAGE` or `REPORTS_VIEW`) | the **store daily close**: all of a store's Z Reports of one business day added up (sales, discounts, payments by method, refunds, repayments, cash, voids, the Z numbers, the store header). No store + all-stores caller = `byStore` list plus the total |
+| `POST /api/owner/eod/run?date=&storeId=` | `storeId` runs one store's snapshot (needs that store); none = every store plus a company total (needs access to every store). A one-store shop gets its one snapshot as before. Old snapshots stay company-wide (`summary.companyWide`) |
+| `GET /api/owner/eod` | `summary.storeId`, `storeName`, `companyWide` |
+| `GET /api/finance/ap-summary` | `storeId`, `storeName`, `companyWide` (bills with no store), `byStore` |
+| `GET /api/finance/ar-summary` | customer credit stays shared; `storeActivity` (one store: credit sales, collected, outstanding) and `byStore` + `unassigned` for the combined view, summed in SQL (no row cap) |
+| `GET /api/reports/profit-loss`, `income`, `expense`, `purchase-cost` | `storeId`, `storeName`, `companyWide` section (rows with no store tag, never allocated), `byStore` in the combined view |
+| `/api/expenses/summary`, `/api/other-incomes/summary` | follow the store; `byCategory` totals are now real (they were zeros) |
+| `GET /api/products/pos-catalog`, QR menu `GET /api/public/qr/products?tableToken=` | stock shown is the store of the table / device / `storeId` |
+| `/ws/qr-orders` | per-store live feed (`?storeId=` optional, checked); an unidentified connection gets nothing in ENFORCE |
+| Product/PO/return/opening-stock endpoints | no "store 1" fallback: a missing store is a 400 |
+
+### Number formats
+* A store **without** a prefix, and every one-store shop: the formats you already know (`INV-2026-00012`, `SR-...`, `TKT-...`, `PAY-...`, `BILL-...`, `Z-2026-000001`, `DN-00042`). The year in a derived number is the document's **creation** year (step 10), so a number never changes after it is issued.
+* A store **with** an invoice prefix (`store_settings.invoice_prefix`, unique): `<prefix><5-digit counter>` for sales (`A-00007`), `R` for refunds (`A-R00002`), `B` bills, `C` combined bills; one running sequence per prefix. New stores created through `POST /api/stores` get `S<id>-`.
+* **Z Reports:** the store that owns the old counter keeps `Z-2026-000001`; every other store `<prefix>Z-2026-000001` (or `S<id>-Z-...`), counted per store and year. `report_number` is 40 characters.
+* Delivery notes: `DN-<5 digits>` from a locked counter (no duplicates under parallel requests).
+
+### Database (V176-V181, see `MULTISTORE_RELEASE_PLAN.md`)
+`sales.store_id`, `predefined_tickets.store_id`, `tables.store_id` (table number unique per store), `reservations.store_id`, `store_settings` (+`invoice_prefix`), `document_counters`, `store_id` on `expenses`, `other_incomes`, `daily_purchases`, `payroll_runs`, `employee_expenses`, `employee_advances`, `customer_adjustments`, `z_report_store_counters`, `z_report_legacy_owner`, `eod_snapshots.store_id`.
+
 ## 6. Checklist for a client owner
 
 1. Send `storeId` on inventory/purchase/transfer/production calls whenever a user can have more than one store; never hard-code it. A single-store user may omit it.
@@ -141,3 +190,4 @@ The Flutter apps (version 1.1.0+2 and later) send `X-App-Version` (`1.1.0+2`), `
 3. Stop sending `cost` as an edit on existing products; add the Adjust-cost call with a reason.
 4. Read `allowsFraction`, limit to 3 decimals, and show the server `message` on 400.
 5. Handle 403 (`Access Denied`) with a clear "no permission / no store" message.
+6. Treat document numbers as opaque text (they may carry a store prefix); send company-limit fields only when edited, and handle 403 on them.

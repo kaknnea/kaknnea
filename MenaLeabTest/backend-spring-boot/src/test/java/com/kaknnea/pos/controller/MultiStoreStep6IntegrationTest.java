@@ -69,6 +69,9 @@ class MultiStoreStep6IntegrationTest {
     /** The store switcher's caller: holds SYSTEM_GLOBAL_ACCESS, so it may read any store (a role name alone grants nothing). */
     private static final String[] OWNER_ALL_STORES = {"ROLE_OWNER", "PERM_SYSTEM_GLOBAL_ACCESS", "PERM_POS_SALE", "PERM_PRODUCT_MANAGE"};
 
+    /** A branch manager: reads the item and stock lists, holds no all-stores access. */
+    private static final String[] BRANCH_MANAGER = {"ROLE_MANAGER", "PERM_CATALOG_ITEMS_VIEW", "PERM_INV_STOCK_LEVELS_VIEW", "PERM_INV_PURCHASES_VIEW"};
+
     @Autowired private MockMvc mockMvc;
     @Autowired private ApplicationContext ctx;
     @Autowired private JdbcTemplate jdbc;
@@ -303,6 +306,46 @@ class MultiStoreStep6IntegrationTest {
         assertEquals(403, call(get(search).param("q", "Ms6 in both").param("storeId", String.valueOf(storeB.getId())), both, deviceA).getResponse().getStatus());
         assertEquals(0, new BigDecimal("3").compareTo(searchAvailable(
                 call(get(search).param("q", "Ms6 in both").param("storeId", String.valueOf(storeB.getId())), owner, deviceA, OWNER_ALL_STORES), inBoth)));
+    }
+
+    private static final String[] INVENTORY_AND_PURCHASABLE = {"/api/products/inventory-catalog", "/api/products/purchasable-catalog"};
+
+    @Test
+    void aBranchManagerCannotAskTheInventoryOrPurchasableCatalogForAnotherBranchesStock() throws Exception {
+        String other = String.valueOf(storeB.getId());
+        for (String path : INVENTORY_AND_PURCHASABLE) {
+            for (String m : new String[] {"ENFORCE", "AUDIT"}) {
+                mode(m);
+                // a register bound to A is fixed to A, whatever the manager is a member of
+                assertEquals(403, call(get(path).param("storeId", other), both, deviceA, BRANCH_MANAGER).getResponse().getStatus(), path + " " + m);
+                // a manager of A only, on no register, cannot name B either
+                assertEquals(403, call(get(path).param("storeId", other), onlyA, null, BRANCH_MANAGER).getResponse().getStatus(), path + " " + m);
+            }
+            // their own store is still fine
+            assertEquals(0, new BigDecimal("5").compareTo(available(
+                    call(get(path).param("storeId", String.valueOf(storeA.getId())), onlyA, null, BRANCH_MANAGER), inBoth)), path);
+        }
+    }
+
+    @Test
+    void anOwnerMayPointTheInventoryAndPurchasableCatalogAtAnotherStore() throws Exception {
+        for (String path : INVENTORY_AND_PURCHASABLE) {
+            assertEquals(0, new BigDecimal("3").compareTo(available(
+                    call(get(path).param("storeId", String.valueOf(storeB.getId())), owner, deviceA, OWNER_ALL_STORES), inBoth)), path);
+            int status = call(get(path).param("storeId", "999999999"), owner, null, OWNER_ALL_STORES).getResponse().getStatus();
+            assertTrue(status >= 400 && status < 500, path + ": an unknown store is refused, not shown as empty: " + status);
+        }
+    }
+
+    @Test
+    void theInventoryAndPurchasableCatalogsShowTheCallersStore_whenNoStoreIsSent() throws Exception {
+        for (String path : INVENTORY_AND_PURCHASABLE) {
+            // the caller's own (single membership, or the bound register's) - never 5 + 3
+            assertEquals(0, new BigDecimal("3").compareTo(available(call(get(path), onlyB, null, BRANCH_MANAGER), inBoth)), path);
+            assertEquals(0, new BigDecimal("5").compareTo(available(call(get(path), onlyA, null, BRANCH_MANAGER), inBoth)), path);
+            assertEquals(0, new BigDecimal("3").compareTo(available(call(get(path), both, deviceB, BRANCH_MANAGER), inBoth)), path);
+            assertEquals(0, BigDecimal.ZERO.compareTo(available(call(get(path), both, deviceB, BRANCH_MANAGER), onlyInA)), path);
+        }
     }
 
     private BigDecimal searchAvailable(MvcResult r, Product p) throws Exception {

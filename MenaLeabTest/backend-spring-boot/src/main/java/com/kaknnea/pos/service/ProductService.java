@@ -488,7 +488,9 @@ public class ProductService {
         }
 
         @Transactional(readOnly = true)
-        public List<ProductDtos.ProductResponse> inventoryCatalog(Long storeId) {
+        public List<ProductDtos.ProductResponse> inventoryCatalog(Long sentStoreId) {
+                // The stock shown is one store's: the store sent (which the caller must be allowed to read), else the caller's own.
+                final Long storeId = storeScope.catalogStore(sentStoreId);
                 List<Product> products = productRepository.findAllByActiveTrueAndTrackInventoryTrueOrderByNameEnAsc();
                 Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(storeId, products);
                 return products.stream()
@@ -500,7 +502,9 @@ public class ProductService {
         }
 
         @Transactional(readOnly = true)
-        public List<ProductDtos.ProductResponse> purchasableCatalog(Long storeId) {
+        public List<ProductDtos.ProductResponse> purchasableCatalog(Long sentStoreId) {
+                // The stock shown is one store's: the store sent (which the caller must be allowed to read), else the caller's own.
+                final Long storeId = storeScope.catalogStore(sentStoreId);
                 List<Product> products = productRepository.findAllByActiveTrueAndPurchasableTrueOrderByNameEnAsc();
                 Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(storeId, products);
                 return products.stream()

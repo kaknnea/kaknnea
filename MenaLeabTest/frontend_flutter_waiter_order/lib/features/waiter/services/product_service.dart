@@ -25,6 +25,7 @@ class ProductService {
     final int size = 24,
     final String? query,
     final int? categoryId,
+    final int? tableId,
   }) async {
     final data = await _apiService.get<List<dynamic>>(
       '/api/products/pos-catalog',
@@ -33,6 +34,8 @@ class ProductService {
         'size': size,
         if (query != null && query.isNotEmpty) 'q': query,
         'categoryId': ?categoryId,
+        // The table being ordered for: the server shows the stock of that table's store.
+        'tableId': ?tableId,
       },
     );
     return data

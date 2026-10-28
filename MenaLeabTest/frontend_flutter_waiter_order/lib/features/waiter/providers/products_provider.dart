@@ -107,6 +107,7 @@ class ProductsNotifier extends StateNotifier<WaiterProductsState> {
             size: size,
             query: _query.isEmpty ? null : _query,
             categoryId: _categoryId,
+            tableId: _ref.read(selectedTableIdProvider),
           );
 
   /// Whether another page may follow a fetch that asked for [requested]
@@ -245,9 +246,17 @@ final StateNotifierProvider<ProductsNotifier, WaiterProductsState>
     ..listen<int?>(
       selectedCategoryIdProvider,
       (final _, final _) => unawaited(notifier.load()),
+    )
+    ..listen<int?>(
+      selectedTableIdProvider,
+      (final _, final _) => unawaited(notifier.load()),
     );
   return notifier;
 });
+
+/// The table the waiter is ordering for. Sent with the catalog request so the stock shown is that table's store's.
+final StateProvider<int?> selectedTableIdProvider =
+    StateProvider<int?>((final Ref ref) => null);
 
 /// Free-text product search on `product_selection_screen.dart`'s grid.
 /// Applied on the server (English/Khmer name or description, see

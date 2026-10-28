@@ -58,6 +58,7 @@ class _FakeProductService implements ProductService {
     final int size = 24,
     final String? query,
     final int? categoryId,
+    final int? tableId,
   }) async {
     calls.add((page: page, size: size, query: query, categoryId: categoryId));
     if (gates.isNotEmpty) await gates.removeAt(0).future;

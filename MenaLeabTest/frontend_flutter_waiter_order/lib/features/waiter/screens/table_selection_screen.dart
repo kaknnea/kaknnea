@@ -6,6 +6,7 @@ import '../../../core/config/waiter_theme.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/active_table_session.dart';
 import '../models/waiter_table.dart';
+import '../providers/products_provider.dart';
 import '../providers/tables_provider.dart';
 import '../providers/waiter_cart_provider.dart';
 import '../services/dining_session_service.dart';
@@ -81,6 +82,7 @@ class TableSelectionScreen extends ConsumerWidget {
     // Fresh cart for this attempt at ordering for this table — see
     // WaiterCartNotifier's doc comment.
     ref.read(waiterCartProvider.notifier).clear();
+    ref.read(selectedTableIdProvider.notifier).state = table.id;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (final _) => ProductSelectionScreen(table: table),

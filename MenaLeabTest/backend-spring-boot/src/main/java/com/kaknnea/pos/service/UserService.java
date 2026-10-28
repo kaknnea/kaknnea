@@ -131,6 +131,8 @@ public class UserService {
     @Autowired private com.kaknnea.pos.repository.UserStoreRepository userStoreRepository;
     @Autowired private AuthorityService authorityService;
     @Autowired private RoleAuditService roleAudit;
+    /** Optional: tells the live WebSocket registry which sockets to end when an account is switched on or off. */
+    @Autowired(required = false) private org.springframework.context.ApplicationEventPublisher events;
 
     @Autowired private com.kaknnea.pos.security.PermissionDelegationGuard delegationGuard;
     @Autowired private com.kaknnea.pos.repository.PermissionRepository permissionRepository;
@@ -170,9 +172,16 @@ public class UserService {
             // disabling ends every session at once; re-enabling must not revive tokens issued before the disable
             user.setTokenVersion(user.getTokenVersion() + 1);
         }
+        boolean changed = user.isActive() != active;
         user.setActive(active);
         UserDtos.UserResponse out = toResponse(userRepository.save(user));
         authorityService.invalidate(user.getEmail());
+        if (changed) {
+            // the user's live feeds end as soon as this commits, not at the next request
+            com.kaknnea.pos.websocket.LiveSessionRevocationEvent.publish(events,
+                    com.kaknnea.pos.websocket.LiveSessionRevocationEvent.forUserSessionsBefore(user.getId(), user.getTokenVersion(),
+                            active ? "Account re-enabled, sign in again" : "Account disabled"));
+        }
         return out;
     }
 

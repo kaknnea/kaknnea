@@ -40,6 +40,10 @@ public class DeviceService {
     private final StoreAccessService storeAccessService;
     private final StoreRepository storeRepository;
 
+    /** Optional (a service built by hand in a unit test has none): tells the live WebSocket registry which sockets to end. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher events;
+
     public DeviceService(DeviceRepository deviceRepository, RegisterRepository registerRepository,
             ShiftRepository shiftRepository, UserRepository userRepository, AuditService auditService,
             StoreAccessService storeAccessService, StoreRepository storeRepository) {
@@ -132,6 +136,9 @@ public class DeviceService {
         auditService.log(actor, "DEVICE_TERMINATE", "Device", String.valueOf(saved.getId()),
                 Map.of("terminalId", saved.getTerminalId(), "active", true, "registerId", held == null ? "" : held.getId()),
                 Map.of("terminalId", saved.getTerminalId(), "active", false, "registerId", "", "openShiftIds", openShiftIds));
+        // its live feed ends as soon as this commits (a rolled-back termination ends nothing)
+        com.kaknnea.pos.websocket.LiveSessionRevocationEvent.publish(events,
+                com.kaknnea.pos.websocket.LiveSessionRevocationEvent.forTerminal(saved.getTerminalId(), "Device terminated"));
         return toResponse(saved);
     }
 

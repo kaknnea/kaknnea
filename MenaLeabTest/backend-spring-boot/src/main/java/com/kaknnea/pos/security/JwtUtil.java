@@ -145,12 +145,19 @@ public class JwtUtil {
         @SuppressWarnings("unchecked")
         List<String> permissions = (List<String>) claims.get("permissions", List.class);
         Integer ver = claims.get("ver", Integer.class);
-        return new JwtUser(email, roles, permissions, claims.get("tid", String.class), ver == null ? 0 : ver);
+        Date exp = claims.getExpiration();
+        return new JwtUser(email, roles, permissions, claims.get("tid", String.class), ver == null ? 0 : ver,
+                exp == null ? null : exp.toInstant());
     }
 
-    public record JwtUser(String email, List<String> roles, List<String> permissions, String terminalId, int tokenVersion) {
+    /** @param expiresAt when the token stops being valid (claim "exp"); a live connection opened with it is closed then. */
+    public record JwtUser(String email, List<String> roles, List<String> permissions, String terminalId, int tokenVersion, Instant expiresAt) {
+        public JwtUser(String email, List<String> roles, List<String> permissions, String terminalId, int tokenVersion) {
+            this(email, roles, permissions, terminalId, tokenVersion, null);
+        }
+
         public JwtUser(String email, List<String> roles, List<String> permissions, String terminalId) {
-            this(email, roles, permissions, terminalId, 0);
+            this(email, roles, permissions, terminalId, 0, null);
         }
     }
 }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kaknnea.pos.domain.KitchenTicket;
 import com.kaknnea.pos.domain.Sale;
+import com.kaknnea.pos.websocket.ConnInfo;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -13,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 
@@ -47,15 +49,13 @@ import org.springframework.web.socket.WebSocketSession;
 public class QrOrderBroadcastService {
     private final ObjectMapper objectMapper;
     private final SettingsService settingsService;
-    /** Value = the connection's store id, or {@link #NO_STORE} when it could not be identified. */
-    private final Map<WebSocketSession, Long> sessions = new ConcurrentHashMap<>();
-    private static final Long NO_STORE = -1L;
-    /** An OWNER's / all-stores user's unbound screen: every store's events (decision 23). */
-    private static final Long ALL_STORES = -2L;
+    /** Every live connection and who it belongs to (see {@link ConnInfo}); the revoker closes entries by device / user / token state. */
+    private final Map<WebSocketSession, ConnInfo> sessions = new ConcurrentHashMap<>();
 
     /** Optional so plain unit tests can build the service: without them every event goes to every connection (the old behaviour). */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private PolicyGate policyGate;
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.kaknnea.pos.repository.StoreRepository storeRepository;
 
@@ -64,29 +64,50 @@ public class QrOrderBroadcastService {
         this.settingsService = settingsService;
     }
 
-    /** A connection whose store is not known (the old signature, kept for callers that never had one). */
-    public void register(WebSocketSession session) {
-        sessions.put(session, NO_STORE);
+    /**
+     * Adds a connection. {@code how} says how its store was worked out (for the log only).
+     * A connection with no identifiable store (and not an all-stores screen) is logged: AUDIT keeps sending it everything, ENFORCE nothing.
+     */
+    public void register(WebSocketSession session, ConnInfo info, String how) {
+        sessions.put(session, info);
+        if (!info.allStores() && info.storeId() == null && policyGate != null) {
+            policyGate.logViolationDurably(PolicyGate.Rule.STORE_SCOPE_VIOLATION, null, null, null,
+                    "realtime feed: connection of " + info.email() + " has no identifiable store (" + how + "); "
+                            + (policyGate.enforcing() ? "sends it nothing" : "keeps sending it everything"));
+        }
+    }
+
+    /** A copy of the live connections, for the revoker's sweep (the map keeps changing as clients come and go). */
+    public Map<WebSocketSession, ConnInfo> connections() {
+        return Map.copyOf(sessions);
     }
 
     /**
-     * @param storeId the connection's store, or null when it could not be identified (AUDIT: it keeps getting everything; ENFORCE: nothing)
+     * Closes every connection {@code matches} says yes to, with 1008 (policy violation) and {@code reason}, and forgets it at once (the
+     * container's own close callback may come later). One socket that fails to close never stops the others.
+     *
+     * @return how many connections were closed
      */
-    public void register(WebSocketSession session, Long storeId, String who, String how) {
-        register(session, storeId, who, how, false);
+    public int closeMatching(java.util.function.Predicate<ConnInfo> matches, String reason) {
+        int closed = 0;
+        for (Map.Entry<WebSocketSession, ConnInfo> entry : sessions.entrySet()) {
+            if (matches.test(entry.getValue())) {
+                close(entry.getKey(), reason);
+                closed++;
+            }
+        }
+        return closed;
     }
 
-    /** @param allStores true for an OWNER's / all-stores user's screen that is not fixed to a store: it gets every store's events, in both modes */
-    public void register(WebSocketSession session, Long storeId, String who, String how, boolean allStores) {
-        if (allStores) {
-            sessions.put(session, ALL_STORES);
-            return;
-        }
-        sessions.put(session, storeId == null ? NO_STORE : storeId);
-        if (storeId == null && policyGate != null) {
-            policyGate.logViolationDurably(PolicyGate.Rule.STORE_SCOPE_VIOLATION, null, null, null,
-                    "realtime feed: connection of " + who + " has no identifiable store (" + how + "); "
-                            + (policyGate.enforcing() ? "sends it nothing" : "keeps sending it everything"));
+    /** Closes one connection with 1008 and drops it from the registry; safe on a socket that is already gone. */
+    public void close(WebSocketSession session, String reason) {
+        sessions.remove(session);
+        try {
+            if (session.isOpen()) {
+                session.close(CloseStatus.POLICY_VIOLATION.withReason(reason));
+            }
+        } catch (IOException | RuntimeException e) {
+            log.debug("Closing session {} ({}) failed: {}", session.getId(), reason, e.getMessage());
         }
     }
 
@@ -274,7 +295,7 @@ public class QrOrderBroadcastService {
         boolean enforce = route && policyGate.enforcing();
         boolean singleStore = route && storeRepository.count() == 1;
         boolean eventWithoutStoreCounted = false;
-        for (Map.Entry<WebSocketSession, Long> entry : sessions.entrySet()) {
+        for (Map.Entry<WebSocketSession, ConnInfo> entry : sessions.entrySet()) {
             WebSocketSession session = entry.getKey();
             if (route && !singleStore && !deliver(entry.getValue(), eventStoreId, enforce)) {
                 continue;
@@ -298,14 +319,14 @@ public class QrOrderBroadcastService {
         }
     }
 
-    /** Does a connection of {@code connectionStore} (NO_STORE = unidentified) get an event of {@code eventStoreId} (null = unknown)? */
-    private static boolean deliver(Long connectionStore, Long eventStoreId, boolean enforce) {
-        if (ALL_STORES.equals(connectionStore)) {
+    /** Does {@code connection} get an event of {@code eventStoreId} (null = unknown)? An unidentified connection has no store. */
+    private static boolean deliver(ConnInfo connection, Long eventStoreId, boolean enforce) {
+        if (connection.allStores()) {
             return true;
         }
-        if (NO_STORE.equals(connectionStore) || eventStoreId == null) {
+        if (connection.storeId() == null || eventStoreId == null) {
             return !enforce; // AUDIT keeps sending everything, ENFORCE sends nothing
         }
-        return connectionStore.equals(eventStoreId);
+        return connection.storeId().equals(eventStoreId);
     }
 }

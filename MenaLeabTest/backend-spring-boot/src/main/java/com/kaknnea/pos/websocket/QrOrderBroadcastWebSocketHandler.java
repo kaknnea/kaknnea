@@ -1,5 +1,6 @@
 package com.kaknnea.pos.websocket;
 
+import com.kaknnea.pos.security.AuthorityService;
 import com.kaknnea.pos.security.JwtUtil;
 import com.kaknnea.pos.service.QrOrderBroadcastService;
 import com.kaknnea.pos.service.RealtimeStoreResolver;
@@ -26,6 +27,7 @@ public class QrOrderBroadcastWebSocketHandler extends TextWebSocketHandler {
     private final JwtUtil jwtUtil;
     private final QrOrderBroadcastService broadcastService;
     private final RealtimeStoreResolver storeResolver;
+    private final AuthorityService authorityService;
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
@@ -45,11 +47,24 @@ public class QrOrderBroadcastWebSocketHandler extends TextWebSocketHandler {
             session.close(new CloseStatus(1008, "Device terminated"));
             return;
         }
+        // The same test REST applies on every request (JwtAuthFilter): a disabled user, or a token issued before a password change /
+        // disable, is not let in. Without it a revoked token could sit on the feed until the next sweep.
+        AuthorityService.AuthState state = user.email() == null ? null : authorityService.authState(user.email()).orElse(null);
+        if (state == null || !state.active() || state.tokenVersion() != user.tokenVersion()) {
+            session.close(new CloseStatus(1008, "Session no longer valid"));
+            return;
+        }
         // The branch this connection belongs to (device, single membership, only store, or the optional ?storeId=): from now on it is
         // sent only that branch's events. The URL and the apps are unchanged.
         Long sentStoreId = parseStoreId(UriComponentsBuilder.fromUri(session.getUri()).build().getQueryParams().getFirst("storeId"));
         RealtimeStoreResolver.Connection connection = storeResolver.identify(user, sentStoreId);
-        broadcastService.register(session, connection.storeId(), user.email(), connection.how(), connection.allStores());
+        ConnInfo info = new ConnInfo(state.userId(), user.email(), blankToNull(user.terminalId()), connection.storeId(), connection.allStores(),
+                user.tokenVersion(), user.expiresAt());
+        broadcastService.register(session, info, connection.how());
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private static Long parseStoreId(String raw) {

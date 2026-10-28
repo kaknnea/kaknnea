@@ -32,6 +32,10 @@ public class AuthService {
     private final DeviceRepository deviceRepository;
     private final PermissionRepository permissionRepository;
 
+    /** Optional (a service built by hand in a unit test has none): tells the live WebSocket registry which sockets to end. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.context.ApplicationEventPublisher events;
+
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
                        LoginAuditRepository loginAuditRepository, PasswordResetTokenRepository passwordResetTokenRepository,
                        DeviceRepository deviceRepository, PermissionRepository permissionRepository) {
@@ -105,6 +109,12 @@ public class AuthService {
         return response;
     }
 
+    /** The user's token version just went up: every live feed opened with an older token ends as soon as this commits. */
+    private void endLiveSessions(User user, String reason) {
+        com.kaknnea.pos.websocket.LiveSessionRevocationEvent.publish(events,
+                com.kaknnea.pos.websocket.LiveSessionRevocationEvent.forUserSessionsBefore(user.getId(), user.getTokenVersion(), reason));
+    }
+
     private void upsertDevice(User user, String terminalId) {
         Device device = deviceRepository.findByTerminalId(terminalId).orElseGet(Device::new);
         device.setTerminalId(terminalId);
@@ -151,6 +161,7 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         user.setTokenVersion(user.getTokenVersion() + 1); // every existing session of this user ends
         userRepository.save(user);
+        endLiveSessions(user, "Password reset, sign in again");
         token.setUsed(true);
         passwordResetTokenRepository.save(token);
         SecurityDtos.PasswordResetResponse resp = new SecurityDtos.PasswordResetResponse();
@@ -172,6 +183,7 @@ public class AuthService {
         user.setFailedLoginAttempts(0);
         user.setLockoutUntil(null);
         userRepository.save(user);
+        endLiveSessions(user, "Password changed, sign in again");
 
         SecurityDtos.PasswordResetResponse resp = new SecurityDtos.PasswordResetResponse();
         resp.setMessage("Password changed successfully");

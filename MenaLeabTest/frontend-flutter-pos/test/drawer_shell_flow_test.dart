@@ -21,6 +21,13 @@ final _routes = <String, WidgetBuilder>{
   '/report-sales-summary': (c) => const Scaffold(body: Text('SUMMARY PAGE')),
 };
 
+/// Scrolls the open drawer until [finder] is on screen (its four sections are taller than the test window).
+Future<void> _reveal(WidgetTester tester, Finder finder) => tester.scrollUntilVisible(
+      finder,
+      120,
+      scrollable: find.descendant(of: find.byType(Drawer), matching: find.byType(Scrollable)).first,
+    );
+
 void main() {
   testWidgets('register -> held tickets -> register', (tester) async {
     tester.view.physicalSize = const Size(1600, 1000);
@@ -91,8 +98,10 @@ void main() {
     // Second round trip, switching pages inside the shell first.
     scaffold.openDrawer();
     await tester.pumpAndSettle();
+    await _reveal(tester, find.text('Reports'));
     await tester.tap(find.text('Reports'));
     await tester.pumpAndSettle();
+    await _reveal(tester, find.text('Sales Summary'));
     await tester.tap(find.text('Sales Summary'));
     await tester.pumpAndSettle();
     expect(find.text('SUMMARY PAGE'), findsOneWidget);
@@ -100,6 +109,8 @@ void main() {
     expect(find.text('Register'), findsNothing);
     await tester.tap(find.byIcon(Icons.menu));
     await tester.pumpAndSettle();
+    // the group of the page on screen (Reports) opened by itself
+    await _reveal(tester, find.text('Sales Summary'));
     expect(
       tester
           .widget<ListTile>(find.widgetWithText(ListTile, 'Sales Summary'))
@@ -107,6 +118,8 @@ void main() {
       isTrue,
     );
     // Held Tickets lives in the "Dining & Tickets" menu: open the menu first when it is not open yet
+    await tester.scrollUntilVisible(find.text('Dining & Tickets'), -120,
+        scrollable: find.descendant(of: find.byType(Drawer), matching: find.byType(Scrollable)).first);
     if (find.text('Held Tickets').evaluate().isEmpty) {
       await tester.tap(find.text('Dining & Tickets'));
       await tester.pumpAndSettle();

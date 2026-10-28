@@ -1,5 +1,6 @@
 import '../../../core/models/auth_models.dart';
 import '../../../core/utils/customers_access.dart';
+import '../../../core/utils/dashboard_access.dart';
 import '../../../core/utils/dining_access.dart';
 import '../../../core/utils/financial_access.dart';
 import '../../../core/utils/hr_access.dart';
@@ -18,6 +19,8 @@ class DrawerPermissions {
 
   /// route (as in the drawer, without the slash) -> any-of permissions.
   static const Map<String, List<String>> route = <String, List<String>>{
+    // 0 Dashboard (the landing page of managers and owners): any of its tiles' views, see DashboardAccess
+    'home': DashboardAccess.home,
     // 1-2 Register, Held Tickets (3 levels, like Inventory: a screen opens with its _VIEW, see PosAccess)
     'pos': PosAccess.register,
     // Held Tickets is part of the "Dining & Tickets" menu (see below): its own _VIEW, and the Register's permission
@@ -57,6 +60,11 @@ class DrawerPermissions {
     'report-income': ReportsAccess.finance,
     // the owner's end of day (GET /api/owner/eod, POST /api/owner/eod/run): top management with the owner-report permission
     'owner-eod': ['OWNER_REPORT_VIEW'],
+    // reached through the Reports hub only (each with the category the hub shows it under)
+    'report-daily': ReportsAccess.daily,
+    'report-top-products': ReportsAccess.sales,
+    'report-monthly': ReportsAccess.sales,
+    'report-stock-movements': ReportsAccess.inventory,
     'report-profit-loss': ReportsAccess.profit,
     'report-cogs': ReportsAccess.profit,
     'report-purchase-cost': ReportsAccess.profit,
@@ -71,6 +79,8 @@ class DrawerPermissions {
     'add-item': ['CATALOG_ITEMS_CREATE', 'PRODUCT_MANAGE'],
     'categories': ['CATALOG_CATEGORIES_VIEW', 'CATEGORY_MANAGE'],
     'modifiers': ['CATALOG_MODIFIERS_VIEW', 'MODIFIER_MANAGE'],
+    // the modifier form, opened from the Modifiers list
+    'create-modifier': ['CATALOG_MODIFIERS_CREATE', 'MODIFIER_MANAGE'],
     // the Units list is also readable with PRODUCT_MANAGE on the server; unit writes need CATALOG_UNITS_CREATE / _EDIT
     'units': ['CATALOG_UNITS_VIEW', 'PRODUCT_MANAGE'],
     'discounts': ['CATALOG_DISCOUNTS_VIEW', 'DISCOUNT_MANAGE'],
@@ -85,6 +95,8 @@ class DrawerPermissions {
     // actions are separate permissions, see CustomersAccess)
     'customers': CustomersAccess.list,
     'add-customer': CustomersAccess.create,
+    // the rewards catalogue, opened from Settings
+    'rewards': CustomersAccess.rewards,
     // 9-10 Dining & Tickets (3 levels, like Inventory: this menu shows when ANY entry does - Held Tickets above included; a screen opens with its
     // _VIEW; its sensitive actions are separate permissions, see DiningAccess). "Add Table" and "Needs a store" are shortcuts opened by the
     // EDIT / ASSIGN_STORE action, not by a view.
@@ -109,11 +121,14 @@ class DrawerPermissions {
     'settings': SettingsAccess.menu,
     // company and per-store settings (limits, receipt header, alert hours ...)
     'store-settings': SettingsAccess.storeValues,
+    // POS settings, opened from Settings (the hub shows it with the POS category's view or manage right)
+    'pos-settings': <String>[SettingsAccess.posView, SettingsAccess.posManage],
   };
 
   /// Entries every signed-in user sees: "My account & device" (their own account and password, language and appearance, this
   /// device's printer). Company, store, limits, roles and modules stay behind the Settings permissions (a category `_VIEW`).
-  static const Set<String> everyone = <String>{'my-account'};
+  /// "No access" is where a page the user may not open sends them, so it can never itself be refused.
+  static const Set<String> everyone = <String>{'my-account', 'no-access'};
 
   /// May [user] open the drawer entry [routeName]? An entry not listed here is hidden (a new page must be mapped on purpose).
   static bool canOpen(final User? user, final String routeName) {

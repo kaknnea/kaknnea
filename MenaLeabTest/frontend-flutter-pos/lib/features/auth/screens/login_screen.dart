@@ -34,7 +34,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             // terminalId: _terminalID.text.trim(),
           );
       ref.read(sessionEndedNoticeProvider.notifier).state = false;
-      if (mounted) Navigator.of(context).pushReplacementNamed('/pos');
+      // The first page decides where this user lands (LandingRoot, see app_routes.dart): the Register for staff, the Dashboard for
+      // managers and owners, "No access" for someone with no page at all.
+      if (mounted) Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/device_register_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/register_access.dart';
 
@@ -13,15 +14,23 @@ import '../../../core/utils/register_access.dart';
 /// everyone else is told to ask a manager. The device status is the one [deviceRegisterProvider] loads from `GET /api/devices/current`;
 /// until it has answered (or when it could not be asked) the page stays closed too. The server refuses to open a shift from an unbound
 /// device as well (`DEVICE_NOT_REGISTERED`) - this only decides what is offered.
+///
+/// Approved exceptions: the device setup pages are never behind this gate (they are how a device gets bound), and a page opened with
+/// [allowTopManagement] (the Dashboard) lets top management through on any device - the server exempts all-stores callers from its own
+/// device check too (DeviceContextFilter, `SYSTEM_GLOBAL_ACCESS`). Everyone else needs the bound device there as well.
 class DeviceBindingGate extends ConsumerWidget {
-  const DeviceBindingGate({super.key, required this.child});
+  const DeviceBindingGate({super.key, required this.child, this.allowTopManagement = false});
 
   final Widget child;
+
+  /// Let top management (the server's `allStoresAccess`) through without a bound device.
+  final bool allowTopManagement;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
     if (user == null) return child; // signed out: the login flow owns the screen
+    if (allowTopManagement && ref.watch(canSwitchStoreProvider)) return child;
     final device = ref.watch(deviceRegisterProvider);
     return device.when(
       loading: () => const _GateScaffold(key: ValueKey('device-gate-loading'), child: CircularProgressIndicator()),

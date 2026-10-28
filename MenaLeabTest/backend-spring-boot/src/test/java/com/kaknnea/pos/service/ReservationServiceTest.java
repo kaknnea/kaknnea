@@ -10,7 +10,9 @@ import com.kaknnea.pos.repository.TableRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,6 +76,21 @@ class ReservationServiceTest {
         req.setReservationTime(time);
         req.setGuestCount(4);
         return req;
+    }
+
+    private static LocalDateTime businessNow() {
+        return LocalDateTime.now(ZoneId.of("Asia/Phnom_Penh")).withSecond(0).withNano(0);
+    }
+
+    /**
+     * Date and time both come from the same instant, so an offset that crosses
+     * midnight (e.g. 23:58 + 5 min) lands on the next day instead of wrapping
+     * back to 00:03 of the current day.
+     */
+    private Reservation reservationAt(LocalDateTime when) {
+        Reservation r = existingReservation("CONFIRMED", when.toLocalTime().toString());
+        r.setReservationDate(when.toLocalDate());
+        return r;
     }
 
     private Reservation existingReservation(String status, String time) {
@@ -145,10 +162,7 @@ class ReservationServiceTest {
     @Test
     void markNoShow_rejectedBeforeGracePeriodExpires() {
         // Reservation time is 5 minutes from now — grace period (15 min) has not elapsed yet.
-        Reservation confirmed = existingReservation("CONFIRMED",
-                java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Phnom_Penh")).plusMinutes(5)
-                        .toLocalTime().withSecond(0).withNano(0).toString());
-        confirmed.setReservationDate(LocalDate.now(java.time.ZoneId.of("Asia/Phnom_Penh")));
+        Reservation confirmed = reservationAt(businessNow().plusMinutes(5));
         when(reservationRepository.findById(9L)).thenReturn(Optional.of(confirmed));
 
         ApiException ex = assertThrows(ApiException.class, () -> reservationService.markNoShow(9L));
@@ -158,10 +172,7 @@ class ReservationServiceTest {
     @Test
     void markNoShow_allowedAfterGracePeriodExpires() {
         // Reservation was over an hour ago — well past the 15-minute grace period.
-        Reservation confirmed = existingReservation("CONFIRMED",
-                java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Phnom_Penh")).minusHours(1)
-                        .toLocalTime().withSecond(0).withNano(0).toString());
-        confirmed.setReservationDate(LocalDate.now(java.time.ZoneId.of("Asia/Phnom_Penh")));
+        Reservation confirmed = reservationAt(businessNow().minusHours(1));
         when(reservationRepository.findById(9L)).thenReturn(Optional.of(confirmed));
 
         ReservationDtos.ReservationResponse response = reservationService.markNoShow(9L);

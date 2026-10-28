@@ -29,6 +29,7 @@ import '../widgets/qr_order_badge.dart';
 import '../widgets/void_reason_dialog.dart';
 import 'combined_bill_customer_screen.dart';
 import 'payment_screen.dart';
+import '../../../core/navigation/register_navigation.dart';
 
 class OpenTicketPage extends ConsumerStatefulWidget {
   const OpenTicketPage({super.key});
@@ -507,7 +508,7 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
                                 final notifier =
                                     ref.read(heldTicketProvider.notifier);
                                 await notifier.restoreTicket(order);
-                                navigator.popUntil((route) => route.isFirst);
+                                RegisterNavigation.backToRegister(navigator);
                               },
                             );
                             if (!_combineMode) return card;
@@ -585,15 +586,14 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
                               final notifier =
                                   ref.read(heldTicketProvider.notifier);
                               await notifier.restoreTicket(ticket);
-                              // Pop back up to the register (PosScreen, the
-                              // app's `home:` route — see main.dart) so the
-                              // resumed cart is immediately visible, no matter
-                              // how many screens deep the drawer was opened
-                              // from. `popUntil(isFirst)` reveals the *existing*
-                              // PosScreen instance already at the bottom of the
-                              // stack instead of `pushAndRemoveUntil` tearing
-                              // down the whole stack and building a brand new one.
-                              navigator.popUntil((route) => route.isFirst);
+                              // Pop back to the register so the resumed cart is
+                              // immediately visible, no matter how many screens
+                              // deep the drawer was opened from. It reveals the
+                              // *existing* PosScreen (the first page, or the one
+                              // a manager opened over the Dashboard) instead of
+                              // tearing the stack down and building a new one;
+                              // see RegisterNavigation.
+                              RegisterNavigation.backToRegister(navigator);
                             },
                             onDelete: () => _deleteTicket(ticket),
                             onPrint: () => _openBillPreview(ticket),

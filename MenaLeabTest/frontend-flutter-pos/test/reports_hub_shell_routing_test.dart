@@ -1,11 +1,10 @@
 // Every card of the Reports hub opens its report INSIDE the drawer shell (a sub-page with a back arrow), so the shell's store bar is on it,
-// and every one of those routes is registered with the shell in main.dart.
-import 'dart:io';
-
+// and every one of those routes is registered with the shell (app_routes.dart).
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend_flutter_pos/app_routes.dart';
 import 'package:frontend_flutter_pos/core/providers/me_provider.dart';
 import 'package:frontend_flutter_pos/core/models/auth_models.dart';
 import 'package:frontend_flutter_pos/core/models/permitted_store.dart';
@@ -13,6 +12,7 @@ import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:frontend_flutter_pos/core/providers/company_provider.dart';
 import 'package:frontend_flutter_pos/core/providers/my_stores_provider.dart';
 import 'package:frontend_flutter_pos/core/services/store_scoped_reads.dart';
+import 'package:frontend_flutter_pos/features/pos/screens/drawer_permissions.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/drawer_shell.dart';
 import 'package:frontend_flutter_pos/features/reports/screens/reports_hub_screen.dart';
 import 'package:frontend_flutter_pos/l10n/generated/app_localizations.dart';
@@ -54,10 +54,10 @@ void main() {
     StoreScopedReads.reset();
   });
 
-  test('every route a hub card opens is registered with the shell in main.dart', () {
-    final main = File('lib/main.dart').readAsStringSync();
+  test('every route a hub card opens is registered with the shell (app_routes.dart) and has a permission rule', () {
     for (final (_, route) in hubCards) {
-      expect(main.contains("'$route':"), isTrue, reason: '$route is not in the shell routes');
+      expect(shellRoutes.containsKey(route), isTrue, reason: '$route is not in the shell routes');
+      expect(DrawerPermissions.route.containsKey(route.substring(1)), isTrue, reason: '$route has no permission rule');
     }
   });
 

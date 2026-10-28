@@ -1,7 +1,5 @@
 // The permissions tree must follow the app's real navigation: whatever the drawer needs a permission for is in the tree, once, under the
 // menu that carries the drawer's own title.
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/core/models/auth_models.dart';
 import 'package:frontend_flutter_pos/core/utils/catalog_access.dart';
@@ -17,6 +15,7 @@ import 'package:frontend_flutter_pos/core/utils/reports_access.dart';
 import 'package:frontend_flutter_pos/core/utils/settings_access.dart';
 import 'package:frontend_flutter_pos/features/pos/models/permission_tree.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/drawer_permissions.dart';
+import 'package:frontend_flutter_pos/features/pos/screens/drawer_registry.dart';
 import 'package:frontend_flutter_pos/l10n/generated/app_localizations.dart';
 import 'package:frontend_flutter_pos/l10n/generated/app_localizations_en.dart';
 import 'package:frontend_flutter_pos/l10n/generated/app_localizations_km.dart';
@@ -833,17 +832,25 @@ void main() {
     expect(groups.last.title(km), km.navSettings);
   });
 
-  test('the drawer source still builds its menus in this order and from these titles (guards the tree against drawer changes)', () {
-    final src = File('lib/features/pos/screens/_pos_drawer.dart').readAsStringSync();
-    // the drawer lists its menus with their ids in this order (each as `_Group(<id>, ...`)
-    var at = 0;
-    for (final id in ["'inventory-management'", "'reports'", "'finance'", "'items'", "'employees'", "'customers'", "'dining'", "'shifts'"]) {
-      final found = src.indexOf('_Group(\n      $id', at) >= 0 ? src.indexOf('_Group(\n      $id', at) : src.indexOf("_Group('${id.replaceAll("'", '')}'", at);
-      expect(found, greaterThanOrEqualTo(at), reason: '$id out of order in the drawer');
-      at = found;
-    }
-    for (final title in ['posDrawerInventoryManagement', 'navReceipts', 'navReports', 'navFinance', 'navItems', 'posDrawerEmployees', 'navCustomers', 'navDiningTickets', 'navShiftsCash']) {
-      expect(src.contains('l10n.$title'), isTrue, reason: title);
+  test('the drawer registry still holds these menus under these titles (guards the tree against drawer changes)', () {
+    final groups = {
+      for (final s in DrawerRegistry.sections)
+        for (final i in s.items)
+          if (i is DrawerGroup) i.id: i,
+    };
+    final expected = {
+      'inventory-management': _en.posDrawerInventoryManagement,
+      'receipts': _en.navReceipts,
+      'reports': _en.navReports,
+      'finance': _en.navFinance,
+      'items': _en.navItems,
+      'employees': _en.posDrawerEmployees,
+      'customers': _en.navCustomers,
+      'dining': _en.navDiningTickets,
+      'shifts': _en.navShiftsCash,
+    };
+    for (final e in expected.entries) {
+      expect(groups[e.key]?.label(_en), e.value, reason: e.key);
     }
   });
 

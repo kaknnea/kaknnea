@@ -7,6 +7,8 @@ import 'package:frontend_flutter_pos/core/providers/company_provider.dart';
 import 'package:frontend_flutter_pos/core/utils/permissions.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/_pos_drawer.dart';
 import 'package:frontend_flutter_pos/features/pos/screens/drawer_permissions.dart';
+import 'package:frontend_flutter_pos/features/pos/screens/drawer_registry.dart';
+import 'package:frontend_flutter_pos/features/pos/screens/drawer_shell.dart';
 import 'package:frontend_flutter_pos/l10n/generated/app_localizations_en.dart';
 
 import 'fixtures/role_permissions.dart';
@@ -47,10 +49,15 @@ Future<void> _openDrawer(WidgetTester tester, User? user) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens the drawer group [id] (the drawer remembers expanded groups between tests, so look before tapping).
+/// The drawer group [id] as rendered: an [ExpansionTile], or (when it is left with one entry) that entry alone.
+Finder _group(String id) => find.byKey(ValueKey('drawer-group-$id'));
+
+/// Opens the drawer group [id] (the drawer remembers expanded groups between tests, so look before tapping). A group left with a single
+/// entry shows that entry directly: nothing to open.
 Future<void> _expand(WidgetTester tester, String id) async {
-  final tile = find.byKey(PageStorageKey<String>('$id-expansion-menu'));
-  expect(tile, findsOneWidget, reason: 'menu $id is not in the drawer');
+  expect(_group(id), findsOneWidget, reason: 'menu $id is not in the drawer');
+  final tile = find.descendant(of: _group(id), matching: find.byType(ExpansionTile));
+  if (tile.evaluate().isEmpty) return;
   final tiles = find.descendant(of: tile, matching: find.byType(ListTile));
   if (tiles.evaluate().length <= 1) {
     await tester.tap(tiles.first);
@@ -58,32 +65,41 @@ Future<void> _expand(WidgetTester tester, String id) async {
   }
 }
 
-/// Closes the drawer group titled [title] again: the drawer remembers expanded groups between tests, and a long open menu pushes the entries
+/// Closes the drawer group [id] again: the drawer remembers expanded groups between tests, and a long open menu pushes the entries
 /// below it (Settings...) out of the lazily built list.
-Future<void> _collapse(WidgetTester tester, String title) async {
-  final header = find.descendant(of: find.byType(Drawer), matching: find.text(title));
-  if (header.evaluate().isEmpty) return;
-  await tester.tap(header);
-  await tester.pumpAndSettle();
+Future<void> _collapse(WidgetTester tester, String id) async {
+  final tile = find.descendant(of: _group(id), matching: find.byType(ExpansionTile));
+  if (tile.evaluate().isEmpty) return;
+  final tiles = find.descendant(of: tile, matching: find.byType(ListTile));
+  if (tiles.evaluate().length > 1) {
+    await tester.tap(tiles.first);
+    await tester.pumpAndSettle();
+  }
 }
 
-/// The 11 drawer menus (Held Tickets, Tables and Reservations are entries of "Dining & Tickets"), as the signed-in user sees them.
-Map<String, bool> _menus(WidgetTester tester) {
-  bool shown(String t) => find.descendant(of: find.byType(Drawer), matching: find.text(t)).evaluate().isNotEmpty;
-  return {
-    'Register': shown(_l10n.posDrawerRegister),
-    'Dining & Tickets': shown(_l10n.navDiningTickets),
-    'Inventory Management': shown(_l10n.posDrawerInventoryManagement),
-    'Receipts': shown(_l10n.navReceipts),
-    'Reports': shown(_l10n.navReports),
-    'Finance': shown(_l10n.navFinance),
-    'Items': shown(_l10n.navItems),
-    'Employees': shown(_l10n.posDrawerEmployees),
-    'Customers': shown(_l10n.navCustomers),
-    'Shifts & Cash': shown(_l10n.navShiftsCash),
-    'Settings': shown(_l10n.navSettings),
-  };
-}
+/// The key the drawer gives each of the 11 menus (Held Tickets, Tables and Reservations are entries of "Dining & Tickets"): a group, or a
+/// top-level entry.
+const Map<String, String> _menuKeys = {
+  'Register': 'drawer-entry-pos',
+  'Dining & Tickets': 'drawer-group-dining',
+  'Inventory Management': 'drawer-group-inventory-management',
+  'Receipts': 'drawer-group-receipts',
+  'Reports': 'drawer-group-reports',
+  'Finance': 'drawer-group-finance',
+  'Items': 'drawer-group-items',
+  'Employees': 'drawer-group-employees',
+  'Customers': 'drawer-group-customers',
+  'Shifts & Cash': 'drawer-group-shifts',
+  'Settings': 'drawer-entry-settings',
+};
+
+/// The 11 drawer menus, as the signed-in user sees them.
+Map<String, bool> _menus(WidgetTester tester) => {
+      for (final e in _menuKeys.entries) e.key: find.byKey(ValueKey(e.value)).evaluate().isNotEmpty,
+    };
+
+/// True when the drawer shows [text].
+bool _shown(String text) => find.descendant(of: find.byType(Drawer), matching: find.text(text)).evaluate().isNotEmpty;
 
 Map<String, bool> _only(Iterable<String> visible) => {
       for (final m in [
@@ -308,7 +324,7 @@ void main() {
     /// The entries of the "Dining & Tickets" menu the user sees (the menu is opened first).
     Future<List<String>> diningEntries(WidgetTester tester, User user) async {
       await _openDrawer(tester, user);
-      if (find.descendant(of: find.byType(Drawer), matching: find.text(_l10n.navDiningTickets)).evaluate().isEmpty) return const [];
+      if (_group('dining').evaluate().isEmpty) return const [];
       await _expand(tester, 'dining');
       final all = {
         'Held Tickets': _l10n.posDrawerHeldTickets,
@@ -321,7 +337,7 @@ void main() {
         for (final e in all.entries)
           if (find.descendant(of: find.byType(Drawer), matching: find.text(e.value)).evaluate().isNotEmpty) e.key,
       ];
-      await _collapse(tester, _l10n.navDiningTickets);
+      await _collapse(tester, 'dining');
       return seen;
     }
 
@@ -364,7 +380,7 @@ void main() {
     /// The entries of the "Shifts & Cash" menu the user sees (the menu is opened first).
     Future<List<String>> shiftEntries(WidgetTester tester, User user) async {
       await _openDrawer(tester, user);
-      if (find.descendant(of: find.byType(Drawer), matching: find.text(_l10n.navShiftsCash)).evaluate().isEmpty) return const [];
+      if (_group('shifts').evaluate().isEmpty) return const [];
       await _expand(tester, 'shifts');
       final all = {
         'Current Shift': _l10n.posDrawerManageShift,
@@ -378,7 +394,7 @@ void main() {
         for (final e in all.entries)
           if (find.descendant(of: find.byType(Drawer), matching: find.text(e.value)).evaluate().isNotEmpty) e.key,
       ];
-      await _collapse(tester, _l10n.navShiftsCash);
+      await _collapse(tester, 'shifts');
       return seen;
     }
 
@@ -435,7 +451,7 @@ void main() {
   group('Reports (3 levels): the Reports Hub is in the drawer, and the cost reports follow the profit rule', () {
     Future<List<String>> reportEntries(WidgetTester tester, User user) async {
       await _openDrawer(tester, user);
-      if (find.descendant(of: find.byType(Drawer), matching: find.text(_l10n.navReports)).evaluate().isEmpty) return const [];
+      if (_group('reports').evaluate().isEmpty) return const [];
       await _expand(tester, 'reports');
       final all = {
         'Hub': _l10n.navReportsHub,
@@ -488,7 +504,7 @@ void main() {
   group('Customers & Loyalty (3 levels): the list opens with its view, Add Customer with the create action', () {
     Future<List<String>> customerEntries(WidgetTester tester, User user) async {
       await _openDrawer(tester, user);
-      if (find.descendant(of: find.byType(Drawer), matching: find.text(_l10n.navCustomers)).evaluate().isEmpty) return const [];
+      if (_group('customers').evaluate().isEmpty) return const [];
       await _expand(tester, 'customers');
       final all = {'Customer List': _l10n.posDrawerCustomerList, 'Add Customer': _l10n.posDrawerAddCustomer};
       return [
@@ -543,5 +559,108 @@ void main() {
   test('every drawer route has a permission mapping (a new page must be mapped on purpose)', () {
     expect(DrawerPermissions.route.keys, containsAll(['pos', 'open-tickets', 'receipts', 'settings', 'shifts', 'accessRole']));
     expect(DrawerPermissions.canOpen(_user('CASHIER'), 'not-a-route'), isFalse);
+  });
+
+  group('Drawer registry (4 sections, progressive disclosure)', () {
+    List<String> sectionsShown(WidgetTester tester) => [
+          for (final sec in DrawerRegistry.sections)
+            if (find.byKey(ValueKey('drawer-section-${sec.id}')).evaluate().isNotEmpty) sec.id,
+        ];
+
+    testWidgets('the owner sees the four fixed sections in order, each header plain text (never an ExpansionTile)', (tester) async {
+      await _openDrawer(tester, _user('OWNER'));
+      expect(sectionsShown(tester), ['operations', 'inventory-catalog', 'reports-finance', 'administration']);
+      for (final title in [_l10n.drawerSectionOperations, _l10n.drawerSectionInventoryCatalog, _l10n.drawerSectionReportsFinance,
+        _l10n.drawerSectionAdministration]) {
+        expect(find.text(title.toUpperCase()), findsOneWidget, reason: title);
+        expect(find.ancestor(of: find.text(title.toUpperCase()), matching: find.byType(ExpansionTile)), findsNothing, reason: title);
+      }
+      final top = [for (final t in [_l10n.drawerSectionOperations, _l10n.drawerSectionInventoryCatalog]) tester.getTopLeft(find.text(t.toUpperCase())).dy];
+      expect(top[0], lessThan(top[1]));
+    });
+
+    testWidgets('a section the user may open nothing in is left out: a cashier sees Operations only', (tester) async {
+      await _openDrawer(tester, _user('CASHIER'));
+      expect(sectionsShown(tester), ['operations']);
+    });
+
+    testWidgets('a group left with one entry shows as that entry (no group header to open)', (tester) async {
+      await _openDrawer(tester, _user('X', ['INV_VALUATION_VIEW']));
+      expect(_group('inventory-management'), findsOneWidget);
+      expect(find.descendant(of: _group('inventory-management'), matching: find.byType(ExpansionTile)), findsNothing);
+      expect(_shown(_l10n.posDrawerInventoryValuation), isTrue);
+      expect(_shown(_l10n.posDrawerInventoryManagement), isFalse, reason: 'the group title gives way to its one entry');
+    });
+
+    testWidgets('a group with several entries stays a collapsible group', (tester) async {
+      await _openDrawer(tester, _user('X', ['INV_VALUATION_VIEW', 'INV_STOCK_LEVELS_VIEW']));
+      expect(find.descendant(of: _group('inventory-management'), matching: find.byType(ExpansionTile)), findsOneWidget);
+    });
+
+    testWidgets('the group of the page on screen opens by itself and highlights the page', (tester) async {
+      tester.view.physicalSize = const Size(1200, 3200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          companyProfileProvider.overrideWith((ref) async => {}),
+          currentUserProvider.overrideWithValue(_user('OWNER')),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          home: DrawerShellScope(
+            route: '/report-cogs',
+            show: (_) {},
+            open: (_) {},
+            setPageBack: (_) {},
+            child: const Scaffold(drawer: PosDrawer(), body: SizedBox()),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      tester.firstState<ScaffoldState>(find.byType(Scaffold)).openDrawer();
+      await tester.pumpAndSettle();
+      expect(tester.widget<ListTile>(find.widgetWithText(ListTile, _l10n.reportsCogsTitle)).selected, isTrue);
+      // the other groups stay as they were left (closed here)
+      expect(_shown(_l10n.posDrawerPurchaseOrders), isFalse);
+    });
+
+    testWidgets('managers and owners have the Dashboard entry; a cashier does not', (tester) async {
+      for (final role in ['OWNER', 'MANAGER', 'ACCOUNTANT']) {
+        await _openDrawer(tester, _user(role));
+        expect(find.byKey(const ValueKey('drawer-entry-home')), findsOneWidget, reason: role);
+      }
+      await _openDrawer(tester, _user('CASHIER'));
+      expect(find.byKey(const ValueKey('drawer-entry-home')), findsNothing);
+    });
+
+    test('every destination is listed once, and no two entries of a section share a label (no duplicate shortcuts)', () {
+      final routes = DrawerRegistry.routes.toList();
+      expect(routes.toSet().length, routes.length, reason: routes.toString());
+      // (two different pages may share a word across sections: Items > Discounts manages them, Reports > Discounts reports on them)
+      for (final sec in DrawerRegistry.sections) {
+        final labels = <String>[
+          for (final i in sec.items) ...switch (i) {
+            DrawerEntry() => [i.label(_l10n)],
+            DrawerGroup() => i.entries.map((e) => e.label(_l10n)),
+          },
+        ];
+        expect(labels.toSet().length, labels.length, reason: '${sec.id}: $labels');
+      }
+    });
+
+    test('the X and Z reports live under Shifts & Cash only, and the Reports menu has no second "Receipts"', () {
+      expect(DrawerRegistry.groupOf('report-x')?.id, 'shifts');
+      expect(DrawerRegistry.groupOf('report-z')?.id, 'shifts');
+      expect(DrawerRegistry.groupOf('report-receipts'), isNull, reason: 'the receipts report stays in the Reports hub');
+    });
+
+    test('every drawer destination has a permission rule', () {
+      for (final r in DrawerRegistry.routes) {
+        expect(DrawerPermissions.route.containsKey(r) || DrawerPermissions.everyone.contains(r), isTrue, reason: r);
+      }
+    });
   });
 }

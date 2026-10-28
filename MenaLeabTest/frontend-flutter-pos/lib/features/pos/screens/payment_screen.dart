@@ -45,6 +45,7 @@ import '../widgets/reward_picker_dialog.dart';
 import '../providers/customer_display_provider.dart';
 import '../providers/customer_provider.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
+import '../../../core/navigation/register_navigation.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // Enums
@@ -1684,13 +1685,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   void _done() {
     // The cart was already cleared after the sale was submitted successfully.
     ref.read(customerDisplayProvider.notifier).broadcastIdle();
-    Navigator.of(context).popUntil((r) => r.isFirst);
+    RegisterNavigation.backToRegister(Navigator.of(context));
   }
 
   void _newSale() {
     // Return to the POS. The completed sale's waiting number remains active.
     ref.read(customerDisplayProvider.notifier).broadcastIdle();
-    Navigator.of(context).popUntil((r) => r.isFirst);
+    RegisterNavigation.backToRegister(Navigator.of(context));
   }
 
   /// Fetches the finalized sale's full receipt (subtotal/tax/discount/
@@ -2035,7 +2036,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             ? null
             : () {
                 if (_paymentState == PaymentState.completed) {
-                  Navigator.of(context).popUntil((r) => r.isFirst);
+                  RegisterNavigation.backToRegister(Navigator.of(context));
                 } else {
                   Navigator.of(context).pop();
                 }

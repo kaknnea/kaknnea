@@ -34,6 +34,7 @@ import '../services/table_service.dart';
 import '../utils/held_ticket_session_grouping.dart';
 import 'bill_preview_screen.dart';
 import 'customer_picker_dialog.dart';
+import '../../../core/navigation/register_navigation.dart';
 
 /// One table's whole open dining session, rendered as a single combined
 /// card — "Table 1: Order #101/#102/#103" — instead of one card per Sale.
@@ -504,7 +505,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
         ref.read(cartProvider.notifier).setCustomer(sessionCustomerId);
       }
       if (!context.mounted) return;
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      RegisterNavigation.backToRegister(Navigator.of(context));
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

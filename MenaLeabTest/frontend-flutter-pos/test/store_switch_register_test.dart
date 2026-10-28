@@ -166,6 +166,27 @@ void main() {
     expect(cart.clears, 1);
   });
 
+  testWidgets('a store that becomes active because the DEVICE moved (not the switcher) reloads the register without a build-phase error',
+      (tester) async {
+    final container = await pump(tester, deviceBound: true);
+    expect([cart.clears, held.loads, dining.loads, tables.searches], [0, 0, 0, 0]);
+
+    // the device is bound to another register elsewhere: activeStoreIdProvider changes from the device provider, not from a tap
+    StoreScopedReads.deviceStoreId = 3;
+    // ignore: invalid_use_of_protected_member
+    container.read(deviceRegisterProvider.notifier).state = const AsyncValue.data(
+        DeviceRegisterContext(deviceBound: true, registerId: 30, storeId: 3, storeName: 'Store 3'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull, reason: 'no "modify a provider while the widget tree was building"');
+    expect(container.read(activeStoreIdProvider), 3);
+    expect(cart.clears, 1);
+    expect(held.loads, 1);
+    expect(dining.loads, 1);
+    expect(tables.searches, 1);
+  });
+
   testWidgets('"All stores" chosen on a page opened over the register stays on (the register underneath must not undo it)', (tester) async {
     final container = await pump(tester, deviceBound: false);
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));

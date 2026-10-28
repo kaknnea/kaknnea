@@ -26,6 +26,7 @@ class _FakeApi extends ApiService {
   final List<String> gets = [];
   final List<Map<String, dynamic>> storePuts = [];
   bool failThemeGet = false;
+  bool forbidThemeGet = false;
 
   Map<String, dynamic> _fields(String? color) => {
         'primaryColor': {'value': color, 'inherited': color == null, 'company': null, 'effective': color},
@@ -38,6 +39,7 @@ class _FakeApi extends ApiService {
     final m = RegExp(r'/api/settings/stores/(\d+)/theme').firstMatch(path);
     if (m != null) {
       if (failThemeGet) throw ApiException('offline');
+      if (forbidThemeGet) throw ApiException('Forbidden', statusCode: 403);
       final id = int.parse(m.group(1)!);
       return {'storeId': id, 'primaryColor': colors[id]} as T;
     }
@@ -116,6 +118,18 @@ void main() {
       await notifier.loadFor(1);
       expect(notifier.state, isNull);
       expect((await SharedPreferences.getInstance()).getString('store_theme_primary_color'), isNull);
+    });
+
+    test('a 403 on the theme read is swallowed: no colour for that store, the cached colour stays for the next start', () async {
+      final api = _FakeApi();
+      final notifier = StoreThemeNotifier(api);
+      await notifier.loadFor(2);
+      expect(notifier.state, const Color(0xFF1E88E5));
+
+      api.forbidThemeGet = true;
+      await expectLater(notifier.loadFor(1), completes);
+      expect(notifier.state, isNull, reason: 'falls back to the device colour instead of showing another store\'s');
+      expect((await SharedPreferences.getInstance()).getString('store_theme_primary_color'), '#1E88E5', reason: 'the cache is untouched');
     });
 
     test('no store, no request', () async {

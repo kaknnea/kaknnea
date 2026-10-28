@@ -66,19 +66,26 @@ class _PosScreenState extends ConsumerState<PosScreen> {
     // is reloaded whenever a store becomes the active one - the owner's switch, a device moved to another register, "All stores" left,
     // and the first store being applied once the register is open (previous == null) - in this one listener, so a switch loads once.
     // The search box and category chip are reset by their own widgets (_PosAppBarState, _CategoryFilterBarState) on the same change.
+    //
+    // Deferred to a microtask: this listener can fire while a widget tree is building (the provider is recomputed by whoever reads it
+    // first), and the reloads below set the state of other providers - Riverpod refuses that during a build ("Tried to modify a provider
+    // while the widget tree was building" / "Concurrent modification during iteration").
     ref.listen<int?>(activeStoreIdProvider, (previous, next) {
       if (next == null || previous == next) return;
-      ref.read(productsProvider.notifier).loadProducts(paged: true);
-      // the first store becoming known: nothing of another store is on the register yet
-      if (previous == null) return;
-      // The cart is emptied (so its items can't be checked out in the new store), and held tickets, dining sessions and tables are
-      // reloaded for the new store.
-      ref.read(categoriesProvider.notifier).loadCategories();
-      ref.read(cartProvider.notifier).clear();
-      ref.read(tableSelectionProvider.notifier).select(null);
-      ref.read(heldTicketProvider.notifier).loadHeldTickets();
-      ref.read(diningSessionsProvider.notifier).loadOpenSessions();
-      ref.read(tableProvider.notifier).search();
+      Future.microtask(() {
+        if (!mounted) return;
+        ref.read(productsProvider.notifier).loadProducts(paged: true);
+        // the first store becoming known: nothing of another store is on the register yet
+        if (previous == null) return;
+        // The cart is emptied (so its items can't be checked out in the new store), and held tickets, dining sessions and tables are
+        // reloaded for the new store.
+        ref.read(categoriesProvider.notifier).loadCategories();
+        ref.read(cartProvider.notifier).clear();
+        ref.read(tableSelectionProvider.notifier).select(null);
+        ref.read(heldTicketProvider.notifier).loadHeldTickets();
+        ref.read(diningSessionsProvider.notifier).loadOpenSessions();
+        ref.read(tableProvider.notifier).search();
+      });
     });
     // Selling is bound to one store: if "All stores" was left on in the reports, drop back to the selected store. Only while the register
     // is the page on screen: every drawer entry opens its page ON TOP of the register, which stays mounted underneath, and it must not

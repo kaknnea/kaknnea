@@ -53,7 +53,9 @@ class StoreThemeNotifier extends StateNotifier<Color?> {
     }
   }
 
-  /// Loads [storeId]'s colour and applies it. A failure keeps what is showing (the cached / last colour).
+  /// Loads [storeId]'s colour and applies it. A failure keeps what is showing (the cached / last colour). A 403 (this user may not read
+  /// that store's theme) is not an error for the app: the store simply has no colour for them, so the device's own colour applies - and
+  /// the cache is left alone, so a later successful load or the next start still paints the last real colour at once.
   Future<void> loadFor(final int? storeId) async {
     if (storeId == null) return;
     final id = ++_request;
@@ -63,8 +65,12 @@ class StoreThemeNotifier extends StateNotifier<Color?> {
       final color = parseHexColor(json['primaryColor'] as String?);
       state = color;
       await _cache(color);
+    } on ApiException catch (e) {
+      if (!mounted || id != _request) return;
+      // not allowed: no store colour (the device's choice shows); anything else (offline, 5xx): keep the current colour
+      if (e.isForbidden) state = null;
     } catch (_) {
-      // offline / not allowed: keep the current colour
+      // offline: keep the current colour
     }
   }
 

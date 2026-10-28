@@ -189,6 +189,31 @@ public class DeviceService {
     }
 
     /**
+     * Who may bind {@code device} to {@code target}. Top management: anyone to anywhere. Anyone else needs BOTH:
+     * <ul>
+     *   <li>the register's store - strictly ({@link StoreAccessService#requireStoreAccess}: a 403 in every policy mode), so a branch manager
+     *       cannot put a device on another branch's register; and</li>
+     *   <li>the device's current store, when it has one (its register's, else the one assigned to it) - so a branch manager cannot take
+     *       another branch's terminal, even with {@code allowStoreChange}. A device that belongs to no store yet (a new tablet) may be bound
+     *       by whoever manages the register's store.</li>
+     * </ul>
+     * Decided before existence: a caller who is not top management gets a 403 for a device or register that does not exist, so ids cannot be probed.
+     */
+    private void requireBindScope(Device device, Register target) {
+        if (storeAccessService.hasAllStoresAccess()) {
+            return;
+        }
+        if (device == null || target == null) {
+            throw new AccessDeniedException("Not authorized for this store");
+        }
+        storeAccessService.requireStoreAccess(target.getStore().getId());
+        Store current = effectiveStore(device);
+        if (current != null && !storeAccessService.canUseStore(current.getId())) {
+            throw new AccessDeniedException("Not authorized for this store");
+        }
+    }
+
+    /**
      * The device, if the caller may manage it: top management any device; anyone else only one that belongs to a store they may use (its
      * register's, else the one assigned to it) - a device that belongs to no store is for top management only. Authorization is decided
      * before existence, so "no such device" cannot be used to probe ids.
@@ -234,11 +259,21 @@ public class DeviceService {
         return response;
     }
 
+    /**
+     * Binds a device to a register. The endpoint's permission is not enough: the caller must also be allowed on the register's store, and
+     * must not be taking a device that belongs to another store (see {@link #requireBindScope}). Top management binds anywhere.
+     */
     @Transactional
     public DeviceDtos.DeviceResponse bind(Long deviceId, DeviceDtos.BindRegisterRequest request) {
-        Device device = deviceRepository.findById(deviceId).orElseThrow(() -> new ApiException("Device not found"));
-        Register target = registerRepository.findById(request.getRegisterId())
-                .orElseThrow(() -> new ApiException("Register not found"));
+        Device device = deviceRepository.findById(deviceId).orElse(null);
+        Register target = registerRepository.findById(request.getRegisterId()).orElse(null);
+        requireBindScope(device, target);
+        if (device == null) {
+            throw new ApiException("Device not found");
+        }
+        if (target == null) {
+            throw new ApiException("Register not found");
+        }
         if (!target.isActive()) {
             throw new ApiException("This register is inactive and cannot be bound");
         }
@@ -271,9 +306,10 @@ public class DeviceService {
         return save(device, previous, target);
     }
 
+    /** Frees a device's register. The caller must be allowed on the device's store (top management: any), like renaming or terminating it. */
     @Transactional
     public DeviceDtos.DeviceResponse unbind(Long deviceId) {
-        Device device = deviceRepository.findById(deviceId).orElseThrow(() -> new ApiException("Device not found"));
+        Device device = requireManageable(deviceId);
         Register previous = device.getRegister();
         if (previous == null) {
             return toResponse(device);

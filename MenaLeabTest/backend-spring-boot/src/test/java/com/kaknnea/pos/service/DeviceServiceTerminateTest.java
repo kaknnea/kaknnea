@@ -256,6 +256,7 @@ class DeviceServiceTerminateTest {
 
     @Test
     void bindingARegisterClearsTheAssignedStore_fromThenOnTheRegistersStoreIsTheDevicesStore() {
+        lenient().when(storeAccessService.hasAllStoresAccess()).thenReturn(true); // top management: this test is about the shift / store rules
         Register target = register(2, 1);
         target.setActive(true);
         Device phone = device(13, "POS-new", null);
@@ -280,6 +281,7 @@ class DeviceServiceTerminateTest {
 
     @Test
     void aRegisterWithAnActiveShiftCannotBeBoundTo_soAnOrphanedShiftCannotBeHijacked() {
+        lenient().when(storeAccessService.hasAllStoresAccess()).thenReturn(true); // top management: this test is about the shift / store rules
         Register target = register(2, 1);
         target.setActive(true);
         Device replacement = device(14, "POS-new", null);
@@ -297,6 +299,7 @@ class DeviceServiceTerminateTest {
 
     @Test
     void aRegisterWhoseShiftIsClosedCanBeBoundTo() {
+        lenient().when(storeAccessService.hasAllStoresAccess()).thenReturn(true); // top management: this test is about the shift / store rules
         Register target = register(2, 1);
         target.setActive(true);
         Device replacement = device(14, "POS-new", null);
@@ -310,6 +313,7 @@ class DeviceServiceTerminateTest {
 
     @Test
     void aDeviceAlreadyOnItsRegisterIsNotBlockedByThatRegistersShift() {
+        lenient().when(storeAccessService.hasAllStoresAccess()).thenReturn(true); // top management: this test is about the shift / store rules
         Register own = register(2, 1);
         own.setActive(true);
         Device d = device(10, "POS-front", own);
@@ -320,6 +324,125 @@ class DeviceServiceTerminateTest {
         assertEquals(2L, service.bind(10L, bindTo(2)).getRegister().getId());
 
         verify(deviceRepository, never()).saveAndFlush(any());
+    }
+
+    // ── bind / unbind: the caller's store ───────────────────────────────
+
+    /** A branch manager of exactly these stores: strict access to them, a 403 for any other. (doReturn / doThrow: re-stubbing with when() would call the earlier stub.) */
+    private void managerOf(long... own) {
+        when(storeAccessService.hasAllStoresAccess()).thenReturn(false);
+        lenient().doThrow(new AccessDeniedException("Not authorized for this store")).when(storeAccessService).requireStoreAccess(anyLong());
+        lenient().doReturn(false).when(storeAccessService).canUseStore(anyLong());
+        for (long id : own) {
+            lenient().doReturn(store(id, "Store " + id)).when(storeAccessService).requireStoreAccess(id);
+            lenient().doReturn(true).when(storeAccessService).canUseStore(id);
+        }
+    }
+
+    private Register activeRegister(long id, long storeId) {
+        Register r = register(id, storeId);
+        r.setActive(true);
+        return r;
+    }
+
+    @Test
+    void aBranchManagerCannotBindADeviceToAnotherBranchesRegister() {
+        managerOf(1);
+        Device newTablet = device(14, "POS-new", null);
+        when(deviceRepository.findById(14L)).thenReturn(Optional.of(newTablet));
+        when(registerRepository.findById(9L)).thenReturn(Optional.of(activeRegister(9, 2)));
+
+        assertThrows(AccessDeniedException.class, () -> service.bind(14L, bindTo(9)));
+
+        assertNull(newTablet.getRegister());
+        verify(deviceRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void aBranchManagerBindsANewDeviceToTheirOwnBranchesRegister() {
+        managerOf(1);
+        Register own = activeRegister(2, 1);
+        Device newTablet = device(14, "POS-new", null);
+        when(deviceRepository.findById(14L)).thenReturn(Optional.of(newTablet));
+        when(registerRepository.findById(2L)).thenReturn(Optional.of(own));
+
+        assertEquals(2L, service.bind(14L, bindTo(2)).getRegister().getId());
+
+        assertSame(own, newTablet.getRegister());
+    }
+
+    @Test
+    void aBranchManagerCannotTakeAnotherBranchesTerminal_evenWithAllowStoreChange() {
+        managerOf(1);
+        Register theirs = activeRegister(2, 1);
+        Register elsewhere = register(9, 2);
+        Device otherBranchsTerminal = device(15, "POS-b", elsewhere);
+        Device assignedPhone = device(16, "WAITER-b", null);
+        assignedPhone.setStore(store(2, "Store 2"));
+        when(deviceRepository.findById(15L)).thenReturn(Optional.of(otherBranchsTerminal));
+        when(deviceRepository.findById(16L)).thenReturn(Optional.of(assignedPhone));
+        when(registerRepository.findById(2L)).thenReturn(Optional.of(theirs));
+        DeviceDtos.BindRegisterRequest move = bindTo(2);
+        move.setAllowStoreChange(true);
+
+        assertThrows(AccessDeniedException.class, () -> service.bind(15L, move));
+        assertThrows(AccessDeniedException.class, () -> service.bind(16L, move));
+
+        assertSame(elsewhere, otherBranchsTerminal.getRegister());
+        assertNull(assignedPhone.getRegister());
+        verify(deviceRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void unknownIdsAreAForbiddenToABranchManager_andNotFoundToTopManagement() {
+        when(deviceRepository.findById(99L)).thenReturn(Optional.empty());
+        managerOf(1);
+        assertThrows(AccessDeniedException.class, () -> service.bind(99L, bindTo(2)));
+
+        when(storeAccessService.hasAllStoresAccess()).thenReturn(true);
+        assertThrows(ApiException.class, () -> service.bind(99L, bindTo(2)));
+    }
+
+    @Test
+    void topManagementBindsAnyDeviceToAnyRegister_withoutAStoreCheck() {
+        when(storeAccessService.hasAllStoresAccess()).thenReturn(true);
+        Register anywhere = activeRegister(9, 2);
+        Device terminalOfStore1 = device(15, "POS-a", register(3, 1));
+        when(deviceRepository.findById(15L)).thenReturn(Optional.of(terminalOfStore1));
+        when(registerRepository.findById(9L)).thenReturn(Optional.of(anywhere));
+        DeviceDtos.BindRegisterRequest move = bindTo(9);
+        move.setAllowStoreChange(true);
+
+        service.bind(15L, move);
+
+        assertSame(anywhere, terminalOfStore1.getRegister());
+        verify(storeAccessService, never()).requireStoreAccess(anyLong());
+    }
+
+    @Test
+    void aBranchManagerUnbindsTheirOwnBranchesDevice_notAnotherBranchesNorAStorelessOne() {
+        managerOf(1);
+        Device own = device(10, "POS-a", register(2, 1));
+        Device foreign = device(11, "POS-b", register(3, 2));
+        Device storeless = device(12, "WAITER-x", null);
+        when(deviceRepository.findById(10L)).thenReturn(Optional.of(own));
+        when(deviceRepository.findById(11L)).thenReturn(Optional.of(foreign));
+        when(deviceRepository.findById(12L)).thenReturn(Optional.of(storeless));
+
+        assertNull(service.unbind(10L).getRegister());
+        assertThrows(AccessDeniedException.class, () -> service.unbind(11L));
+        assertThrows(AccessDeniedException.class, () -> service.unbind(12L));
+
+        assertEquals(3L, foreign.getRegister().getId());
+    }
+
+    @Test
+    void topManagementUnbindsAnyDevice() {
+        when(storeAccessService.hasAllStoresAccess()).thenReturn(true);
+        Device foreign = device(11, "POS-b", register(3, 2));
+        when(deviceRepository.findById(11L)).thenReturn(Optional.of(foreign));
+
+        assertNull(service.unbind(11L).getRegister());
     }
 
     // ── assign a store ──────────────────────────────────────────────────

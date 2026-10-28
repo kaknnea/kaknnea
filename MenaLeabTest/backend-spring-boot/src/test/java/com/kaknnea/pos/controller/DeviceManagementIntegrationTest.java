@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.jayway.jsonpath.JsonPath;
 import com.kaknnea.pos.domain.Device;
+import com.kaknnea.pos.domain.Register;
 import com.kaknnea.pos.domain.Shift;
 import com.kaknnea.pos.domain.Store;
 import com.kaknnea.pos.domain.User;
@@ -19,6 +21,7 @@ import com.kaknnea.pos.repository.ShiftRepository;
 import com.kaknnea.pos.repository.UserRepository;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -365,5 +368,85 @@ class DeviceManagementIntegrationTest {
     void aDeviceNameCannotBeBlank_andNeedsTheRegistersPermission() throws Exception {
         assertEquals(400, status(call(rename(deviceA, "   "), managerA, null, BRANCH_MANAGER)));
         assertEquals(403, status(call(rename(deviceA, "Nope"), managerA, null, VIEW_ONLY)));
+    }
+
+    // ── binding a device to a register: the caller's store ──────────────
+
+    private Register registerIn(Store store) {
+        Register r = new Register();
+        r.setStore(store);
+        r.setCode("DM-" + UUID.randomUUID().toString().substring(0, 8));
+        r.setName("Dm free register");
+        return ctx.getBean(com.kaknnea.pos.repository.RegisterRepository.class).saveAndFlush(r);
+    }
+
+    private MockHttpServletRequestBuilder bindTo(String terminalId, long registerId, boolean allowStoreChange) {
+        return put("/api/devices/{id}/register", idOf(terminalId)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"registerId\":" + registerId + ",\"allowStoreChange\":" + allowStoreChange + "}");
+    }
+
+    @Test
+    void aBranchManagerCannotBindADeviceToAnotherBranchesRegister() throws Exception {
+        Register registerOfB = registerIn(storeB);
+        for (String m : new String[] {"ENFORCE", "AUDIT"}) {
+            mode(m);
+            assertEquals(403, status(call(bindTo(satellite, registerOfB.getId(), false), managerA, null, BRANCH_MANAGER)), m);
+            // a device of their own store does not make it theirs to move there either
+            assertEquals(403, status(call(bindTo(deviceA, registerOfB.getId(), true), managerA, null, BRANCH_MANAGER)), m);
+        }
+        assertNull(devices.findByTerminalId(satellite).orElseThrow().getRegister());
+        assertEquals(storeA.getId(), devices.findByTerminalId(deviceA).orElseThrow().getRegister().getStore().getId());
+        // ids that do not exist are no more informative to them than ones they may not touch
+        assertEquals(403, status(call(put("/api/devices/{id}/register", 999999999L).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"registerId\":" + registerOfB.getId() + "}"), managerA, null, BRANCH_MANAGER)));
+        assertEquals(403, status(call(bindTo(satellite, 999999999L, false), managerA, null, BRANCH_MANAGER)));
+    }
+
+    @Test
+    void aBranchManagerBindsANewDeviceToTheirOwnBranchesRegister() throws Exception {
+        Register own = registerIn(storeA);
+        MvcResult done = call(bindTo(satellite, own.getId(), false), managerA, null, BRANCH_MANAGER);
+        assertEquals(200, status(done), done.getResponse().getContentAsString());
+        assertEquals(own.getId(), devices.findByTerminalId(satellite).orElseThrow().getRegister().getId());
+        assertEquals(storeA.getId().intValue(), (Integer) JsonPath.read(done.getResponse().getContentAsString(), "$.storeId"));
+    }
+
+    @Test
+    void aBranchManagerCannotTakeAnotherBranchesDevice_evenToTheirOwnRegister() throws Exception {
+        Register own = registerIn(storeA);
+        // deviceB is a terminal of store B; moving it needs allowStoreChange, which is no substitute for access to store B
+        assertEquals(403, status(call(bindTo(deviceB, own.getId(), true), managerA, null, BRANCH_MANAGER)));
+        assertEquals(storeB.getId(), devices.findByTerminalId(deviceB).orElseThrow().getRegister().getStore().getId());
+
+        // the same for a waiter phone top management put in store B
+        String phoneOfB = terminals.assignedTo(storeB.getId());
+        assertEquals(403, status(call(bindTo(phoneOfB, own.getId(), true), managerA, null, BRANCH_MANAGER)));
+        assertNull(devices.findByTerminalId(phoneOfB).orElseThrow().getRegister());
+    }
+
+    @Test
+    void topManagementBindsAnyDeviceToAnyRegister_andMovesATerminalBetweenStores() throws Exception {
+        Register registerOfB = registerIn(storeB);
+        MvcResult bound = call(bindTo(satellite, registerOfB.getId(), false), owner, null, OWNER);
+        assertEquals(200, status(bound), bound.getResponse().getContentAsString());
+        assertEquals(registerOfB.getId(), devices.findByTerminalId(satellite).orElseThrow().getRegister().getId());
+
+        Register anotherOfB = registerIn(storeB);
+        MvcResult moved = call(bindTo(deviceA, anotherOfB.getId(), true), owner, null, OWNER);
+        assertEquals(200, status(moved), moved.getResponse().getContentAsString());
+        assertEquals(storeB.getId(), devices.findByTerminalId(deviceA).orElseThrow().getRegister().getStore().getId());
+    }
+
+    @Test
+    void aBranchManagerUnbindsTheirOwnBranchesDevice_notAnotherBranchesNorOneOfNoStore() throws Exception {
+        assertEquals(403, status(call(delete("/api/devices/{id}/register", idOf(deviceB)), managerA, null, BRANCH_MANAGER)));
+        assertEquals(403, status(call(delete("/api/devices/{id}/register", idOf(satellite)), managerA, null, BRANCH_MANAGER)));
+        assertNotNull(devices.findByTerminalId(deviceB).orElseThrow().getRegister(), "another branch's terminal stays bound");
+
+        assertEquals(200, status(call(delete("/api/devices/{id}/register", idOf(deviceA)), managerA, null, BRANCH_MANAGER)));
+        assertNull(devices.findByTerminalId(deviceA).orElseThrow().getRegister());
+
+        assertEquals(200, status(call(delete("/api/devices/{id}/register", idOf(deviceB)), owner, null, OWNER)));
+        assertNull(devices.findByTerminalId(deviceB).orElseThrow().getRegister());
     }
 }

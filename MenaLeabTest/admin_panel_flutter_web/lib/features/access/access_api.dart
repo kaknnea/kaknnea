@@ -4,13 +4,15 @@
 //   GET  /api/permissions                   the permission catalogue (ROLES_CATALOG_VIEW or ROLES_PERMISSIONS_EDIT)
 //   GET  /api/roles/access                  which roles this caller may edit / assign
 //   PUT  /api/roles/{id}/permissions        replace a role's permissions (ROLES_PERMISSIONS_EDIT)
+//   POST /api/roles                         create a role (ROLES_CREATE, V204; 409 ROLE_NAME_TAKEN, 400 ROLE_NAME_INVALID)
+//   PUT  /api/roles/{id}/permissions/grant-all   give a role every permission (ROLES_GRANT_ALL)
+//   GET  /api/roles/audit?limit=            who changed which role / user role, newest first (ROLES_AUDIT_VIEW)
 //   GET  /api/users, POST /api/users        user accounts (USERS_VIEW / USERS_CREATE)
 //   PUT  /api/users/{id}/status|roles|permissions
 //   GET  /api/users/assignable-roles        the roles a branch manager may give (they cannot read the role catalogue)
 //   GET  /api/stores, GET|PUT|DELETE /api/users/{id}/stores[/{storeId}]   store memberships (USERS_STORES_MANAGE)
 //
-// The server checks every right again; the panel only decides what it offers. There is no endpoint that creates a role: roles are the
-// server's (V198); the panel edits their permissions.
+// The server checks every right again; the panel only decides what it offers.
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pos_core_commons/pos_core_commons.dart';
@@ -31,6 +33,21 @@ class UserAccess {
   static bool canManageUserPermissions(final AdminUser? u) => u?.can('USERS_PERMISSIONS_MANAGE') ?? false;
   static bool canAssignRoles(final AdminUser? u) => u?.can('USERS_ROLE_ASSIGN') ?? false;
   static bool canEditRolePermissions(final AdminUser? u) => u?.can('ROLES_PERMISSIONS_EDIT') ?? false;
+  static bool canViewRoleAudit(final AdminUser? u) => u?.can('ROLES_AUDIT_VIEW') ?? false;
+  static bool canViewCatalog(final AdminUser? u) => u?.can('ROLES_CATALOG_VIEW') ?? false;
+  static bool isOwner(final AdminUser? u) => u?.roles.contains('OWNER') ?? false;
+
+  /// Creating a role (V204): ROLES_CREATE AND the all-stores scope - role templates are shared by every store (the server's rule).
+  static bool canCreateRoles(final AdminUser? u) => (u?.can('ROLES_CREATE') ?? false) && (u?.allStoresAccess ?? false);
+
+  /// "Grant all" on [role]: only for a holder of ROLES_GRANT_ALL or an OWNER, with the all-stores scope; never on OWNER (it holds every
+  /// permission by design) and on SYSTEM_ADMIN for an OWNER only - the server's `requireEditable` for the grant-all endpoint.
+  static bool canGrantAll(final AdminUser? u, final String role) =>
+      u != null &&
+      (u.can('ROLES_GRANT_ALL') || isOwner(u)) &&
+      u.allStoresAccess &&
+      role != 'OWNER' &&
+      (role != 'SYSTEM_ADMIN' || isOwner(u));
 }
 
 /// Top management may hand out store access: the server's all-stores scope AND USERS_STORES_MANAGE (`UserStoreService` on the server).
@@ -120,6 +137,85 @@ Future<RoleModel> updateRolePermissions(final AuthService auth, final int roleId
   });
   return RoleModel.fromJson(response.data ?? const {});
 }
+
+/// `POST /api/roles`: a new role (the server normalises the name), optionally starting with [permissions].
+Future<RoleModel> createRole(final AuthService auth, final String name, {Iterable<String> permissions = const [], String? reason}) async {
+  final response = await auth.client.post<Map<String, dynamic>>('/api/roles', data: {
+    'name': name,
+    if (permissions.isNotEmpty) 'permissions': permissions.toList(),
+    if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+  });
+  return RoleModel.fromJson(response.data ?? const {});
+}
+
+/// `PUT /api/roles/{id}/permissions/grant-all`: the role gets every permission (audited as "grant all" by the server).
+Future<RoleModel> grantAllToRole(final AuthService auth, final int roleId) async {
+  final response = await auth.client.put<Map<String, dynamic>>('/api/roles/$roleId/permissions/grant-all');
+  return RoleModel.fromJson(response.data ?? const {});
+}
+
+/// One line of the role audit (`GET /api/roles/audit`).
+class RoleAuditEntry {
+  const RoleAuditEntry({
+    required this.id,
+    required this.action,
+    this.createdAt,
+    this.roleName,
+    this.permission,
+    this.userEmail,
+    this.changedBy,
+    this.reason,
+  });
+
+  factory RoleAuditEntry.fromJson(final Map<String, dynamic> json) => RoleAuditEntry(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        action: '${json['action'] ?? ''}',
+        createdAt: DateTime.tryParse('${json['createdAt'] ?? ''}')?.toLocal(),
+        roleName: json['roleName'] as String?,
+        permission: json['permission'] as String?,
+        userEmail: json['userEmail'] as String?,
+        changedBy: json['changedBy'] as String?,
+        reason: json['reason'] as String?,
+      );
+
+  final int id;
+
+  /// GRANT / REVOKE (a role's permission), CREATE (a new role), ASSIGN_ROLE / REMOVE_ROLE (a user's role), or another server action.
+  final String action;
+  final DateTime? createdAt;
+  final String? roleName;
+  final String? permission;
+  final String? userEmail;
+  final String? changedBy;
+  final String? reason;
+
+  /// The sentence the POS shows for the line.
+  String get summary {
+    final String role = roleName ?? '?';
+    return switch (action) {
+      'GRANT' => 'Granted ${permission ?? '?'} to $role',
+      'REVOKE' => 'Revoked ${permission ?? '?'} from $role',
+      'CREATE' => 'Created the role $role',
+      'ASSIGN_ROLE' => 'Gave ${userEmail ?? '?'} the role $role',
+      'REMOVE_ROLE' => 'Took the role $role from ${userEmail ?? '?'}',
+      'GRANT_USER' => 'Gave ${userEmail ?? '?'} the extra permission ${permission ?? '?'}',
+      'REVOKE_USER' => 'Took the extra permission ${permission ?? '?'} from ${userEmail ?? '?'}',
+      _ => '$action · $role',
+    };
+  }
+
+  /// Something was given (green) or taken (red).
+  bool get isGrant => const {'GRANT', 'ASSIGN_ROLE', 'CREATE', 'GRANT_USER'}.contains(action);
+
+  /// Every action the server writes (RoleController, UserService, the user-permission service), for the audit filter.
+  static const List<String> actions = ['GRANT', 'REVOKE', 'CREATE', 'ASSIGN_ROLE', 'REMOVE_ROLE', 'GRANT_USER', 'REVOKE_USER'];
+}
+
+/// The newest [limit] audit lines (the server caps it at 1000).
+final roleAuditProvider = FutureProvider.autoDispose.family<List<RoleAuditEntry>, int>((ref, limit) async {
+  final response = await _client(ref).get<List<dynamic>>('/api/roles/audit', queryParameters: {'limit': limit});
+  return [for (final e in response.data ?? const []) RoleAuditEntry.fromJson(e as Map<String, dynamic>)];
+});
 
 /// Why [role] cannot be edited by [user], or null when it can (the POS's rule). OWNER is always locked: it holds every permission by design.
 String? roleLockReason(final RoleModel role, final AdminUser? user, final RoleAccess access) {

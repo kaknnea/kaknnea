@@ -45,7 +45,9 @@ Ported forms follow one pattern (the Employee form, the role page):
   management, a locked field naming their own store for a branch manager.
 - The permission tree (`lib/features/access/permission_tree.dart`) is generated from the POS's, with its English labels; the
   `PermissionTreeEditor` lays a menu's screens (each with its actions) out in up to three columns.
-- Roles cannot be created from the panel: the server has no endpoint for it. The panel edits a role's permissions.
+- Roles: "New role" (`POST /api/roles`, ROLES_CREATE and the all-stores scope) creates one and opens its permissions; "Grant all"
+  shows only to a holder of ROLES_GRANT_ALL or an OWNER (`UserAccess.canGrantAll`). The Permission Catalog groups every permission
+  by menu; the Role Audit History lists who changed which role or user role, and why.
 
 ## Running locally
 

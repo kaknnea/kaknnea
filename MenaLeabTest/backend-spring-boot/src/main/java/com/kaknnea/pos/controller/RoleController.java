@@ -53,6 +53,12 @@ public class RoleController {
     private static final String EDIT = "hasAnyAuthority('PERM_ROLES_PERMISSIONS_EDIT')";
     private static final String AUDIT = "hasAnyAuthority('PERM_ROLES_AUDIT_VIEW')";
     private static final String GRANT_ALL = "hasAnyAuthority('PERM_ROLES_GRANT_ALL')";
+    private static final String CREATE = "hasAnyAuthority('PERM_ROLES_CREATE')";
+
+    /** A role name as stored: upper case, letters, digits and underscores, starting with a letter; the column holds 50. */
+    private static final java.util.regex.Pattern ROLE_NAME = java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{1,49}");
+    public static final String ROLE_NAME_TAKEN = "ROLE_NAME_TAKEN";
+    public static final String ROLE_NAME_INVALID = "ROLE_NAME_INVALID";
 
     /**
      * What the caller may do about roles, decided here so no app has to look at role names: {@code editable} are the roles whose
@@ -132,6 +138,54 @@ public class RoleController {
             throw new AccessDeniedException("Only an owner can edit the SYSTEM_ADMIN role");
         }
         return role;
+    }
+
+    /**
+     * Creates a role template (V204). Guarded by ROLES_CREATE AND the all-stores scope - templates are shared by every store, as for editing one.
+     * The name is normalised ("store supervisor" -> STORE_SUPERVISOR) and must be unique ignoring case ({@code 409 ROLE_NAME_TAKEN}); a
+     * protected name, or one that looks like an authority prefix, is refused ({@code 400 ROLE_NAME_INVALID}). The first permissions are optional
+     * and pass the delegation rule (a non-king hands out only what they hold). The creation and every first grant go to role_permission_audit.
+     */
+    @PostMapping
+    @PreAuthorize(CREATE)
+    @Transactional
+    public org.springframework.http.ResponseEntity<Role> create(@RequestBody RolePermissionDtos.RoleCreate request) {
+        requireTopManagement(HrPermissions.ROLES_CREATE);
+        String name = normalizeRoleName(request.getName());
+        if (!ROLE_NAME.matcher(name).matches() || RoleConstants.PROTECTED_ROLES.contains(name) || name.startsWith("ROLE_") || name.startsWith("PERM_")) {
+            throw new com.kaknnea.pos.exception.CodedApiException(ROLE_NAME_INVALID,
+                    "A role name is 2 to 50 letters, digits or underscores, starts with a letter, and is not OWNER, SYSTEM_ADMIN or ROLE_/PERM_...");
+        }
+        if (roleRepository.findAll().stream().anyMatch(r -> r.getName().equalsIgnoreCase(name))) {
+            throw new com.kaknnea.pos.exception.ConflictException(ROLE_NAME_TAKEN, "A role named " + name + " already exists");
+        }
+        Set<Permission> wanted = new java.util.LinkedHashSet<>();
+        if (request.getPermissions() != null) {
+            for (String p : request.getPermissions()) {
+                wanted.add(permissionRepository.findByName(p).orElseThrow(() -> new ApiException("Unknown permission: " + p)));
+            }
+        }
+        delegationGuard.requireMayGrant(wanted.stream().map(Permission::getName).toList());
+        Role role = new Role();
+        role.setName(name);
+        role.getPermissions().addAll(wanted);
+        Role saved;
+        try {
+            saved = roleRepository.saveAndFlush(role);
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            // another request created the same name in between: the unique key decides
+            throw new com.kaknnea.pos.exception.ConflictException(ROLE_NAME_TAKEN, "A role named " + name + " already exists");
+        }
+        roleAudit.log(saved.getId(), saved.getName(), null, null, "CREATE", request.getReason());
+        for (String p : wanted.stream().map(Permission::getName).collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new))) {
+            roleAudit.log(saved.getId(), saved.getName(), null, p, "GRANT", request.getReason());
+        }
+        return org.springframework.http.ResponseEntity.status(org.springframework.http.HttpStatus.CREATED).body(saved);
+    }
+
+    /** "store supervisor" / "Store-Supervisor" -> STORE_SUPERVISOR. */
+    static String normalizeRoleName(String raw) {
+        return raw == null ? "" : raw.trim().replaceAll("[\\s-]+", "_").toUpperCase(java.util.Locale.ROOT);
     }
 
     @PutMapping("/{id}/permissions")

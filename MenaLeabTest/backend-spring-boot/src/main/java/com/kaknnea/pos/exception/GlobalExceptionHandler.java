@@ -27,6 +27,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage(), "code", ex.getCode()));
     }
 
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, String>> handleConflict(ConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", ex.getMessage(), "code", ex.getCode()));
+    }
+
     @ExceptionHandler(DeviceNotRegisteredException.class)
     public ResponseEntity<Map<String, String>> handleDeviceNotRegistered(DeviceNotRegisteredException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage(), "code", DeviceNotRegisteredException.CODE));

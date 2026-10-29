@@ -46,19 +46,19 @@ const List<String> ownerPermissions = [
   'FINANCE_EXPENSES_VIEW', 'FINANCE_INCOME_VIEW', 'INV_SUMMARY_VIEW', 'USERS_VIEW', 'SETTINGS_STORE_VIEW',
 ];
 
-Map<String, dynamic> userJson({List<String> permissions = ownerPermissions, bool allStoresAccess = true}) => {
+Map<String, dynamic> userJson({List<String> permissions = ownerPermissions, bool allStoresAccess = true, List<String> roles = const ['OWNER']}) => {
       'id': 1,
       'email': 'owner@k',
       'fullName': 'Owner',
-      'roles': ['OWNER'],
+      'roles': roles,
       'permissions': permissions,
       'allStoresAccess': allStoresAccess,
     };
 
 /// The answers of a working backend for the Dashboard's reads.
-Map<String, Object> backendRoutes({List<String> permissions = ownerPermissions, bool allStoresAccess = true}) => {
-      '/api/auth/login': {'token': validToken, 'user': userJson(permissions: permissions)..remove('allStoresAccess')},
-      '/api/auth/me': userJson(permissions: permissions, allStoresAccess: allStoresAccess),
+Map<String, Object> backendRoutes({List<String> permissions = ownerPermissions, bool allStoresAccess = true, List<String> roles = const ['OWNER']}) => {
+      '/api/auth/login': {'token': validToken, 'user': userJson(permissions: permissions, roles: roles)..remove('allStoresAccess')},
+      '/api/auth/me': userJson(permissions: permissions, allStoresAccess: allStoresAccess, roles: roles),
       '/api/users/me/stores': [
         {'id': 1, 'name': 'Central'},
         {'id': 2, 'name': 'Riverside'},

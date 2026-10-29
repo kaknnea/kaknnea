@@ -8,10 +8,12 @@ import '../employees/employee_form_screen.dart' show apiErrorText;
 import '../shell/nav_registry.dart';
 import '../shell/nav_state.dart';
 import 'access_api.dart';
+import 'role_dialogs.dart';
 
 /// The Roles list, ported from the POS's `RoleManagementScreen` as a desktop table: each role with its number of permissions, how many
 /// accounts hold it (when the caller may read the users) and whether the caller may edit it. A role opens in the role page (read-only when
-/// it cannot be edited). Roles themselves are the server's: there is no endpoint that creates one.
+/// it cannot be edited). "New role" (ROLES_CREATE and the all-stores scope) creates one and opens it; "Audit history" (ROLES_AUDIT_VIEW)
+/// shows who changed which role.
 class RolesScreen extends ConsumerStatefulWidget {
   const RolesScreen({super.key});
 
@@ -48,6 +50,24 @@ class _RolesScreenState extends ConsumerState<RolesScreen> {
       ),
     ];
     final actions = [
+      if (UserAccess.canViewRoleAudit(me))
+        OutlinedButton.icon(
+          key: const ValueKey('roles-audit'),
+          onPressed: () => ref.read(currentRouteProvider.notifier).state = NavRegistry.roleAudit,
+          icon: const Icon(Icons.history),
+          label: const Text('Audit history'),
+        ),
+      if (UserAccess.canCreateRoles(me))
+        FilledButton.icon(
+          key: const ValueKey('roles-new'),
+          onPressed: () async {
+            final RoleModel? created = await showDialog<RoleModel>(context: context, builder: (_) => const NewRoleDialog());
+            // straight on to its permissions
+            if (created != null && mounted) openForm(ref, NavRegistry.roleForm, created);
+          },
+          icon: const Icon(Icons.add),
+          label: const Text('New role'),
+        ),
       IconButton(key: const ValueKey('roles-refresh'), tooltip: 'Refresh', onPressed: () => ref.invalidate(rolesProvider), icon: const Icon(Icons.refresh)),
     ];
 

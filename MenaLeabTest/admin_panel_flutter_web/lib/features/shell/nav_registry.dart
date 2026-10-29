@@ -171,10 +171,12 @@ class NavRegistry {
     NavEntry(employeeForm, Icons.badge_outlined, 'Employee', ['HR_EMPLOYEES_CREATE', 'HR_EMPLOYEES_EDIT']),
     // a role opens read-only for whoever may view roles; saving needs ROLES_PERMISSIONS_EDIT (and the server's say on that role)
     NavEntry(roleForm, Icons.admin_panel_settings_outlined, 'Role', ['ROLES_VIEW']),
+    NavEntry(roleAudit, Icons.history, 'Role audit history', ['ROLES_AUDIT_VIEW']),
   ];
 
   static const String employeeForm = 'employee-form';
   static const String roleForm = 'role-form';
+  static const String roleAudit = 'role-audit';
 
   /// The menu entry each page outside the menu belongs to.
   static const Map<String, String> _parentOf = {
@@ -185,6 +187,7 @@ class NavRegistry {
     'report-stock-movements': 'reports',
     employeeForm: 'employeelist',
     roleForm: 'accessRole',
+    roleAudit: 'accessRole',
   };
 
   /// Every route the menu can lead to, in menu order.

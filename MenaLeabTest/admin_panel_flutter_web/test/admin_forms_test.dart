@@ -1,121 +1,13 @@
 // The Administration forms: the Employee form (desktop layout, the Top Management store rule), User Accounts (table, create / change /
 // extra-permission dialogs) and Roles (table, the permission tree editor and what a save sends).
-import 'package:admin_panel_flutter_web/core/auth/session_provider.dart';
-import 'package:admin_panel_flutter_web/core/auth/session_store.dart';
 import 'package:admin_panel_flutter_web/features/access/access_api.dart';
 import 'package:admin_panel_flutter_web/features/access/permission_tree.dart';
 import 'package:admin_panel_flutter_web/features/access/permission_tree_editor.dart';
-import 'package:admin_panel_flutter_web/main.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'support/fake_backend.dart';
-
-const List<String> _admin = [
-  ...ownerPermissions,
-  'HR_EMPLOYEES_VIEW', 'HR_EMPLOYEES_CREATE', 'HR_EMPLOYEES_EDIT', 'HR_EMPLOYEES_SALARY_VIEW', 'HR_POSITIONS_MANAGE', //
-  'USERS_CREATE', 'USERS_STATUS_MANAGE', 'USERS_ROLE_ASSIGN', 'USERS_PERMISSIONS_MANAGE', 'USERS_STORES_MANAGE',
-  'ROLES_VIEW', 'ROLES_PERMISSIONS_EDIT', 'ROLES_CATALOG_VIEW',
-];
-
-const _stores = [
-  {'id': 1, 'name': 'Central'},
-  {'id': 2, 'name': 'Riverside'},
-];
-
-const _employees = [
-  {'id': 1, 'fullName': 'Alice', 'employeeCode': 'E-001', 'position': 'Cashier', 'storeId': 1, 'storeName': 'Central', 'status': 'ACTIVE', 'payType': 'MONTHLY', 'baseSalary': 500},
-];
-
-const _users = [
-  {'id': 1, 'email': 'owner@k', 'fullName': 'Owner', 'roles': ['OWNER'], 'allStoresAccess': true},
-  {'id': 5, 'email': 'sok@k', 'fullName': 'Sok', 'roles': ['CASHIER'], 'active': true},
-];
-
-const _roles = [
-  {'id': 1, 'name': 'OWNER', 'permissions': [{'name': 'POS_REGISTER_VIEW'}]},
-  {'id': 2, 'name': 'CASHIER', 'permissions': [{'name': 'POS_REGISTER_VIEW'}, {'name': 'POS_SALE'}]},
-  {'id': 3, 'name': 'MANAGER', 'permissions': <Object>[]},
-];
-
-const _catalogue = [
-  {'name': 'POS_REGISTER_VIEW'},
-  {'name': 'POS_REGISTER_SELL'},
-  {'name': 'POS_RECEIPTS_VIEW'},
-  {'name': 'REPORTS_SALES_VIEW'},
-  {'name': 'CUSTOM_THING', 'description': 'A custom permission'},
-  {'name': 'POS_SALE'},
-];
-
-Map<String, Object> _routes({List<String> permissions = _admin, bool allStoresAccess = true, List<Map<String, Object>>? myStores}) => {
-      ...backendRoutes(permissions: permissions, allStoresAccess: allStoresAccess),
-      '/api/users/me/stores': myStores ?? _stores,
-      '/api/stores': _stores,
-      'GET /api/employees': _employees,
-      'POST /api/employees': {'id': 9},
-      'PUT /api/employees/1': {'id': 1},
-      '/api/positions': [{'title': 'Cashier', 'departmentName': 'Front'}],
-      '/api/departments': [[1, 'Front']].map((d) => {'id': d[0], 'name': d[1]}).toList(),
-      'GET /api/users': _users,
-      'POST /api/users': {'id': 7, 'email': 'new@k', 'fullName': 'New', 'roles': ['CASHIER']},
-      '/api/users/assignable-roles': ['CASHIER', 'MANAGER'],
-      '/api/roles': _roles,
-      '/api/roles/access': {'editable': ['CASHIER', 'MANAGER'], 'assignable': ['CASHIER', 'MANAGER']},
-      '/api/permissions': _catalogue,
-      'GET /api/users/1/stores': <Object>[],
-      'GET /api/users/5/stores': [{'storeId': 1, 'active': true}],
-      'GET /api/users/7/stores': <Object>[],
-      '/api/users/7/stores/1': <String, Object>{},
-      '/api/users/7/stores/2': <String, Object>{},
-      '/api/users/5/stores/2': <String, Object>{},
-      '/api/users/5/stores/1': <String, Object>{},
-      '/api/users/5/roles': {'id': 5},
-      '/api/users/5/status': {'id': 5},
-      'GET /api/users/5/permissions': {
-        'roles': ['CASHIER'],
-        'rolePermissions': ['POS_REGISTER_VIEW'],
-        'extraPermissions': ['SECRET_EXTRA'],
-        'grantable': [{'name': 'POS_REGISTER_VIEW'}, {'name': 'POS_REGISTER_SELL'}, {'name': 'REPORTS_SALES_VIEW'}],
-      },
-      'PUT /api/users/5/permissions': <String, Object>{},
-      'PUT /api/roles/2/permissions': {'id': 2, 'name': 'CASHIER', 'permissions': <Object>[]},
-    };
-
-Future<FakeBackend> _pump(WidgetTester tester, {List<String> permissions = _admin, bool allStoresAccess = true, List<Map<String, Object>>? myStores}) async {
-  tester.view.physicalSize = const Size(1920, 1080);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  final backend = FakeBackend(_routes(permissions: permissions, allStoresAccess: allStoresAccess, myStores: myStores));
-  final store = MemorySessionStore(SavedSession(validToken, userJson(permissions: permissions, allStoresAccess: allStoresAccess)));
-  await tester.pumpWidget(ProviderScope(
-    overrides: [authServiceProvider.overrideWithValue(authWith(backend, store))],
-    child: const AdminPanelApp(),
-  ));
-  await tester.pumpAndSettle();
-  return backend;
-}
-
-Future<void> _open(WidgetTester tester, String route) async {
-  if (find.byKey(ValueKey('nav-$route')).evaluate().isEmpty) {
-    await tester.tap(find.byKey(const ValueKey('nav-group-employees')));
-    await tester.pumpAndSettle();
-  }
-  await tester.tap(find.byKey(ValueKey('nav-$route')));
-  await tester.pumpAndSettle();
-}
-
-Future<void> _pick(WidgetTester tester, Finder field, String option) async {
-  await tester.ensureVisible(field);
-  await tester.tap(field);
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(option).last);
-  await tester.pumpAndSettle();
-}
-
-Map<dynamic, dynamic> _body(FakeBackend b, String method, String path) =>
-    b.requests.lastWhere((r) => r.method == method && r.path == path).data as Map<dynamic, dynamic>;
+import 'support/admin_fixtures.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -159,8 +51,8 @@ void main() {
 
   group('Employee form', () {
     testWidgets('a desktop layout: basic information on the left, position & payroll beside it', (tester) async {
-      await _pump(tester);
-      await _open(tester, 'employeelist');
+      await pumpAdmin(tester);
+      await openAdminPage(tester, 'employeelist');
       await tester.tap(find.byKey(const ValueKey('employees-add')));
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(find.byKey(const ValueKey('form-title'))).data, 'New employee');
@@ -174,27 +66,27 @@ void main() {
     });
 
     testWidgets('top management picks the store from a dropdown with "All stores", and it is saved', (tester) async {
-      final backend = await _pump(tester);
-      await _open(tester, 'employeelist');
+      final backend = await pumpAdmin(tester);
+      await openAdminPage(tester, 'employeelist');
       await tester.tap(find.byKey(const ValueKey('employees-add')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('store-assignment-locked')), findsNothing);
 
       await tester.enterText(find.byKey(const ValueKey('employee-full-name')), 'Bora');
-      await _pick(tester, find.byType(DropdownButtonFormField<int>).first, 'Riverside');
+      await pickOption(tester, find.byType(DropdownButtonFormField<int>).first, 'Riverside');
       expect(find.text('All stores'), findsWidgets);
       await tester.tap(find.byKey(const ValueKey('form-save')));
       await tester.pumpAndSettle();
 
-      final body = _body(backend, 'POST', '/api/employees');
+      final body = lastBody(backend, 'POST', '/api/employees');
       expect(body['fullName'], 'Bora');
       expect(body['storeId'], 2);
       expect(find.byKey(const ValueKey('employees-table')), findsOneWidget, reason: 'back on the list');
     });
 
     testWidgets('a branch manager gets a read-only store field naming their own store, and that store is saved', (tester) async {
-      final backend = await _pump(tester, allStoresAccess: false, myStores: [_stores.first]);
-      await _open(tester, 'employeelist');
+      final backend = await pumpAdmin(tester, allStoresAccess: false, myStores: [adminStores.first]);
+      await openAdminPage(tester, 'employeelist');
       await tester.tap(find.byKey(const ValueKey('employees-add')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('store-assignment-locked')), findsOneWidget);
@@ -205,12 +97,12 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('employee-full-name')), 'Kanha');
       await tester.tap(find.byKey(const ValueKey('form-save')));
       await tester.pumpAndSettle();
-      expect(_body(backend, 'POST', '/api/employees')['storeId'], 1);
+      expect(lastBody(backend, 'POST', '/api/employees')['storeId'], 1);
     });
 
     testWidgets('editing prefills the form and saves with PUT; no salary field without the salary right', (tester) async {
-      final backend = await _pump(tester, permissions: _admin.where((p) => p != 'HR_EMPLOYEES_SALARY_VIEW').toList());
-      await _open(tester, 'employeelist');
+      final backend = await pumpAdmin(tester, permissions: adminPermissions.where((p) => p != 'HR_EMPLOYEES_SALARY_VIEW').toList());
+      await openAdminPage(tester, 'employeelist');
       await tester.tap(find.byKey(const ValueKey('employee-edit-1')));
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(find.byKey(const ValueKey('form-title'))).data, 'Edit employee · Alice');
@@ -219,31 +111,31 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('form-save')));
       await tester.pumpAndSettle();
-      final body = _body(backend, 'PUT', '/api/employees/1');
+      final body = lastBody(backend, 'PUT', '/api/employees/1');
       expect(body['fullName'], 'Alice');
       expect(body['storeId'], 1);
     });
 
     testWidgets('a new login for "All stores" is created without a store, then granted every store', (tester) async {
-      final backend = await _pump(tester);
-      await _open(tester, 'employeelist');
+      final backend = await pumpAdmin(tester);
+      await openAdminPage(tester, 'employeelist');
       await tester.tap(find.byKey(const ValueKey('employees-add')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('employee-full-name')), 'New');
-      await _pick(tester, find.byType(DropdownButtonFormField<int>).first, 'All stores');
+      await pickOption(tester, find.byType(DropdownButtonFormField<int>).first, 'All stores');
       await tester.ensureVisible(find.byKey(const ValueKey('employee-has-account')));
       await tester.tap(find.byKey(const ValueKey('employee-has-account')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('employee-login-email')), 'new@k');
       await tester.enterText(find.byKey(const ValueKey('employee-login-password')), 'pw-123456');
-      await _pick(tester, find.byType(DropdownButtonFormField<String>).last, 'MANAGER');
+      await pickOption(tester, find.byType(DropdownButtonFormField<String>).last, 'MANAGER');
       await tester.tap(find.byKey(const ValueKey('form-save')));
       await tester.pumpAndSettle();
 
-      final login = _body(backend, 'POST', '/api/users');
+      final login = lastBody(backend, 'POST', '/api/users');
       expect(login['roles'], ['MANAGER']);
       expect(login.containsKey('storeId'), isFalse, reason: '"All stores" is no single store');
-      expect(_body(backend, 'POST', '/api/employees')['linkedUserId'], 7);
+      expect(lastBody(backend, 'POST', '/api/employees')['linkedUserId'], 7);
       expect(backend.requests.where((r) => r.method == 'PUT' && r.path.startsWith('/api/users/7/stores/')).map((r) => r.path),
           unorderedEquals(['/api/users/7/stores/1', '/api/users/7/stores/2']));
     });
@@ -251,8 +143,8 @@ void main() {
 
   group('User Accounts', () {
     testWidgets('a table with roles, store and status; nobody changes their own account', (tester) async {
-      await _pump(tester);
-      await _open(tester, 'useraccount');
+      await pumpAdmin(tester);
+      await openAdminPage(tester, 'useraccount');
       expect(find.byKey(const ValueKey('users-table')), findsOneWidget);
       expect(find.text('Store'), findsOneWidget);
       expect(find.text('Owner (you)'), findsOneWidget);
@@ -264,24 +156,24 @@ void main() {
     });
 
     testWidgets('a new account goes out with its one store', (tester) async {
-      final backend = await _pump(tester);
-      await _open(tester, 'useraccount');
+      final backend = await pumpAdmin(tester);
+      await openAdminPage(tester, 'useraccount');
       await tester.tap(find.byKey(const ValueKey('users-add')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const ValueKey('user-name')), 'Lina');
       await tester.enterText(find.byKey(const ValueKey('user-email')), 'lina@k');
       await tester.enterText(find.byKey(const ValueKey('user-password')), 'pw-123456');
-      await _pick(tester, find.byType(DropdownButtonFormField<int>), 'Central');
+      await pickOption(tester, find.byType(DropdownButtonFormField<int>), 'Central');
       await tester.tap(find.byKey(const ValueKey('dialog-action')));
       await tester.pumpAndSettle();
-      final body = _body(backend, 'POST', '/api/users');
+      final body = lastBody(backend, 'POST', '/api/users');
       expect(body, {'email': 'lina@k', 'fullName': 'Lina', 'password': 'pw-123456', 'roles': ['CASHIER'], 'storeId': 1});
       expect(find.text('User account created'), findsOneWidget);
     });
 
     testWidgets('a branch manager creates an account in their own store, without a store dropdown', (tester) async {
-      final backend = await _pump(tester, allStoresAccess: false, myStores: [_stores.first]);
-      await _open(tester, 'useraccount');
+      final backend = await pumpAdmin(tester, allStoresAccess: false, myStores: [adminStores.first]);
+      await openAdminPage(tester, 'useraccount');
       expect(find.text('Store'), findsNothing, reason: 'no Store column for a branch manager');
       await tester.tap(find.byKey(const ValueKey('users-add')));
       await tester.pumpAndSettle();
@@ -291,27 +183,27 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('user-password')), 'pw-123456');
       await tester.tap(find.byKey(const ValueKey('dialog-action')));
       await tester.pumpAndSettle();
-      expect(_body(backend, 'POST', '/api/users')['storeId'], 1);
+      expect(lastBody(backend, 'POST', '/api/users')['storeId'], 1);
     });
 
     testWidgets('a role change asks for confirmation, then saves', (tester) async {
-      final backend = await _pump(tester);
-      await _open(tester, 'useraccount');
+      final backend = await pumpAdmin(tester);
+      await openAdminPage(tester, 'useraccount');
       await tester.tap(find.byKey(const ValueKey('user-change-5')));
       await tester.pumpAndSettle();
-      await _pick(tester, find.byType(DropdownButtonFormField<String>), 'MANAGER');
+      await pickOption(tester, find.byType(DropdownButtonFormField<String>), 'MANAGER');
       await tester.tap(find.byKey(const ValueKey('dialog-action')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('change-role-confirm-text')), findsOneWidget);
       expect(backend.requests.where((r) => r.path == '/api/users/5/roles'), isEmpty);
       await tester.tap(find.byKey(const ValueKey('dialog-action')));
       await tester.pumpAndSettle();
-      expect(_body(backend, 'PUT', '/api/users/5/roles')['roles'], ['MANAGER']);
+      expect(lastBody(backend, 'PUT', '/api/users/5/roles')['roles'], ['MANAGER']);
     });
 
     testWidgets('extra permissions: the role\'s are locked, what the caller cannot grant is kept', (tester) async {
-      final backend = await _pump(tester);
-      await _open(tester, 'useraccount');
+      final backend = await pumpAdmin(tester);
+      await openAdminPage(tester, 'useraccount');
       await tester.tap(find.byKey(const ValueKey('user-permissions-5')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('user-permissions-dialog')), findsOneWidget);
@@ -325,14 +217,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('dialog-action')));
       await tester.pumpAndSettle();
-      expect(_body(backend, 'PUT', '/api/users/5/permissions')['permissions'], unorderedEquals(['POS_REGISTER_SELL', 'SECRET_EXTRA']));
+      expect(lastBody(backend, 'PUT', '/api/users/5/permissions')['permissions'], unorderedEquals(['POS_REGISTER_SELL', 'SECRET_EXTRA']));
     });
   });
 
   group('Roles', () {
     testWidgets('a table of roles: permissions, users and whether the caller may edit them', (tester) async {
-      await _pump(tester);
-      await _open(tester, 'accessRole');
+      await pumpAdmin(tester);
+      await openAdminPage(tester, 'accessRole');
       expect(find.byKey(const ValueKey('roles-table')), findsOneWidget);
       expect(find.text('Edit permissions'), findsNWidgets(2));
       expect(find.text('View permissions'), findsOneWidget, reason: 'OWNER is always read-only');
@@ -340,8 +232,8 @@ void main() {
     });
 
     testWidgets('editing a role saves the ticked permissions and keeps the legacy ones the tree hides', (tester) async {
-      final backend = await _pump(tester);
-      await _open(tester, 'accessRole');
+      final backend = await pumpAdmin(tester);
+      await openAdminPage(tester, 'accessRole');
       await tester.tap(find.byKey(const ValueKey('role-open-CASHIER')));
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(find.byKey(const ValueKey('form-title'))).data, 'Role · CASHIER');
@@ -355,15 +247,15 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('form-save')));
       await tester.pumpAndSettle();
 
-      final body = _body(backend, 'PUT', '/api/roles/2/permissions');
+      final body = lastBody(backend, 'PUT', '/api/roles/2/permissions');
       expect(body['permissions'], unorderedEquals(['POS_REGISTER_VIEW', 'CUSTOM_THING', 'POS_SALE']));
       expect(body['reason'], 'new duty');
       expect(find.byKey(const ValueKey('roles-table')), findsOneWidget, reason: 'back on the list');
     });
 
     testWidgets('screens of a menu sit side by side on the desktop', (tester) async {
-      await _pump(tester);
-      await _open(tester, 'accessRole');
+      await pumpAdmin(tester);
+      await openAdminPage(tester, 'accessRole');
       await tester.tap(find.byKey(const ValueKey('role-open-CASHIER')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('perm-expand-all')));
@@ -375,8 +267,8 @@ void main() {
     });
 
     testWidgets('a role the caller may not edit opens read-only with the reason, and no Save', (tester) async {
-      await _pump(tester);
-      await _open(tester, 'accessRole');
+      await pumpAdmin(tester);
+      await openAdminPage(tester, 'accessRole');
       await tester.tap(find.byKey(const ValueKey('role-open-OWNER')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('role-locked-banner')), findsOneWidget);

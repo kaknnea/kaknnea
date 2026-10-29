@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:pos_core_commons/pos_core_commons.dart';
 
 // GENERATED FROM the POS (frontend-flutter-pos/lib/features/pos/models/permission_tree.dart) with its English labels (app_en.arb)
-// resolved, so the web panel offers exactly the same tree. Change the POS tree first, then port the change here.
+// resolved, so the web panel offers exactly the same tree. Change the POS tree first, then port the change here. One addition is the
+// panel's own so far: ROLES_CREATE (V204) under Role.
 
 /// Who a group of permissions is usually for - the "Recommended for ..." line under a group.
 enum PermissionAudience { cashiers, managers, accountants, owners }
@@ -411,6 +412,8 @@ class PermissionTree {
           'Role',
           actions: [
             PermissionNode('ROLES_PERMISSIONS_EDIT', 'Edit Role Permissions'),
+            // V204, web panel first: the POS tree does not place it yet (it lists it under "Other permissions" there)
+            PermissionNode('ROLES_CREATE', 'Create Roles'),
             PermissionNode('ROLES_GRANT_ALL', 'Grant All Permissions'),
             PermissionNode('ROLES_AUDIT_VIEW', 'Audit Log'),
             PermissionNode('ROLES_CATALOG_VIEW', 'Permission'),

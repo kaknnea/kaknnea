@@ -6,6 +6,8 @@ import '../../core/auth/session_provider.dart';
 import '../../core/stores/store_scope.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../access/access_api.dart';
+import '../access/permission_catalog_screen.dart';
+import '../access/role_audit_screen.dart';
 import '../access/role_form_screen.dart';
 import '../access/roles_screen.dart';
 import '../access/users_screen.dart';
@@ -80,6 +82,8 @@ class WebShell extends ConsumerWidget {
         'employeelist' => const EmployeesScreen(),
         'useraccount' => const UsersScreen(),
         'accessRole' => const RolesScreen(),
+        'permission' => const PermissionCatalogScreen(),
+        NavRegistry.roleAudit => const RoleAuditScreen(),
         // a form keyed by what it edits, so opening another one starts fresh
         NavRegistry.employeeForm => EmployeeFormScreen(
             key: ValueKey('employee-form-${target is Employee ? target.id : 'new'}'),

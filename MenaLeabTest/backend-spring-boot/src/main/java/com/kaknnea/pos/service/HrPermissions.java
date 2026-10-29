@@ -21,4 +21,7 @@ public final class HrPermissions {
 
     /** Giving a role every permission. */
     public static final List<String> ROLES_GRANT_ALL = List.of("ROLES_GRANT_ALL");
+
+    /** Creating a role template (V204): Top Management's (this permission AND the all-stores scope). */
+    public static final List<String> ROLES_CREATE = List.of("ROLES_CREATE");
 }

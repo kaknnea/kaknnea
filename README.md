@@ -4,7 +4,7 @@ A production-ready **tablet-first Point-of-Sale (POS) and Enterprise Resource Pl
 
 **Tech Stack:**
 
-- **Backend:** Java 21, Spring Boot 3, Spring Security (JWT), Spring Data JPA, MySQL 8, Flyway, MapStruct, Lombok
+- **Backend:** Java 25 (LTS), Spring Boot 3.5, Spring Security (JWT), Spring Data JPA, MySQL 8, Flyway, MapStruct, Lombok
 - **Frontend:** Angular 17 (standalone components), Tailwind CSS, Angular Signals, offline-tolerant localStorage queue
 - **Infrastructure:** Docker Compose, MySQL 8, Nginx (optional), Bash scripts
 - **Deployment:** Production-ready Docker images, .env configuration

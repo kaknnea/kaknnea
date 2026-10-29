@@ -12,7 +12,7 @@ CI runs on **push to `main`/`develop`** and on **pull requests**.
 
 #### Backend (Java)
 - Runs on **Ubuntu**.
-- Uses **Temurin JDK 21**.
+- Uses **Temurin JDK 25 (LTS)**.
 - Caches Maven dependencies.
 - Runs: `./mvnw -B test`.
 

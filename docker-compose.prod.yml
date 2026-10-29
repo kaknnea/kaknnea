@@ -24,7 +24,7 @@ services:
       - kaknnea
 
   # ────────────────────────────────────────────────
-  # Spring Boot Backend — Java 21
+  # Spring Boot Backend — Java 25 (LTS)
   # ────────────────────────────────────────────────
   backend:
     image: ${BACKEND_IMAGE:-kaknnea-pos-backend:latest}

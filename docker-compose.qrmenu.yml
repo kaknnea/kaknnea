@@ -1,7 +1,7 @@
 services:
 
   # ────────────────────────────────────────────────
-  # QR Menu Spring Boot Backend — Java 21
+  # QR Menu Spring Boot Backend — Java 25 (LTS)
   # Uses the existing kaknnea-mysql container (separate database)
   # ────────────────────────────────────────────────
   backend:

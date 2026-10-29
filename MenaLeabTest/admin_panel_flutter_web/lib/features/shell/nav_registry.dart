@@ -78,6 +78,8 @@ class NavRegistry {
       NavGroup('customers', Icons.people_outline_rounded, 'Customers', [
         NavEntry('customers', Icons.list_alt_rounded, 'Customer List', ['CUSTOMERS_LIST_VIEW']),
         NavEntry('add-customer', Icons.person_add_alt_1_rounded, 'Add Customer', ['CUSTOMERS_LIST_CREATE']),
+        // the rewards catalogue (the POS opens it from Settings)
+        NavEntry('rewards', Icons.card_giftcard_rounded, 'Rewards', ['CUSTOMERS_REWARDS_VIEW']),
       ]),
       NavGroup('shifts', Icons.schedule_rounded, 'Shifts & Cash', [
         NavEntry('shift-history', Icons.history_rounded, 'Shift History', DashboardAccess.shifts),
@@ -141,8 +143,8 @@ class NavRegistry {
         NavEntry('accessRole', Icons.accessibility_new, 'Role', ['ROLES_VIEW']),
         NavEntry('permission', Icons.paste_rounded, 'Permission', ['ROLES_CATALOG_VIEW']),
       ]),
-      NavEntry('settings', Icons.settings_outlined, 'Settings', _settingsViews),
-      NavEntry('store-settings', Icons.storefront_outlined, 'Company & store settings', ['SETTINGS_STORE_VIEW', 'SETTINGS_STORE_MANAGE']),
+      NavEntry('settings', Icons.settings_outlined, 'Company Settings', _settingsViews),
+      NavEntry('store-settings', Icons.storefront_outlined, 'Store Settings', ['SETTINGS_STORE_VIEW', 'SETTINGS_STORE_MANAGE']),
     ]),
   ];
 
@@ -151,9 +153,10 @@ class NavRegistry {
     'REPORTS_INVENTORY_VIEW', 'REPORTS_FINANCE_VIEW', 'REPORTS_PROFIT_VIEW', 'REPORTS_AUDIT_VIEW',
   ];
 
+  /// What the web's Company Settings page shows (POS Settings - printers, layout - are device-local and stay on the POS).
   static const List<String> _settingsViews = [
-    'SETTINGS_GENERAL_VIEW', 'SETTINGS_COMPANY_VIEW', 'SETTINGS_TAX_VIEW', 'SETTINGS_PAYMENT_METHODS_VIEW', //
-    'SETTINGS_CURRENCIES_VIEW', 'SETTINGS_PRINTERS_VIEW', 'SETTINGS_POS_VIEW', 'SETTINGS_STORE_VIEW',
+    'SETTINGS_GENERAL_VIEW', 'SETTINGS_GENERAL_MANAGE', 'SETTINGS_COMPANY_VIEW', 'SETTINGS_COMPANY_MANAGE', 'SETTINGS_TAX_VIEW', //
+    'SETTINGS_TAX_MANAGE', 'SETTINGS_CURRENCIES_VIEW', 'SETTINGS_CURRENCIES_MANAGE', 'SETTINGS_COMPANY_DEFAULTS_MANAGE',
   ];
 
   /// Pages reached through the Reports Hub only (the POS lists them in `DrawerPermissions.route` but not in its drawer): never in the menu,
@@ -180,6 +183,8 @@ class NavRegistry {
     NavEntry(productionForm, Icons.precision_manufacturing_outlined, 'Production order', ['INV_PRODUCTION_CREATE']),
     NavEntry(expenseForm, Icons.receipt_long_outlined, 'Expense', ['FINANCE_EXPENSES_CREATE', 'FINANCE_EXPENSES_EDIT']),
     NavEntry(incomeForm, Icons.savings_outlined, 'Other income', ['FINANCE_INCOME_CREATE', 'FINANCE_INCOME_EDIT']),
+    // a customer opens read-only for whoever may list them; saving needs CUSTOMERS_LIST_CREATE / _EDIT
+    NavEntry(customerForm, Icons.person_outline, 'Customer', ['CUSTOMERS_LIST_VIEW', 'CUSTOMERS_LIST_CREATE']),
   ];
 
   static const String employeeForm = 'employee-form';
@@ -192,6 +197,7 @@ class NavRegistry {
   static const String productionForm = 'production-form';
   static const String expenseForm = 'expense-form';
   static const String incomeForm = 'income-form';
+  static const String customerForm = 'customer-form';
 
   /// The menu entry each page outside the menu belongs to.
   static const Map<String, String> _parentOf = {
@@ -210,6 +216,7 @@ class NavRegistry {
     productionForm: 'productions',
     expenseForm: 'expenses',
     incomeForm: 'other-income',
+    customerForm: 'customers',
   };
 
   /// Every route the menu can lead to, in menu order.

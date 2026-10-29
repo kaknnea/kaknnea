@@ -10,7 +10,7 @@ import org.springframework.core.env.Environment;
 /**
  * Endpoint guard for the DB-backed supplier-invoice integration tests that use {@code application-test.properties}.
  *
- * <p>Those tests run Flyway (with {@code clean-on-validation-error=true}) against whatever {@code spring.datasource.url}
+ * <p>Those tests run Flyway migrations against whatever {@code spring.datasource.url}
  * resolves to, so they must never be pointed at a server that is not a disposable test server. This guard is deliberately
  * strict and has NO defaults:
  * <ul>

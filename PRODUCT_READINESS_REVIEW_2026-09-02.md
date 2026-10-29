@@ -76,7 +76,7 @@ live and correct per the 2026-09-02 path change.
 3. **Backend test debt** — see §3 (stale reflection/mock/seed assumptions).
 4. **Customer screen 1 stale test** — English-locale assumption vs Khmer default.
 5. **Test environment gotchas (dev docs worth noting):**
-   - Backend tests must run under **Java 21**, not Homebrew Java 25 (Java 25 breaks Mockito inline mocks → hundreds of false errors).
+   - Historical at review time: backend tests required **Java 21** because the then-current Mockito/Byte Buddy stack failed under Java 25. Superseded on 2026-10-29 by upgrading the backend and test toolchain for Java 25; focused unit tests now pass on Temurin 25.
    - Backend integration tests require MySQL on **127.0.0.1:3310** (`kaknnea_pos_test`, user `kaknnea`/`kaknnea`) — start with `docker compose up -d mysql` at repo root.
 
 ---

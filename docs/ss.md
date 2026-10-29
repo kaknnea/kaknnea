@@ -26,7 +26,7 @@ TECH STACK (LOCKED)
 =====================================================
 Backend:
 
-- Java 21
+- Java 25 (LTS)
 - Spring Boot 3
 - Spring Security (JWT)
 - Spring Data JPA

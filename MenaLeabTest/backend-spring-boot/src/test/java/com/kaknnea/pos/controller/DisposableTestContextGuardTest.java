@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -31,6 +32,8 @@ import org.springframework.core.io.support.SpringFactoriesLoader;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.context.ContextCustomizer;
 import org.springframework.test.context.ContextCustomizerFactory;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.MergedContextConfiguration;
 
 /**
@@ -49,6 +52,12 @@ class DisposableTestContextGuardTest {
         }
     }
 
+    static final class TestClassWithDynamicProperties {
+        @DynamicPropertySource
+        static void properties(DynamicPropertyRegistry registry) {
+        }
+    }
+
     private static Map<String, String> goodEnv() {
         return Map.of("TEST_DB_HOST", "127.0.0.1", "TEST_DB_PORT", "33950", "TEST_DB_USER", "tester", "TEST_DB_PASSWORD", "s3cret");
     }
@@ -59,7 +68,12 @@ class DisposableTestContextGuardTest {
     }
 
     private static void validate(String[] locations, List<ContextCustomizer> customizers, MockEnvironment environment, Map<String, String> env) {
-        DisposableTestContextGuard.validate(locations, customizers, SELF, environment, env);
+        DisposableTestContextGuard.validate(DisposableTestContextGuardTest.class, locations, customizers, SELF, environment, env);
+    }
+
+    private static void validate(Class<?> testClass, String[] locations, List<ContextCustomizer> customizers, MockEnvironment environment,
+            Map<String, String> env) {
+        DisposableTestContextGuard.validate(testClass, locations, customizers, SELF, environment, env);
     }
 
     // ── which contexts are subject to the guard ──────────────────────────
@@ -201,7 +215,7 @@ class DisposableTestContextGuardTest {
     }
 
     private static void validate(String[] locations, List<ContextCustomizer> customizers, StandardEnvironment environment, Map<String, String> env) {
-        DisposableTestContextGuard.validate(locations, customizers, SELF, environment, env);
+        DisposableTestContextGuard.validate(DisposableTestContextGuardTest.class, locations, customizers, SELF, environment, env);
     }
 
     @Test
@@ -210,7 +224,7 @@ class DisposableTestContextGuardTest {
         // unrelated Flyway and datasource-adjacent properties are not Flyway connection overrides
         assertDoesNotThrow(() -> validate(new String[] {PROFILE}, List.of(SELF),
                 resolved(Map.of("SPRING_FLYWAY_CLEAN_DISABLED", "false"), Map.of("spring.flyway.locations", "classpath:db/migration"),
-                        Map.of("spring.flyway.enabled", "true", "spring.flyway.clean-on-validation-error", "true")), goodEnv()));
+                        Map.of("spring.flyway.enabled", "true", "spring.flyway.baseline-on-migrate", "false")), goodEnv()));
     }
 
     @Test
@@ -267,12 +281,16 @@ class DisposableTestContextGuardTest {
     // ── @DynamicPropertySource ordering ──────────────────────────────────
 
     @Test
-    void dynamicProperties_appliedBeforeTheGuard_areFine_andAfterTheGuard_areRefused() {
+    void onlyAnActiveDynamicPropertySourceCanAffectTheGuardOrder() {
         ContextCustomizer dynamic = new DynamicPropertiesContextCustomizer();
-        assertDoesNotThrow(() -> validate(new String[] {PROFILE}, List.of(dynamic, SELF), goodEnvironment(), goodEnv()));
+        assertDoesNotThrow(() -> validate(TestClassWithDynamicProperties.class, new String[] {PROFILE}, List.of(dynamic, SELF),
+                goodEnvironment(), goodEnv()));
         IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> validate(new String[] {PROFILE}, List.of(SELF, dynamic), goodEnvironment(), goodEnv()));
+                () -> validate(TestClassWithDynamicProperties.class, new String[] {PROFILE}, List.of(SELF, dynamic), goodEnvironment(),
+                        goodEnv()));
         assertTrue(e.getMessage().contains("@DynamicPropertySource"));
+        // Spring also includes an empty customizer when no test method declares @DynamicPropertySource.
+        assertDoesNotThrow(() -> validate(new String[] {PROFILE}, List.of(SELF, dynamic), goodEnvironment(), goodEnv()));
         // without the test profile the ordering does not matter
         assertDoesNotThrow(() -> validate(new String[0], List.of(SELF, dynamic), goodEnvironment(), Map.of()));
     }
@@ -300,6 +318,7 @@ class DisposableTestContextGuardTest {
         ConfigurableApplicationContext context = mock(ConfigurableApplicationContext.class);
         when(context.getEnvironment()).thenReturn(goodEnvironment());
         MergedContextConfiguration merged = mock(MergedContextConfiguration.class);
+        doReturn(DisposableTestContextGuardTest.class).when(merged).getTestClass();
         when(merged.getPropertySourceLocations()).thenReturn(new String[] {PROFILE});
         when(merged.getContextCustomizers()).thenReturn(Set.of(SELF));
         if (System.getenv("TEST_DB_PORT") == null) {
@@ -307,6 +326,7 @@ class DisposableTestContextGuardTest {
         }
         // the same mocks without the profile file: untouched
         MergedContextConfiguration other = mock(MergedContextConfiguration.class);
+        doReturn(DisposableTestContextGuardTest.class).when(other).getTestClass();
         when(other.getPropertySourceLocations()).thenReturn(new String[0]);
         when(other.getContextCustomizers()).thenReturn(Collections.emptySet());
         assertDoesNotThrow(() -> SELF.customizeContext(context, other));

@@ -210,7 +210,7 @@ Key permissions used across the API:
 | Container | Image | Ports |
 |-----------|-------|-------|
 | `kaknnea-admin` | nginx (Angular SPA) | 80, 443 |
-| `kaknnea-backend` | Spring Boot (Java 21) | 8081 |
+| `kaknnea-backend` | Spring Boot (Java 25 LTS) | 8081 |
 | `kaknnea-mysql` | MySQL 8.0 | 3306 |
 | `kaknnea-uptime-kuma` | Uptime Kuma | 3001 |
 

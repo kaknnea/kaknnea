@@ -7,17 +7,20 @@ import java.util.Map;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
+import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.test.context.ContextConfigurationAttributes;
 import org.springframework.test.context.ContextCustomizer;
 import org.springframework.test.context.ContextCustomizerFactory;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.MergedContextConfiguration;
+import org.springframework.util.ReflectionUtils;
 
 /**
  * A global guard for every Spring test context that loads {@code application-test.properties}. REGISTERED in Batch 1 under
  * {@code org.springframework.test.context.ContextCustomizerFactory} in {@code src/test/resources/META-INF/spring.factories}
  * (exactly one entry); {@link DisposableTestContextGuardTest} asserts the registration.
  *
- * <p>Contract (verified against spring-test 6.1.3 and spring-boot-test 3.2.2 bytecode, see the Batch 0 report):
+ * <p>Contract:
  * <ul>
  *   <li>Spring asks every registered factory once per test class that creates a test context (plain unit tests never do);
  *       a {@code null} customizer is skipped, the others are collected in a set that is part of the context cache key.
@@ -29,8 +32,9 @@ import org.springframework.test.context.MergedContextConfiguration;
  *       ({@link MergedContextConfiguration#getPropertySourceLocations()} contains {@code application-test.properties}),
  *       not from test class names or annotations. A context that does not load that file (for example the Testcontainers
  *       test) is left alone.</li>
- *   <li>If a {@code @DynamicPropertySource} customizer would run AFTER this one, the guard could not see the final values, so it
- *       refuses (fail closed) instead of guessing.</li>
+ *   <li>If the test class declares {@code @DynamicPropertySource} and its customizer would run AFTER this one, the guard could not
+ *       see the final values, so it refuses (fail closed) instead of guessing. An empty dynamic-properties customizer has no
+ *       effect and does not change the endpoint being checked.</li>
  * </ul>
  * The actual endpoint rules are those of {@link DisposableTestEndpoint}.
  */
@@ -67,24 +71,26 @@ public final class DisposableTestContextGuard implements ContextCustomizerFactor
     /**
      * The whole decision, free of any Spring context so it can be unit-tested.
      *
+     * @param testClass   test class whose declared dynamic property methods determine whether the dynamic customizer is active
      * @param locations   merged property-source locations of the test context
      * @param customizers the context customizers of that merged configuration, in application order
      * @param self        this guard's customizer (identified by identity or equality)
      * @param environment the environment of the context being prepared
      * @param sysEnv      the process environment
      */
-    static void validate(String[] locations, Collection<? extends ContextCustomizer> customizers, ContextCustomizer self,
+    static void validate(Class<?> testClass, String[] locations, Collection<? extends ContextCustomizer> customizers, ContextCustomizer self,
             Environment environment, Map<String, String> sysEnv) {
         if (!usesTestProfile(locations)) {
             return;
         }
+        boolean hasDynamicProperties = hasDynamicPropertySource(testClass);
         boolean selfSeen = false;
         for (ContextCustomizer customizer : new ArrayList<>(customizers)) {
             if (customizer == self || customizer.equals(self)) {
                 selfSeen = true;
-            } else if (customizer.getClass().getName().contains(DYNAMIC_PROPERTIES_CUSTOMIZER) && !selfSeen) {
+            } else if (customizer.getClass().getName().contains(DYNAMIC_PROPERTIES_CUSTOMIZER) && !selfSeen && hasDynamicProperties) {
                 continue; // applied before this guard: its values are already in the environment the guard reads
-            } else if (customizer.getClass().getName().contains(DYNAMIC_PROPERTIES_CUSTOMIZER)) {
+            } else if (customizer.getClass().getName().contains(DYNAMIC_PROPERTIES_CUSTOMIZER) && hasDynamicProperties) {
                 throw new IllegalStateException("refusing to run a DB-backed test: @DynamicPropertySource would be applied after the "
                         + "endpoint guard, so the guard cannot see the final datasource values");
             }
@@ -101,8 +107,8 @@ public final class DisposableTestContextGuard implements ContextCustomizerFactor
 
         @Override
         public void customizeContext(ConfigurableApplicationContext context, MergedContextConfiguration mergedConfig) {
-            validate(mergedConfig.getPropertySourceLocations(), mergedConfig.getContextCustomizers(), this, context.getEnvironment(),
-                    System.getenv());
+            validate(mergedConfig.getTestClass(), mergedConfig.getPropertySourceLocations(), mergedConfig.getContextCustomizers(), this,
+                    context.getEnvironment(), System.getenv());
         }
 
         @Override
@@ -114,5 +120,10 @@ public final class DisposableTestContextGuard implements ContextCustomizerFactor
         public int hashCode() {
             return Customizer.class.hashCode();
         }
+    }
+
+    private static boolean hasDynamicPropertySource(Class<?> testClass) {
+        return java.util.Arrays.stream(ReflectionUtils.getUniqueDeclaredMethods(testClass))
+                .anyMatch(method -> AnnotatedElementUtils.hasAnnotation(method, DynamicPropertySource.class));
     }
 }

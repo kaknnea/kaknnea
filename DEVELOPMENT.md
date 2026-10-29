@@ -8,7 +8,7 @@ This document is a developer-focused guide for working on the **KAKNNEA POS** co
 
 KAKNNEA POS is a **tablet-first Point-of-Sale + ERP system** built using:
 
-- **Backend:** Java 21 + Spring Boot 3, Spring Security (JWT), Spring Data JPA, MySQL 8, Flyway migrations
+- **Backend:** Java 25 (LTS) + Spring Boot 3.5, Spring Security (JWT), Spring Data JPA, MySQL 8, Flyway migrations
 - **Frontend:** Angular 17 (standalone components), Tailwind CSS, Playwright e2e tests
 - **Deployment:** Docker + Docker Compose, optional Nginx proxy
 

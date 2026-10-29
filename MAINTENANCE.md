@@ -41,7 +41,7 @@ Browser / Flutter App
             ▼
 ┌─────────────────────────────┐
 │  Spring Boot  (kaknnea-backend) │  Port 8081 (internal only)
-│  Java 21 · JWT · Flyway     │
+│  Java 25 LTS · JWT · Flyway │
 └───────────┬─────────────────┘
             │
             ▼

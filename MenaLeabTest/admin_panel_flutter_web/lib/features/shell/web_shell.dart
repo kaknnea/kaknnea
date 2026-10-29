@@ -11,6 +11,10 @@ import '../catalog/items_screen.dart';
 import '../catalog/modifiers_screen.dart';
 import '../catalog/product_form_screen.dart';
 import '../catalog/units_screen.dart';
+import '../customers/customer_form_screen.dart';
+import '../customers/customers_api.dart' show Customer;
+import '../customers/customers_screen.dart';
+import '../customers/rewards_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../finance/finance_api.dart';
 import '../finance/finance_form_screen.dart';
@@ -42,6 +46,8 @@ import '../reports/profit_loss_screen.dart';
 import '../reports/reports_hub_screen.dart';
 import '../reports/sales_summary_screen.dart';
 import '../reports/shift_reports_screen.dart';
+import '../settings/company_settings_screen.dart';
+import '../settings/store_settings_screen.dart';
 import 'nav_registry.dart';
 import 'nav_state.dart';
 import 'side_menu.dart';
@@ -112,6 +118,16 @@ class WebShell extends ConsumerWidget {
         'shift-history' => const ShiftHistoryScreen(),
         'report-x' => const XReportScreen(),
         'report-z' => const ZReportScreen(),
+        'customers' => const CustomersScreen(),
+        // the menu's "Add Customer": the customer form for a new one
+        'add-customer' => const CustomerFormScreen(key: ValueKey('customer-form-new')),
+        NavRegistry.customerForm => CustomerFormScreen(
+            key: ValueKey('customer-form-${target is Customer ? target.id : 'new'}'),
+            customer: target is Customer ? target : null,
+          ),
+        'rewards' => const RewardsScreen(),
+        'settings' => const CompanySettingsScreen(),
+        'store-settings' => const StoreSettingsScreen(),
         'expenses' => const FinanceListScreen(key: ValueKey('finance-expenses'), kind: FinanceKind.expense),
         'other-income' => const FinanceListScreen(key: ValueKey('finance-income'), kind: FinanceKind.income),
         // a finance form needs what it edits: without it (a reload lost it) it is a new one of its kind

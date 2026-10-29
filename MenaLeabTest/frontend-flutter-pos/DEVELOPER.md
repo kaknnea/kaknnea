@@ -8,7 +8,7 @@ Related docs: `README.md` (quick start), `ARCHITECTURE.md` (flows), `../FLUTTER_
 
 - Flutter SDK, stable channel (Dart >= 3.0). Verify with `flutter doctor`.
 - Android Studio (emulator) or Xcode (simulator).
-- Docker + docker-compose for MySQL; JDK 17 + Maven for the backend.
+- Docker + docker-compose for MySQL; JDK 25 (LTS) + Maven for the backend.
 
 ## 2. Run the Stack
 

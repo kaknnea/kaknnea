@@ -5,6 +5,8 @@ import 'package:admin_panel_flutter_web/core/auth/session_store.dart';
 import 'package:admin_panel_flutter_web/core/stores/store_scope.dart';
 import 'package:admin_panel_flutter_web/features/dashboard/dashboard_screen.dart';
 import 'package:admin_panel_flutter_web/features/shell/nav_registry.dart';
+import 'package:admin_panel_flutter_web/features/shell/nav_state.dart';
+import 'package:admin_panel_flutter_web/features/shell/web_shell.dart';
 import 'package:admin_panel_flutter_web/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -146,8 +148,13 @@ void main() {
     await _pumpShell(tester);
     await tester.tap(find.byKey(const ValueKey('dashboard-tile-sales')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('not-ported-page')), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const ValueKey('page-title'))).data, 'Sales Summary');
+    expect(find.byKey(const ValueKey('sales-net')), findsOneWidget, reason: 'the Sales Summary is on the web panel now');
+
+    ProviderScope.containerOf(tester.element(find.byType(WebShell))).read(currentRouteProvider.notifier).state = 'report-top-products';
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('not-ported-page')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('page-title'))).data, 'Top Products');
 
     await tester.tap(find.byKey(const ValueKey('nav-home')));
     await tester.pumpAndSettle();

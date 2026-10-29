@@ -197,12 +197,24 @@ class ShiftOpenStoreAuthorizationIntegrationTest {
 
     @Test
     void aRoleIsNotAMembership() throws Exception {
+        // a manager's role names no store: without a membership they open nothing
+        User manager = newUser("shiftmanager");
+        RequestPostProcessor managerCaller = user(manager.getEmail()).authorities(
+                new SimpleGrantedAuthority("ROLE_MANAGER"), new SimpleGrantedAuthority("PERM_SHIFT_MANAGE"), new SimpleGrantedAuthority("PERM_POS_SALE"), new SimpleGrantedAuthority("PERM_PAYMENT_PROCESS"), new SimpleGrantedAuthority("PERM_SHIFT_OPEN"), new SimpleGrantedAuthority("PERM_SHIFT_CLOSE"), new SimpleGrantedAuthority("PERM_CASH_EVENT"));
+        assertEquals(403, open(managerCaller, ",\"storeId\":" + storeA.getId() + ",\"registerId\":" + registerA.getId(), null).getResponse().getStatus());
+        assertEquals(403, open(managerCaller, ",\"registerId\":" + registerA.getId(), null).getResponse().getStatus());
+        assertEquals(0, shiftsOpenedBy(manager));
+    }
+
+    @Test
+    void topManagementOpensAShiftInAnyStoreWithoutMembership() throws Exception {
+        // the OWNER role holds SYSTEM_GLOBAL_ACCESS: Top Management works in every store, no user_stores row needed
         User owner = newUser("shiftowner");
         RequestPostProcessor ownerCaller = user(owner.getEmail()).authorities(
                 new SimpleGrantedAuthority("ROLE_OWNER"), new SimpleGrantedAuthority("PERM_SHIFT_MANAGE"), new SimpleGrantedAuthority("PERM_POS_SALE"), new SimpleGrantedAuthority("PERM_PAYMENT_PROCESS"), new SimpleGrantedAuthority("PERM_SHIFT_OPEN"), new SimpleGrantedAuthority("PERM_SHIFT_CLOSE"), new SimpleGrantedAuthority("PERM_CASH_EVENT"));
-        assertEquals(403, open(ownerCaller, ",\"storeId\":" + storeA.getId() + ",\"registerId\":" + registerA.getId(), null).getResponse().getStatus());
-        assertEquals(403, open(ownerCaller, ",\"registerId\":" + registerA.getId(), null).getResponse().getStatus());
-        assertEquals(0, shiftsOpenedBy(owner));
+        MvcResult r = open(ownerCaller, ",\"storeId\":" + storeA.getId() + ",\"registerId\":" + registerA.getId(), null);
+        assertEquals(200, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        assertEquals(1, shiftsOpenedBy(owner));
     }
 
     // ── no first-store guessing ─────────────────────────────────────────

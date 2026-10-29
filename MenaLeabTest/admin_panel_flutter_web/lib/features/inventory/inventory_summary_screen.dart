@@ -7,7 +7,7 @@ import '../employees/employee_form_screen.dart' show apiErrorText;
 import 'inventory_insights_api.dart';
 import 'inventory_scope.dart';
 import 'movements_table.dart' show movementTypeLabel, signedQty;
-import 'period_picker.dart';
+import '../../core/widgets/period_picker.dart';
 
 /// Inventory Summary (INV_SUMMARY_VIEW), ported from the POS's `InventorySummaryScreen` for the desktop: for the period picked, a row of
 /// figures (purchase orders, goods receipts, ordered and received value, stock in / out / net) over two wide tables side by side - the

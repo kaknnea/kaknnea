@@ -159,7 +159,7 @@ class NavRegistry {
   /// Pages reached through the Reports Hub only (the POS lists them in `DrawerPermissions.route` but not in its drawer): never in the menu,
   /// each with the category the hub shows it under. The menu highlights the hub while one of them is open.
   static const List<NavEntry> hubPages = [
-    NavEntry('report-receipts', Icons.receipt_long_rounded, 'Receipts', DashboardAccess.sales),
+    NavEntry('report-receipts', Icons.receipt_long_rounded, 'Detailed Sales', DashboardAccess.sales),
     NavEntry('report-daily', Icons.summarize_rounded, 'Daily Report', ['REPORTS_DAILY_VIEW']),
     NavEntry('report-top-products', Icons.star_rounded, 'Top Products', DashboardAccess.sales),
     NavEntry('report-monthly', Icons.calendar_month_rounded, 'Monthly Sales', DashboardAccess.sales),
@@ -178,6 +178,8 @@ class NavRegistry {
     NavEntry(transferForm, Icons.swap_horiz_rounded, 'Transfer', ['INV_TRANSFERS_CREATE', 'TRANSFER_MANAGE']),
     NavEntry(adjustmentForm, Icons.tune_rounded, 'Stock adjustment', ['INV_ADJUSTMENTS_CREATE', 'INVENTORY_ADJUST']),
     NavEntry(productionForm, Icons.precision_manufacturing_outlined, 'Production order', ['INV_PRODUCTION_CREATE']),
+    NavEntry(expenseForm, Icons.receipt_long_outlined, 'Expense', ['FINANCE_EXPENSES_CREATE', 'FINANCE_EXPENSES_EDIT']),
+    NavEntry(incomeForm, Icons.savings_outlined, 'Other income', ['FINANCE_INCOME_CREATE', 'FINANCE_INCOME_EDIT']),
   ];
 
   static const String employeeForm = 'employee-form';
@@ -188,6 +190,8 @@ class NavRegistry {
   static const String transferForm = 'transfer-form';
   static const String adjustmentForm = 'adjustment-form';
   static const String productionForm = 'production-form';
+  static const String expenseForm = 'expense-form';
+  static const String incomeForm = 'income-form';
 
   /// The menu entry each page outside the menu belongs to.
   static const Map<String, String> _parentOf = {
@@ -204,6 +208,8 @@ class NavRegistry {
     transferForm: 'transfer-orders',
     adjustmentForm: 'stock-adjustments',
     productionForm: 'productions',
+    expenseForm: 'expenses',
+    incomeForm: 'other-income',
   };
 
   /// Every route the menu can lead to, in menu order.

@@ -41,7 +41,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Phase 2B-1: every supplier-bill and supplier-payment MUTATION is authorized against the bill's store in the service,
  * and a bill's store, purchase order and goods receipt must agree. Access means membership of the store (or the store
- * of a bound device) - the roles used here (ACCOUNTANT, OWNER) grant nothing by themselves.
+ * of a bound device) - the ACCOUNTANT role used here grants nothing by itself. Top Management (the OWNER role holds
+ * SYSTEM_GLOBAL_ACCESS) is the one exception: on a device that fixes no store it bills and pays for ANY store without a
+ * membership (see the Top Management section at the end).
  *
  * <p>Single-threaded and rolled back: these establish OUTCOMES (who is let in, what is refused, that a refusal changes
  * nothing). They say nothing about races, over-receiving or reversal - those are later phases.
@@ -53,7 +55,10 @@ import org.springframework.transaction.annotation.Transactional;
 class SupplierBillStoreAuthorizationIntegrationTest {
 
     /** Roles that the controllers accept - and that must not, by themselves, open any store. */
-    private static final String[] BILLING = {"ROLE_ACCOUNTANT", "ROLE_OWNER", "PERM_PURCHASE_MANAGE"};
+    private static final String[] BILLING = {"ROLE_ACCOUNTANT", "PERM_PURCHASE_MANAGE"};
+
+    /** Top Management: the OWNER role, which holds SYSTEM_GLOBAL_ACCESS - every store, no membership needed. */
+    private static final String[] TOP_MANAGEMENT = {"ROLE_OWNER", "PERM_PURCHASE_MANAGE"};
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper json;
@@ -95,13 +100,17 @@ class SupplierBillStoreAuthorizationIntegrationTest {
     // ── helpers ─────────────────────────────────────────────────────────
 
     private MvcResult send(MockHttpServletRequestBuilder b, User who, Object body, String terminal) throws Exception {
+        return send(b, who, BILLING, body, terminal);
+    }
+
+    private MvcResult send(MockHttpServletRequestBuilder b, User who, String[] authorities, Object body, String terminal) throws Exception {
         if (body != null) {
             b = b.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         }
         if (terminal != null) {
             b = b.header(StoreTerminals.HEADER, terminal);
         }
-        return mockMvc.perform(b.with(Phase1Fixtures.as(who, BILLING))).andReturn();
+        return mockMvc.perform(b.with(Phase1Fixtures.as(who, authorities))).andReturn();
     }
 
     private MvcResult createBill(User who, PurchasingWorkflowDtos.SupplierInvoiceRequest request) throws Exception {
@@ -193,7 +202,7 @@ class SupplierBillStoreAuthorizationIntegrationTest {
     // ── 2. creation: no membership means no bill, whatever the role ─────
 
     @Test
-    void aUserWithoutMembership_cannotCreateABillForThatStore_evenWithAccountantAndOwnerRoles() throws Exception {
+    void aUserWithoutMembership_cannotCreateABillForThatStore_evenWithTheAccountantRole() throws Exception {
         int before = bills();
         assertEquals(403, createBill(memberB, billRequest(storeA.getId(), null, null, "INV-X")).getResponse().getStatus());
         assertEquals(403, createBill(nobody, billRequest(storeA.getId(), null, null, "INV-X")).getResponse().getStatus());
@@ -452,5 +461,43 @@ class SupplierBillStoreAuthorizationIntegrationTest {
         assertEquals(400, r.getResponse().getStatus());
         assertEquals("Supplier bill has no store, so it cannot be changed. Set its store first.",
                 JsonPath.read(r.getResponse().getContentAsString(), "$.message"));
+    }
+
+    // ── Top Management: every store, no membership ─────────────────────
+
+    @Test
+    void topManagementWithoutMembership_createsABillForAnyStore() throws Exception {
+        int before = bills();
+        MvcResult r = send(post("/api/supplier-invoices"), nobody, TOP_MANAGEMENT, billRequest(storeA.getId(), null, null, "INV-TM"), null);
+        assertEquals(200, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        assertEquals(storeA.getId().intValue(), (Integer) JsonPath.read(r.getResponse().getContentAsString(), "$.storeId"));
+        assertEquals(before + 1, bills());
+        assertEquals(0, new BigDecimal("12").compareTo(stock(storeA)), "received into the named store");
+        assertEquals(0, new BigDecimal("10").compareTo(stock(storeB)));
+    }
+
+    @Test
+    void topManagementWithoutMembership_editsPaysAndVoidsABranchsBill() throws Exception {
+        GoodsReceipt grInA = receipt(order(storeA));
+        long linked = id(createBill(memberA, billRequest(null, null, grInA, "INV-TM2")));
+        PurchasingWorkflowDtos.SupplierInvoiceRequest edit = billRequest(storeA.getId(), null, grInA, "INV-TM2");
+        edit.setNotes("checked by head office");
+        assertEquals(200, send(put("/api/supplier-invoices/" + linked), nobody, TOP_MANAGEMENT, edit, null).getResponse().getStatus());
+        assertEquals("checked by head office", billString(linked, "notes"));
+
+        long direct = directBill(memberA, storeA, "INV-TM3");
+        assertEquals(200, send(post("/api/supplier-payments"), nobody, TOP_MANAGEMENT, paymentRequest(direct, "4"), null).getResponse().getStatus());
+        assertEquals("4.00", billString(direct, "paid_amount"));
+
+        assertEquals(200, send(post("/api/supplier-invoices/" + linked + "/void"), nobody, TOP_MANAGEMENT, null, null).getResponse().getStatus());
+        assertEquals("VOID", billString(linked, "status"));
+    }
+
+    @Test
+    void topManagementStillCannotMakeTheDocumentsDisagree() throws Exception {
+        // all-stores access opens every store; it does not let a bill name one store for another store's order
+        MvcResult r = send(post("/api/supplier-invoices"), nobody, TOP_MANAGEMENT, billRequest(storeA.getId(), order(storeB), null, "INV-TM4"), null);
+        assertEquals(400, r.getResponse().getStatus());
+        assertEquals("Purchase order store does not match the supplier bill store", JsonPath.read(r.getResponse().getContentAsString(), "$.message"));
     }
 }

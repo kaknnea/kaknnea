@@ -15,40 +15,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
+import '../../core/widgets/period_picker.dart';
 import 'inventory_api.dart';
 import 'inventory_scope.dart';
+
+export '../../core/widgets/period_picker.dart' show DateSpan;
 
 double _d(final Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 int? _i(final Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
 DateTime? _t(final Object? v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
-
-/// A period the insights read: both days included.
-class DateSpan {
-  const DateSpan(this.from, this.to);
-
-  /// Today only.
-  factory DateSpan.today() {
-    final DateTime now = DateTime.now();
-    final DateTime d = DateTime(now.year, now.month, now.day);
-    return DateSpan(d, d);
-  }
-
-  final DateTime from;
-  final DateTime to;
-
-  Map<String, dynamic> get query => {'from': isoDate(from), 'to': isoDate(to)};
-
-  bool contains(final DateTime t) {
-    final DateTime d = DateTime(t.year, t.month, t.day);
-    return !d.isBefore(from) && !d.isAfter(to);
-  }
-
-  @override
-  bool operator ==(Object other) => other is DateSpan && other.from == from && other.to == to;
-
-  @override
-  int get hashCode => Object.hash(from, to);
-}
 
 // ── Movements and adjustments ──────────────────────────────────────────────────────────────────────────────────────────────────────
 

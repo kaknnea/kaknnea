@@ -17,6 +17,8 @@ import '../../core/auth/session_provider.dart';
 import '../../core/stores/store_scope.dart';
 import 'inventory_scope.dart';
 
+export '../../core/widgets/period_picker.dart' show isoDate;
+
 Dio _client(final Ref ref) => ref.watch(authServiceProvider).client;
 double _d(final Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 double? _dn(final Object? v) => v == null ? null : _d(v);
@@ -38,7 +40,6 @@ class InventoryAccess {
   static bool can(final AdminUser? u, final String action) => u?.canAny([action, ...?_legacy[action]]) ?? false;
 }
 
-String isoDate(final DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 // ── Stock levels ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 

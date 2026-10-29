@@ -258,9 +258,8 @@ class UserStoreMembershipIntegrationTest {
     // ── roles are not membership ────────────────────────────────────────
 
     /**
-     * No role brings a membership. Top Management (the seeded OWNER and SYSTEM_ADMIN hold SYSTEM_GLOBAL_ACCESS) may READ any store's stock,
-     * valuation, movements and count sheet without one - StoreAccessService#requireReadableStore - but still writes nothing to a store they
-     * are no member of; a manager without membership gets nothing at all.
+     * No role brings a membership. Top Management (the seeded OWNER and SYSTEM_ADMIN hold SYSTEM_GLOBAL_ACCESS) READS and WRITES any store
+     * without one - counts, stock-in, adjustments - while a manager without membership gets nothing at all.
      */
     @Test
     void ownerAdminAndManagerGetNoAutomaticStoreAccess() throws Exception {
@@ -268,19 +267,31 @@ class UserStoreMembershipIntegrationTest {
         LocalDate date = LocalDate.of(2051, 1, 3);
         for (String role : new String[] {"ROLE_OWNER", "ROLE_SYSTEM_ADMIN"}) {
             User u = newUser(role.toLowerCase(), true);
-            // the role plus the same endpoint rights a member uses below: what is left to refuse is the store, never the permission
+            // the role plus the same endpoint rights a member uses below: what is tested is the store, never the permission
             String[] rights = java.util.stream.Stream.concat(java.util.stream.Stream.of(role), Arrays.stream(INVENTORY)).toArray(String[]::new);
             RequestPostProcessor who = as(u, rights);
             for (Call c : reads(storeA.getId(), date)) {
                 assertEquals(200, status(c.builder(), who, null), c.name() + " " + role + ": top management reads any store");
             }
-            for (Call c : writes(storeA, date)) {
-                assertEquals(403, status(c.builder(), who, null), c.name() + " " + role + " without membership");
+            double stockBefore = stock(storeA);
+            LocalDate own = date.plusDays(role.length()); // one count day per caller: a day's snapshot is taken once
+            assertEquals(200, status(post("/api/inventory/snapshots").param("date", own.toString()).param("storeId", "" + storeA.getId()), who, null),
+                    "POST snapshot " + role);
+            for (String path : List.of("/api/inventory/stocks/in", "/api/inventory/stock-in")) {
+                assertEquals(200, status(json(post(path), "{ \"productId\": %d, \"storeId\": %d, \"quantity\": 5 }".formatted(product.getId(), storeA.getId())), who, null),
+                        "POST " + path + " " + role + ": top management writes any store");
             }
+            for (String path : List.of("/api/inventory/stocks/adjust", "/api/inventory/adjust")) {
+                assertEquals(200, status(json(post(path), "{ \"productId\": %d, \"storeId\": %d, \"quantity\": 1 }".formatted(product.getId(), storeA.getId())), who, null),
+                        "POST " + path + " " + role);
+            }
+            assertEquals(stockBefore + 12, stock(storeA), 0.001, role + ": 5 + 5 in, 1 + 1 adjusted, all into the named store");
         }
+        assertEquals(20, stock(storeB), 0.001, "the store that was not named is untouched");
         User manager = newUser("role_manager", true);
+        double beforeManager = stock(storeA);
         assertAllDenied(as(manager, "ROLE_MANAGER", "PERM_INVENTORY_MANAGE"), null, storeA, date, "ROLE_MANAGER without membership");
-        assertEquals(10, stock(storeA), 0.001);
+        assertEquals(beforeManager, stock(storeA), 0.001, "the manager's refused writes changed nothing");
         assertEquals(before, totalMemberships(), "creating users and calling endpoints granted nothing");
     }
 

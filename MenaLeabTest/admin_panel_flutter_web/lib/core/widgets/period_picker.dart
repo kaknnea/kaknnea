@@ -1,7 +1,37 @@
 import 'package:flutter/material.dart';
 
-import 'inventory_api.dart' show isoDate;
-import 'inventory_insights_api.dart';
+/// `yyyy-MM-dd`, the date format every report and list endpoint takes.
+String isoDate(final DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// A period the insights read: both days included.
+class DateSpan {
+  const DateSpan(this.from, this.to);
+
+  /// Today only.
+  factory DateSpan.today() {
+    final DateTime now = DateTime.now();
+    final DateTime d = DateTime(now.year, now.month, now.day);
+    return DateSpan(d, d);
+  }
+
+  final DateTime from;
+  final DateTime to;
+
+  Map<String, dynamic> get query => {'from': isoDate(from), 'to': isoDate(to)};
+
+  bool contains(final DateTime t) {
+    final DateTime d = DateTime(t.year, t.month, t.day);
+    return !d.isBefore(from) && !d.isAfter(to);
+  }
+
+  @override
+  bool operator ==(Object other) => other is DateSpan && other.from == from && other.to == to;
+
+  @override
+  int get hashCode => Object.hash(from, to);
+}
+
+
 
 /// The period of an insight page, as the POS's report filter offers it: Today, the last 7 days, this month, or any range from the calendar.
 class PeriodPicker extends StatelessWidget {

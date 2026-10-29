@@ -52,7 +52,7 @@ class ReportsHubScreen extends ConsumerWidget {
           Color(0xFF558B2F), _staff),
       HubReport('report-sales-by-payment-type', Icons.payment_rounded, 'Sales by Payment Type', 'Revenue breakdown by payment method',
           Color(0xFF81C784), _sales),
-      HubReport('report-receipts', Icons.receipt_long_rounded, 'Receipts', 'In-depth sales with items, customers & payments',
+      HubReport('report-receipts', Icons.receipt_long_rounded, 'Detailed Sales', 'In-depth sales with items, customers & payments',
           Color(0xFF00695C), _sales),
       HubReport('report-sales-by-modifier', Icons.tune_rounded, 'Sales by Modifier', 'Revenue & quantity per modifier option',
           Color(0xFF00897B), _sales),

@@ -160,22 +160,25 @@ class SystemGlobalAccessIntegrationTest {
     }
 
     /**
-     * The Top Management gap on the web panel: the stock, count, valuation and movement reads authorized a named store with requireStoreAccess
-     * (membership or device store only), so an owner without user_stores rows got 403 after picking a store. Reads now go through
-     * requireReadableStore, which opens any store to an all-stores caller; WRITES keep requireStoreAccess and still need a membership.
+     * The Top Management gap on the web panel: an owner without user_stores rows got 403 after picking a store. Reads go through
+     * requireReadableStore (any store for an all-stores caller) and writes through requireStoreAccess, which now lets a SYSTEM_GLOBAL_ACCESS
+     * holder on a device that fixes no store use every store too - exactly what canUseStore answers.
      */
     @Test
-    void requireReadableStoreLetsTheGlobalHolderReadAnyStore_writesStillNeedAMembership() {
+    void theGlobalHolderReadsAndWritesAnyStore_aBareRoleOrAnotherMemberDoesNot() {
         signIn(nobody, "PERM_SYSTEM_GLOBAL_ACCESS");
         assertEquals(storeB.getId(), storeAccess.requireReadableStore(storeB.getId()).getId());
         assertEquals(storeA.getId(), storeAccess.requireReadableStore(storeA.getId()).getId());
-        assertThrows(AccessDeniedException.class, () -> storeAccess.requireStoreAccess(storeB.getId()), "a write is not a read");
+        assertEquals(storeB.getId(), storeAccess.requireStoreAccess(storeB.getId()).getId(), "writes too, without a membership");
+        assertEquals(storeA.getId(), storeAccess.requireStoreAccessOrDefault(storeA.getId()).getId());
         assertThrows(com.kaknnea.pos.exception.ApiException.class, () -> storeAccess.requireReadableStore(Long.MAX_VALUE), "an unknown store is a 400");
         signIn(nobody, "ROLE_OWNER");
         assertThrows(AccessDeniedException.class, () -> storeAccess.requireReadableStore(storeA.getId()), "the role name alone opens nothing");
+        assertThrows(AccessDeniedException.class, () -> storeAccess.requireStoreAccess(storeA.getId()));
         signIn(onlyA);
         assertEquals(storeA.getId(), storeAccess.requireReadableStore(storeA.getId()).getId());
         assertThrows(AccessDeniedException.class, () -> storeAccess.requireReadableStore(storeB.getId()));
+        assertThrows(AccessDeniedException.class, () -> storeAccess.requireStoreAccess(storeB.getId()), "a branch user writes their store only");
     }
 
     @Test

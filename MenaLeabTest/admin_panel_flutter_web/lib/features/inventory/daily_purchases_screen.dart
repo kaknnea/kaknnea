@@ -6,7 +6,7 @@ import '../../core/widgets/data_view.dart';
 import '../employees/employee_form_screen.dart' show apiErrorText;
 import 'inventory_insights_api.dart';
 import 'inventory_scope.dart';
-import 'period_picker.dart';
+import '../../core/widgets/period_picker.dart';
 
 /// Daily Purchases (INV_DAILY_PURCHASE_VIEW), ported from the POS's `DailyPurchasesScreen` as a wide, read-only table: what was bought
 /// without a supplier order in the period - date, item, quantity, unit price, total, note, who entered it - with the period's total.

@@ -12,6 +12,9 @@ import '../catalog/modifiers_screen.dart';
 import '../catalog/product_form_screen.dart';
 import '../catalog/units_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../finance/finance_api.dart';
+import '../finance/finance_form_screen.dart';
+import '../finance/finance_list_screen.dart';
 import '../inventory/counts_screen.dart';
 import '../inventory/daily_purchases_screen.dart';
 import '../inventory/inventory_history_screen.dart';
@@ -34,7 +37,11 @@ import '../access/users_screen.dart';
 import '../employees/employee_form_screen.dart';
 import '../employees/employees_provider.dart';
 import '../employees/employees_screen.dart';
+import '../reports/detailed_sales_screen.dart';
+import '../reports/profit_loss_screen.dart';
 import '../reports/reports_hub_screen.dart';
+import '../reports/sales_summary_screen.dart';
+import '../reports/shift_reports_screen.dart';
 import 'nav_registry.dart';
 import 'nav_state.dart';
 import 'side_menu.dart';
@@ -99,6 +106,21 @@ class WebShell extends ConsumerWidget {
   static Widget _page(final String? route, final Object? target) => switch (route) {
         NavRegistry.home => const DashboardScreen(),
         'reports' => const ReportsHubScreen(),
+        'report-sales-summary' => const SalesSummaryScreen(),
+        'report-receipts' => const DetailedSalesScreen(),
+        'report-profit-loss' => const ProfitLossScreen(),
+        'shift-history' => const ShiftHistoryScreen(),
+        'report-x' => const XReportScreen(),
+        'report-z' => const ZReportScreen(),
+        'expenses' => const FinanceListScreen(key: ValueKey('finance-expenses'), kind: FinanceKind.expense),
+        'other-income' => const FinanceListScreen(key: ValueKey('finance-income'), kind: FinanceKind.income),
+        // a finance form needs what it edits: without it (a reload lost it) it is a new one of its kind
+        NavRegistry.expenseForm || NavRegistry.incomeForm => FinanceFormScreen(
+            key: ValueKey('finance-form-$route-${target is FinanceFormTarget ? target.entry?.id : 'new'}'),
+            target: target is FinanceFormTarget
+                ? target
+                : FinanceFormTarget(route == NavRegistry.expenseForm ? FinanceKind.expense : FinanceKind.income),
+          ),
         'employeelist' => const EmployeesScreen(),
         'useraccount' => const UsersScreen(),
         'accessRole' => const RolesScreen(),

@@ -72,7 +72,9 @@ public class StoreAccessService {
             if (trusted == null || !trusted.equals(storeId)) {
                 throw new AccessDeniedException("Not authorized for this store");
             }
-        } else if (!hasActiveMembership(storeId)) {
+        } else if (!hasSystemGlobalAccess() && !hasActiveMembership(storeId)) {
+            // Top Management (SYSTEM_GLOBAL_ACCESS) on a device that fixes no store - the web panel - reads AND writes every store without a
+            // membership, exactly as canUseStore answers; a device that fixes a store still pins even them to it (the branch above)
             throw new AccessDeniedException("Not authorized for this store");
         }
         return storeRepository.findById(storeId).orElseThrow(() -> new ApiException("Store not found"));

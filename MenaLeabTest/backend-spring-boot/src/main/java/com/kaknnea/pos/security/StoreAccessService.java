@@ -79,6 +79,20 @@ public class StoreAccessService {
     }
 
     /**
+     * The store a store-scoped READ is for (stock levels, counts, valuation, movements): a caller with {@link #hasAllStoresAccess()
+     * all-stores access} may read ANY store they name - no membership, no device store needed (it must exist, else 400 "Store not found"),
+     * the same rule as {@link #resolveReadScope}. Everyone else, and every request that names no store, goes through
+     * {@link #requireStoreAccessOrDefault}. Writes never come here: they stay with {@link #requireStoreAccess}.
+     */
+    @Transactional(readOnly = true)
+    public Store requireReadableStore(Long requestedStoreId) {
+        if (requestedStoreId != null && hasAllStoresAccess()) {
+            return storeRepository.findById(requestedStoreId).orElseThrow(() -> new ApiException("Store not found"));
+        }
+        return requireStoreAccessOrDefault(requestedStoreId);
+    }
+
+    /**
      * {@link #requireStoreAccess} as a plain answer (plus the only-store fallback, which {@code requireStoreAccess} does not
      * have): true when the caller may use {@code storeId}. It never
      * throws, so a caller that wants to log or allow a refusal (AUDIT mode) can do so without the exception marking the

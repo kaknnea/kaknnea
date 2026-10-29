@@ -176,6 +176,8 @@ class NavRegistry {
     NavEntry(productForm, Icons.sell_outlined, 'Item', ['CATALOG_ITEMS_CREATE', 'CATALOG_ITEMS_EDIT', 'PRODUCT_MANAGE']),
     NavEntry(purchaseOrderForm, Icons.shopping_cart_outlined, 'Purchase order', ['INV_PURCHASES_CREATE']),
     NavEntry(transferForm, Icons.swap_horiz_rounded, 'Transfer', ['INV_TRANSFERS_CREATE', 'TRANSFER_MANAGE']),
+    NavEntry(adjustmentForm, Icons.tune_rounded, 'Stock adjustment', ['INV_ADJUSTMENTS_CREATE', 'INVENTORY_ADJUST']),
+    NavEntry(productionForm, Icons.precision_manufacturing_outlined, 'Production order', ['INV_PRODUCTION_CREATE']),
   ];
 
   static const String employeeForm = 'employee-form';
@@ -184,6 +186,8 @@ class NavRegistry {
   static const String productForm = 'product-form';
   static const String purchaseOrderForm = 'purchase-order-form';
   static const String transferForm = 'transfer-form';
+  static const String adjustmentForm = 'adjustment-form';
+  static const String productionForm = 'production-form';
 
   /// The menu entry each page outside the menu belongs to.
   static const Map<String, String> _parentOf = {
@@ -198,6 +202,8 @@ class NavRegistry {
     productForm: 'items',
     purchaseOrderForm: 'purchase-orders',
     transferForm: 'transfer-orders',
+    adjustmentForm: 'stock-adjustments',
+    productionForm: 'productions',
   };
 
   /// Every route the menu can lead to, in menu order.

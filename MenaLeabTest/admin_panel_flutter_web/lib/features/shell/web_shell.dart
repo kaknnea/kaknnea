@@ -6,13 +6,21 @@ import '../../core/auth/session_provider.dart';
 import '../../core/stores/store_scope.dart';
 import '../catalog/catalog_api.dart' show Product;
 import '../catalog/categories_screen.dart';
+import '../catalog/discounts_screen.dart';
 import '../catalog/items_screen.dart';
 import '../catalog/modifiers_screen.dart';
 import '../catalog/product_form_screen.dart';
+import '../catalog/units_screen.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../inventory/counts_screen.dart';
+import '../inventory/daily_purchases_screen.dart';
+import '../inventory/inventory_history_screen.dart';
+import '../inventory/inventory_summary_screen.dart';
+import '../inventory/inventory_valuation_screen.dart';
+import '../inventory/productions_screen.dart';
 import '../inventory/purchase_order_form_screen.dart';
 import '../inventory/purchase_orders_screen.dart';
+import '../inventory/stock_adjustments_screen.dart';
 import '../inventory/stock_screen.dart';
 import '../inventory/suppliers_screen.dart';
 import '../inventory/transfer_form_screen.dart';
@@ -104,6 +112,8 @@ class WebShell extends ConsumerWidget {
           ),
         'categories' => const CategoriesScreen(),
         'modifiers' => const ModifiersScreen(),
+        'units' => const UnitsScreen(),
+        'discounts' => const DiscountsScreen(),
         'inventory' => const StockScreen(),
         'inventory-counts' => const CountsScreen(),
         'suppliers' => const SuppliersScreen(),
@@ -111,6 +121,14 @@ class WebShell extends ConsumerWidget {
         NavRegistry.purchaseOrderForm => const PurchaseOrderFormScreen(),
         'transfer-orders' => const TransfersScreen(),
         NavRegistry.transferForm => const TransferFormScreen(),
+        'stock-adjustments' => const StockAdjustmentsScreen(),
+        NavRegistry.adjustmentForm => const StockAdjustmentFormScreen(),
+        'productions' => const ProductionsScreen(),
+        NavRegistry.productionForm => const ProductionFormScreen(),
+        'inventory-history' => const InventoryHistoryScreen(),
+        'inventory-valuation' => const InventoryValuationScreen(),
+        'daily-purchases' => const DailyPurchasesScreen(),
+        'inventory-summary' => const InventorySummaryScreen(),
         NavRegistry.roleAudit => const RoleAuditScreen(),
         // a form keyed by what it edits, so opening another one starts fresh
         NavRegistry.employeeForm => EmployeeFormScreen(

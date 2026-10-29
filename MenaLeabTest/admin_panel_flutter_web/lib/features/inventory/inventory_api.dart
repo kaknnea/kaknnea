@@ -4,7 +4,7 @@
 //   GET  /api/inventory/counts?date=&storeId=           a store's count sheet for a day; POST /api/inventory/snapshots (start),
 //                                                       POST /api/inventory/counts/entry (a counted line), POST /api/inventory/counts/post
 //   GET  /api/suppliers                                 the shared read: INV_SUPPLIERS_VIEW, INV_PURCHASES_VIEW, SUPPLIER_MANAGE or a report view
-//   GET  /api/purchase-orders?storeId=, POST, POST /api/purchase-orders/{id}/{submit|approve|cancel}
+//   GET  /api/purchase-orders?storeId=, POST, POST /api/purchase-orders/{id}/{submit|approve|cancel}; POST /api/goods-receipts (receive)
 //   GET  /api/inventory/transfers?storeId=|allStores=, POST, POST /api/inventory/transfers/{id}/{complete|cancel}
 //   GET  /api/stores/destinations                       the stores a transfer may go to (INV_TRANSFERS_CREATE; GET /api/stores needs more)
 //
@@ -202,9 +202,10 @@ Future<void> saveSupplier(final AuthService auth, final int? id, final Map<Strin
 // ── Purchase orders ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 class PurchaseOrderLine {
-  const PurchaseOrderLine({required this.productId, this.productName, this.quantity = 0, this.received, this.unitCost = 0, this.lineTotal});
+  const PurchaseOrderLine({this.id, required this.productId, this.productName, this.quantity = 0, this.received, this.unitCost = 0, this.lineTotal});
 
   factory PurchaseOrderLine.fromJson(final Map<String, dynamic> j) => PurchaseOrderLine(
+        id: _i(j['id']),
         productId: _i(j['productId']) ?? 0,
         productName: j['productNameEn'] as String?,
         quantity: _d(j['quantity']),
@@ -213,12 +214,17 @@ class PurchaseOrderLine {
         lineTotal: _dn(j['lineTotal']),
       );
 
+  /// The order line's id: a goods receipt names the line it receives against.
+  final int? id;
   final int productId;
   final String? productName;
   final double quantity;
   final double? received;
   final double unitCost;
   final double? lineTotal;
+
+  /// What is still to arrive.
+  double get open => (quantity - (received ?? 0)).clamp(0, double.infinity).toDouble();
 }
 
 class PurchaseOrder {
@@ -271,6 +277,22 @@ final purchaseOrdersProvider = FutureProvider.autoDispose<List<PurchaseOrder>>((
 Future<PurchaseOrder> createPurchaseOrder(final AuthService auth, final Map<String, dynamic> body) async {
   final response = await auth.client.post<Map<String, dynamic>>('/api/purchase-orders', data: body);
   return PurchaseOrder.fromJson(response.data ?? const {});
+}
+
+/// Receives goods against [po] (`POST /api/goods-receipts`, INV_PURCHASES_RECEIVE): [received] maps an order line id to what arrived now,
+/// at the line's ordered unit cost. No store is sent - the receipt goes to the order's store, which the server authorizes. Answers the
+/// receipt's reference.
+Future<String?> receiveGoods(final AuthService auth, final PurchaseOrder po, final Map<int, double> received, {String? notes}) async {
+  final response = await auth.client.post<Map<String, dynamic>>('/api/goods-receipts', data: {
+    'purchaseOrderId': po.id,
+    if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+    'lines': [
+      for (final l in po.lines)
+        if (l.id != null && (received[l.id] ?? 0) > 0)
+          {'purchaseOrderLineId': l.id, 'productId': l.productId, 'quantity': received[l.id], 'unitCost': l.unitCost},
+    ],
+  });
+  return response.data?['referenceNumber'] as String?;
 }
 
 /// `submit`, `approve` or `cancel` (the POS's transitions; each its own right on the server).

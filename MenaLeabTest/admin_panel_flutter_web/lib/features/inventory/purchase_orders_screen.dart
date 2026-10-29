@@ -10,13 +10,14 @@ import '../shell/nav_registry.dart';
 import '../shell/nav_state.dart';
 import 'inventory_api.dart';
 import 'inventory_scope.dart';
+import 'receive_goods_dialog.dart';
 
-/// The status transitions a purchase order offers (the POS's): receiving goods is the POS's goods-receipt flow and is not on the web yet.
+/// The actions a purchase order offers (the POS's): the status transitions, and `receive` - the goods receipt (receive_goods_dialog.dart).
 const Map<String, List<String>> purchaseOrderActions = {
   'DRAFT': ['submit', 'cancel'],
   'SUBMITTED': ['approve', 'send', 'cancel'],
-  'APPROVED': ['send', 'cancel'],
-  'PARTIALLY_RECEIVED': ['send', 'close'],
+  'APPROVED': ['receive', 'send', 'cancel'],
+  'PARTIALLY_RECEIVED': ['receive', 'send', 'close'],
   'RECEIVED': ['send', 'close'],
 };
 
@@ -27,11 +28,13 @@ const Map<String, String> purchaseOrderActionRight = {
   'close': 'INV_PURCHASES_CREATE',
   'approve': 'INV_PURCHASES_APPROVE',
   'cancel': 'INV_PURCHASES_CANCEL',
+  'receive': 'INV_PURCHASES_RECEIVE',
 };
 
 /// Purchase Orders (INV_PURCHASES_VIEW), ported from the POS's `PurchaseOrdersScreen` as a wide table with the status transitions on each
-/// row. Store scope (inventory_scope.dart): the store picked in the App Bar, every store with a Store column on "All stores", a branch
-/// manager's own store. "New purchase order" (INV_PURCHASES_CREATE) opens the order form.
+/// row; Receive (INV_PURCHASES_RECEIVE, on an approved or partly received order) opens the goods receipt. Store scope
+/// (inventory_scope.dart): the store picked in the App Bar, every store with a Store column on "All stores", a branch manager's own store.
+/// "New purchase order" (INV_PURCHASES_CREATE) opens the order form.
 class PurchaseOrdersScreen extends ConsumerStatefulWidget {
   const PurchaseOrdersScreen({super.key});
 
@@ -51,7 +54,17 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
     super.dispose();
   }
 
+  Future<void> _receive(final PurchaseOrder po) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final String? reference = await showReceiveGoodsDialog(context, po);
+    if (reference == null) return;
+    messenger.showSnackBar(SnackBar(content: Text('Goods received${reference.isEmpty ? '' : ': $reference'} - the stock is in ${po.storeName ?? 'the order\'s store'}')));
+    ref.invalidate(purchaseOrdersProvider);
+    ref.invalidate(stockRowsProvider);
+  }
+
   Future<void> _transition(final PurchaseOrder po, final String action) async {
+    if (action == 'receive') return _receive(po);
     if (action == 'cancel') {
       final bool? ok = await showDialog<bool>(
         context: context,

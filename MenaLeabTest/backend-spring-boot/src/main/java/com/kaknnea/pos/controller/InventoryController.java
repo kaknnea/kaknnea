@@ -23,13 +23,14 @@ public class InventoryController {
     }
 
     /**
-     * The store a READ is for: one store (the named one, else the caller's default - exactly as before), or {@code null} for EVERY store
-     * when {@code allStores=true}. "All stores" is explicit (a missing storeId still means "my store", so existing clients are unchanged)
-     * and only for a caller with global access: anyone else gets 403, and naming a store as well is a 400.
+     * The store a READ is for: one store (the named one - any store for a caller with all-stores access, see
+     * {@link StoreAccessService#requireReadableStore} - else the caller's default), or {@code null} for EVERY store when {@code allStores=true}.
+     * "All stores" is explicit (a missing storeId still means "my store", so existing clients are unchanged) and only for a caller with global
+     * access: anyone else gets 403, and naming a store as well is a 400.
      */
     private Long readStore(Long storeId, boolean allStores) {
         if (!allStores) {
-            return storeAccess.requireStoreAccessOrDefault(storeId).getId();
+            return storeAccess.requireReadableStore(storeId).getId();
         }
         if (storeId != null) {
             throw new com.kaknnea.pos.exception.ApiException("Send either storeId or allStores, not both");
@@ -100,8 +101,9 @@ public class InventoryController {
             + ")")
     public List<InventoryDtos.InventoryCountEntryResponse> counts(@RequestParam LocalDate date,
             @RequestParam(required = false) Long storeId) {
-        // A missing store falls back to the caller's single permitted store (else 400); a store the caller may not use is a 403.
-        storeId = storeAccess.requireStoreAccessOrDefault(storeId).getId();
+        // A missing store falls back to the caller's single permitted store (else 400); a store the caller may not use is a 403 - except for
+        // top management (all-stores access), who may read any store's count sheet.
+        storeId = storeAccess.requireReadableStore(storeId).getId();
         return inventoryService.listCountEntries(date, storeId);
     }
 

@@ -2,6 +2,7 @@ package com.kaknnea.pos.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -26,6 +27,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.TestPropertySource;
@@ -155,5 +157,49 @@ class SystemGlobalAccessIntegrationTest {
         assertEquals(403, mockMvc.perform(put("/api/roles/" + role + "/permissions").contentType(MediaType.APPLICATION_JSON).content("{\"permissions\":[]}")
                 .with(as(nobody, withoutScope))).andReturn().getResponse().getStatus());
         assertEquals(403, mockMvc.perform(put("/api/users/" + target.getId() + "/stores/" + storeA.getId()).with(as(nobody, withoutScope))).andReturn().getResponse().getStatus());
+    }
+
+    /**
+     * The Top Management gap on the web panel: the stock, count, valuation and movement reads authorized a named store with requireStoreAccess
+     * (membership or device store only), so an owner without user_stores rows got 403 after picking a store. Reads now go through
+     * requireReadableStore, which opens any store to an all-stores caller; WRITES keep requireStoreAccess and still need a membership.
+     */
+    @Test
+    void requireReadableStoreLetsTheGlobalHolderReadAnyStore_writesStillNeedAMembership() {
+        signIn(nobody, "PERM_SYSTEM_GLOBAL_ACCESS");
+        assertEquals(storeB.getId(), storeAccess.requireReadableStore(storeB.getId()).getId());
+        assertEquals(storeA.getId(), storeAccess.requireReadableStore(storeA.getId()).getId());
+        assertThrows(AccessDeniedException.class, () -> storeAccess.requireStoreAccess(storeB.getId()), "a write is not a read");
+        assertThrows(com.kaknnea.pos.exception.ApiException.class, () -> storeAccess.requireReadableStore(Long.MAX_VALUE), "an unknown store is a 400");
+        signIn(nobody, "ROLE_OWNER");
+        assertThrows(AccessDeniedException.class, () -> storeAccess.requireReadableStore(storeA.getId()), "the role name alone opens nothing");
+        signIn(onlyA);
+        assertEquals(storeA.getId(), storeAccess.requireReadableStore(storeA.getId()).getId());
+        assertThrows(AccessDeniedException.class, () -> storeAccess.requireReadableStore(storeB.getId()));
+    }
+
+    @Test
+    void topManagementReadsAnyStoresStockCountsValuationAndHistoryWithoutMembership() throws Exception {
+        String[] topManagement = {"PERM_SYSTEM_GLOBAL_ACCESS", "PERM_INV_STOCK_LEVELS_VIEW", "PERM_INV_COUNTS_VIEW",
+                "PERM_INV_VALUATION_VIEW", "PERM_INV_HISTORY_VIEW"};
+        String[] branchManager = Arrays.copyOfRange(topManagement, 1, topManagement.length);
+        String b = String.valueOf(storeB.getId());
+        String a = String.valueOf(storeA.getId());
+        for (String path : List.of("/api/inventory/stocks", "/api/inventory/valuation", "/api/inventory/movements")) {
+            assertEquals(200, mockMvc.perform(get(path).param("storeId", b).with(as(nobody, topManagement)))
+                    .andReturn().getResponse().getStatus(), path + " for a store the owner is no member of");
+            assertEquals(200, mockMvc.perform(get(path).param("storeId", a).with(as(onlyA, branchManager)))
+                    .andReturn().getResponse().getStatus(), path + " for the member's own store");
+            assertEquals(403, mockMvc.perform(get(path).param("storeId", b).with(as(onlyA, branchManager)))
+                    .andReturn().getResponse().getStatus(), path + " for another store, without the permission");
+        }
+        String today = java.time.LocalDate.now().toString();
+        assertEquals(200, mockMvc.perform(get("/api/inventory/counts").param("date", today).param("storeId", b).with(as(nobody, topManagement)))
+                .andReturn().getResponse().getStatus());
+        assertEquals(403, mockMvc.perform(get("/api/inventory/counts").param("date", today).param("storeId", b).with(as(onlyA, branchManager)))
+                .andReturn().getResponse().getStatus());
+        // the store must exist: an all-stores caller probing an unknown id gets 400, not an empty page
+        assertEquals(400, mockMvc.perform(get("/api/inventory/stocks").param("storeId", String.valueOf(Long.MAX_VALUE)).with(as(nobody, topManagement)))
+                .andReturn().getResponse().getStatus());
     }
 }

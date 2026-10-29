@@ -25,14 +25,14 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Every staff app signs in as a device. With the rule on (it is on by default; the other suites switch it off), a sign-in with no
+ * Every staff app signs in as a device. The rule is always on (production and every test suite): a sign-in with no
  * terminal id is refused with 400 {@code TERMINAL_ID_REQUIRED} on BOTH login routes, unless the client declares itself the admin web panel
  * ({@code X-Client: web} or {@code clientType: web}). A terminated device is told so with the {@code DEVICE_TERMINATED} code.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-@TestPropertySource(locations = "classpath:application-test.properties", properties = "app.security.require-terminal-id=true")
+@TestPropertySource(locations = "classpath:application-test.properties")
 class ClientIdentityLoginIntegrationTest {
 
     private static final String PASSWORD = "Passw0rd!Strong1";

@@ -70,7 +70,7 @@ class AuthRevocationAndRolesIntegrationTest {
     }
 
     private String login(User u) throws Exception {
-        String body = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+        String body = mockMvc.perform(post("/api/auth/login").header("X-Client", "web").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(u.getEmail(), PASSWORD)))
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.token");
@@ -151,13 +151,13 @@ class AuthRevocationAndRolesIntegrationTest {
     @Test
     void loginReturnsEveryPermissionForTheOwnerOnly() throws Exception {
         User owner = newUser("OWNER");
-        String json = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+        String json = mockMvc.perform(post("/api/auth/login").header("X-Client", "web").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(owner.getEmail(), PASSWORD))).andReturn().getResponse().getContentAsString();
         List<String> perms = JsonPath.read(json, "$.user.permissions");
         assertEquals(jdbc.queryForObject("select count(*) from permissions", Integer.class), perms.size());
 
         User sa = newUser("SYSTEM_ADMIN");
-        String saJson = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+        String saJson = mockMvc.perform(post("/api/auth/login").header("X-Client", "web").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(sa.getEmail(), PASSWORD))).andReturn().getResponse().getContentAsString();
         List<String> saPerms = JsonPath.read(saJson, "$.user.permissions");
         assertFalse(saPerms.contains("POS_SALE"), "SYSTEM_ADMIN must not receive sale permissions");
@@ -184,7 +184,7 @@ class AuthRevocationAndRolesIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"currentPassword\":\"%s\",\"newPassword\":\"N3wPassw0rd!Strong\"}".formatted(PASSWORD))).andReturn().getResponse().getStatus());
         assertEquals(401, me(token));
-        String body = mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+        String body = mockMvc.perform(post("/api/auth/login").header("X-Client", "web").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"%s\",\"password\":\"N3wPassw0rd!Strong\"}".formatted(u.getEmail()))).andReturn().getResponse().getContentAsString();
         assertEquals(200, me(JsonPath.read(body, "$.token")));
     }

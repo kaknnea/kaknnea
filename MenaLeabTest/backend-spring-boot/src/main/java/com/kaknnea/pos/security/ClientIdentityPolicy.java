@@ -12,8 +12,9 @@ import org.springframework.stereotype.Component;
  *
  * <p>The one exemption is the admin web panel, which has no device: it declares itself with the {@code X-Client: web} header (or
  * {@code "clientType": "web"} in the login body). That is a declaration, not proof - anyone can send it, and the terminal id is just as
- * client-declared - so this closes the "forgot to identify" hole, not device spoofing (a later phase). The rule can be switched off
- * with {@code app.security.require-terminal-id=false} while the web panel is updated to send the header.
+ * client-declared - so this closes the "forgot to identify" hole; device spoofing is answered by {@link DeviceSecretPolicy}. The rule is
+ * on everywhere ({@code app.security.require-terminal-id: true} in application.yml, and in every test suite); the Flutter web admin panel
+ * ({@code admin_panel_flutter_web}) sends the header on its login.
  */
 @Component
 public class ClientIdentityPolicy {

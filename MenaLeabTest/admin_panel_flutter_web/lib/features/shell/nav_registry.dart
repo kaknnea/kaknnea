@@ -95,7 +95,8 @@ class NavRegistry {
         NavEntry('stock-adjustments', Icons.tune_rounded, 'Stock Adjustments', ['INV_ADJUSTMENTS_VIEW', 'INVENTORY_ADJUST']),
         NavEntry('inventory-counts', Icons.playlist_add_check_rounded, 'Inventory Counts', ['INV_COUNTS_VIEW']),
         NavEntry('productions', Icons.precision_manufacturing_outlined, 'Productions', ['INV_PRODUCTION_VIEW']),
-        NavEntry('suppliers', Icons.local_shipping_outlined, 'Suppliers', ['INV_SUPPLIERS_VIEW', 'SUPPLIER_MANAGE']),
+        // the shared read: the server's GET /api/suppliers also opens with INV_PURCHASES_VIEW (whoever buys may look a supplier up)
+        NavEntry('suppliers', Icons.local_shipping_outlined, 'Suppliers', ['INV_SUPPLIERS_VIEW', 'INV_PURCHASES_VIEW', 'SUPPLIER_MANAGE']),
         NavEntry('inventory-history', Icons.history_rounded, 'Inventory History', ['INV_HISTORY_VIEW']),
         NavEntry('inventory-valuation', Icons.attach_money_rounded, 'Inventory Valuation', ['INV_VALUATION_VIEW', 'REPORTS_PROFIT_VIEW']),
         NavEntry('daily-purchases', Icons.shopping_basket_outlined, 'Daily Purchases', ['INV_DAILY_PURCHASE_VIEW']),
@@ -172,11 +173,17 @@ class NavRegistry {
     // a role opens read-only for whoever may view roles; saving needs ROLES_PERMISSIONS_EDIT (and the server's say on that role)
     NavEntry(roleForm, Icons.admin_panel_settings_outlined, 'Role', ['ROLES_VIEW']),
     NavEntry(roleAudit, Icons.history, 'Role audit history', ['ROLES_AUDIT_VIEW']),
+    NavEntry(productForm, Icons.sell_outlined, 'Item', ['CATALOG_ITEMS_CREATE', 'CATALOG_ITEMS_EDIT', 'PRODUCT_MANAGE']),
+    NavEntry(purchaseOrderForm, Icons.shopping_cart_outlined, 'Purchase order', ['INV_PURCHASES_CREATE']),
+    NavEntry(transferForm, Icons.swap_horiz_rounded, 'Transfer', ['INV_TRANSFERS_CREATE', 'TRANSFER_MANAGE']),
   ];
 
   static const String employeeForm = 'employee-form';
   static const String roleForm = 'role-form';
   static const String roleAudit = 'role-audit';
+  static const String productForm = 'product-form';
+  static const String purchaseOrderForm = 'purchase-order-form';
+  static const String transferForm = 'transfer-form';
 
   /// The menu entry each page outside the menu belongs to.
   static const Map<String, String> _parentOf = {
@@ -188,6 +195,9 @@ class NavRegistry {
     employeeForm: 'employeelist',
     roleForm: 'accessRole',
     roleAudit: 'accessRole',
+    productForm: 'items',
+    purchaseOrderForm: 'purchase-orders',
+    transferForm: 'transfer-orders',
   };
 
   /// Every route the menu can lead to, in menu order.

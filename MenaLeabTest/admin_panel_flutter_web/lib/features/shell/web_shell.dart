@@ -4,7 +4,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
 import '../../core/stores/store_scope.dart';
+import '../catalog/catalog_api.dart' show Product;
+import '../catalog/categories_screen.dart';
+import '../catalog/items_screen.dart';
+import '../catalog/modifiers_screen.dart';
+import '../catalog/product_form_screen.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../inventory/counts_screen.dart';
+import '../inventory/purchase_order_form_screen.dart';
+import '../inventory/purchase_orders_screen.dart';
+import '../inventory/stock_screen.dart';
+import '../inventory/suppliers_screen.dart';
+import '../inventory/transfer_form_screen.dart';
+import '../inventory/transfers_screen.dart';
 import '../access/access_api.dart';
 import '../access/permission_catalog_screen.dart';
 import '../access/role_audit_screen.dart';
@@ -83,6 +95,22 @@ class WebShell extends ConsumerWidget {
         'useraccount' => const UsersScreen(),
         'accessRole' => const RolesScreen(),
         'permission' => const PermissionCatalogScreen(),
+        'items' => const ItemsScreen(),
+        // the menu's "Add Item": the item form for a new one
+        'add-item' => const ProductFormScreen(key: ValueKey('product-form-new')),
+        NavRegistry.productForm => ProductFormScreen(
+            key: ValueKey('product-form-${target is Product ? target.id : 'new'}'),
+            product: target is Product ? target : null,
+          ),
+        'categories' => const CategoriesScreen(),
+        'modifiers' => const ModifiersScreen(),
+        'inventory' => const StockScreen(),
+        'inventory-counts' => const CountsScreen(),
+        'suppliers' => const SuppliersScreen(),
+        'purchase-orders' => const PurchaseOrdersScreen(),
+        NavRegistry.purchaseOrderForm => const PurchaseOrderFormScreen(),
+        'transfer-orders' => const TransfersScreen(),
+        NavRegistry.transferForm => const TransferFormScreen(),
         NavRegistry.roleAudit => const RoleAuditScreen(),
         // a form keyed by what it edits, so opening another one starts fresh
         NavRegistry.employeeForm => EmployeeFormScreen(

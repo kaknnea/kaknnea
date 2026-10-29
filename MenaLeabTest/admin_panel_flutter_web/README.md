@@ -49,6 +49,24 @@ Ported forms follow one pattern (the Employee form, the role page):
   shows only to a holder of ROLES_GRANT_ALL or an OWNER (`UserAccess.canGrantAll`). The Permission Catalog groups every permission
   by menu; the Role Audit History lists who changed which role or user role, and why.
 
+## Inventory & Catalog
+
+Items (with the item form), categories, modifiers, stock levels, stock counts, suppliers, purchase orders and transfers
+(`lib/features/catalog/`, `lib/features/inventory/`). The store each page reads or writes is decided in
+`lib/features/inventory/inventory_scope.dart`:
+
+- Lists: top management read the App Bar's store, or every store on "All stores" (`allStores=true` where the endpoint knows
+  it); a branch manager sends no store and the server answers with their own.
+- One-store writes (a count, a new purchase order, a transfer's source, a new item's opening stock): the App Bar's store for
+  top management (on "All stores" the page asks for one); a branch manager's own store, picked among theirs when they have several.
+- Opening stock on a new item needs INV_ADJUSTMENTS_STOCK_IN (or the older INVENTORY_ADJUST): the same rule as the server's
+  `ProductController#mayWriteOpeningStock`.
+
+Known backend gap (found live, not fixable from the panel): `GET /api/inventory/stocks` and `/api/inventory/counts` with an
+explicit `storeId` go through `StoreAccessService.requireStoreAccess`, which accepts a store membership or a bound device but
+not the all-stores scope. A top-management account with no `user_stores` rows gets 403 there after picking one store (every
+store still works). Giving the account its memberships, or a backend fix, removes it.
+
 ## Running locally
 
 ```sh

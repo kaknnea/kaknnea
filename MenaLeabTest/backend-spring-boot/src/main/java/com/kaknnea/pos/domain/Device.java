@@ -43,4 +43,19 @@ public class Device {
 
     @Column(nullable = false)
     private boolean active = true;
+
+    /**
+     * SHA-256 (hex) of the device secret this device received when it was enrolled (see {@code DeviceEnrollmentService}); NULL while it
+     * was never enrolled. The secret itself is never stored: a sign-in with this terminal id must present it.
+     */
+    @Column(name = "secret_hash", length = 64)
+    private String secretHash;
+
+    @Column(name = "secret_issued_at")
+    private Instant secretIssuedAt;
+
+    /** True once the device holds a device secret: its terminal id alone no longer signs in. */
+    public boolean isEnrolled() {
+        return secretHash != null;
+    }
 }

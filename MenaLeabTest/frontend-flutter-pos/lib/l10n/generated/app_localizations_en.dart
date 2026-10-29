@@ -8769,4 +8769,64 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noAccessGoToStart => 'Go to my start page';
+
+  @override
+  String get deviceSecurityTitle => 'Device security';
+
+  @override
+  String get deviceSecurityEnrolled =>
+      'This POS is enrolled: only this device can sign in with its terminal id.';
+
+  @override
+  String get deviceSecurityNotEnrolled =>
+      'This POS is not enrolled yet: anyone who learns its terminal id could sign in as it.';
+
+  @override
+  String get deviceSecurityEnrollThis => 'Enroll this device';
+
+  @override
+  String get deviceSecurityCodeForOther => 'Code for another device';
+
+  @override
+  String get deviceSecurityEnrolledDone => 'This device is now enrolled';
+
+  @override
+  String deviceSecurityFailed(String error) {
+    return 'Could not enroll this device: $error';
+  }
+
+  @override
+  String get deviceSecurityCodeTitle => 'Enrollment code';
+
+  @override
+  String deviceSecurityCodeBody(int minutes) {
+    return 'Type this code on the new device when it asks for one. It works once, for $minutes minutes.';
+  }
+
+  @override
+  String get deviceSecurityAskManager => 'Ask a manager to enroll this device.';
+
+  @override
+  String get enrollPromptTitle => 'Enroll this device';
+
+  @override
+  String get enrollPromptNotEnrolled =>
+      'This device must be enrolled before anyone can sign in on it. Ask a manager for an enrollment code (Register & POS Device, Code for another device) and type it here.';
+
+  @override
+  String get enrollPromptSecretInvalid =>
+      'This device could not prove its identity: its device secret is missing or no longer valid. Ask a manager for a new enrollment code and type it here.';
+
+  @override
+  String get enrollCodeLabel => 'Enrollment code';
+
+  @override
+  String get enrollSubmit => 'Enroll and sign in';
+
+  @override
+  String get enrollCodeInvalid =>
+      'That code is not valid (unknown, already used or expired).';
+
+  @override
+  String get deviceMgmtEnrolled => 'Enrolled';
 }

@@ -15,7 +15,11 @@ class ManagedDevice {
     this.registerName,
     this.storeId,
     this.storeName,
+    this.enrolled = false,
   });
+
+  /// True once the device holds a device secret (it was enrolled with a manager's code): its terminal id alone no longer signs in.
+  final bool enrolled;
 
   final int deviceId;
   final String terminalId;
@@ -75,6 +79,7 @@ class ManagedDevice {
       // the device's own store: its register's while it holds one, else the store assigned to it (a phone, a screen, a terminated device)
       storeId: (json['storeId'] as num?)?.toInt() ?? (hasRegister ? (register['storeId'] as num?)?.toInt() : null),
       storeName: json['storeName'] as String? ?? (hasRegister ? register['storeName'] as String? : null),
+      enrolled: json['enrolled'] == true,
     );
   }
 }

@@ -11,11 +11,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/config/app_config.dart';
 import '../../core/services/api_service.dart';
 import '../models/auth_models.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
+
+import 'device_secret_store.dart';
 import 'terminal_id_service.dart';
 
 class AuthService {
-  AuthService(this._apiService);
+  AuthService(this._apiService, [DeviceSecretStore? secrets]) : _secrets = secrets ?? SecureDeviceSecretStore();
   final ApiService _apiService;
+
+  /// This POS's device secret, once it is enrolled (see DeviceEnrollmentService): sent with every sign-in.
+  final DeviceSecretStore _secrets;
 
   // ── ONLINE ────────────────────────────────────────────────────────────
   // Calls the backend to verify credentials. Used by:
@@ -34,9 +40,12 @@ class AuthService {
       password: password,
       terminalId: terminalId ?? await TerminalIdService.getOrCreate(),
     );
+    // An enrolled POS proves it is itself: without the secret the server refuses its terminal id (DEVICE_SECRET_INVALID).
+    final secret = await _secrets.read();
     final response = await _apiService.post<Map<String, dynamic>>(
       '/api/auth/login',
       data: request.toJson(),
+      headers: secret == null ? null : {DeviceSecretHeader.name: secret},
     );
 
     final authResponse = AuthResponse.fromJson(response);
@@ -128,5 +137,5 @@ class AuthService {
 
 // Provider
 final Provider<AuthService> authServiceProvider = Provider<AuthService>(
-  (final Ref<AuthService> ref) => AuthService(apiService),
+  (final Ref<AuthService> ref) => AuthService(apiService, ref.watch(deviceSecretStoreProvider)),
 );

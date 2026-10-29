@@ -304,6 +304,8 @@ class _DeviceManagementScreenState extends ConsumerState<DeviceManagementScreen>
                           if (d.inUse && !d.isTerminated)
                             _chip(l10n.deviceMgmtInUse, Colors.orange.shade800, key: ValueKey('device-in-use-${d.deviceId}')),
                           if (mine) _chip(l10n.deviceMgmtThisDevice, Colors.blueGrey, key: ValueKey('device-this-${d.deviceId}')),
+                          if (d.enrolled && !d.isTerminated)
+                            _chip(l10n.deviceMgmtEnrolled, Colors.indigo, key: ValueKey('device-enrolled-${d.deviceId}')),
                         ],
                       ),
                     ],

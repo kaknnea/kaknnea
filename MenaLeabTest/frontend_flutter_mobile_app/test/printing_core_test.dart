@@ -52,10 +52,13 @@ void main() {
 
   group('PrinterConfig', () {
     test('phone transports only, reverse feed off by default', () {
+      // USB is a phone transport too: an Android phone drives a thermal printer over USB OTG (printer_settings_page offers it when the
+      // phone supports it). No desktop-only transport (a Windows spooler) belongs here.
       expect(PrinterTransportType.values.map((t) => t.name), [
         'pdfDriver',
         'bluetooth',
         'network',
+        'usb',
       ]);
       expect(PrinterConfig.defaultConfig.reverseFeedDots, 0);
     });

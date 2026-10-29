@@ -3,6 +3,7 @@ package com.kaknnea.pos.controller;
 import com.kaknnea.pos.dto.AuthDtos;
 import com.kaknnea.pos.dto.SecurityDtos;
 import com.kaknnea.pos.security.ClientIdentityPolicy;
+import com.kaknnea.pos.security.DeviceSecretPolicy;
 import com.kaknnea.pos.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -18,6 +19,10 @@ public class AuthAliasController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private ClientIdentityPolicy clientIdentity;
 
+    /** Optional as well: an enrolled device must prove itself with its device secret (anti-spoofing, see DeviceSecretPolicy). */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DeviceSecretPolicy deviceSecret;
+
     public AuthAliasController(AuthService authService) {
         this.authService = authService;
     }
@@ -26,6 +31,9 @@ public class AuthAliasController {
     public AuthDtos.LoginResponse login(@Valid @RequestBody AuthDtos.LoginRequest request, HttpServletRequest http) {
         if (clientIdentity != null) {
             clientIdentity.checkLogin(http.getHeader(ClientIdentityPolicy.CLIENT_HEADER), request);
+        }
+        if (deviceSecret != null) {
+            deviceSecret.checkLogin(request.getTerminalId(), http.getHeader(DeviceSecretPolicy.SECRET_HEADER));
         }
         return authService.login(request, http.getRemoteAddr(), http.getHeader("User-Agent"));
     }

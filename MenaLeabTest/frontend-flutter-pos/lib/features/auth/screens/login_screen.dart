@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/services/api_service.dart';
+import '../../../core/services/device_enrollment_service.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -38,15 +41,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       // managers and owners, "No access" for someone with no page at all.
       if (mounted) Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('${context.l10n.authLoginFailed}: $error'),
-              backgroundColor: PosTheme.errorRed),
-        );
+      if (!mounted) return;
+      // The server will not take this device's terminal id alone (an enrolled POS without its secret, or enrollment is required):
+      // enroll it with a manager's one-time code, then sign in again.
+      final code = error is ApiException ? error.code : null;
+      if (code == DeviceSecretHeader.secretInvalid || code == DeviceSecretHeader.notEnrolled) {
+        final enrolled = await _promptEnrollment(notEnrolled: code == DeviceSecretHeader.notEnrolled);
+        if (enrolled == true && mounted) await _login();
+        return;
       }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text('${context.l10n.authLoginFailed}: $error'),
+            backgroundColor: PosTheme.errorRed),
+      );
     }
   }
+
+  /// Asks for a manager's enrollment code and exchanges it for this device's secret. True once the device is enrolled.
+  Future<bool?> _promptEnrollment({required bool notEnrolled}) => showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _EnrollmentDialog(notEnrolled: notEnrolled),
+      );
 
   @override
   Widget build(final BuildContext context) {
@@ -639,4 +656,95 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ],
         ),
       );
+}
+
+/// The one-time enrollment code a manager issued (Register & POS Device, "Code for another device"): exchanged for this device's secret
+/// (see DeviceEnrollmentService). Pops true once the device is enrolled.
+class _EnrollmentDialog extends ConsumerStatefulWidget {
+  const _EnrollmentDialog({required this.notEnrolled});
+
+  final bool notEnrolled;
+
+  @override
+  ConsumerState<_EnrollmentDialog> createState() => _EnrollmentDialogState();
+}
+
+class _EnrollmentDialogState extends ConsumerState<_EnrollmentDialog> {
+  final TextEditingController _code = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final l10n = context.l10n;
+    if (_code.text.trim().isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(deviceEnrollmentServiceProvider).enrollThisDevice(_code.text);
+      ref.invalidate(deviceEnrolledProvider);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e is ApiException && e.code == 'ENROLLMENT_CODE_INVALID'
+            ? l10n.enrollCodeInvalid
+            : (e is ApiException ? e.message : '$e');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      key: const ValueKey('enrollment-dialog'),
+      title: Text(l10n.enrollPromptTitle),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.notEnrolled ? l10n.enrollPromptNotEnrolled : l10n.enrollPromptSecretInvalid),
+            const SizedBox(height: 16),
+            TextField(
+              key: const ValueKey('enrollment-code-field'),
+              controller: _code,
+              autofocus: true,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                labelText: l10n.enrollCodeLabel,
+                hintText: 'ABCDE-FGHJK',
+                errorText: _error,
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: (_) => _busy ? null : _submit(),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+          child: Text(l10n.commonCancel),
+        ),
+        FilledButton(
+          key: const ValueKey('enrollment-submit'),
+          onPressed: _busy ? null : _submit,
+          child: _busy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : Text(l10n.enrollSubmit),
+        ),
+      ],
+    );
+  }
 }

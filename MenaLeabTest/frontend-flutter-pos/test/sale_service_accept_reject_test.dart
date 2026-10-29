@@ -13,7 +13,8 @@ class CapturingApiService extends ApiService {
   Future<T> post<T>(String path,
       {Object? data,
       Map<String, dynamic>? queryParameters,
-      T Function(Object? data)? fromJson}) async {
+      T Function(Object? data)? fromJson,
+      Map<String, dynamic>? headers}) async {
     lastPostPath = path;
     lastPostData = data;
     sawData = data != null;
@@ -34,7 +35,8 @@ class _RejectingApiService extends ApiService {
   Future<T> post<T>(String path,
       {Object? data,
       Map<String, dynamic>? queryParameters,
-      T Function(Object? data)? fromJson}) async {
+      T Function(Object? data)? fromJson,
+      Map<String, dynamic>? headers}) async {
     throw ApiException(
         'Cannot accept an order with acceptance status ACCEPTED',
         statusCode: 400);

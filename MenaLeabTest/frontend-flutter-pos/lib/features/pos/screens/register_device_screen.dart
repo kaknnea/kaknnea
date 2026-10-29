@@ -13,6 +13,7 @@ import '../../../core/services/terminal_id_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/register_access.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../widgets/device_security_card.dart';
 
 /// Settings -> Register & POS Device.
 ///
@@ -81,6 +82,8 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
               onRemove: _remove,
             ),
           ),
+          // whether this POS is enrolled (a device secret, so a copied terminal id cannot sign in as it), and how to enroll
+          const DeviceSecurityCard(),
           if (mgmt.failure != null)
             _MessageCard(
               key: const ValueKey('register-device-failure'),

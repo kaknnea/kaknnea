@@ -1,47 +1,23 @@
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../config/app_config.dart';
 
-/// The stable identity of THIS POS installation.
+/// The stable identity of THIS POS installation: its terminal id.
 ///
-/// Created the first time it is asked for, persisted under
-/// [AppConfig.terminalIdKey], and reused on every later launch, login and
-/// request. It belongs to the device, not to the session: logout and token
-/// expiry never touch it, and the cashier never types it. The backend binds a
-/// register to this id (Phase 2A); the id itself carries no authority.
+/// The logic is shared by every staff app ([TerminalIdStore] in `packages/pos_core_commons`): created the first time it is asked for,
+/// persisted under [AppConfig.terminalIdKey], and reused on every later launch, login and request. It belongs to the device, not to the
+/// session: logout and token expiry never touch it. Only the [prefix] is this app's own.
 class TerminalIdService {
   TerminalIdService._();
 
-  static String? _cached;
-  static Future<String>? _pending;
+  /// Tells the device apart from the other terminals (POS/Mobile/Waiter/Kitchen) in the backend's device list.
+  static const String prefix = 'POS-';
+
+  static final TerminalIdStore _store = TerminalIdStore(prefix: prefix, storageKey: AppConfig.terminalIdKey);
 
   /// The persisted terminal id, generating and saving one on first use.
-  static Future<String> getOrCreate() {
-    final cached = _cached;
-    if (cached != null) return Future<String>.value(cached);
-    // Concurrent first callers share one load, so only one id is ever created.
-    return _pending ??= _load();
-  }
-
-  static Future<String> _load() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final existing = prefs.getString(AppConfig.terminalIdKey);
-      if (existing != null && existing.trim().isNotEmpty) {
-        return _cached = existing.trim();
-      }
-      final created = 'POS-${const Uuid().v4()}';
-      await prefs.setString(AppConfig.terminalIdKey, created);
-      return _cached = created;
-    } finally {
-      _pending = null;
-    }
-  }
+  static Future<String> getOrCreate() => _store.getOrCreate();
 
   /// Test hook: forget the in-memory copy, as a fresh app launch would.
-  static void resetMemoryForTesting() {
-    _cached = null;
-    _pending = null;
-  }
+  static void resetMemoryForTesting() => _store.resetMemoryForTesting();
 }

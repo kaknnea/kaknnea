@@ -327,6 +327,17 @@ void main() {
     });
   });
 
+  testWidgets('an enrolled device (it holds a device secret) is marked Enrolled; the model reads the flag', (tester) async {
+    expect(ManagedDevice.fromJson({'deviceId': 9, 'terminalId': 'POS-q', 'enrolled': true}).enrolled, isTrue);
+    expect(ManagedDevice.fromJson({'deviceId': 9, 'terminalId': 'POS-q'}).enrolled, isFalse);
+    await _pump(tester, _FakeDevices([
+      const ManagedDevice(deviceId: 7, terminalId: 'POS-secured', name: 'Secured', enrolled: true),
+      const ManagedDevice(deviceId: 8, terminalId: 'POS-open', name: 'Open'),
+    ]), _user(_view));
+    expect(_k('device-enrolled-7'), findsOneWidget);
+    expect(_k('device-enrolled-8'), findsNothing);
+  });
+
   group('top management: store filter and store line; a branch manager gets neither', () {
     Future<void> pickStore(WidgetTester tester, String label) async {
       await tester.tap(_k('store-filter'));

@@ -53,7 +53,8 @@ class _FakeApi extends ApiService {
   Future<T> post<T>(String path,
       {Object? data,
       Map<String, dynamic>? queryParameters,
-      T Function(Object? data)? fromJson}) async {
+      T Function(Object? data)? fromJson,
+      Map<String, dynamic>? headers}) async {
     calls.add('POST $path $queryParameters');
     if (failRun != null) throw failRun!;
     return {'snapshotId': 5, 'status': 'DONE', 'message': 'End of day complete'} as T;

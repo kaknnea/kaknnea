@@ -9,6 +9,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # the helpers the staff apps share (terminal id, JWT expiry, permission names, store scope): ../packages/pos_core_commons
+  pos_core_commons:
+    path: ../packages/pos_core_commons
   flutter_localizations:
     sdk: flutter
   cupertino_icons: ^1.0.2
@@ -22,6 +25,8 @@ dependencies:
 
   # Local storage
   shared_preferences: ^2.2.2
+  # the device secret of an enrolled POS (anti-spoofing): Windows Credential Manager / Android Keystore
+  flutter_secure_storage: ^10.0.0
   path_provider: ^2.1.5   # already in the project (a plugin dependency); listed because the startup repair finds the settings file with it
   sqflite: ^2.3.0
   path: ^1.8.3

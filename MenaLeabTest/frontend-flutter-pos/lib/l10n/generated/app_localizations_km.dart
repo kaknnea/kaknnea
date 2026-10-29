@@ -8782,4 +8782,65 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get noAccessGoToStart => 'ទៅកាន់ទំព័រចាប់ផ្តើមរបស់ខ្ញុំ';
+
+  @override
+  String get deviceSecurityTitle => 'សុវត្ថិភាពឧបករណ៍';
+
+  @override
+  String get deviceSecurityEnrolled =>
+      'POS នេះបានចុះឈ្មោះហើយ៖ មានតែឧបករណ៍នេះទេដែលអាចចូលដោយប្រើលេខសម្គាល់ស្ថានីយរបស់វា។';
+
+  @override
+  String get deviceSecurityNotEnrolled =>
+      'POS នេះមិនទាន់ចុះឈ្មោះនៅឡើយទេ៖ អ្នកណាដែលដឹងលេខសម្គាល់ស្ថានីយរបស់វា អាចចូលក្នុងនាមវាបាន។';
+
+  @override
+  String get deviceSecurityEnrollThis => 'ចុះឈ្មោះឧបករណ៍នេះ';
+
+  @override
+  String get deviceSecurityCodeForOther => 'លេខកូដសម្រាប់ឧបករណ៍ផ្សេង';
+
+  @override
+  String get deviceSecurityEnrolledDone => 'ឧបករណ៍នេះបានចុះឈ្មោះហើយ';
+
+  @override
+  String deviceSecurityFailed(String error) {
+    return 'មិនអាចចុះឈ្មោះឧបករណ៍នេះបានទេ៖ $error';
+  }
+
+  @override
+  String get deviceSecurityCodeTitle => 'លេខកូដចុះឈ្មោះ';
+
+  @override
+  String deviceSecurityCodeBody(int minutes) {
+    return 'វាយលេខកូដនេះនៅលើឧបករណ៍ថ្មី នៅពេលវាសុំ។ វាប្រើបានតែម្តង ក្នុងរយៈពេល $minutes នាទី។';
+  }
+
+  @override
+  String get deviceSecurityAskManager =>
+      'សូមសុំអ្នកគ្រប់គ្រងឱ្យចុះឈ្មោះឧបករណ៍នេះ។';
+
+  @override
+  String get enrollPromptTitle => 'ចុះឈ្មោះឧបករណ៍នេះ';
+
+  @override
+  String get enrollPromptNotEnrolled =>
+      'ឧបករណ៍នេះត្រូវតែចុះឈ្មោះ មុនពេលនរណាម្នាក់អាចចូលប្រើវាបាន។ សូមសុំលេខកូដចុះឈ្មោះពីអ្នកគ្រប់គ្រង (កន្លែងគិតលុយ និងឧបករណ៍ POS, លេខកូដសម្រាប់ឧបករណ៍ផ្សេង) ហើយវាយវានៅទីនេះ។';
+
+  @override
+  String get enrollPromptSecretInvalid =>
+      'ឧបករណ៍នេះមិនអាចបញ្ជាក់អត្តសញ្ញាណរបស់វាបានទេ៖ សោសម្ងាត់ឧបករណ៍របស់វាបាត់ ឬលែងមានសុពលភាព។ សូមសុំលេខកូដចុះឈ្មោះថ្មីពីអ្នកគ្រប់គ្រង ហើយវាយវានៅទីនេះ។';
+
+  @override
+  String get enrollCodeLabel => 'លេខកូដចុះឈ្មោះ';
+
+  @override
+  String get enrollSubmit => 'ចុះឈ្មោះ និងចូល';
+
+  @override
+  String get enrollCodeInvalid =>
+      'លេខកូដនោះមិនត្រឹមត្រូវទេ (មិនស្គាល់ ប្រើរួចហើយ ឬផុតកំណត់)។';
+
+  @override
+  String get deviceMgmtEnrolled => 'បានចុះឈ្មោះ';
 }

@@ -39,7 +39,8 @@ class _FakeApi extends ApiService {
 
   @override
   Future<T> post<T>(String path,
-      {Object? data, Map<String, dynamic>? queryParameters, T Function(Object? data)? fromJson}) async {
+      {Object? data, Map<String, dynamic>? queryParameters, T Function(Object? data)? fromJson,
+      Map<String, dynamic>? headers}) async {
     calls.add('POST $path');
     postBody = data;
     return {'id': 9, 'name': 'Delivery', 'title': 'Delivery', 'active': true} as T;

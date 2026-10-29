@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend_flutter_pos/core/utils/jwt_utils.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 String _makeToken(Map<String, dynamic> payload) {
   String segment(Object value) =>

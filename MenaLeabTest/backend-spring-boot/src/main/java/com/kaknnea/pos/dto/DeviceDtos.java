@@ -67,6 +67,8 @@ public class DeviceDtos {
         private String storeName;
         /** NULL while the device is not bound to a register (legacy / unassigned). */
         private RegisterSummary register;
+        /** True once the device holds a device secret (enrolled): its terminal id alone no longer signs in. */
+        private boolean enrolled;
     }
 
     /** What the backend currently believes about the calling device. */

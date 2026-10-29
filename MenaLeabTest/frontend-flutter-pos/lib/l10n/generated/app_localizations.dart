@@ -15792,6 +15792,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Go to my start page'**
   String get noAccessGoToStart;
+
+  /// No description provided for @deviceSecurityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device security'**
+  String get deviceSecurityTitle;
+
+  /// No description provided for @deviceSecurityEnrolled.
+  ///
+  /// In en, this message translates to:
+  /// **'This POS is enrolled: only this device can sign in with its terminal id.'**
+  String get deviceSecurityEnrolled;
+
+  /// No description provided for @deviceSecurityNotEnrolled.
+  ///
+  /// In en, this message translates to:
+  /// **'This POS is not enrolled yet: anyone who learns its terminal id could sign in as it.'**
+  String get deviceSecurityNotEnrolled;
+
+  /// No description provided for @deviceSecurityEnrollThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Enroll this device'**
+  String get deviceSecurityEnrollThis;
+
+  /// No description provided for @deviceSecurityCodeForOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Code for another device'**
+  String get deviceSecurityCodeForOther;
+
+  /// No description provided for @deviceSecurityEnrolledDone.
+  ///
+  /// In en, this message translates to:
+  /// **'This device is now enrolled'**
+  String get deviceSecurityEnrolledDone;
+
+  /// No description provided for @deviceSecurityFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not enroll this device: {error}'**
+  String deviceSecurityFailed(String error);
+
+  /// No description provided for @deviceSecurityCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enrollment code'**
+  String get deviceSecurityCodeTitle;
+
+  /// No description provided for @deviceSecurityCodeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Type this code on the new device when it asks for one. It works once, for {minutes} minutes.'**
+  String deviceSecurityCodeBody(int minutes);
+
+  /// No description provided for @deviceSecurityAskManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a manager to enroll this device.'**
+  String get deviceSecurityAskManager;
+
+  /// No description provided for @enrollPromptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enroll this device'**
+  String get enrollPromptTitle;
+
+  /// No description provided for @enrollPromptNotEnrolled.
+  ///
+  /// In en, this message translates to:
+  /// **'This device must be enrolled before anyone can sign in on it. Ask a manager for an enrollment code (Register & POS Device, Code for another device) and type it here.'**
+  String get enrollPromptNotEnrolled;
+
+  /// No description provided for @enrollPromptSecretInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This device could not prove its identity: its device secret is missing or no longer valid. Ask a manager for a new enrollment code and type it here.'**
+  String get enrollPromptSecretInvalid;
+
+  /// No description provided for @enrollCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Enrollment code'**
+  String get enrollCodeLabel;
+
+  /// No description provided for @enrollSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Enroll and sign in'**
+  String get enrollSubmit;
+
+  /// No description provided for @enrollCodeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'That code is not valid (unknown, already used or expired).'**
+  String get enrollCodeInvalid;
+
+  /// No description provided for @deviceMgmtEnrolled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enrolled'**
+  String get deviceMgmtEnrolled;
 }
 
 class _AppLocalizationsDelegate

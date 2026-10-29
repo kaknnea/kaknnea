@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/auth_service.dart';
 import '../models/auth_models.dart';
-import '../utils/jwt_utils.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 // Auth notifier
 class AuthNotifier extends StateNotifier<AsyncValue<User?>> {

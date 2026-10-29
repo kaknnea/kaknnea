@@ -55,6 +55,7 @@ class _FakeAuthApi extends ApiService {
     final Object? data,
     final Map<String, dynamic>? queryParameters,
     final T Function(Object? data)? fromJson,
+    final Map<String, dynamic>? headers,
   }) async {
     loginBodies.add(Map<String, dynamic>.from(data! as Map));
     return <String, dynamic>{

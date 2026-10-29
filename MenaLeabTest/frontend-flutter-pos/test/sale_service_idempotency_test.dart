@@ -14,7 +14,8 @@ class CapturingApiService extends ApiService {
   Future<T> post<T>(String path,
       {Object? data,
       Map<String, dynamic>? queryParameters,
-      T Function(Object? data)? fromJson}) async {
+      T Function(Object? data)? fromJson,
+      Map<String, dynamic>? headers}) async {
     lastPostPath = path;
     lastPostData = data;
     return <String, dynamic>{

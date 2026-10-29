@@ -5,6 +5,7 @@
 // It is a request, never proof: the backend checks it again. Nothing here guesses a store: with none known, nothing is added
 // and the server falls back to the caller's own store (or, for a caller with several stores, asks them to choose).
 import 'package:dio/dio.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 class StoreScopedReads {
   StoreScopedReads._();
@@ -79,28 +80,25 @@ class StoreScopedReads {
     '/api/reports/stock-movements',
   };
 
-  /// The reads that can be shown for every store together: the store-scoped reports and the finance summaries.
-  static bool isCombinable(String path) {
-    final p = path.split('?').first;
-    return _reports.contains(p) || p.startsWith('/api/finance/') || p.endsWith('/summary') || p == '/api/shifts/z-report/history';
-  }
+  /// What to add is decided the same way in every staff app ([StoreScopeRules] in `packages/pos_core_commons`); the endpoints are this
+  /// app's own.
+  static const StoreScopeRules _rules = StoreScopeRules(lists: _lists, reports: _reports);
 
   /// True for a GET of one of the store-scoped lists / reports.
-  static bool appliesTo(String method, String path) {
-    if (method.toUpperCase() != 'GET') return false;
-    final p = path.split('?').first;
-    return _lists.contains(p) || _reports.contains(p);
-  }
+  static bool appliesTo(String method, String path) => _rules.appliesTo(method, path);
 
-  /// Adds `storeId` to [options] when it applies, a store is known and the caller did not already choose one.
+  /// The reads that can be shown for every store together: the store-scoped reports and the finance summaries.
+  static bool isCombinable(String path) => _rules.isCombinable(path);
+
+  /// Adds `storeId` to [options] when it applies, a store is known and the caller did not already choose one (or asked for every store).
   static void addTo(RequestOptions options) {
-    final id = currentStoreId;
-    if (id == null || !appliesTo(options.method, options.path)) return;
-    if (allStoresView && isCombinable(options.path)) return;
-    if (options.queryParameters.containsKey('storeId') ||
-        options.path.contains('storeId=')) {
-      return;
-    }
-    options.queryParameters['storeId'] = id;
+    final id = _rules.storeIdToAdd(
+      method: options.method,
+      path: options.path,
+      queryParameters: options.queryParameters,
+      storeId: currentStoreId,
+      allStoresView: allStoresView,
+    );
+    if (id != null) options.queryParameters['storeId'] = id;
   }
 }

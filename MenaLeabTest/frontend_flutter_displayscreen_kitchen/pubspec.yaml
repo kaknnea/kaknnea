@@ -30,6 +30,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # the helpers the staff apps share (terminal id, JWT expiry, permission names, store scope): ../packages/pos_core_commons
+  pos_core_commons:
+    path: ../packages/pos_core_commons
   flutter_localizations:
     sdk: flutter
 

@@ -439,6 +439,7 @@ public class DeviceService {
         r.setName(device.getName());
         r.setActive(device.isActive());
         r.setStatus(device.isActive() ? "ACTIVE" : "TERMINATED");
+        r.setEnrolled(device.isEnrolled());
         r.setLastSeenAt(device.getLastSeenAt());
         User last = device.getUser();
         if (last != null) {

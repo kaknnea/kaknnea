@@ -340,6 +340,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.8"
+  pos_core_commons:
+    dependency: "direct main"
+    description:
+      path: "../packages/pos_core_commons"
+      relative: true
+    source: path
+    version: "1.0.0"
   posix:
     dependency: transitive
     description:

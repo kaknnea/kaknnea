@@ -165,6 +165,28 @@ class NavRegistry {
     NavEntry('report-stock-movements', Icons.swap_vert_rounded, 'Stock Movements', DashboardAccess.inventory),
   ];
 
+  /// The forms opened from a list (never in the menu): the menu highlights the list while one is open. What a form edits is in
+  /// `formTargetProvider` (null = a new one).
+  static const List<NavEntry> formPages = [
+    NavEntry(employeeForm, Icons.badge_outlined, 'Employee', ['HR_EMPLOYEES_CREATE', 'HR_EMPLOYEES_EDIT']),
+    // a role opens read-only for whoever may view roles; saving needs ROLES_PERMISSIONS_EDIT (and the server's say on that role)
+    NavEntry(roleForm, Icons.admin_panel_settings_outlined, 'Role', ['ROLES_VIEW']),
+  ];
+
+  static const String employeeForm = 'employee-form';
+  static const String roleForm = 'role-form';
+
+  /// The menu entry each page outside the menu belongs to.
+  static const Map<String, String> _parentOf = {
+    'report-receipts': 'reports',
+    'report-daily': 'reports',
+    'report-top-products': 'reports',
+    'report-monthly': 'reports',
+    'report-stock-movements': 'reports',
+    employeeForm: 'employeelist',
+    roleForm: 'accessRole',
+  };
+
   /// Every route the menu can lead to, in menu order.
   static Iterable<String> get routes => sections.expand((s) => s.routes);
 
@@ -177,14 +199,14 @@ class NavRegistry {
         }
       }
     }
-    for (final NavEntry e in hubPages) {
+    for (final NavEntry e in [...hubPages, ...formPages]) {
       if (e.route == route) return e;
     }
     return null;
   }
 
-  /// The menu entry to highlight while [route] is open: the route itself, or the Reports Hub for a hub page.
-  static String? menuRouteOf(final String? route) => hubPages.any((e) => e.route == route) ? 'reports' : route;
+  /// The menu entry to highlight while [route] is open: the route itself, or the list / hub a page outside the menu belongs to.
+  static String? menuRouteOf(final String? route) => _parentOf[route] ?? route;
 
   /// The menu as [user] sees it: entries they may not open are dropped, a group left with one entry becomes that entry, an empty group
   /// or section disappears.

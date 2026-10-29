@@ -10,6 +10,8 @@ import '../../core/format/currency.dart';
 import '../../core/stores/store_filter.dart';
 import '../../core/stores/store_scope.dart';
 import '../../core/widgets/data_view.dart';
+import '../shell/nav_registry.dart';
+import '../shell/nav_state.dart';
 import 'employees_provider.dart';
 
 /// The Employee List, ported from the POS's `EmployeeManagementScreen` as a desktop data view: a sortable, paginated table across the
@@ -28,7 +30,7 @@ class EmployeesScreen extends ConsumerStatefulWidget {
   ConsumerState<EmployeesScreen> createState() => _EmployeesScreenState();
 }
 
-enum EmployeeColumn { name, position, department, store, phone, email, hireDate, salary, status }
+enum EmployeeColumn { name, position, department, store, phone, email, hireDate, salary, status, edit }
 
 class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
   final TextEditingController _search = TextEditingController();
@@ -86,6 +88,7 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
       EmployeeColumn.hireDate => (a, b) => byText(a.hireDate, b.hireDate),
       EmployeeColumn.salary => (a, b) => a.baseSalary.compareTo(b.baseSalary),
       EmployeeColumn.status => (a, b) => byText(a.status, b.status),
+      EmployeeColumn.edit => (a, b) => 0,
     };
     final List<Employee> list = rows.toList()..sort((a, b) => _ascending ? compare(a, b) : compare(b, a));
     return list;
@@ -133,6 +136,7 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
     final bool crossStore = ref.watch(canSwitchStoreProvider);
     final bool canSeeSalary = HrAccess.canSeeSalary(user);
     final bool canDelete = HrAccess.canDelete(user);
+    final bool canEdit = HrAccess.canEdit(user);
     final StoreSelection selection = ref.watch(storeSelectionProvider);
     final int? storeFilter = crossStore ? _storeFilter(selection) : null;
     final AsyncValue<List<Employee>> rows = ref.watch(employeesProvider(_query));
@@ -221,6 +225,7 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
           EmployeeColumn.hireDate,
           if (canSeeSalary) EmployeeColumn.salary,
           EmployeeColumn.status,
+          if (canEdit) EmployeeColumn.edit,
         ];
         final actions = <Widget>[
           if (canDelete && _selected.isNotEmpty)
@@ -230,6 +235,13 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
               onPressed: () => _deleteSelected(visible),
               icon: const Icon(Icons.delete_outline),
               label: Text('Delete ${_selected.length}'),
+            ),
+          if (HrAccess.canAdd(user))
+            FilledButton.icon(
+              key: const ValueKey('employees-add'),
+              onPressed: () => openForm(ref, NavRegistry.employeeForm),
+              icon: const Icon(Icons.person_add_alt_1),
+              label: const Text('Add employee'),
             ),
           IconButton(
             key: const ValueKey('employees-refresh'),
@@ -269,10 +281,12 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
                 DataColumn(
                   label: Text(_label(c)),
                   numeric: c == EmployeeColumn.salary,
-                  onSort: (_, ascending) => setState(() {
-                    _sortBy = c;
-                    _ascending = ascending;
-                  }),
+                  onSort: c == EmployeeColumn.edit
+                      ? null
+                      : (_, ascending) => setState(() {
+                            _sortBy = c;
+                            _ascending = ascending;
+                          }),
                 ),
             ],
             source: _EmployeeSource(
@@ -283,6 +297,7 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
               currency: currency,
               theme: Theme.of(context),
               onSelect: (id, value) => setState(() => value ? _selected.add(id) : _selected.remove(id)),
+              onEdit: (e) => openForm(ref, NavRegistry.employeeForm, e),
             ),
           ),
         );
@@ -300,6 +315,7 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
         EmployeeColumn.hireDate => 'Hire date',
         EmployeeColumn.salary => 'Base salary',
         EmployeeColumn.status => 'Status',
+        EmployeeColumn.edit => '',
       };
 }
 
@@ -312,6 +328,7 @@ class _EmployeeSource extends DataTableSource {
     required this.currency,
     required this.theme,
     required this.onSelect,
+    required this.onEdit,
   });
 
   final List<Employee> rows;
@@ -321,6 +338,7 @@ class _EmployeeSource extends DataTableSource {
   final String currency;
   final ThemeData theme;
   final void Function(int id, bool selected) onSelect;
+  final void Function(Employee employee) onEdit;
 
   @override
   DataRow? getRow(final int index) {
@@ -359,6 +377,12 @@ class _EmployeeSource extends DataTableSource {
           label: Text(e.isActive ? 'Active' : (e.status.isEmpty ? '—' : '${e.status[0]}${e.status.substring(1).toLowerCase()}')),
           backgroundColor: (e.isActive ? Colors.green : theme.colorScheme.error).withValues(alpha: 0.12),
           side: BorderSide.none,
+        ),
+      EmployeeColumn.edit => IconButton(
+          key: ValueKey('employee-edit-${e.id}'),
+          tooltip: 'Edit ${e.fullName}',
+          icon: const Icon(Icons.edit_outlined, size: 20),
+          onPressed: () => onEdit(e),
         ),
     };
   }

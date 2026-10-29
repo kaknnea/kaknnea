@@ -34,6 +34,19 @@ Ported lists follow one pattern (first: the Employee List, `lib/features/employe
 - The store filter (`lib/core/stores/store_filter.dart`) is the panel's store: it follows the App Bar switcher and moves it.
   A list may add its own extra choice ("No store"). Branch managers get neither the filter nor the Store column.
 
+## Desktop forms
+
+Ported forms follow one pattern (the Employee form, the role page):
+
+- `FormPage` (`lib/core/widgets/form_page.dart`): a header (back to the list, title, Cancel, Save) over a main pane and a side pane
+  that sit side by side on a wide screen; `FormSection` cards and `FieldGrid` (two fields per row).
+- A form is a page of the shell (`NavRegistry.formPages`, opened with `openForm`), so the menu stays and highlights its list.
+- `StoreAssignmentField` (`lib/features/access/`) enforces the Top Management rule itself: a dropdown with "All stores" for top
+  management, a locked field naming their own store for a branch manager.
+- The permission tree (`lib/features/access/permission_tree.dart`) is generated from the POS's, with its English labels; the
+  `PermissionTreeEditor` lays a menu's screens (each with its actions) out in up to three columns.
+- Roles cannot be created from the panel: the server has no endpoint for it. The panel edits a role's permissions.
+
 ## Running locally
 
 ```sh

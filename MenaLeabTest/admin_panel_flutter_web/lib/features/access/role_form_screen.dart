@@ -1,0 +1,149 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
+
+import '../../core/auth/auth_service.dart';
+import '../../core/auth/session_provider.dart';
+import '../../core/widgets/form_page.dart';
+import '../employees/employee_form_screen.dart' show apiErrorText;
+import '../shell/nav_state.dart';
+import 'access_api.dart';
+import 'permission_tree_editor.dart';
+
+/// A role's permissions, ported from the POS's role editor as a full desktop page with the permission tree ([PermissionTreeEditor]) across
+/// the width.
+///
+/// * Read-only - with the reason shown - when the caller may not edit it (OWNER always; without ROLES_PERMISSIONS_EDIT; or when the server's
+///   `GET /api/roles/access` does not list it as editable for them).
+/// * Saving sends the ticked permissions PLUS the ones the role holds that the tree does not show (legacy rows nothing checks any more), so
+///   an edit never drops a permission the user could not see. An optional reason goes to the role audit.
+/// * There is no "new role": the server has no endpoint that creates one; roles are the server's and the panel edits what they allow.
+class RoleFormScreen extends ConsumerStatefulWidget {
+  const RoleFormScreen({super.key, required this.role});
+
+  final RoleModel role;
+
+  @override
+  ConsumerState<RoleFormScreen> createState() => _RoleFormScreenState();
+}
+
+class _RoleFormScreenState extends ConsumerState<RoleFormScreen> {
+  final TextEditingController _reason = TextEditingController();
+  Set<String>? _selected;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _back() => ref.read(currentRouteProvider.notifier).state = 'accessRole';
+
+  /// What the tree offers: the catalogue (legacy rows dropped); without the catalogue (a viewer), the role's own permissions, read-only.
+  Map<String, String> _offered(final List<PermissionInfo> catalogue) => offeredPermissions(
+        catalogue.isNotEmpty ? [for (final p in catalogue) (p.name, p.description)] : [for (final p in widget.role.permissions) (p, null)],
+      );
+
+  Future<void> _save(final Map<String, String> offered) async {
+    final Set<String> selected = _selected!;
+    // what the role holds that the tree does not offer: sent back as it is
+    final List<String> kept = [for (final p in widget.role.permissions) if (!offered.containsKey(PermissionNames.normalize(p))) p];
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await updateRolePermissions(ref.read(authServiceProvider), widget.role.id, {...selected, ...kept}, reason: _reason.text);
+      ref.invalidate(rolesProvider);
+      // the edited role may be the caller's own: their permissions change without a new sign-in
+      if (ref.read(currentUserProvider)?.roles.contains(widget.role.name) ?? false) {
+        await ref.read(sessionProvider.notifier).refresh();
+      }
+      messenger.showSnackBar(SnackBar(content: Text('Role ${widget.role.name} saved')));
+      if (mounted) _back();
+    } catch (e) {
+      // the server's refusal as it is (last-owner protection, "only an owner can edit this role", ...)
+      if (mounted) setState(() => _error = apiErrorText(e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(final BuildContext context) {
+    final AsyncValue<List<PermissionInfo>> catalogue = ref.watch(permissionCatalogProvider);
+    final AsyncValue<RoleAccess> access = ref.watch(roleAccessProvider);
+    if (catalogue.isLoading || access.isLoading) return const Center(child: CircularProgressIndicator());
+    final AdminUser? me = ref.watch(currentUserProvider);
+    final String? lockReason = roleLockReason(widget.role, me, access.valueOrNull ?? const RoleAccess());
+    final bool readOnly = lockReason != null || (catalogue.valueOrNull ?? const []).isEmpty;
+    final Map<String, String> offered = _offered(catalogue.valueOrNull ?? const []);
+    _selected ??= {for (final p in widget.role.permissions) if (offered.containsKey(PermissionNames.normalize(p))) PermissionNames.normalize(p)};
+    final int hiddenKept = widget.role.permissions.where((p) => !offered.containsKey(PermissionNames.normalize(p))).length;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return FormPage(
+      title: 'Role · ${widget.role.name}',
+      backLabel: 'Roles',
+      onBack: _back,
+      onSave: readOnly ? null : () => _save(offered),
+      saving: _saving,
+      error: _error,
+      main: [
+        FormSection(
+          title: readOnly ? 'Read only' : 'Change',
+          icon: readOnly ? Icons.lock_outline : Icons.edit_note,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (lockReason != null)
+                Container(
+                  key: const ValueKey('role-locked-banner'),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: scheme.tertiaryContainer, borderRadius: BorderRadius.circular(8)),
+                  child: Row(children: [
+                    const Icon(Icons.lock_outline, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(lockReason)),
+                  ]),
+                )
+              else if (readOnly)
+                const Text('The permission catalogue is not readable with your rights, so this role is shown read-only.')
+              else
+                TextField(
+                  key: const ValueKey('role-editor-reason'),
+                  controller: _reason,
+                  enabled: !_saving,
+                  decoration: const InputDecoration(
+                    labelText: 'Reason (optional, kept in the role audit)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              if (hiddenKept > 0) ...[
+                const SizedBox(height: 12),
+                Text(
+                  '$hiddenKept older permission${hiddenKept == 1 ? '' : 's'} of this role ${hiddenKept == 1 ? 'is' : 'are'} not shown and will be kept as ${hiddenKept == 1 ? 'it is' : 'they are'}.',
+                  key: const ValueKey('role-hidden-kept'),
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ],
+          ),
+        ),
+        FormSection(
+          title: 'Permissions',
+          icon: Icons.admin_panel_settings_outlined,
+          child: PermissionTreeEditor(
+            offered: offered,
+            selected: _selected!,
+            readOnly: readOnly || _saving,
+            onChanged: (next) => setState(() => _selected = next),
+          ),
+        ),
+      ],
+    );
+  }
+}

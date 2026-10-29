@@ -16,9 +16,12 @@ class Employee {
     this.hireDate,
     this.baseSalary = 0,
     this.status = '',
+    this.payType = 'MONTHLY',
+    this.linkedUserId,
     this.linkedUserName,
     this.storeId,
     this.storeName,
+    this.notes,
   });
 
   factory Employee.fromJson(final Map<String, dynamic> json) => Employee(
@@ -32,9 +35,12 @@ class Employee {
         hireDate: json['hireDate'] as String?,
         baseSalary: (json['baseSalary'] as num?)?.toDouble() ?? 0,
         status: json['status'] as String? ?? '',
+        payType: json['payType'] as String? ?? 'MONTHLY',
+        linkedUserId: (json['linkedUserId'] as num?)?.toInt(),
         linkedUserName: json['linkedUserName'] as String?,
         storeId: (json['storeId'] as num?)?.toInt(),
         storeName: json['storeName'] as String?,
+        notes: json['notes'] as String?,
       );
 
   final int id;
@@ -47,9 +53,12 @@ class Employee {
   final String? hireDate;
   final double baseSalary;
   final String status;
+  final String payType;
+  final int? linkedUserId;
   final String? linkedUserName;
   final int? storeId;
   final String? storeName;
+  final String? notes;
 
   bool get isActive => status.toUpperCase() == 'ACTIVE';
 }
@@ -83,7 +92,11 @@ class HrAccess {
   const HrAccess._();
 
   static bool canSeeSalary(final AdminUser? user) => user?.can('HR_EMPLOYEES_SALARY_VIEW') ?? false;
+  static bool canAdd(final AdminUser? user) => user?.can('HR_EMPLOYEES_CREATE') ?? false;
+  static bool canEdit(final AdminUser? user) => user?.can('HR_EMPLOYEES_EDIT') ?? false;
   static bool canDelete(final AdminUser? user) => user?.can('HR_EMPLOYEES_DELETE') ?? false;
+  static bool canManagePositions(final AdminUser? user) => user?.can('HR_POSITIONS_MANAGE') ?? false;
+  static bool canManageDepartments(final AdminUser? user) => user?.can('HR_DEPARTMENTS_MANAGE') ?? false;
 }
 
 /// `DELETE /api/employees/{id}` for each of [ids], one by one (as the POS does), returning how many were deleted. A refusal stops there
@@ -96,3 +109,31 @@ Future<int> deleteEmployees(final AuthService auth, final Iterable<int> ids) asy
   }
   return done;
 }
+
+/// A position of the managed list (`GET /api/positions`), with the department it belongs to.
+class PositionRef {
+  const PositionRef(this.title, this.departmentName);
+
+  final String title;
+  final String? departmentName;
+}
+
+final positionsProvider = FutureProvider.autoDispose<List<PositionRef>>((ref) async {
+  final response = await ref.watch(authServiceProvider).client.get<List<dynamic>>('/api/positions');
+  return [
+    for (final p in response.data ?? const [])
+      if (p is Map) PositionRef(p['title'] as String? ?? '', p['departmentName'] as String?),
+  ];
+});
+
+/// The managed departments (`GET /api/departments`): id and name.
+final departmentsProvider = FutureProvider.autoDispose<List<(int, String)>>((ref) async {
+  final response = await ref.watch(authServiceProvider).client.get<List<dynamic>>('/api/departments');
+  return [
+    for (final d in response.data ?? const [])
+      if (d is Map) ((d['id'] as num?)?.toInt() ?? 0, d['name'] as String? ?? ''),
+  ];
+});
+
+/// Every employee (no filter): which user accounts are already linked to one.
+final allEmployeesProvider = FutureProvider.autoDispose<List<Employee>>((ref) => ref.watch(employeesProvider(const EmployeeQuery()).future));

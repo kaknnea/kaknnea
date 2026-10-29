@@ -5,8 +5,8 @@ import 'package:admin_panel_flutter_web/core/auth/auth_service.dart';
 import 'package:admin_panel_flutter_web/core/auth/session_store.dart';
 import 'package:dio/dio.dart';
 
-/// Records every request as it would leave the browser and answers by path from [routes] (status 200 with the body, or a [FakeReply]).
-/// An unknown path answers 404.
+/// Records every request as it would leave the browser and answers from [routes] (status 200 with the body, or a [FakeReply]): a
+/// `'POST /api/users'` key answers that method only, a bare `'/api/users'` key every method. An unknown path answers 404.
 class FakeBackend implements HttpClientAdapter {
   FakeBackend(this.routes);
 
@@ -19,7 +19,7 @@ class FakeBackend implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(final RequestOptions options, final Stream<Uint8List>? requestStream, final Future<void>? cancelFuture) async {
     requests.add(options);
-    final Object? route = routes[options.path];
+    final Object? route = routes['${options.method} ${options.path}'] ?? routes[options.path];
     final FakeReply reply = route is FakeReply ? route : (route == null ? const FakeReply(404, {'message': 'not found'}) : FakeReply(200, route));
     return ResponseBody.fromString(jsonEncode(reply.body), reply.status, headers: {
       Headers.contentTypeHeader: [Headers.jsonContentType],

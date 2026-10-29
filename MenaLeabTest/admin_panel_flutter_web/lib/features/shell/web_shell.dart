@@ -5,6 +5,12 @@ import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
 import '../../core/stores/store_scope.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../access/access_api.dart';
+import '../access/role_form_screen.dart';
+import '../access/roles_screen.dart';
+import '../access/users_screen.dart';
+import '../employees/employee_form_screen.dart';
+import '../employees/employees_provider.dart';
 import '../employees/employees_screen.dart';
 import '../reports/reports_hub_screen.dart';
 import 'nav_registry.dart';
@@ -58,7 +64,7 @@ class WebShell extends ConsumerWidget {
                     ],
                   ),
                   const Divider(height: 1),
-                  Expanded(child: _page(route)),
+                  Expanded(child: _page(route, ref.watch(formTargetProvider))),
                 ],
               ),
             ),
@@ -68,10 +74,21 @@ class WebShell extends ConsumerWidget {
     );
   }
 
-  static Widget _page(final String? route) => switch (route) {
+  static Widget _page(final String? route, final Object? target) => switch (route) {
         NavRegistry.home => const DashboardScreen(),
         'reports' => const ReportsHubScreen(),
         'employeelist' => const EmployeesScreen(),
+        'useraccount' => const UsersScreen(),
+        'accessRole' => const RolesScreen(),
+        // a form keyed by what it edits, so opening another one starts fresh
+        NavRegistry.employeeForm => EmployeeFormScreen(
+            key: ValueKey('employee-form-${target is Employee ? target.id : 'new'}'),
+            employee: target is Employee ? target : null,
+          ),
+        // a role page needs its role: without one (a reload lost it) it is the Roles list
+        NavRegistry.roleForm => target is RoleModel
+            ? RoleFormScreen(key: ValueKey('role-form-${target.id}'), role: target)
+            : const RolesScreen(),
         null => const _NoAccessPage(),
         final String r => _NotPortedPage(label: NavRegistry.entryOf(r)?.label ?? r),
       };

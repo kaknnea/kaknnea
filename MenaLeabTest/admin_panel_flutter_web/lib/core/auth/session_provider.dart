@@ -43,6 +43,18 @@ class SessionNotifier extends StateNotifier<AsyncValue<AdminUser?>> {
     await _auth.logout();
     if (mounted) state = const AsyncValue.data(null);
   }
+
+  /// Re-reads the signed-in user's permissions (`/me`) after something changed them - an edited role may be the caller's own. A failure
+  /// keeps the current user (a 401 signs out through onUnauthorized).
+  Future<void> refresh() async {
+    if (state.valueOrNull == null) return;
+    try {
+      final AdminUser fresh = await _auth.refreshMe();
+      if (mounted && state.valueOrNull != null) state = AsyncValue.data(fresh);
+    } on AuthException {
+      // keep the current user
+    }
+  }
 }
 
 final StateNotifierProvider<SessionNotifier, AsyncValue<AdminUser?>> sessionProvider =

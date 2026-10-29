@@ -1,0 +1,342 @@
+// Users, roles and store memberships: the endpoints the POS's Administration screens use, ported for the web panel.
+//
+//   GET  /api/roles                         the roles with their permissions (ROLES_VIEW)
+//   GET  /api/permissions                   the permission catalogue (ROLES_CATALOG_VIEW or ROLES_PERMISSIONS_EDIT)
+//   GET  /api/roles/access                  which roles this caller may edit / assign
+//   PUT  /api/roles/{id}/permissions        replace a role's permissions (ROLES_PERMISSIONS_EDIT)
+//   GET  /api/users, POST /api/users        user accounts (USERS_VIEW / USERS_CREATE)
+//   PUT  /api/users/{id}/status|roles|permissions
+//   GET  /api/users/assignable-roles        the roles a branch manager may give (they cannot read the role catalogue)
+//   GET  /api/stores, GET|PUT|DELETE /api/users/{id}/stores[/{storeId}]   store memberships (USERS_STORES_MANAGE)
+//
+// The server checks every right again; the panel only decides what it offers. There is no endpoint that creates a role: roles are the
+// server's (V198); the panel edits their permissions.
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
+
+import '../../core/auth/auth_service.dart';
+import '../../core/auth/session_provider.dart';
+import '../../core/stores/store_scope.dart';
+import 'permission_tree.dart';
+
+Dio _client(final Ref ref) => ref.watch(authServiceProvider).client;
+
+/// The rights of the Users and Roles screens (V198), checked by the server too.
+class UserAccess {
+  const UserAccess._();
+
+  static bool canAddUser(final AdminUser? u) => u?.can('USERS_CREATE') ?? false;
+  static bool canSetUserStatus(final AdminUser? u) => u?.can('USERS_STATUS_MANAGE') ?? false;
+  static bool canManageUserPermissions(final AdminUser? u) => u?.can('USERS_PERMISSIONS_MANAGE') ?? false;
+  static bool canAssignRoles(final AdminUser? u) => u?.can('USERS_ROLE_ASSIGN') ?? false;
+  static bool canEditRolePermissions(final AdminUser? u) => u?.can('ROLES_PERMISSIONS_EDIT') ?? false;
+}
+
+/// Top management may hand out store access: the server's all-stores scope AND USERS_STORES_MANAGE (`UserStoreService` on the server).
+/// Everyone else (a branch manager) is locked to their own store and never sees a store dropdown.
+final Provider<bool> canAssignUserStoresProvider = Provider<bool>(
+  (ref) => ref.watch(canSwitchStoreProvider) && (ref.watch(currentUserProvider)?.can('USERS_STORES_MANAGE') ?? false),
+);
+
+// ── Roles ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+class RoleModel {
+  const RoleModel({required this.id, required this.name, required this.permissions});
+
+  factory RoleModel.fromJson(final Map<String, dynamic> json) => RoleModel(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        name: json['name'] as String? ?? '',
+        permissions: [
+          for (final p in (json['permissions'] as List<dynamic>?) ?? const [])
+            if (p is Map) '${p['name']}' else '$p',
+        ],
+      );
+
+  final int id;
+  final String name;
+  final List<String> permissions;
+}
+
+/// A permission of the catalogue (or one a caller may grant), with the server's description.
+class PermissionInfo {
+  const PermissionInfo(this.name, [this.description]);
+
+  factory PermissionInfo.fromJson(final Object? json) => json is Map
+      ? PermissionInfo('${json['name']}', json['description'] as String?)
+      : PermissionInfo('$json');
+
+  final String name;
+  final String? description;
+}
+
+/// Which roles this caller may edit and assign (`GET /api/roles/access`). [known] false: the server did not say (an older backend); then
+/// everything but OWNER is offered and the server refuses what it must.
+class RoleAccess {
+  const RoleAccess({this.editable = const {}, this.assignable = const {}, this.known = false});
+
+  factory RoleAccess.fromJson(final Map<String, dynamic> json) => RoleAccess(
+        editable: {for (final e in (json['editable'] as List<dynamic>?) ?? const []) '$e'},
+        assignable: {for (final e in (json['assignable'] as List<dynamic>?) ?? const []) '$e'},
+        known: true,
+      );
+
+  final Set<String> editable;
+  final Set<String> assignable;
+  final bool known;
+
+  bool canEdit(final String role) => known ? editable.contains(role) : role != 'OWNER';
+  bool canAssign(final String role) => known ? assignable.contains(role) : role != 'OWNER';
+}
+
+final rolesProvider = FutureProvider.autoDispose<List<RoleModel>>((ref) async {
+  final response = await _client(ref).get<List<dynamic>>('/api/roles');
+  return [for (final r in response.data ?? const []) RoleModel.fromJson(r as Map<String, dynamic>)];
+});
+
+/// The permission catalogue; empty for a caller who may view roles but not read the catalogue.
+final permissionCatalogProvider = FutureProvider.autoDispose<List<PermissionInfo>>((ref) async {
+  try {
+    final response = await _client(ref).get<List<dynamic>>('/api/permissions');
+    return [for (final p in response.data ?? const []) PermissionInfo.fromJson(p)];
+  } on DioException {
+    return const [];
+  }
+});
+
+final roleAccessProvider = FutureProvider.autoDispose<RoleAccess>((ref) async {
+  try {
+    final response = await _client(ref).get<Map<String, dynamic>>('/api/roles/access');
+    return RoleAccess.fromJson(response.data ?? const {});
+  } on DioException {
+    return const RoleAccess();
+  }
+});
+
+Future<RoleModel> updateRolePermissions(final AuthService auth, final int roleId, final Iterable<String> permissions, {String? reason}) async {
+  final response = await auth.client.put<Map<String, dynamic>>('/api/roles/$roleId/permissions', data: {
+    'permissions': permissions.toList(),
+    if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+  });
+  return RoleModel.fromJson(response.data ?? const {});
+}
+
+/// Why [role] cannot be edited by [user], or null when it can (the POS's rule). OWNER is always locked: it holds every permission by design.
+String? roleLockReason(final RoleModel role, final AdminUser? user, final RoleAccess access) {
+  if (role.name == 'OWNER') return 'The OWNER role always has every permission and cannot be edited.';
+  if (!UserAccess.canEditRolePermissions(user)) return 'Editing role permissions needs the "Edit role permissions" right.';
+  if (!access.canEdit(role.name)) {
+    return access.known && access.editable.isEmpty
+        ? 'Only top management edits role templates. Give staff individual permissions from User Accounts instead.'
+        : 'Only an owner can edit this role.';
+  }
+  return null;
+}
+
+// ── Roles a caller may hand out ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/// Roles only an OWNER / SYSTEM_ADMIN may give. The server enforces it; the pickers just do not offer them to anyone else.
+const Set<String> kProtectedRoles = {'OWNER', 'SYSTEM_ADMIN'};
+
+/// Offered when the server cannot be asked which roles the caller may assign; the server still validates the pick.
+const List<String> kFallbackAssignableRoles = ['ACCOUNTANT', 'CASHIER', 'MANAGER'];
+
+List<String> selectableRoleNames(final AdminUser? caller, final Iterable<String> names) {
+  final bool mayGrantProtected = caller != null && caller.roles.any(kProtectedRoles.contains);
+  return [for (final n in names) if (mayGrantProtected || !kProtectedRoles.contains(n)) n];
+}
+
+/// The role names a "new account" / "change role" picker offers (the POS's `assignableRoleNames`): from the role catalogue when it could be
+/// read, else `GET /api/users/assignable-roles` (a branch manager), else the standard roles.
+Future<List<String>> assignableRoleNames(final Ref ref) async {
+  final AdminUser? caller = ref.read(currentUserProvider);
+  try {
+    final roles = await ref.read(rolesProvider.future);
+    if (roles.isNotEmpty) {
+      final access = await ref.read(roleAccessProvider.future);
+      return selectableRoleNames(caller, roles.where((r) => access.canAssign(r.name)).map((r) => r.name));
+    }
+  } on DioException {
+    // no role catalogue for this caller: ask the user-management endpoint
+  }
+  try {
+    final response = await _client(ref).get<List<dynamic>>('/api/users/assignable-roles');
+    final names = selectableRoleNames(caller, [for (final r in response.data ?? const []) '$r']);
+    if (names.isNotEmpty) return names;
+  } on DioException {
+    // fall through to the standard roles
+  }
+  return selectableRoleNames(caller, kFallbackAssignableRoles);
+}
+
+final assignableRolesProvider = FutureProvider.autoDispose<List<String>>((ref) => assignableRoleNames(ref));
+
+// ── Users ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+class UserAccount {
+  const UserAccount({
+    required this.id,
+    required this.email,
+    required this.fullName,
+    this.active = true,
+    this.roles = const [],
+    this.allStoresAccess = false,
+  });
+
+  factory UserAccount.fromJson(final Map<String, dynamic> json) => UserAccount(
+        id: (json['id'] as num?)?.toInt() ?? 0,
+        email: json['email'] as String? ?? '',
+        fullName: json['fullName'] as String? ?? '',
+        active: json['active'] as bool? ?? true,
+        roles: [for (final r in (json['roles'] as List<dynamic>?) ?? const []) '$r'],
+        allStoresAccess: json['allStoresAccess'] == true,
+      );
+
+  final int id;
+  final String email;
+  final String fullName;
+  final bool active;
+  final List<String> roles;
+
+  /// The server's flag for THIS account: it may use every store (the "All stores" badge).
+  final bool allStoresAccess;
+}
+
+final usersProvider = FutureProvider.autoDispose<List<UserAccount>>((ref) async {
+  final response = await _client(ref).get<List<dynamic>>('/api/users');
+  return [for (final u in response.data ?? const []) UserAccount.fromJson(u as Map<String, dynamic>)];
+});
+
+Future<UserAccount> createUser(
+  final AuthService auth, {
+  required String email,
+  required String fullName,
+  required String password,
+  required String role,
+  int? storeId,
+}) async {
+  final response = await auth.client.post<Map<String, dynamic>>('/api/users', data: {
+    'email': email,
+    'fullName': fullName,
+    'password': password,
+    'roles': [role],
+    'storeId': ?storeId,
+  });
+  return UserAccount.fromJson(response.data ?? const {});
+}
+
+Future<void> setUserStatus(final AuthService auth, final int userId, final bool active) =>
+    auth.client.put<Map<String, dynamic>>('/api/users/$userId/status', data: {'active': active});
+
+Future<void> assignUserRole(final AuthService auth, final int userId, final String role, {String? reason}) =>
+    auth.client.put<Map<String, dynamic>>('/api/users/$userId/roles', data: {
+      'roles': [role],
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
+
+/// One user's permissions: what their role gives, the extras on top, and what this caller may grant (`GET /api/users/{id}/permissions`).
+class UserPermissions {
+  const UserPermissions({this.roles = const [], this.rolePermissions = const [], this.extraPermissions = const [], this.grantable = const []});
+
+  factory UserPermissions.fromJson(final Map<String, dynamic> json) {
+    List<String> names(final String key) => [for (final e in (json[key] as List<dynamic>?) ?? const []) '$e'];
+    return UserPermissions(
+      roles: names('roles'),
+      rolePermissions: names('rolePermissions'),
+      extraPermissions: names('extraPermissions'),
+      grantable: [for (final g in (json['grantable'] as List<dynamic>?) ?? const []) PermissionInfo.fromJson(g)],
+    );
+  }
+
+  final List<String> roles;
+  final List<String> rolePermissions;
+  final List<String> extraPermissions;
+  final List<PermissionInfo> grantable;
+}
+
+Future<UserPermissions> getUserPermissions(final AuthService auth, final int userId) async {
+  final response = await auth.client.get<Map<String, dynamic>>('/api/users/$userId/permissions');
+  return UserPermissions.fromJson(response.data ?? const {});
+}
+
+Future<void> setUserPermissions(final AuthService auth, final int userId, final List<String> permissions, {String? reason}) =>
+    auth.client.put<Map<String, dynamic>>('/api/users/$userId/permissions', data: {
+      'permissions': permissions,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
+
+/// The extra-permission list to send back (the POS's rule). Only what the caller may grant is shown; extras the user holds that the caller
+/// does NOT hold are hidden, so they are sent back unchanged - the server refuses (403) a list that adds or drops a permission the caller
+/// lacks, and dropping them silently would do exactly that.
+List<String> extraPermissionsToSend(final UserPermissions info, final Set<String> checked) {
+  final Set<String> offered = {
+    for (final o in info.grantable)
+      if (!PermissionTree.isHidden(o.name)) PermissionNames.normalize(o.name),
+  };
+  return [
+    ...checked,
+    for (final p in info.extraPermissions)
+      if (!offered.contains(PermissionNames.normalize(p)) && !checked.contains(PermissionNames.normalize(p))) p,
+  ];
+}
+
+// ── Store memberships ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/// The store-assignment value that means "every store" (store ids are positive).
+const int kAllStores = -1;
+
+/// Every store, for the assignment pickers (`GET /api/stores`).
+final storesForAssignmentProvider = FutureProvider.autoDispose<List<StoreRef>>((ref) async {
+  final response = await _client(ref).get<List<dynamic>>('/api/stores');
+  return [
+    for (final s in response.data ?? const [])
+      if (s is Map && s['id'] is num) StoreRef((s['id'] as num).toInt(), (s['name'] as String?) ?? '#${s['id']}'),
+  ];
+});
+
+class StoreMemberships {
+  const StoreMemberships._();
+
+  /// The user's ACTIVE store ids (revoked memberships are listed by the server too and ignored here).
+  static Future<Set<int>> activeStoreIds(final AuthService auth, final int userId) async {
+    final response = await auth.client.get<List<dynamic>>('/api/users/$userId/stores');
+    return {
+      for (final row in response.data ?? const [])
+        if (row is Map && row['active'] == true) (row['storeId'] as num).toInt(),
+    };
+  }
+
+  /// Makes the user's active memberships exactly [selection] ([kAllStores] or one store id): grants what is missing, revokes what is extra.
+  static Future<void> assign(final AuthService auth, final int userId, final int selection, final List<StoreRef> stores) async {
+    final Set<int> wanted = selection == kAllStores ? stores.map((s) => s.id).toSet() : {selection};
+    final Set<int> current = await activeStoreIds(auth, userId);
+    for (final int id in wanted.difference(current)) {
+      await auth.client.put<Map<String, dynamic>>('/api/users/$userId/stores/$id');
+    }
+    for (final int id in current.difference(wanted)) {
+      await auth.client.delete<void>('/api/users/$userId/stores/$id');
+    }
+  }
+
+  /// A set of active store ids as a picker value: every store (more than one) = [kAllStores], exactly one = its id, else null.
+  static int? selectionFrom(final Set<int> active, final List<StoreRef> stores) {
+    if (active.isEmpty) return null;
+    if (stores.length > 1 && stores.every((s) => active.contains(s.id))) return kAllStores;
+    return active.length == 1 ? active.single : null;
+  }
+
+  /// The badge text: "All stores", the store name(s), or null for no store.
+  static String? label(final Set<int> active, final List<StoreRef> stores) {
+    if (active.isEmpty) return null;
+    if (stores.length > 1 && stores.every((s) => active.contains(s.id))) return 'All stores';
+    final names = [for (final s in stores) if (active.contains(s.id)) s.name];
+    return names.isEmpty ? null : names.join(', ');
+  }
+}
+
+/// A branch manager's own store: their only store (`GET /api/users/me/stores`), or null when they have several (the server then puts a new
+/// row in their default store).
+final lockedStoreProvider = Provider.autoDispose<StoreRef?>((ref) {
+  final mine = ref.watch(myStoresProvider).valueOrNull;
+  return mine != null && mine.length == 1 ? mine.single : null;
+});

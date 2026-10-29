@@ -6836,4 +6836,25 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get navFinance => 'ហិរញ្ញវត្ថុ';
+
+  @override
+  String get enrollPromptTitle => 'ចុះឈ្មោះឧបករណ៍នេះ';
+
+  @override
+  String get enrollPromptNotEnrolled =>
+      'ឧបករណ៍នេះត្រូវតែចុះឈ្មោះ មុនពេលនរណាម្នាក់អាចចូលប្រើវាបាន។ សូមសុំលេខកូដចុះឈ្មោះពីអ្នកគ្រប់គ្រង (នៅលើ POS៖ កន្លែងគិតលុយ និងឧបករណ៍ POS, លេខកូដសម្រាប់ឧបករណ៍ផ្សេង) ហើយវាយវានៅទីនេះ។';
+
+  @override
+  String get enrollPromptSecretInvalid =>
+      'ឧបករណ៍នេះមិនអាចបញ្ជាក់អត្តសញ្ញាណរបស់វាបានទេ៖ សោសម្ងាត់ឧបករណ៍របស់វាបាត់ ឬលែងមានសុពលភាព។ សូមសុំលេខកូដចុះឈ្មោះថ្មីពីអ្នកគ្រប់គ្រង ហើយវាយវានៅទីនេះ។';
+
+  @override
+  String get enrollCodeLabel => 'លេខកូដចុះឈ្មោះ';
+
+  @override
+  String get enrollSubmit => 'ចុះឈ្មោះ និងចូល';
+
+  @override
+  String get enrollCodeInvalid =>
+      'លេខកូដនោះមិនត្រឹមត្រូវទេ (មិនស្គាល់ ប្រើរួចហើយ ឬផុតកំណត់)។';
 }

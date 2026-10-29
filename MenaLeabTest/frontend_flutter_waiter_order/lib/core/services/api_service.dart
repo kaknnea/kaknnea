@@ -128,12 +128,15 @@ class ApiService {
     final Object? data,
     final Map<String, dynamic>? queryParameters,
     final T Function(Object? data)? fromJson,
+    // extra headers of this one request (the login's device secret)
+    final Map<String, dynamic>? headers,
   }) async {
     try {
       final response = await _dio.post(
         path,
         data: data,
         queryParameters: queryParameters,
+        options: headers == null ? null : Options(headers: headers),
       );
       return fromJson != null ? fromJson(response.data) : response.data as T;
     } on DioException catch (e) {

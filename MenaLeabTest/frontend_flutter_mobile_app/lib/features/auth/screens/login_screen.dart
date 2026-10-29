@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../widgets/enrollment_dialog.dart';
 import '../widgets/server_address_sheet.dart';
 
 /// Phone login: one column, keyboard safe, with a Server address shortcut and
@@ -53,6 +55,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         return;
       }
       if (!mounted) return;
+      // The server will not take this phone's terminal id alone (an enrolled phone without its secret, or enrollment is required):
+      // enroll it with a manager's one-time code, then sign in again.
+      if (needsEnrollment(error)) {
+        setState(() => _busy = false);
+        final enrolled = await showEnrollmentDialog(
+          context,
+          notEnrolled: (error as ApiException).code == DeviceSecretHeader.notEnrolled,
+        );
+        if (enrolled == true && mounted) await _login();
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

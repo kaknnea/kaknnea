@@ -6821,4 +6821,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get navFinance => 'Finance';
+
+  @override
+  String get enrollPromptTitle => 'Enroll this device';
+
+  @override
+  String get enrollPromptNotEnrolled =>
+      'This device must be enrolled before anyone can sign in on it. Ask a manager for an enrollment code (on the POS: Register & POS Device, Code for another device) and type it here.';
+
+  @override
+  String get enrollPromptSecretInvalid =>
+      'This device could not prove its identity: its device secret is missing or no longer valid. Ask a manager for a new enrollment code and type it here.';
+
+  @override
+  String get enrollCodeLabel => 'Enrollment code';
+
+  @override
+  String get enrollSubmit => 'Enroll and sign in';
+
+  @override
+  String get enrollCodeInvalid =>
+      'That code is not valid (unknown, already used or expired).';
 }

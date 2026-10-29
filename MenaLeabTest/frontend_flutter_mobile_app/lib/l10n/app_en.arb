@@ -3917,5 +3917,11 @@
   "dashboardPickStoreHint": "Shifts and held tickets belong to one store: pick a store in the bar above to see them.",
   "dashboardNothingToShow": "Your permissions give this dashboard nothing to show. Use the menu to open the pages you can use.",
   "dashboardTileFailed": "Could not load",
-  "navFinance": "Finance"
+  "navFinance": "Finance",
+  "enrollPromptTitle": "Enroll this device",
+  "enrollPromptNotEnrolled": "This device must be enrolled before anyone can sign in on it. Ask a manager for an enrollment code (on the POS: Register & POS Device, Code for another device) and type it here.",
+  "enrollPromptSecretInvalid": "This device could not prove its identity: its device secret is missing or no longer valid. Ask a manager for a new enrollment code and type it here.",
+  "enrollCodeLabel": "Enrollment code",
+  "enrollSubmit": "Enroll and sign in",
+  "enrollCodeInvalid": "That code is not valid (unknown, already used or expired)."
 }

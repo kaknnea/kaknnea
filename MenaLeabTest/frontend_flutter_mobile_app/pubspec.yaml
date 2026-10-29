@@ -47,6 +47,8 @@ dependencies:
 
   # Local storage
   shared_preferences: ^2.2.2
+  # the device secret of an enrolled device (anti-spoofing): Android Keystore / iOS keychain / Windows Credential Manager
+  flutter_secure_storage: ^10.0.0
   path: ^1.8.3
 
   # UI

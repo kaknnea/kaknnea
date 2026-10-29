@@ -708,6 +708,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A manager removed this device, so it can no longer sign in. Ask a manager to reinstate it.'**
   String get deviceRevokedBody;
+
+  /// No description provided for @enrollPromptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enroll this device'**
+  String get enrollPromptTitle;
+
+  /// No description provided for @enrollPromptNotEnrolled.
+  ///
+  /// In en, this message translates to:
+  /// **'This device must be enrolled before anyone can sign in on it. Ask a manager for an enrollment code (on the POS: Register & POS Device, Code for another device) and type it here.'**
+  String get enrollPromptNotEnrolled;
+
+  /// No description provided for @enrollPromptSecretInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This device could not prove its identity: its device secret is missing or no longer valid. Ask a manager for a new enrollment code and type it here.'**
+  String get enrollPromptSecretInvalid;
+
+  /// No description provided for @enrollCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Enrollment code'**
+  String get enrollCodeLabel;
+
+  /// No description provided for @enrollSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Enroll and sign in'**
+  String get enrollSubmit;
+
+  /// No description provided for @enrollCodeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'That code is not valid (unknown, already used or expired).'**
+  String get enrollCodeInvalid;
 }
 
 class _AppLocalizationsDelegate

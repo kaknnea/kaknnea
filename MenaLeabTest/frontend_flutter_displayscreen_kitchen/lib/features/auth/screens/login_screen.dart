@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/device_status_provider.dart';
@@ -7,6 +8,7 @@ import '../../../core/services/api_service.dart';
 import '../../../core/widgets/language_switch.dart';
 import '../../../features/device/screens/device_gate_screens.dart';
 import '../../../l10n/generated/app_localizations.dart';
+import '../widgets/enrollment_dialog.dart';
 
 /// Login screen for the Kitchen Display app.
 class LoginScreen extends ConsumerStatefulWidget {
@@ -34,6 +36,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     await ref
         .read(authProvider.notifier)
         .login(_emailController.text.trim(), _passwordController.text.trim());
+    // The server will not take this device's terminal id alone (an enrolled device without its secret, or enrollment is required):
+    // enroll it with a manager's one-time code, then sign in again.
+    final error = ref.read(authProvider).error;
+    if (!mounted || !needsEnrollment(error)) return;
+    final enrolled = await showEnrollmentDialog(
+      context,
+      notEnrolled: (error! as ApiException).code == DeviceSecretHeader.notEnrolled,
+    );
+    if (enrolled == true && mounted) await _login();
   }
 
   @override
@@ -51,6 +62,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ref.read(deviceRevokedProvider.notifier).state = true;
         return;
       }
+      // handled by _login: the enrollment code dialog
+      if (needsEnrollment(error)) return;
       if (error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

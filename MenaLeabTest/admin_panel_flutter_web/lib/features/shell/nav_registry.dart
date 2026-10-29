@@ -155,10 +155,20 @@ class NavRegistry {
     'SETTINGS_CURRENCIES_VIEW', 'SETTINGS_PRINTERS_VIEW', 'SETTINGS_POS_VIEW', 'SETTINGS_STORE_VIEW',
   ];
 
+  /// Pages reached through the Reports Hub only (the POS lists them in `DrawerPermissions.route` but not in its drawer): never in the menu,
+  /// each with the category the hub shows it under. The menu highlights the hub while one of them is open.
+  static const List<NavEntry> hubPages = [
+    NavEntry('report-receipts', Icons.receipt_long_rounded, 'Receipts', DashboardAccess.sales),
+    NavEntry('report-daily', Icons.summarize_rounded, 'Daily Report', ['REPORTS_DAILY_VIEW']),
+    NavEntry('report-top-products', Icons.star_rounded, 'Top Products', DashboardAccess.sales),
+    NavEntry('report-monthly', Icons.calendar_month_rounded, 'Monthly Sales', DashboardAccess.sales),
+    NavEntry('report-stock-movements', Icons.swap_vert_rounded, 'Stock Movements', DashboardAccess.inventory),
+  ];
+
   /// Every route the menu can lead to, in menu order.
   static Iterable<String> get routes => sections.expand((s) => s.routes);
 
-  /// The entry of [route], or null.
+  /// The entry of [route] (a menu entry or a hub page), or null.
   static NavEntry? entryOf(final String route) {
     for (final NavSection s in sections) {
       for (final NavItem i in s.items) {
@@ -167,8 +177,14 @@ class NavRegistry {
         }
       }
     }
+    for (final NavEntry e in hubPages) {
+      if (e.route == route) return e;
+    }
     return null;
   }
+
+  /// The menu entry to highlight while [route] is open: the route itself, or the Reports Hub for a hub page.
+  static String? menuRouteOf(final String? route) => hubPages.any((e) => e.route == route) ? 'reports' : route;
 
   /// The menu as [user] sees it: entries they may not open are dropped, a group left with one entry becomes that entry, an empty group
   /// or section disappears.

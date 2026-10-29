@@ -5,6 +5,8 @@ import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
 import '../../core/stores/store_scope.dart';
 import '../dashboard/dashboard_screen.dart';
+import '../employees/employees_screen.dart';
+import '../reports/reports_hub_screen.dart';
 import 'nav_registry.dart';
 import 'nav_state.dart';
 import 'side_menu.dart';
@@ -37,7 +39,7 @@ class WebShell extends ConsumerWidget {
           children: [
             SideMenu(
               sections: sections,
-              current: route,
+              current: NavRegistry.menuRouteOf(route),
               compact: constraints.maxWidth < compactBelow,
               onSelect: (r) => ref.read(currentRouteProvider.notifier).state = r,
             ),
@@ -68,6 +70,8 @@ class WebShell extends ConsumerWidget {
 
   static Widget _page(final String? route) => switch (route) {
         NavRegistry.home => const DashboardScreen(),
+        'reports' => const ReportsHubScreen(),
+        'employeelist' => const EmployeesScreen(),
         null => const _NoAccessPage(),
         final String r => _NotPortedPage(label: NavRegistry.entryOf(r)?.label ?? r),
       };

@@ -23,13 +23,33 @@ permissions are refreshed from `GET /api/auth/me` after a restore, and a 401 fro
 - `lib/features/dashboard/`: the Dashboard ported from the POS. Top management lands on the Global Dashboard ("All stores") and
   can pick one store in the App Bar; everyone else sees their own store. Pages not ported yet show a placeholder.
 
+## Desktop data views
+
+Ported lists follow one pattern (first: the Employee List, `lib/features/employees/`):
+
+- `DataView` (`lib/core/widgets/data_view.dart`): a toolbar (search and filters left, actions right) above a full-width body;
+  `DataViewMessage` for empty and failed states.
+- A `PaginatedDataTable` with sortable columns, checkbox selection only for a user who may act on the rows, and columns that
+  need their own right (salary) hidden without it.
+- The store filter (`lib/core/stores/store_filter.dart`) is the panel's store: it follows the App Bar switcher and moves it.
+  A list may add its own extra choice ("No store"). Branch managers get neither the filter nor the Store column.
+
 ## Running locally
 
 ```sh
 flutter run -d chrome --web-port 3000 --dart-define=API_BASE_URL=http://localhost:8081
 ```
 
-The backend only answers browsers from the origins in `app.cors.allowed-origins` (`CORS_ALLOWED_ORIGINS`); port 3000 is in the default list.
+The backend only answers browsers from the origins in `app.cors.allowed-origins` (`CORS_ALLOWED_ORIGINS`); port 3000 is in the default list
+(and any `http://localhost:<port>` matches its development patterns). `CorsWebPanelIntegrationTest` in the backend pins this: the
+preflight of the login (`X-Client`) and of authenticated reads (`Authorization`) from `http://localhost:3000`, with credentials.
+
+A release build is checked against a live server the same way:
+
+```sh
+flutter build web --dart-define=API_BASE_URL=http://localhost:8081
+python3 -m http.server 3000 --bind 127.0.0.1 --directory build/web
+```
 
 ## Shared code
 

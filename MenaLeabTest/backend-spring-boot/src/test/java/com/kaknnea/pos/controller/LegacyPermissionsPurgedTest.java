@@ -28,18 +28,18 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * RBAC purge 11.3: the legacy permissions are gone from every guard and every permission list, and every guard is still a valid expression (the
- * purge rewrote them mechanically). Reads the compiled annotations and constants, so it needs no database.
+ * RBAC purge 11.3, and the retirement of the last broad legacy permissions (V205 / V206): the legacy permissions are gone from every guard and
+ * every permission list, and every guard is still a valid expression (both purges rewrote them mechanically). Reads the compiled annotations and
+ * constants, so it needs no database.
  */
 class LegacyPermissionsPurgedTest {
 
-    /** Purged everywhere. PRODUCT_MANAGE is purged outside the catalog controllers (items, categories, modifiers, discounts, units, price lists). */
+    /** Purged everywhere: the 11.3 purge, and the seven names V205 / V206 retired (no guard and no permission row holds them any more). */
     private static final Set<String> PURGED = Set.of("POS_SALE", "REPORTS_VIEW", "SETTINGS_MANAGE", "SHIFT_MANAGE", "CUSTOMER_MANAGE", "CUSTOMER_VIEW",
             "CUSTOMER_CREDIT_MANAGE", "LOYALTY_MANAGE", "EMPLOYEE_MANAGE", "EMPLOYEE_VIEW", "USERS_MANAGE", "ROLE_MANAGE", "EXPENSE_MANAGE", "EXPENSE_VIEW",
             "EXPENSE_APPROVE", "TABLE_MANAGE", "KITCHEN_OPERATE", "RESERVATION_MANAGE", "DINING_SESSION_MANAGE", "PAYMENT_PROCESS", "INVENTORY_MANAGE",
-            "PURCHASE_MANAGE");
-    private static final Set<String> CATALOG_CONTROLLERS = Set.of("ProductController", "CategoryController", "ModifierController", "DiscountController",
-            "UnitController", "PriceListController");
+            "PURCHASE_MANAGE",
+            "PRODUCT_MANAGE", "SUPPLIER_MANAGE", "MODIFIER_MANAGE", "TRANSFER_MANAGE", "DISCOUNT_MANAGE", "CATEGORY_MANAGE", "INVENTORY_ADJUST");
 
     private static List<Class<?>> controllers() throws Exception {
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
@@ -80,9 +80,6 @@ class LegacyPermissionsPurgedTest {
                 Set<String> perms = permsOf(guard);
                 for (String legacy : PURGED) {
                     assertFalse(perms.contains(legacy), c.getSimpleName() + " still accepts the legacy " + legacy + ": " + guard);
-                }
-                if (!CATALOG_CONTROLLERS.contains(c.getSimpleName())) {
-                    assertFalse(perms.contains("PRODUCT_MANAGE"), c.getSimpleName() + " still accepts PRODUCT_MANAGE outside the catalog: " + guard);
                 }
                 checked++;
             }

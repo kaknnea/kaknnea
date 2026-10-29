@@ -19,7 +19,7 @@ public class PurchaseAttachmentController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
     public List<PurchasingWorkflowDtos.PurchaseAttachmentResponse> list(
@@ -29,7 +29,8 @@ public class PurchaseAttachmentController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_CREATE', 'PERM_SUPPLIER_MANAGE')")
+    // a supplier manager files supplier paperwork too, without the right to create purchase orders (INV_PURCHASES_CREATE)
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_CREATE', 'PERM_INV_SUPPLIERS_MANAGE')")
     public PurchasingWorkflowDtos.PurchaseAttachmentResponse create(
             @Valid @RequestBody PurchasingWorkflowDtos.PurchaseAttachmentRequest request) {
         return purchaseAttachmentService.create(request);

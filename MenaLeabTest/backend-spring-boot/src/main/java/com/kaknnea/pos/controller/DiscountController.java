@@ -13,42 +13,36 @@ import java.util.List;
 /**
  * Discount catalog: reading the list is broad (anyone who can process a
  * sale needs to be able to pick a discount at checkout — same shape as
- * LoyaltyController#listRewards' READ_ACCESS), creating/editing/deleting
- * stays OWNER/MANAGER only, same as the rewards permission's shape.
+ * LoyaltyController#listRewards), creating/editing/deleting needs its own
+ * CATALOG_DISCOUNTS_* permission.
  */
 @RestController
 @RequestMapping("/api/discounts")
 @RequiredArgsConstructor
 public class DiscountController {
-    private static final String READ_ACCESS =
-            "hasAnyAuthority('PERM_DISCOUNT_MANAGE', " + AuthConstants.ANY_POS_REGISTER_AUTHORITIES + ", " + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES + ")";
-
-    private static final String MANAGE_ACCESS =
-            "hasAuthority('PERM_DISCOUNT_MANAGE')";
-
     private final DiscountService discountService;
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_DISCOUNTS_VIEW', 'PERM_DISCOUNT_MANAGE', " + AuthConstants.ANY_POS_REGISTER_AUTHORITIES + ", " + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES + ")")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_DISCOUNTS_VIEW', " + AuthConstants.ANY_POS_REGISTER_AUTHORITIES + ", " + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES + ")")
     public List<DiscountDtos.DiscountResponse> list() {
         return discountService.list();
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_DISCOUNTS_CREATE', 'PERM_DISCOUNT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_DISCOUNTS_CREATE')")
     public DiscountDtos.DiscountResponse create(@Valid @RequestBody DiscountDtos.DiscountRequest request) {
         return discountService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_DISCOUNTS_EDIT', 'PERM_DISCOUNT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_DISCOUNTS_EDIT')")
     public DiscountDtos.DiscountResponse update(@PathVariable Long id,
             @Valid @RequestBody DiscountDtos.DiscountRequest request) {
         return discountService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_DISCOUNTS_DELETE', 'PERM_DISCOUNT_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_DISCOUNTS_DELETE')")
     public void delete(@PathVariable Long id) {
         discountService.delete(id);
     }

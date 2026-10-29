@@ -122,11 +122,12 @@ class DiningPermissionsIntegrationTest {
         allowed(delete("/api/tables/" + MISSING));
     }
 
+    /** V206 retired PRODUCT_MANAGE: the name alone opens no table write (its former holders keep the DINING_TABLES_* rights V192 gave them). */
     @Test
     @WithMockUser(authorities = {"PERM_PRODUCT_MANAGE"})
-    void aProductManageRoleStillWritesTables() throws Exception {
-        allowed(post("/api/tables/" + MISSING + "/qr-token"));
-        allowed(delete("/api/tables/" + MISSING));
+    void theRetiredProductManageNameAloneWritesNoTable() throws Exception {
+        forbidden(post("/api/tables/" + MISSING + "/qr-token"));
+        forbidden(delete("/api/tables/" + MISSING));
     }
 
     @Test

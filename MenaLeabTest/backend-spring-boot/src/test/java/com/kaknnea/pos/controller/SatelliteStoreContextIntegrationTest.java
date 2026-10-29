@@ -43,7 +43,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class SatelliteStoreContextIntegrationTest {
 
     private static final String[] WAITER = {"ROLE_WAITER", "PERM_POS_SALE"};
-    private static final String[] OWNER = {"ROLE_OWNER", "PERM_SYSTEM_GLOBAL_ACCESS", "PERM_POS_SALE", "PERM_PRODUCT_MANAGE"};
+    private static final String[] OWNER = {"ROLE_OWNER", "PERM_SYSTEM_GLOBAL_ACCESS", "PERM_POS_SALE", "PERM_CATALOG_ITEMS_VIEW", "PERM_CATALOG_ITEMS_CREATE", "PERM_CATALOG_ITEMS_EDIT", "PERM_CATALOG_ITEMS_COST_ADJUST", "PERM_CATALOG_ITEMS_DELETE", "PERM_CATALOG_PRICE_LISTS_VIEW", "PERM_CATALOG_PRICE_LISTS_MANAGE", "PERM_CATALOG_UNITS_VIEW", "PERM_CATALOG_MODIFIERS_VIEW", "PERM_CATALOG_MODIFIERS_CREATE", "PERM_CATALOG_MODIFIERS_EDIT", "PERM_CATALOG_MODIFIERS_DELETE"};
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ApplicationContext ctx;

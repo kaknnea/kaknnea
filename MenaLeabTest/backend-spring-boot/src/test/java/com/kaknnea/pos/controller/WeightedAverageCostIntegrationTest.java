@@ -39,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 @TestPropertySource(locations = "classpath:application-test.properties")
 class WeightedAverageCostIntegrationTest {
 
-    private static final String[] BUYER = {"ROLE_CASHIER", "PERM_PURCHASE_MANAGE", "PERM_TRANSFER_MANAGE", "PERM_INVENTORY_MANAGE"};
+    private static final String[] BUYER = {"ROLE_CASHIER", "PERM_PURCHASE_MANAGE", "PERM_INV_TRANSFERS_VIEW", "PERM_INV_TRANSFERS_CREATE", "PERM_INV_TRANSFERS_COMPLETE", "PERM_INV_TRANSFERS_CANCEL", "PERM_INVENTORY_MANAGE"};
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ApplicationContext ctx;

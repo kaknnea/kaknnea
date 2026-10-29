@@ -275,8 +275,9 @@ class HrUsersRolesGranularPermissionsIntegrationTest {
     @Test
     void theUserListAcceptsTheViewPermissionTheLegacyOnesAndThePurchasingOnes() throws Exception {
         check("list users", get("/api/users"), null,
-                List.of("USERS_VIEW", "USERS_MANAGE", "INV_PURCHASES_VIEW", "INV_SUPPLIERS_VIEW", "PURCHASE_MANAGE", "SUPPLIER_MANAGE"),
-                List.of("USERS_CREATE", "USERS_ROLE_ASSIGN", "HR_EMPLOYEES_VIEW", "ROLES_VIEW", "ROLE_MANAGE", "INV_PURCHASES_CREATE"));
+                List.of("USERS_VIEW", "USERS_MANAGE", "INV_PURCHASES_VIEW", "INV_SUPPLIERS_VIEW", "PURCHASE_MANAGE"),
+                // SUPPLIER_MANAGE was retired (V206): the bare name no longer reads the user list
+                List.of("USERS_CREATE", "USERS_ROLE_ASSIGN", "HR_EMPLOYEES_VIEW", "ROLES_VIEW", "ROLE_MANAGE", "INV_PURCHASES_CREATE", "SUPPLIER_MANAGE"));
     }
 
     @Test

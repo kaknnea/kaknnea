@@ -18,7 +18,7 @@ public class PurchasingInsightsController {
     }
 
     @GetMapping("/dashboard")
-    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
     public PurchasingWorkflowDtos.PurchaseDashboardResponse dashboard() {
@@ -26,7 +26,7 @@ public class PurchasingInsightsController {
     }
 
     @GetMapping("/activities/{documentType}/{documentId}")
-    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
     public List<PurchasingWorkflowDtos.PurchaseActivityResponse> activities(@PathVariable String documentType, @PathVariable Long documentId) {

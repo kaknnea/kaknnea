@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * GET /api/stores/destinations: the Mobile transfer picker's directory. Guarded by PERM_TRANSFER_MANAGE only, returns
+ * GET /api/stores/destinations: the Mobile transfer picker's directory. Guarded by PERM_INV_TRANSFERS_CREATE only, returns
  * nothing but id + name, and does not widen the caller's store memberships.
  */
 @SpringBootTest
@@ -55,7 +55,7 @@ class StoreDestinationsIntegrationTest {
 
     @Test
     void aTransferManagerGetsEveryStoreAsIdAndNameOnly() throws Exception {
-        MvcResult r = directory(warehouseMember, "ROLE_CASHIER", "PERM_TRANSFER_MANAGE");
+        MvcResult r = directory(warehouseMember, "ROLE_CASHIER", "PERM_INV_TRANSFERS_VIEW", "PERM_INV_TRANSFERS_CREATE", "PERM_INV_TRANSFERS_COMPLETE", "PERM_INV_TRANSFERS_CANCEL");
         assertEquals(200, r.getResponse().getStatus(), r.getResponse().getContentAsString());
         List<Map<String, Object>> stores = JsonPath.read(r.getResponse().getContentAsString(), "$");
         assertTrue(stores.size() >= 2);
@@ -69,7 +69,7 @@ class StoreDestinationsIntegrationTest {
 
     @Test
     void theResponseNeverCarriesAddressPhoneOrRegisters() throws Exception {
-        String body = directory(warehouseMember, "ROLE_CASHIER", "PERM_TRANSFER_MANAGE").getResponse().getContentAsString();
+        String body = directory(warehouseMember, "ROLE_CASHIER", "PERM_INV_TRANSFERS_VIEW", "PERM_INV_TRANSFERS_CREATE", "PERM_INV_TRANSFERS_COMPLETE", "PERM_INV_TRANSFERS_CANCEL").getResponse().getContentAsString();
         for (String leaked : new String[] {"address", "phone", "register", "telephone"}) {
             assertFalse(body.toLowerCase().contains(leaked), leaked + " must not be in " + body);
         }
@@ -91,7 +91,7 @@ class StoreDestinationsIntegrationTest {
     @Test
     void readingTheDirectoryDoesNotChangeTheCallersMemberships() throws Exception {
         int before = fx.count("select count(*) from user_stores where user_id = ?", nobody.getId());
-        assertEquals(200, directory(nobody, "ROLE_CASHIER", "PERM_TRANSFER_MANAGE").getResponse().getStatus());
+        assertEquals(200, directory(nobody, "ROLE_CASHIER", "PERM_INV_TRANSFERS_VIEW", "PERM_INV_TRANSFERS_CREATE", "PERM_INV_TRANSFERS_COMPLETE", "PERM_INV_TRANSFERS_CANCEL").getResponse().getStatus());
         assertEquals(before, fx.count("select count(*) from user_stores where user_id = ?", nobody.getId()));
         assertEquals(0, before, "a caller with no memberships has none afterwards either");
     }
@@ -100,7 +100,7 @@ class StoreDestinationsIntegrationTest {
     void theOtherStoreEndpointsKeepTheirOwnGuards() throws Exception {
         assertEquals(403, mockMvc.perform(get("/api/stores").with(Phase1Fixtures.as(nobody, "ROLE_CLERK")))
                 .andReturn().getResponse().getStatus());
-        assertEquals(200, mockMvc.perform(get("/api/stores").with(Phase1Fixtures.as(nobody, "ROLE_CASHIER", "PERM_TRANSFER_MANAGE")))
+        assertEquals(200, mockMvc.perform(get("/api/stores").with(Phase1Fixtures.as(nobody, "ROLE_CASHIER", "PERM_INV_TRANSFERS_VIEW", "PERM_INV_TRANSFERS_CREATE", "PERM_INV_TRANSFERS_COMPLETE", "PERM_INV_TRANSFERS_CANCEL")))
                 .andReturn().getResponse().getStatus());
     }
 }

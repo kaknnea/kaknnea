@@ -65,14 +65,14 @@ public class InventoryController {
     }
 
     @PostMapping("/stocks/adjust")
-    @PreAuthorize("hasAnyAuthority('PERM_INV_ADJUSTMENTS_CREATE', 'PERM_INVENTORY_ADJUST')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_ADJUSTMENTS_CREATE')")
     public InventoryDtos.StockResponse adjust(@Valid @RequestBody InventoryDtos.StockAdjustRequest request) {
         request.setStoreId(storeAccess.requireStoreAccessOrDefault(request.getStoreId()).getId());
         return inventoryService.adjust(request);
     }
 
     @PostMapping("/adjust")
-    @PreAuthorize("hasAnyAuthority('PERM_INV_ADJUSTMENTS_CREATE', 'PERM_INVENTORY_ADJUST')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_ADJUSTMENTS_CREATE')")
     public InventoryDtos.StockResponse adjustAlias(@Valid @RequestBody InventoryDtos.StockAdjustRequest request) {
         request.setStoreId(storeAccess.requireStoreAccessOrDefault(request.getStoreId()).getId());
         return inventoryService.adjust(request);

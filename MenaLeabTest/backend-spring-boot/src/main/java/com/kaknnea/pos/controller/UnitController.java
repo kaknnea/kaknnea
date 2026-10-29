@@ -28,8 +28,7 @@ public class UnitController {
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('PERM_CATALOG_UNITS_VIEW', 'PERM_CATALOG_ITEMS_CREATE', 'PERM_CATALOG_ITEMS_EDIT', "
-            + "'PERM_INV_PURCHASES_VIEW', 'PERM_INV_TRANSFERS_VIEW', 'PERM_INV_ADJUSTMENTS_VIEW', 'PERM_PRODUCT_MANAGE', "
-            + "'PERM_TRANSFER_MANAGE', "
+            + "'PERM_INV_PURCHASES_VIEW', 'PERM_INV_TRANSFERS_VIEW', 'PERM_INV_ADJUSTMENTS_VIEW', "
             + AuthConstants.ANY_POS_REGISTER_AUTHORITIES
             + ")")
     public Page<UnitDtos.UnitResponse> list(

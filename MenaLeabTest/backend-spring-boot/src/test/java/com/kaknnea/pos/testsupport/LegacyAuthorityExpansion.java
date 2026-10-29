@@ -30,6 +30,13 @@ public final class LegacyAuthorityExpansion {
     /** Put this authority on a test principal to switch the expansion off for it. */
     public static final String NO_EXPANSION = "TEST_NO_LEGACY_EXPANSION";
 
+    /**
+     * The legacy names V205 / V206 retired: no guard accepts them and no permission row holds them any more, so a principal that names one
+     * is given nothing for it - a test that still signs in with one of them proves a lockout, exactly as a real user would get.
+     */
+    public static final Set<String> RETIRED = Set.of("PRODUCT_MANAGE", "SUPPLIER_MANAGE", "MODIFIER_MANAGE", "TRANSFER_MANAGE",
+            "DISCOUNT_MANAGE", "CATEGORY_MANAGE", "INVENTORY_ADJUST");
+
     private static final Map<String, Set<String>> MAP = load();
 
     private static Map<String, Set<String>> load() {
@@ -41,7 +48,9 @@ public final class LegacyAuthorityExpansion {
                 if (!name.matches("V(189|19[0-9])__.*\\.sql")) continue;
                 String sql = Files.readAllLines(f).stream().filter(l -> !l.trim().startsWith("--")).collect(Collectors.joining("\n"));
                 Matcher mt = pair.matcher(sql);
-                while (mt.find()) m.computeIfAbsent(mt.group(1), k -> new TreeSet<>()).add(mt.group(2));
+                while (mt.find()) {
+                    if (!RETIRED.contains(mt.group(1))) m.computeIfAbsent(mt.group(1), k -> new TreeSet<>()).add(mt.group(2));
+                }
             }
         } catch (IOException e) {
             throw new IllegalStateException("cannot read the migrations", e);

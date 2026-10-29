@@ -23,8 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Creating a product is a catalog action; its opening stock is a stock movement. Without a stock permission (INV_ADJUSTMENTS_STOCK_IN,
- * INVENTORY_ADJUST, or the legacy INVENTORY_MANAGE) the stock request - and the store that only places it - is IGNORED: the product is
- * created with no stock and no error.
+ * or the legacy INVENTORY_MANAGE, which expands to it) the stock request - and the store that only places it - is IGNORED: the product is
+ * created with no stock and no error. INVENTORY_ADJUST was retired (V205 / V206) and no longer counts.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -93,7 +93,7 @@ class ProductInitialStockPermissionIntegrationTest {
 
     @Test
     void withoutAStockPermissionTheOpeningStockIsIgnoredAndTheProductIsStillCreated() throws Exception {
-        String sku = create(member, storeA.getId(), "7", "PERM_PRODUCT_MANAGE");
+        String sku = create(member, storeA.getId(), "7", "PERM_CATALOG_ITEMS_CREATE");
         assertEquals(200, lastStatus, lastBody);
         assertEquals(1, products(sku));
         assertEquals(0, stockRows(sku), "no stock row");
@@ -101,7 +101,7 @@ class ProductInitialStockPermissionIntegrationTest {
     }
 
     @Test
-    void theNewCreatePermissionAloneIsTheSameAsPRODUCT_MANAGE() throws Exception {
+    void theCreatePermissionAloneTakesNoOpeningStock() throws Exception {
         String sku = create(member, storeA.getId(), "7", "PERM_CATALOG_ITEMS_CREATE");
         assertEquals(200, lastStatus, lastBody);
         assertEquals(1, products(sku));
@@ -112,35 +112,37 @@ class ProductInitialStockPermissionIntegrationTest {
     void theStoreIsDroppedWithTheStock_soNoStoreIsNeededAndNothingIsRefused() throws Exception {
         // a caller with no store at all, who names none: with a stock permission that is a 400 "choose a store" (see the multi-store
         // tests); without one the stock request is ignored, so there is nothing to place and the product is created
-        String ignored = create(nobody, null, "5", "PERM_PRODUCT_MANAGE");
+        String ignored = create(nobody, null, "5", "PERM_CATALOG_ITEMS_CREATE");
         assertEquals(200, lastStatus, lastBody);
         assertEquals(1, products(ignored));
         assertEquals(0, stockRows(ignored));
         // ... and a store the caller is not a member of is not even looked at
-        String other = create(member, storeB.getId(), "5", "PERM_PRODUCT_MANAGE");
+        String other = create(member, storeB.getId(), "5", "PERM_CATALOG_ITEMS_CREATE");
         assertEquals(200, lastStatus, lastBody);
         assertEquals(0, stockRows(other));
     }
 
     @Test
     void theStockInPermissionKeepsTheOpeningStock() throws Exception {
-        String sku = create(member, storeA.getId(), "7", "PERM_PRODUCT_MANAGE", "PERM_INV_ADJUSTMENTS_STOCK_IN");
+        String sku = create(member, storeA.getId(), "7", "PERM_CATALOG_ITEMS_CREATE", "PERM_INV_ADJUSTMENTS_STOCK_IN");
         assertEquals(200, lastStatus, lastBody);
         assertEquals(1, stockRows(sku));
         assertEquals(1, openingMovements(sku));
     }
 
+    /** V206 retired INVENTORY_ADJUST: the name alone places no opening stock (its former holders got INV_ADJUSTMENTS_STOCK_IN from V205). */
     @Test
-    void inventoryAdjustKeepsItToo() throws Exception {
-        String sku = create(member, storeA.getId(), "7", "PERM_PRODUCT_MANAGE", "PERM_INVENTORY_ADJUST");
+    void theRetiredInventoryAdjustNameAlonePlacesNoStock() throws Exception {
+        String sku = create(member, storeA.getId(), "7", "PERM_CATALOG_ITEMS_CREATE", "PERM_INVENTORY_ADJUST");
         assertEquals(200, lastStatus, lastBody);
-        assertEquals(1, stockRows(sku));
-        assertEquals(1, openingMovements(sku));
+        assertEquals(1, products(sku), "the product is still created");
+        assertEquals(0, stockRows(sku), "no stock row");
+        assertEquals(0, openingMovements(sku), "no opening movement");
     }
 
     @Test
     void theLegacyInventoryManageKeepsItToo() throws Exception {
-        String sku = create(member, storeA.getId(), "7", "PERM_PRODUCT_MANAGE", "PERM_INVENTORY_MANAGE");
+        String sku = create(member, storeA.getId(), "7", "PERM_CATALOG_ITEMS_CREATE", "PERM_INVENTORY_MANAGE");
         assertEquals(200, lastStatus, lastBody);
         assertEquals(1, stockRows(sku));
         assertEquals(1, openingMovements(sku));
@@ -156,14 +158,14 @@ class ProductInitialStockPermissionIntegrationTest {
     @Test
     void aStockPermissionWithNoStoreStillAsksForOne() throws Exception {
         // unchanged behaviour for those who may write stock: an unresolvable store is a 400 and nothing is saved
-        String sku = create(nobody, null, "5", "PERM_PRODUCT_MANAGE", "PERM_INV_ADJUSTMENTS_STOCK_IN");
+        String sku = create(nobody, null, "5", "PERM_CATALOG_ITEMS_CREATE", "PERM_INV_ADJUSTMENTS_STOCK_IN");
         assertEquals(400, lastStatus, lastBody);
         assertEquals(0, products(sku));
     }
 
     @Test
     void aProductWithoutOpeningStockNeedsNoStockPermission() throws Exception {
-        String sku = create(nobody, null, "0", "PERM_PRODUCT_MANAGE");
+        String sku = create(nobody, null, "0", "PERM_CATALOG_ITEMS_CREATE");
         assertEquals(200, lastStatus, lastBody);
         assertEquals(1, products(sku));
         assertEquals(0, stockRows(sku));

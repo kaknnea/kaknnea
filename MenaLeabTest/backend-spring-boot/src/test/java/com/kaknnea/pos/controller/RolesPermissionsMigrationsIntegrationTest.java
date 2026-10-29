@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -107,11 +108,14 @@ class RolesPermissionsMigrationsIntegrationTest {
     }
 
     @Test
-    void theOldInventoryPermissionsAreStillThere() {
-        for (String p : List.of("INVENTORY_MANAGE", "INVENTORY_ADJUST", "PURCHASE_MANAGE", "TRANSFER_MANAGE", "SUPPLIER_MANAGE")) {
+    void theOldInventoryPermissionsAreStillThere_exceptThoseV206Retired() {
+        for (String p : List.of("INVENTORY_MANAGE", "PURCHASE_MANAGE")) {
             assertEquals(1, jdbc.queryForObject("select count(*) from permissions where name = ?", Integer.class, p), p);
         }
-        assertTrue(permissionsOf("MANAGER").containsAll(List.of("INVENTORY_MANAGE", "PURCHASE_MANAGE", "TRANSFER_MANAGE", "SUPPLIER_MANAGE")));
+        for (String p : List.of("INVENTORY_ADJUST", "TRANSFER_MANAGE", "SUPPLIER_MANAGE")) {
+            assertEquals(0, jdbc.queryForObject("select count(*) from permissions where name = ?", Integer.class, p), p + " was retired by V206");
+        }
+        assertTrue(permissionsOf("MANAGER").containsAll(List.of("INVENTORY_MANAGE", "PURCHASE_MANAGE")));
     }
 
     static final List<String> INVENTORY_VIEWS = List.of("INV_STOCK_LEVELS_VIEW", "INV_PURCHASES_VIEW", "INV_TRANSFERS_VIEW", "INV_ADJUSTMENTS_VIEW", "INV_COUNTS_VIEW", "INV_PRODUCTION_VIEW", "INV_SUPPLIERS_VIEW", "INV_HISTORY_VIEW", "INV_VALUATION_VIEW", "INV_DAILY_PURCHASE_VIEW", "INV_SUMMARY_VIEW");
@@ -189,9 +193,26 @@ class RolesPermissionsMigrationsIntegrationTest {
         }
     }
 
+    /**
+     * The legacy names V206 deleted ("PERM_CATEGORY_MANAGE" is the malformed row an early seed stored). The replays below of the migrations that
+     * mapped them need the rows back: {@link #grant} recreates one on demand, marked, and {@link #dropRestoredRows} removes them again (their test
+     * grants go with them, ON DELETE CASCADE).
+     */
+    static final Set<String> RETIRED = Set.of("PRODUCT_MANAGE", "SUPPLIER_MANAGE", "MODIFIER_MANAGE", "TRANSFER_MANAGE", "DISCOUNT_MANAGE",
+            "CATEGORY_MANAGE", "PERM_CATEGORY_MANAGE", "INVENTORY_ADJUST");
+    private static final String RESTORED = "restored by a migration replay test";
+
     private void grant(String role, String permission) {
+        if (RETIRED.contains(permission)) {
+            jdbc.update("insert ignore into permissions (name, description) values (?, ?)", permission, RESTORED);
+        }
         jdbc.update("insert into role_permissions (role_id, permission_id) select r.id, p.id from roles r, permissions p where r.name = ? and p.name = ?",
                 role, permission);
+    }
+
+    @AfterEach
+    void dropRestoredRows() {
+        jdbc.update("delete from permissions where description = ?", RESTORED);
     }
 
     private void runV189() {
@@ -233,9 +254,10 @@ class RolesPermissionsMigrationsIntegrationTest {
     }
 
     @Test
-    void v190LegacyPermissionsAreStillThere() {
-        for (String p : List.of("PRODUCT_MANAGE", "PERM_CATEGORY_MANAGE", "MODIFIER_MANAGE", "DISCOUNT_MANAGE", "SETTINGS_MANAGE")) {
-            assertEquals(1, jdbc.queryForObject("select count(*) from permissions where name = ?", Integer.class, p), p);
+    void v190LegacyPermissionsAreStillThere_exceptThoseV206Retired() {
+        assertEquals(1, jdbc.queryForObject("select count(*) from permissions where name = 'SETTINGS_MANAGE'", Integer.class));
+        for (String p : List.of("PRODUCT_MANAGE", "PERM_CATEGORY_MANAGE", "MODIFIER_MANAGE", "DISCOUNT_MANAGE")) {
+            assertEquals(0, jdbc.queryForObject("select count(*) from permissions where name = ?", Integer.class, p), p + " was retired by V206");
         }
     }
 
@@ -397,7 +419,8 @@ class RolesPermissionsMigrationsIntegrationTest {
 
     @Test
     void v192LegacyPermissionsAreStillThere() {
-        for (String p : List.of("RESERVATION_VIEW", "RESERVATION_MANAGE", "TABLE_MANAGE", "PRODUCT_MANAGE", "DINING_SESSION_VIEW", "DINING_SESSION_MANAGE",
+        // PRODUCT_MANAGE, which V192 also mapped from, was retired by V206
+        for (String p : List.of("RESERVATION_VIEW", "RESERVATION_MANAGE", "TABLE_MANAGE", "DINING_SESSION_VIEW", "DINING_SESSION_MANAGE",
                 "HELD_TICKET_RELEASE", "VOID_SALE", "KITCHEN_OPERATE", "POS_SALE")) {
             assertEquals(1, jdbc.queryForObject("select count(*) from permissions where name = ?", Integer.class, p), p);
         }
@@ -1296,5 +1319,96 @@ class RolesPermissionsMigrationsIntegrationTest {
         }
         assertEquals(1, jdbc.queryForObject("select count(*) from information_schema.columns where table_schema = database() "
                 + "and table_name = 'users' and column_name = 'token_version'", Integer.class));
+    }
+
+    // ── V205 / V206: the last broad legacy permissions retired ─────────
+
+    /** What V205 gives a holder of each retired name (the "Legacy Permission Migration Map": guard-derived parity, D1 / D2 / D4 included). */
+    static final java.util.Map<String, Set<String>> V205_PARITY = java.util.Map.of(
+            "PRODUCT_MANAGE", Set.of("CATALOG_ITEMS_VIEW", "CATALOG_ITEMS_CREATE", "CATALOG_ITEMS_EDIT", "CATALOG_ITEMS_COST_ADJUST", "CATALOG_ITEMS_DELETE",
+                    "CATALOG_PRICE_LISTS_VIEW", "CATALOG_PRICE_LISTS_MANAGE", "CATALOG_UNITS_VIEW", "CATALOG_MODIFIERS_VIEW", "CATALOG_MODIFIERS_CREATE",
+                    "CATALOG_MODIFIERS_EDIT", "CATALOG_MODIFIERS_DELETE"),
+            "MODIFIER_MANAGE", Set.of("CATALOG_MODIFIERS_VIEW", "CATALOG_MODIFIERS_CREATE", "CATALOG_MODIFIERS_EDIT", "CATALOG_MODIFIERS_DELETE",
+                    "CATALOG_MODIFIERS_ASSIGN"),
+            "SUPPLIER_MANAGE", Set.of("INV_SUPPLIERS_VIEW", "INV_SUPPLIERS_MANAGE", "INV_SUPPLIERS_DELETE", "FINANCE_PAYABLES_VIEW", "INV_PURCHASES_VIEW"),
+            "TRANSFER_MANAGE", Set.of("INV_TRANSFERS_VIEW", "INV_TRANSFERS_CREATE", "INV_TRANSFERS_COMPLETE", "INV_TRANSFERS_CANCEL"),
+            "DISCOUNT_MANAGE", Set.of("CATALOG_DISCOUNTS_VIEW", "CATALOG_DISCOUNTS_CREATE", "CATALOG_DISCOUNTS_EDIT", "CATALOG_DISCOUNTS_DELETE"),
+            "INVENTORY_ADJUST", Set.of("INV_ADJUSTMENTS_VIEW", "INV_ADJUSTMENTS_CREATE", "INV_ADJUSTMENTS_STOCK_IN"));
+
+    private void runV205() {
+        new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.FileSystemResource("src/main/resources/db/migration/V205__backfill_granular_permissions.sql"))
+                .execute(dataSource);
+    }
+
+    private Set<String> directOf(long userId) {
+        return new TreeSet<>(jdbc.queryForList("select p.name from user_permissions up join permissions p on p.id = up.permission_id where up.user_id = ?",
+                String.class, userId));
+    }
+
+    @Test
+    void v206RetiredTheRows_andTheSeededHoldersKeptEveryParityPermission() {
+        assertEquals(0, jdbc.queryForObject("select count(*) from permissions where name in ('PRODUCT_MANAGE', 'SUPPLIER_MANAGE', 'MODIFIER_MANAGE', "
+                + "'TRANSFER_MANAGE', 'DISCOUNT_MANAGE', 'CATEGORY_MANAGE', 'PERM_CATEGORY_MANAGE', 'INVENTORY_ADJUST')", Integer.class));
+        // OWNER and MANAGER held six of the names: they hold every granular permission those names stood for
+        for (String role : List.of("OWNER", "MANAGER")) {
+            Set<String> held = permissionsOf(role);
+            for (var e : V205_PARITY.entrySet()) {
+                assertTrue(held.containsAll(e.getValue()), role + " lacks part of " + e.getKey() + "'s parity: " + e.getValue());
+            }
+        }
+        // every granular name the map hands out exists (V205 would otherwise skip it silently)
+        for (Set<String> names : V205_PARITY.values()) {
+            for (String n : names) assertEquals(1, jdbc.queryForObject("select count(*) from permissions where name = ?", Integer.class, n), n);
+        }
+    }
+
+    /** V205 replayed: a custom role and an individual grant get exactly the parity set, a user's role is not duplicated, a second run adds nothing. */
+    @Test
+    void v205GivesARoleAndAnIndividualHolderExactlyTheirParitySet() throws Exception {
+        jdbc.update("insert into roles (name, description, active) values ('TMP_V205_PRODUCT', 't', true), ('TMP_V205_TRANSFER', 't', true), "
+                + "('TMP_V205_NONE', 't', true)");
+        jdbc.update("insert into users (email, password_hash, full_name, active) values ('v205-sup@test.local', 'x', 'V205 Supplier', true), "
+                + "('v205-adj@test.local', 'x', 'V205 Adjuster', true)");
+        long sup = jdbc.queryForObject("select id from users where email = 'v205-sup@test.local'", Long.class);
+        long adj = jdbc.queryForObject("select id from users where email = 'v205-adj@test.local'", Long.class);
+        try {
+            grant("TMP_V205_PRODUCT", "PRODUCT_MANAGE");
+            grant("TMP_V205_TRANSFER", "TRANSFER_MANAGE");
+            grant("TMP_V205_NONE", "POS_SALE");
+            grant("TMP_V205_PRODUCT", "CATALOG_ITEMS_VIEW"); // already held: not duplicated
+            // individual grants: SUPPLIER_MANAGE alone; INVENTORY_ADJUST for a user whose role already gives one of its parity names
+            jdbc.update("insert ignore into permissions (name, description) values ('SUPPLIER_MANAGE', ?), ('INVENTORY_ADJUST', ?)", RESTORED, RESTORED);
+            jdbc.update("insert into user_permissions (user_id, permission_id) select ?, id from permissions where name = 'SUPPLIER_MANAGE'", sup);
+            jdbc.update("insert into user_permissions (user_id, permission_id) select ?, id from permissions where name = 'INVENTORY_ADJUST'", adj);
+            grant("TMP_V205_NONE", "INV_ADJUSTMENTS_VIEW");
+            jdbc.update("insert into user_roles (user_id, role_id) select ?, id from roles where name = 'TMP_V205_NONE'", adj);
+
+            runV205();
+
+            Set<String> product = new TreeSet<>(V205_PARITY.get("PRODUCT_MANAGE"));
+            product.add("PRODUCT_MANAGE");
+            assertEquals(product, permissionsOf("TMP_V205_PRODUCT"), "D1: the modifier rights included, nothing wider (no dining tables)");
+            Set<String> transfer = new TreeSet<>(V205_PARITY.get("TRANSFER_MANAGE"));
+            transfer.add("TRANSFER_MANAGE");
+            assertEquals(transfer, permissionsOf("TMP_V205_TRANSFER"));
+            assertEquals(Set.of("POS_SALE", "INV_ADJUSTMENTS_VIEW"), permissionsOf("TMP_V205_NONE"), "a role without a retired name gets nothing");
+            Set<String> supplier = new TreeSet<>(V205_PARITY.get("SUPPLIER_MANAGE"));
+            supplier.add("SUPPLIER_MANAGE");
+            assertEquals(supplier, directOf(sup), "D2 included; never INV_PURCHASES_CREATE (D3)");
+            assertEquals(Set.of("INVENTORY_ADJUST", "INV_ADJUSTMENTS_CREATE", "INV_ADJUSTMENTS_STOCK_IN"), directOf(adj),
+                    "what the user's role already gives (INV_ADJUSTMENTS_VIEW) is not stored again");
+            int roleGrants = jdbc.queryForObject("select count(*) from role_permissions", Integer.class);
+            int userGrants = jdbc.queryForObject("select count(*) from user_permissions", Integer.class);
+            runV205();
+            assertEquals(roleGrants, jdbc.queryForObject("select count(*) from role_permissions", Integer.class), "idempotent (roles)");
+            assertEquals(userGrants, jdbc.queryForObject("select count(*) from user_permissions", Integer.class), "idempotent (users)");
+        } finally {
+            jdbc.update("delete from user_permissions where user_id in (?, ?)", sup, adj);
+            jdbc.update("delete from user_roles where user_id in (?, ?)", sup, adj);
+            jdbc.update("delete from users where id in (?, ?)", sup, adj);
+            jdbc.update("delete rp from role_permissions rp join roles r on r.id = rp.role_id where r.name like 'TMP\\_V205\\_%'");
+            jdbc.update("delete from roles where name like 'TMP\\_V205\\_%'");
+        }
     }
 }

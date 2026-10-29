@@ -40,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 @TestPropertySource(locations = "classpath:application-test.properties")
 class StoreFallbackAllEndpointsIntegrationTest {
 
-    private static final String[] ALL = {"ROLE_CASHIER", "PERM_INVENTORY_MANAGE", "PERM_TRANSFER_MANAGE", "PERM_PURCHASE_MANAGE", "PERM_COST_VIEW"};
+    private static final String[] ALL = {"ROLE_CASHIER", "PERM_INVENTORY_MANAGE", "PERM_INV_TRANSFERS_VIEW", "PERM_INV_TRANSFERS_CREATE", "PERM_INV_TRANSFERS_COMPLETE", "PERM_INV_TRANSFERS_CANCEL", "PERM_PURCHASE_MANAGE", "PERM_COST_VIEW"};
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ApplicationContext ctx;

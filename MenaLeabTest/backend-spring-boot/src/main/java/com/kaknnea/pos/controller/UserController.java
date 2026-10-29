@@ -23,7 +23,7 @@ public class UserController {
 
     // Every guard answers to its V198 granular permission.
     // The user list is also read by the purchasing screens (a buyer picker), so the purchase / supplier permissions - the new INV_* ones too - read it.
-    private static final String READ = "hasAnyAuthority('PERM_USERS_VIEW', 'PERM_INV_PURCHASES_VIEW', 'PERM_INV_SUPPLIERS_VIEW', 'PERM_SUPPLIER_MANAGE')";
+    private static final String READ = "hasAnyAuthority('PERM_USERS_VIEW', 'PERM_INV_PURCHASES_VIEW', 'PERM_INV_SUPPLIERS_VIEW')";
     private static final String CREATE = "hasAnyAuthority('PERM_USERS_CREATE')";
     private static final String STATUS = "hasAnyAuthority('PERM_USERS_STATUS_MANAGE')";
     private static final String ROLE_ASSIGN = "hasAuthority('PERM_USERS_ROLE_ASSIGN')";

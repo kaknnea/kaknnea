@@ -43,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 @TestPropertySource(locations = "classpath:application-test.properties")
 class InventoryEntryPointScaleIntegrationTest {
 
-    private static final String[] INVENTORY = {"ROLE_CASHIER", "PERM_INVENTORY_MANAGE", "PERM_PRODUCT_MANAGE"};
+    private static final String[] INVENTORY = {"ROLE_CASHIER", "PERM_INVENTORY_MANAGE", "PERM_CATALOG_ITEMS_VIEW", "PERM_CATALOG_ITEMS_CREATE", "PERM_CATALOG_ITEMS_EDIT", "PERM_CATALOG_ITEMS_COST_ADJUST", "PERM_CATALOG_ITEMS_DELETE", "PERM_CATALOG_PRICE_LISTS_VIEW", "PERM_CATALOG_PRICE_LISTS_MANAGE", "PERM_CATALOG_UNITS_VIEW", "PERM_CATALOG_MODIFIERS_VIEW", "PERM_CATALOG_MODIFIERS_CREATE", "PERM_CATALOG_MODIFIERS_EDIT", "PERM_CATALOG_MODIFIERS_DELETE"};
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ApplicationContext ctx;

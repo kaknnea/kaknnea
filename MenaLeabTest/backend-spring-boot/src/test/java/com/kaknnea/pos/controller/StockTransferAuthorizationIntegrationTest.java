@@ -39,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 @TestPropertySource(locations = "classpath:application-test.properties")
 class StockTransferAuthorizationIntegrationTest {
 
-    private static final String[] TRANSFERS = {"ROLE_CASHIER", "PERM_TRANSFER_MANAGE"};
+    private static final String[] TRANSFERS = {"ROLE_CASHIER", "PERM_INV_TRANSFERS_VIEW", "PERM_INV_TRANSFERS_CREATE", "PERM_INV_TRANSFERS_COMPLETE", "PERM_INV_TRANSFERS_CANCEL"};
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ApplicationContext ctx;

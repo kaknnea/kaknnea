@@ -19,7 +19,7 @@ public class SupplierController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_INV_SUPPLIERS_VIEW', 'PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+    @PreAuthorize("hasAnyAuthority('PERM_INV_SUPPLIERS_VIEW', 'PERM_INV_PURCHASES_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
     public List<SupplierDtos.SupplierResponse> list() {
@@ -27,7 +27,7 @@ public class SupplierController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_INV_SUPPLIERS_VIEW', 'PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+    @PreAuthorize("hasAnyAuthority('PERM_INV_SUPPLIERS_VIEW', 'PERM_INV_PURCHASES_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
     public SupplierDtos.SupplierResponse get(@PathVariable Long id) {
@@ -35,19 +35,19 @@ public class SupplierController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('PERM_INV_SUPPLIERS_MANAGE', 'PERM_SUPPLIER_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_SUPPLIERS_MANAGE')")
     public SupplierDtos.SupplierResponse create(@Valid @RequestBody SupplierDtos.SupplierRequest request) {
         return supplierService.create(request);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_INV_SUPPLIERS_MANAGE', 'PERM_SUPPLIER_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_SUPPLIERS_MANAGE')")
     public SupplierDtos.SupplierResponse update(@PathVariable Long id, @Valid @RequestBody SupplierDtos.SupplierRequest request) {
         return supplierService.update(id, request);
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_INV_SUPPLIERS_DELETE', 'PERM_SUPPLIER_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_SUPPLIERS_DELETE')")
     public void delete(@PathVariable Long id) {
         supplierService.delete(id);
     }

@@ -56,7 +56,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class ProductCostProtectionIntegrationTest {
 
     private static final String[] PURCHASING = {"ROLE_CASHIER", "PERM_PURCHASE_MANAGE"};
-    private static final String[] PRODUCTS = {"ROLE_CASHIER", "PERM_PRODUCT_MANAGE"};
+    private static final String[] PRODUCTS = {"ROLE_CASHIER", "PERM_CATALOG_ITEMS_VIEW", "PERM_CATALOG_ITEMS_CREATE", "PERM_CATALOG_ITEMS_EDIT", "PERM_CATALOG_ITEMS_COST_ADJUST", "PERM_CATALOG_ITEMS_DELETE", "PERM_CATALOG_PRICE_LISTS_VIEW", "PERM_CATALOG_PRICE_LISTS_MANAGE", "PERM_CATALOG_UNITS_VIEW", "PERM_CATALOG_MODIFIERS_VIEW", "PERM_CATALOG_MODIFIERS_CREATE", "PERM_CATALOG_MODIFIERS_EDIT", "PERM_CATALOG_MODIFIERS_DELETE"};
 
     @Autowired private ApplicationContext ctx;
     @Autowired private MockMvc mockMvc;
@@ -247,12 +247,12 @@ class ProductCostProtectionIntegrationTest {
         assertEquals("2.00", fx.productCost(flour));
 
         int ok = mockMvc.perform(put("/api/products/{id}/cost", flour.getId()).contentType(MediaType.APPLICATION_JSON).content(body)
-                .with(Phase1Fixtures.as(member, "ROLE_CASHIER", "PERM_PRODUCT_MANAGE"))).andReturn().getResponse().getStatus();
+                .with(Phase1Fixtures.as(member, "ROLE_CASHIER", "PERM_CATALOG_ITEMS_VIEW", "PERM_CATALOG_ITEMS_CREATE", "PERM_CATALOG_ITEMS_EDIT", "PERM_CATALOG_ITEMS_COST_ADJUST", "PERM_CATALOG_ITEMS_DELETE", "PERM_CATALOG_PRICE_LISTS_VIEW", "PERM_CATALOG_PRICE_LISTS_MANAGE", "PERM_CATALOG_UNITS_VIEW", "PERM_CATALOG_MODIFIERS_VIEW", "PERM_CATALOG_MODIFIERS_CREATE", "PERM_CATALOG_MODIFIERS_EDIT", "PERM_CATALOG_MODIFIERS_DELETE"))).andReturn().getResponse().getStatus();
         assertEquals(200, ok);
         assertEquals("3.10", fx.productCost(flour));
 
         int noReason = mockMvc.perform(put("/api/products/{id}/cost", flour.getId()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"newCost\": 4.00}").with(Phase1Fixtures.as(member, "ROLE_CASHIER", "PERM_PRODUCT_MANAGE"))).andReturn().getResponse().getStatus();
+                .content("{\"newCost\": 4.00}").with(Phase1Fixtures.as(member, "ROLE_CASHIER", "PERM_CATALOG_ITEMS_VIEW", "PERM_CATALOG_ITEMS_CREATE", "PERM_CATALOG_ITEMS_EDIT", "PERM_CATALOG_ITEMS_COST_ADJUST", "PERM_CATALOG_ITEMS_DELETE", "PERM_CATALOG_PRICE_LISTS_VIEW", "PERM_CATALOG_PRICE_LISTS_MANAGE", "PERM_CATALOG_UNITS_VIEW", "PERM_CATALOG_MODIFIERS_VIEW", "PERM_CATALOG_MODIFIERS_CREATE", "PERM_CATALOG_MODIFIERS_EDIT", "PERM_CATALOG_MODIFIERS_DELETE"))).andReturn().getResponse().getStatus();
         assertEquals(400, noReason);
         assertEquals("3.10", fx.productCost(flour));
     }

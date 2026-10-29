@@ -115,7 +115,7 @@ class InventoryAllStoresIntegrationTest {
         authorityService.invalidateAll();
     }
 
-    private static final String[] PERMS = {"PERM_INVENTORY_MANAGE", "PERM_REPORTS_VIEW", "PERM_COST_VIEW", "PERM_TRANSFER_MANAGE"};
+    private static final String[] PERMS = {"PERM_INVENTORY_MANAGE", "PERM_REPORTS_VIEW", "PERM_COST_VIEW", "PERM_INV_TRANSFERS_VIEW", "PERM_INV_TRANSFERS_CREATE", "PERM_INV_TRANSFERS_COMPLETE", "PERM_INV_TRANSFERS_CANCEL"};
 
     private RequestPostProcessor king() {
         return user(kingEmail).authorities(

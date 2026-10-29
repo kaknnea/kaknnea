@@ -20,7 +20,7 @@ public class FinanceController {
     }
 
     @GetMapping("/ap-summary")
-    @PreAuthorize("hasAnyAuthority('PERM_FINANCE_PAYABLES_VIEW', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_FINANCE_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_FINANCE_PAYABLES_VIEW', 'PERM_REPORTS_FINANCE_VIEW')")
     public FinanceDtos.PayablesSummaryResponse payablesSummary(@RequestParam(required = false) Long storeId) {
         return financeService.payablesSummary(storeId);
     }
@@ -32,7 +32,7 @@ public class FinanceController {
     }
 
     @GetMapping("/ap-ledger")
-    @PreAuthorize("hasAnyAuthority('PERM_FINANCE_PAYABLES_VIEW', 'PERM_SUPPLIER_MANAGE', 'PERM_REPORTS_FINANCE_VIEW')")
+    @PreAuthorize("hasAnyAuthority('PERM_FINANCE_PAYABLES_VIEW', 'PERM_REPORTS_FINANCE_VIEW')")
     public List<FinanceDtos.ApLedgerEntry> apLedger(@RequestParam(defaultValue = "500") int limit, @RequestParam(required = false) Long storeId) {
         return financeService.apLedger(limit, storeId);
     }

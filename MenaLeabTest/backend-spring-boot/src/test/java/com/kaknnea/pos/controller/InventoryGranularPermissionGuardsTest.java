@@ -52,8 +52,8 @@ class InventoryGranularPermissionGuardsTest {
         accepts(c, "list", "INV_STOCK_LEVELS_VIEW", "INV_SUMMARY_VIEW", "REPORTS_SALES_VIEW", "REPORTS_STAFF_VIEW", "REPORTS_DAILY_VIEW", "REPORTS_TAXES_VIEW", "REPORTS_INVENTORY_VIEW", "REPORTS_FINANCE_VIEW", "REPORTS_PROFIT_VIEW", "REPORTS_AUDIT_VIEW");
         accepts(c, "stockIn", "INV_ADJUSTMENTS_STOCK_IN");
         accepts(c, "stockInAlias", "INV_ADJUSTMENTS_STOCK_IN");
-        accepts(c, "adjust", "INV_ADJUSTMENTS_CREATE", "INVENTORY_ADJUST");
-        accepts(c, "adjustAlias", "INV_ADJUSTMENTS_CREATE", "INVENTORY_ADJUST");
+        accepts(c, "adjust", "INV_ADJUSTMENTS_CREATE");
+        accepts(c, "adjustAlias", "INV_ADJUSTMENTS_CREATE");
         accepts(c, "valuation", "INV_VALUATION_VIEW", "COST_VIEW");
         accepts(c, "counts", "INV_COUNTS_VIEW", "REPORTS_SALES_VIEW", "REPORTS_STAFF_VIEW", "REPORTS_DAILY_VIEW", "REPORTS_TAXES_VIEW", "REPORTS_INVENTORY_VIEW", "REPORTS_FINANCE_VIEW", "REPORTS_PROFIT_VIEW", "REPORTS_AUDIT_VIEW");
         accepts(c, "recordCount", "INV_COUNTS_ENTER");
@@ -89,10 +89,10 @@ class InventoryGranularPermissionGuardsTest {
 
     @Test
     void transfersAndProductionHaveOneGuardPerAction() {
-        accepts(StockTransferController.class, "list", "INV_TRANSFERS_VIEW", "TRANSFER_MANAGE");
-        accepts(StockTransferController.class, "create", "INV_TRANSFERS_CREATE", "TRANSFER_MANAGE");
-        accepts(StockTransferController.class, "complete", "INV_TRANSFERS_COMPLETE", "TRANSFER_MANAGE");
-        accepts(StockTransferController.class, "cancel", "INV_TRANSFERS_CANCEL", "TRANSFER_MANAGE");
+        accepts(StockTransferController.class, "list", "INV_TRANSFERS_VIEW");
+        accepts(StockTransferController.class, "create", "INV_TRANSFERS_CREATE");
+        accepts(StockTransferController.class, "complete", "INV_TRANSFERS_COMPLETE");
+        accepts(StockTransferController.class, "cancel", "INV_TRANSFERS_CANCEL");
         Class<?> p = ProductionController.class;
         accepts(p, "listRecipes", "INV_PRODUCTION_VIEW");
         for (String m : List.of("createRecipe", "updateRecipe", "deactivateRecipe")) accepts(p, m, "INV_PRODUCTION_RECIPE_MANAGE");
@@ -130,7 +130,7 @@ class InventoryGranularPermissionGuardsTest {
         });
         accepts(c, "create", "INV_PURCHASES_CREATE");
         accepts(c, "update", "INV_PURCHASES_CREATE");
-        accepts(c, "list", "INV_PURCHASES_VIEW", "SUPPLIER_MANAGE", "REPORTS_SALES_VIEW", "REPORTS_STAFF_VIEW", "REPORTS_DAILY_VIEW", "REPORTS_TAXES_VIEW", "REPORTS_INVENTORY_VIEW", "REPORTS_FINANCE_VIEW", "REPORTS_PROFIT_VIEW", "REPORTS_AUDIT_VIEW");
+        accepts(c, "list", "INV_PURCHASES_VIEW", "REPORTS_SALES_VIEW", "REPORTS_STAFF_VIEW", "REPORTS_DAILY_VIEW", "REPORTS_TAXES_VIEW", "REPORTS_INVENTORY_VIEW", "REPORTS_FINANCE_VIEW", "REPORTS_PROFIT_VIEW", "REPORTS_AUDIT_VIEW");
         // RFQs follow the same split
         Class<?> r = PurchaseRfqController.class;
         accepts(r, "approve", "INV_PURCHASES_APPROVE");
@@ -162,12 +162,12 @@ class InventoryGranularPermissionGuardsTest {
 
     @Test
     void suppliersAndDailyPurchasesSplitManageFromDelete() {
-        accepts(SupplierController.class, "list", "INV_SUPPLIERS_VIEW", "INV_PURCHASES_VIEW", "SUPPLIER_MANAGE", "REPORTS_SALES_VIEW", "REPORTS_STAFF_VIEW", "REPORTS_DAILY_VIEW", "REPORTS_TAXES_VIEW", "REPORTS_INVENTORY_VIEW", "REPORTS_FINANCE_VIEW", "REPORTS_PROFIT_VIEW", "REPORTS_AUDIT_VIEW");
-        accepts(SupplierController.class, "create", "INV_SUPPLIERS_MANAGE", "SUPPLIER_MANAGE");
-        accepts(SupplierController.class, "update", "INV_SUPPLIERS_MANAGE", "SUPPLIER_MANAGE");
-        accepts(SupplierController.class, "delete", "INV_SUPPLIERS_DELETE", "SUPPLIER_MANAGE");
+        accepts(SupplierController.class, "list", "INV_SUPPLIERS_VIEW", "INV_PURCHASES_VIEW", "REPORTS_SALES_VIEW", "REPORTS_STAFF_VIEW", "REPORTS_DAILY_VIEW", "REPORTS_TAXES_VIEW", "REPORTS_INVENTORY_VIEW", "REPORTS_FINANCE_VIEW", "REPORTS_PROFIT_VIEW", "REPORTS_AUDIT_VIEW");
+        accepts(SupplierController.class, "create", "INV_SUPPLIERS_MANAGE");
+        accepts(SupplierController.class, "update", "INV_SUPPLIERS_MANAGE");
+        accepts(SupplierController.class, "delete", "INV_SUPPLIERS_DELETE");
         assertFalse(perms(guard(SupplierController.class, "delete")).contains("INV_SUPPLIERS_MANAGE"));
-        accepts(SupplierCatalogController.class, "create", "INV_SUPPLIERS_MANAGE", "SUPPLIER_MANAGE");
+        accepts(SupplierCatalogController.class, "create", "INV_SUPPLIERS_MANAGE");
         accepts(DailyPurchaseController.class, "list", "INV_DAILY_PURCHASE_VIEW", "INV_SUMMARY_VIEW");
         accepts(DailyPurchaseController.class, "summary", "INV_DAILY_PURCHASE_VIEW", "INV_SUMMARY_VIEW");
         accepts(DailyPurchaseController.class, "create", "INV_DAILY_PURCHASE_MANAGE");
@@ -185,7 +185,7 @@ class InventoryGranularPermissionGuardsTest {
 
     @Test
     void storePickersAndProductCatalogsServeTheScreensThatNeedThem() {
-        accepts(StoreController.class, "destinations", "INV_TRANSFERS_CREATE", "TRANSFER_MANAGE");
+        accepts(StoreController.class, "destinations", "INV_TRANSFERS_CREATE");
         accepts(StoreController.class, "list", "INV_TRANSFERS_VIEW", "STORE_MANAGE");
         accepts(ProductController.class, "inventoryCatalog", "INV_STOCK_LEVELS_VIEW", "INV_ADJUSTMENTS_VIEW", "INV_COUNTS_VIEW",
                 "INV_TRANSFERS_VIEW", "INV_PRODUCTION_VIEW", "INV_SUMMARY_VIEW");
@@ -211,5 +211,13 @@ class InventoryGranularPermissionGuardsTest {
                 }
             }
         }
+    }
+
+    /** D3 of the legacy retirement: supplier managers file purchase attachments without the right to create purchase orders. */
+    @Test
+    void attachmentUploadAcceptsPurchaseCreateOrSupplierManage_andNothingWider() {
+        assertEquals(Set.of("INV_PURCHASES_CREATE", "INV_SUPPLIERS_MANAGE"), perms(guard(PurchaseAttachmentController.class, "create")));
+        assertFalse(perms(guard(PurchaseOrderController.class, "create")).contains("INV_SUPPLIERS_MANAGE"),
+                "supplier management still does not create purchase orders");
     }
 }

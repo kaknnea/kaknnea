@@ -24,7 +24,7 @@ public class PurchaseOrderController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
     public Object list(
@@ -45,7 +45,7 @@ public class PurchaseOrderController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
     public PurchasingWorkflowDtos.PurchaseOrderResponse get(@PathVariable Long id) {

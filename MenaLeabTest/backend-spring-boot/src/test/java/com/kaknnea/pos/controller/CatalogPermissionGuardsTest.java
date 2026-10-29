@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -54,15 +53,15 @@ class CatalogPermissionGuardsTest {
     // ── products ────────────────────────────────────────────────────────
 
     @Test
-    void productActionsAcceptTheirOwnPermissionAndPRODUCT_MANAGE() {
+    void productActionsAcceptTheirOwnPermission() {
         Class<?> c = ProductController.class;
-        accepts(c, "create", "CATALOG_ITEMS_CREATE", "PRODUCT_MANAGE");
-        accepts(c, "update", "CATALOG_ITEMS_EDIT", "PRODUCT_MANAGE");
-        accepts(c, "adjustCost", "CATALOG_ITEMS_COST_ADJUST", "PRODUCT_MANAGE");
-        accepts(c, "delete", "CATALOG_ITEMS_DELETE", "PRODUCT_MANAGE");
-        accepts(c, "archive", "CATALOG_ITEMS_DELETE", "PRODUCT_MANAGE");
-        accepts(c, "generateSku", "CATALOG_ITEMS_CREATE", "CATALOG_ITEMS_EDIT", "PRODUCT_MANAGE");
-        accepts(c, "generateBarcode", "CATALOG_ITEMS_CREATE", "CATALOG_ITEMS_EDIT", "PRODUCT_MANAGE");
+        accepts(c, "create", "CATALOG_ITEMS_CREATE");
+        accepts(c, "update", "CATALOG_ITEMS_EDIT");
+        accepts(c, "adjustCost", "CATALOG_ITEMS_COST_ADJUST");
+        accepts(c, "delete", "CATALOG_ITEMS_DELETE");
+        accepts(c, "archive", "CATALOG_ITEMS_DELETE");
+        accepts(c, "generateSku", "CATALOG_ITEMS_CREATE", "CATALOG_ITEMS_EDIT");
+        accepts(c, "generateBarcode", "CATALOG_ITEMS_CREATE", "CATALOG_ITEMS_EDIT");
         // one action never opens another
         assertFalse(perms(guard(c, "adjustCost")).contains("CATALOG_ITEMS_EDIT"));
         assertFalse(perms(guard(c, "delete")).contains("CATALOG_ITEMS_EDIT"));
@@ -75,18 +74,18 @@ class CatalogPermissionGuardsTest {
     }
 
     @Test
-    void productReadsServeTheCatalogViewTheLegacyHoldersAndTheSevenInventoryScreensThatPickProducts() {
+    void productReadsServeTheCatalogViewAndTheSevenInventoryScreensThatPickProducts() {
         for (String method : List.of("search", "posCatalog", "getById")) {
-            accepts(ProductController.class, method, "CATALOG_ITEMS_VIEW", "PRODUCT_MANAGE", "POS_REGISTER_VIEW", "POS_REGISTER_SELL", "POS_REGISTER_PAY", "POS_REGISTER_PAY_LATER", "REPORTS_SALES_VIEW", "REPORTS_STAFF_VIEW", "REPORTS_DAILY_VIEW", "REPORTS_TAXES_VIEW", "REPORTS_INVENTORY_VIEW", "REPORTS_FINANCE_VIEW", "REPORTS_PROFIT_VIEW", "REPORTS_AUDIT_VIEW");
+            accepts(ProductController.class, method, "CATALOG_ITEMS_VIEW", "POS_REGISTER_VIEW", "POS_REGISTER_SELL", "POS_REGISTER_PAY", "POS_REGISTER_PAY_LATER", "REPORTS_SALES_VIEW", "REPORTS_STAFF_VIEW", "REPORTS_DAILY_VIEW", "REPORTS_TAXES_VIEW", "REPORTS_INVENTORY_VIEW", "REPORTS_FINANCE_VIEW", "REPORTS_PROFIT_VIEW", "REPORTS_AUDIT_VIEW");
             accepts(ProductController.class, method, INVENTORY_VIEWS_THAT_PICK_PRODUCTS.toArray(new String[0]));
             // the screens that never load products are not let in
             for (String no : List.of("INV_VALUATION_VIEW", "INV_SUPPLIERS_VIEW", "INV_DAILY_PURCHASE_VIEW", "INV_SUMMARY_VIEW")) {
                 assertFalse(perms(guard(ProductController.class, method)).contains(no), method + " must not accept " + no);
             }
         }
-        accepts(ProductController.class, "inventoryCatalog", "CATALOG_ITEMS_VIEW", "PRODUCT_MANAGE");
-        accepts(ProductController.class, "purchasableCatalog", "CATALOG_ITEMS_VIEW", "PRODUCT_MANAGE");
-        accepts(ProductController.class, "history", "CATALOG_ITEMS_VIEW", "PRODUCT_MANAGE", "TRANSFER_MANAGE");
+        accepts(ProductController.class, "inventoryCatalog", "CATALOG_ITEMS_VIEW");
+        accepts(ProductController.class, "purchasableCatalog", "CATALOG_ITEMS_VIEW");
+        accepts(ProductController.class, "history", "CATALOG_ITEMS_VIEW");
     }
 
     // ── categories ──────────────────────────────────────────────────────
@@ -94,9 +93,9 @@ class CatalogPermissionGuardsTest {
     @Test
     void categoriesSplitViewCreateEditAndFeedTheProductForm() {
         Class<?> c = CategoryController.class;
-        accepts(c, "list", "CATALOG_CATEGORIES_VIEW", "CATALOG_ITEMS_CREATE", "CATALOG_ITEMS_EDIT", "CATEGORY_MANAGE", "POS_REGISTER_VIEW", "POS_REGISTER_SELL", "POS_REGISTER_PAY", "POS_REGISTER_PAY_LATER", "REPORTS_SALES_VIEW", "REPORTS_STAFF_VIEW", "REPORTS_DAILY_VIEW", "REPORTS_TAXES_VIEW", "REPORTS_INVENTORY_VIEW", "REPORTS_FINANCE_VIEW", "REPORTS_PROFIT_VIEW", "REPORTS_AUDIT_VIEW");
-        accepts(c, "create", "CATALOG_CATEGORIES_CREATE", "CATEGORY_MANAGE");
-        accepts(c, "update", "CATALOG_CATEGORIES_EDIT", "CATEGORY_MANAGE");
+        accepts(c, "list", "CATALOG_CATEGORIES_VIEW", "CATALOG_ITEMS_CREATE", "CATALOG_ITEMS_EDIT", "POS_REGISTER_VIEW", "POS_REGISTER_SELL", "POS_REGISTER_PAY", "POS_REGISTER_PAY_LATER", "REPORTS_SALES_VIEW", "REPORTS_STAFF_VIEW", "REPORTS_DAILY_VIEW", "REPORTS_TAXES_VIEW", "REPORTS_INVENTORY_VIEW", "REPORTS_FINANCE_VIEW", "REPORTS_PROFIT_VIEW", "REPORTS_AUDIT_VIEW");
+        accepts(c, "create", "CATALOG_CATEGORIES_CREATE");
+        accepts(c, "update", "CATALOG_CATEGORIES_EDIT");
         assertFalse(perms(guard(c, "create")).contains("CATALOG_CATEGORIES_EDIT"));
         // the product form may READ the dropdown, never write categories
         assertFalse(perms(guard(c, "create")).contains("CATALOG_ITEMS_CREATE"));
@@ -106,8 +105,8 @@ class CatalogPermissionGuardsTest {
     // ── modifiers ───────────────────────────────────────────────────────
 
     @Test
-    void modifierAssignmentAcceptsAssignItemsEditAndBothLegacyPermissions() {
-        accepts(ModifierController.class, "updateGroupProducts", "CATALOG_MODIFIERS_ASSIGN", "CATALOG_ITEMS_EDIT", "MODIFIER_MANAGE", "PRODUCT_MANAGE");
+    void modifierAssignmentAcceptsAssignAndItemsEdit() {
+        accepts(ModifierController.class, "updateGroupProducts", "CATALOG_MODIFIERS_ASSIGN", "CATALOG_ITEMS_EDIT");
         // the product form assigns groups right after it saves a NEW product too
         accepts(ModifierController.class, "updateGroupProducts", "CATALOG_ITEMS_CREATE");
         assertFalse(perms(guard(ModifierController.class, "updateGroupProducts")).contains("CATALOG_MODIFIERS_VIEW"));
@@ -116,16 +115,16 @@ class CatalogPermissionGuardsTest {
     @Test
     void modifiersSplitViewCreateEditDelete() {
         Class<?> c = ModifierController.class;
-        accepts(c, "createGroup", "CATALOG_MODIFIERS_CREATE", "MODIFIER_MANAGE", "PRODUCT_MANAGE");
-        accepts(c, "addOption", "CATALOG_MODIFIERS_CREATE", "CATALOG_MODIFIERS_EDIT", "MODIFIER_MANAGE", "PRODUCT_MANAGE");
-        accepts(c, "updateGroup", "CATALOG_MODIFIERS_EDIT", "MODIFIER_MANAGE", "PRODUCT_MANAGE");
-        accepts(c, "updateOption", "CATALOG_MODIFIERS_EDIT", "MODIFIER_MANAGE", "PRODUCT_MANAGE");
-        accepts(c, "deleteGroup", "CATALOG_MODIFIERS_DELETE", "MODIFIER_MANAGE", "PRODUCT_MANAGE");
-        accepts(c, "deleteOption", "CATALOG_MODIFIERS_DELETE", "MODIFIER_MANAGE", "PRODUCT_MANAGE");
+        accepts(c, "createGroup", "CATALOG_MODIFIERS_CREATE");
+        accepts(c, "addOption", "CATALOG_MODIFIERS_CREATE", "CATALOG_MODIFIERS_EDIT");
+        accepts(c, "updateGroup", "CATALOG_MODIFIERS_EDIT");
+        accepts(c, "updateOption", "CATALOG_MODIFIERS_EDIT");
+        accepts(c, "deleteGroup", "CATALOG_MODIFIERS_DELETE");
+        accepts(c, "deleteOption", "CATALOG_MODIFIERS_DELETE");
         assertFalse(perms(guard(c, "deleteGroup")).contains("CATALOG_MODIFIERS_EDIT"));
-        accepts(c, "listGroups", "CATALOG_MODIFIERS_VIEW", "CATALOG_MODIFIERS_ASSIGN", "CATALOG_ITEMS_CREATE", "CATALOG_ITEMS_EDIT", "MODIFIER_MANAGE", "PRODUCT_MANAGE");
-        accepts(c, "getGroupProducts", "CATALOG_MODIFIERS_VIEW", "CATALOG_MODIFIERS_ASSIGN", "CATALOG_ITEMS_EDIT", "MODIFIER_MANAGE", "PRODUCT_MANAGE");
-        accepts(c, "getProductModifiers", "CATALOG_MODIFIERS_VIEW", "MODIFIER_MANAGE", "POS_REGISTER_VIEW", "POS_REGISTER_SELL", "POS_REGISTER_PAY", "POS_REGISTER_PAY_LATER", "PRODUCT_MANAGE");
+        accepts(c, "listGroups", "CATALOG_MODIFIERS_VIEW", "CATALOG_MODIFIERS_ASSIGN", "CATALOG_ITEMS_CREATE", "CATALOG_ITEMS_EDIT");
+        accepts(c, "getGroupProducts", "CATALOG_MODIFIERS_VIEW", "CATALOG_MODIFIERS_ASSIGN", "CATALOG_ITEMS_EDIT");
+        accepts(c, "getProductModifiers", "CATALOG_MODIFIERS_VIEW", "POS_REGISTER_VIEW", "POS_REGISTER_SELL", "POS_REGISTER_PAY", "POS_REGISTER_PAY_LATER");
     }
 
     // ── units ───────────────────────────────────────────────────────────
@@ -145,7 +144,7 @@ class CatalogPermissionGuardsTest {
     @Test
     void unitListServesTheProductFormAndThePurchasesTransfersAndAdjustmentsScreens() {
         accepts(UnitController.class, "list", "CATALOG_UNITS_VIEW", "CATALOG_ITEMS_CREATE", "CATALOG_ITEMS_EDIT",
-                "INV_PURCHASES_VIEW", "INV_TRANSFERS_VIEW", "INV_ADJUSTMENTS_VIEW", "PRODUCT_MANAGE", "TRANSFER_MANAGE", "POS_REGISTER_VIEW", "POS_REGISTER_SELL", "POS_REGISTER_PAY", "POS_REGISTER_PAY_LATER");
+                "INV_PURCHASES_VIEW", "INV_TRANSFERS_VIEW", "INV_ADJUSTMENTS_VIEW", "POS_REGISTER_VIEW", "POS_REGISTER_SELL", "POS_REGISTER_PAY", "POS_REGISTER_PAY_LATER");
     }
 
     // ── discounts and price lists ───────────────────────────────────────
@@ -153,14 +152,14 @@ class CatalogPermissionGuardsTest {
     @Test
     void discountsAndPriceListsSplitViewFromActions() {
         Class<?> d = DiscountController.class;
-        accepts(d, "list", "CATALOG_DISCOUNTS_VIEW", "DISCOUNT_MANAGE", "POS_REGISTER_VIEW", "POS_REGISTER_SELL", "POS_REGISTER_PAY", "POS_REGISTER_PAY_LATER", "REPORTS_SALES_VIEW", "REPORTS_STAFF_VIEW", "REPORTS_DAILY_VIEW", "REPORTS_TAXES_VIEW", "REPORTS_INVENTORY_VIEW", "REPORTS_FINANCE_VIEW", "REPORTS_PROFIT_VIEW", "REPORTS_AUDIT_VIEW");
-        accepts(d, "create", "CATALOG_DISCOUNTS_CREATE", "DISCOUNT_MANAGE");
-        accepts(d, "update", "CATALOG_DISCOUNTS_EDIT", "DISCOUNT_MANAGE");
-        accepts(d, "delete", "CATALOG_DISCOUNTS_DELETE", "DISCOUNT_MANAGE");
+        accepts(d, "list", "CATALOG_DISCOUNTS_VIEW", "POS_REGISTER_VIEW", "POS_REGISTER_SELL", "POS_REGISTER_PAY", "POS_REGISTER_PAY_LATER", "REPORTS_SALES_VIEW", "REPORTS_STAFF_VIEW", "REPORTS_DAILY_VIEW", "REPORTS_TAXES_VIEW", "REPORTS_INVENTORY_VIEW", "REPORTS_FINANCE_VIEW", "REPORTS_PROFIT_VIEW", "REPORTS_AUDIT_VIEW");
+        accepts(d, "create", "CATALOG_DISCOUNTS_CREATE");
+        accepts(d, "update", "CATALOG_DISCOUNTS_EDIT");
+        accepts(d, "delete", "CATALOG_DISCOUNTS_DELETE");
         Class<?> p = PriceListController.class;
-        accepts(p, "list", "CATALOG_PRICE_LISTS_VIEW", "PRODUCT_MANAGE");
-        accepts(p, "create", "CATALOG_PRICE_LISTS_MANAGE", "PRODUCT_MANAGE");
-        accepts(p, "update", "CATALOG_PRICE_LISTS_MANAGE", "PRODUCT_MANAGE");
+        accepts(p, "list", "CATALOG_PRICE_LISTS_VIEW");
+        accepts(p, "create", "CATALOG_PRICE_LISTS_MANAGE");
+        accepts(p, "update", "CATALOG_PRICE_LISTS_MANAGE");
     }
 
     // ── the store picker ────────────────────────────────────────────────
@@ -173,15 +172,11 @@ class CatalogPermissionGuardsTest {
     // ── cross-cutting ───────────────────────────────────────────────────
 
     @Test
-    void noWriteAcceptsAViewPermissionAndEveryWriteStillAcceptsItsLegacyPermission() {
-        Map<Class<?>, Set<String>> legacy = Map.of(
-                ProductController.class, Set.of("PRODUCT_MANAGE"),
-                CategoryController.class, Set.of("CATEGORY_MANAGE"),
-                ModifierController.class, Set.of("MODIFIER_MANAGE"),
-                UnitController.class, Set.of("CATALOG_UNITS_CREATE", "CATALOG_UNITS_EDIT"), // the legacy SETTINGS_MANAGE was purged (11.3)
-                DiscountController.class, Set.of("DISCOUNT_MANAGE"),
-                PriceListController.class, Set.of("PRODUCT_MANAGE"));
-        legacy.forEach((c, legacyPerms) -> {
+    void noWriteAcceptsAViewPermissionOrARetiredLegacyName_andEveryWriteHasItsCatalogPermission() {
+        // V205 / V206 retired PRODUCT_MANAGE, CATEGORY_MANAGE, MODIFIER_MANAGE and DISCOUNT_MANAGE: a write answers to its CATALOG_ permission alone
+        Set<String> retired = Set.of("PRODUCT_MANAGE", "CATEGORY_MANAGE", "MODIFIER_MANAGE", "DISCOUNT_MANAGE");
+        for (Class<?> c : List.of(ProductController.class, CategoryController.class, ModifierController.class, UnitController.class,
+                DiscountController.class, PriceListController.class)) {
             int writes = 0;
             for (Method m : c.getDeclaredMethods()) {
                 boolean write = m.isAnnotationPresent(PostMapping.class) || m.isAnnotationPresent(PutMapping.class)
@@ -192,11 +187,10 @@ class CatalogPermissionGuardsTest {
                 writes++;
                 Set<String> p = perms(pa.value());
                 assertFalse(p.stream().anyMatch(x -> x.endsWith("_VIEW")), c.getSimpleName() + "#" + m.getName() + " is a write and accepts a view: " + p);
-                if (m.getName().equals("seedSamples")) continue;
-                assertTrue(p.stream().anyMatch(legacyPerms::contains), c.getSimpleName() + "#" + m.getName() + " lost its legacy permission: " + p);
+                assertFalse(p.stream().anyMatch(retired::contains), c.getSimpleName() + "#" + m.getName() + " still accepts a retired name: " + p);
                 assertTrue(p.stream().anyMatch(x -> x.startsWith("CATALOG_")), c.getSimpleName() + "#" + m.getName() + " has no CATALOG_ permission: " + p);
             }
             assertTrue(writes > 0, c.getSimpleName());
-        });
+        }
     }
 }

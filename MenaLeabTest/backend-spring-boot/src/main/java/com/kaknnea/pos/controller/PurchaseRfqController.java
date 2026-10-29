@@ -19,7 +19,7 @@ public class PurchaseRfqController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
     public List<PurchasingWorkflowDtos.PurchaseRfqResponse> list(@RequestParam(required = false) Long storeId) {
@@ -27,7 +27,7 @@ public class PurchaseRfqController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
     public PurchasingWorkflowDtos.PurchaseRfqResponse get(@PathVariable Long id) {

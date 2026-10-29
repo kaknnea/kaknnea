@@ -62,7 +62,7 @@ import org.springframework.test.context.TestPropertySource;
 @TestPropertySource(locations = "classpath:application-test.properties")
 class SaleStockLockOrderIntegrationTest {
 
-    private static final String[] TRANSFERS = {"ROLE_CASHIER", "PERM_TRANSFER_MANAGE"};
+    private static final String[] TRANSFERS = {"ROLE_CASHIER", "PERM_INV_TRANSFERS_VIEW", "PERM_INV_TRANSFERS_CREATE", "PERM_INV_TRANSFERS_COMPLETE", "PERM_INV_TRANSFERS_CANCEL"};
     private static final String[] INVENTORY = {"ROLE_CASHIER", "PERM_INVENTORY_MANAGE"};
     private static final String[] CASHIER = {"ROLE_CASHIER", "PERM_POS_SALE"};
 

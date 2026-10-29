@@ -261,7 +261,7 @@ class PosCatalogPagingIntegrationTest {
         MvcResult result = mockMvc.perform(post("/api/products")
                         .with(user("owner@kaknnea.local").authorities(
                                 new SimpleGrantedAuthority("ROLE_OWNER"),
-                                new SimpleGrantedAuthority("PERM_PRODUCT_MANAGE")))
+                                new SimpleGrantedAuthority("PERM_CATALOG_ITEMS_CREATE")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

@@ -19,7 +19,7 @@ public class PurchaseReturnController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
     public List<PurchasingWorkflowDtos.PurchaseReturnResponse> list(@RequestParam(required = false) Long storeId) {
@@ -27,7 +27,7 @@ public class PurchaseReturnController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', 'PERM_SUPPLIER_MANAGE', "
+    @PreAuthorize("hasAnyAuthority('PERM_INV_PURCHASES_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
     public PurchasingWorkflowDtos.PurchaseReturnResponse get(@PathVariable Long id) {

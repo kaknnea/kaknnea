@@ -32,7 +32,7 @@ public class StoreController {
     @GetMapping
     @PreAuthorize("hasAnyAuthority('PERM_STORE_MANAGE', 'PERM_CATALOG_ITEMS_CREATE', 'PERM_CATALOG_ITEMS_EDIT', "
             + AuthConstants.ANY_POS_REGISTER_AUTHORITIES
-            + ", 'PERM_SHIFTS_CURRENT_VIEW', 'PERM_SHIFTS_REGISTERS_VIEW', 'PERM_SHIFTS_REGISTERS_MANAGE', 'PERM_TRANSFER_MANAGE', "
+            + ", 'PERM_SHIFTS_CURRENT_VIEW', 'PERM_SHIFTS_REGISTERS_VIEW', 'PERM_SHIFTS_REGISTERS_MANAGE', "
             + "'PERM_INV_TRANSFERS_VIEW', 'PERM_INV_STOCK_LEVELS_VIEW', 'PERM_INV_PURCHASES_VIEW', 'PERM_INV_ADJUSTMENTS_VIEW', 'PERM_INV_COUNTS_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
@@ -46,7 +46,7 @@ public class StoreController {
      * store memberships - the source store of a transfer is still authorized when it is created / completed.
      */
     @GetMapping("/destinations")
-    @PreAuthorize("hasAnyAuthority('PERM_INV_TRANSFERS_CREATE', 'PERM_TRANSFER_MANAGE')")
+    @PreAuthorize("hasAnyAuthority('PERM_INV_TRANSFERS_CREATE')")
     public List<StoreDtos.StoreDestinationResponse> destinations() {
         return storeService.destinations();
     }

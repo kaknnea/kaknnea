@@ -1,6 +1,7 @@
 package com.kaknnea.pos.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
@@ -141,7 +142,16 @@ class RolesMigrationsLegacyDataIntegrationTest {
                 // V202, deliberate: payroll is Top Management's (a payroll run is company-wide), so the seeded MANAGER role no longer holds it
                 expected.removeAll(Set.of("PAYROLL_VIEW", "PAYROLL_MANAGE"));
             }
+            // V205 / V206, deliberate: the retired legacy names are gone, and whoever held one now holds every granular permission it stood for
+            for (String retired : RolesPermissionsMigrationsIntegrationTest.RETIRED) {
+                if (expected.remove(retired) && RolesPermissionsMigrationsIntegrationTest.V205_PARITY.containsKey(retired)) {
+                    expected.addAll(RolesPermissionsMigrationsIntegrationTest.V205_PARITY.get(retired));
+                }
+            }
             assertTrue(after.get(email).containsAll(expected), email + " lost: " + diff(expected, after.get(email)));
+            for (String retired : RolesPermissionsMigrationsIntegrationTest.RETIRED) {
+                assertFalse(after.get(email).contains(retired), email + " still holds the retired " + retired);
+            }
         }
         // the narrowing is deliberate and limited to SYSTEM_ADMIN
         String sa = singleSystemAdminEmail();

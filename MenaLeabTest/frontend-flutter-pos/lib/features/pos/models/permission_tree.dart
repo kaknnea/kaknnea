@@ -51,6 +51,8 @@ class PermissionTree {
     'POS_SALE', 'PAYMENT_PROCESS', 'INVENTORY_MANAGE', 'PURCHASE_MANAGE', 'RESERVATION_MANAGE', 'TABLE_MANAGE', 'DINING_SESSION_MANAGE',
     'KITCHEN_OPERATE', 'SHIFT_MANAGE', 'SETTINGS_MANAGE', 'CUSTOMER_VIEW', 'CUSTOMER_MANAGE', 'CUSTOMER_CREDIT_MANAGE', 'LOYALTY_MANAGE',
     'REPORTS_VIEW', 'EXPENSE_VIEW', 'EXPENSE_MANAGE', 'EMPLOYEE_VIEW', 'EMPLOYEE_MANAGE', 'USERS_MANAGE', 'ROLE_MANAGE',
+    // retired by the backend (V205 backfilled their granular parity, V206 deleted the rows): an older backend may still list them
+    'PRODUCT_MANAGE', 'SUPPLIER_MANAGE', 'MODIFIER_MANAGE', 'TRANSFER_MANAGE', 'DISCOUNT_MANAGE', 'CATEGORY_MANAGE', 'INVENTORY_ADJUST',
   };
 
   // `CATALOG_ITEMS_SEED` (loads sample data and can reset the catalog) is deliberately not a row of the Items menu: it is never ticked by a

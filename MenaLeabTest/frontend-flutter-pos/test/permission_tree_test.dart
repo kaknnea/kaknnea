@@ -126,12 +126,14 @@ const List<String> _retired = [
 ];
 
 void main() {
-  test('the retired permissions are no row of the tree, open no drawer entry and no Items / Inventory action', () {
+  test('the retired permissions are hidden, no row of the tree, open no drawer entry and no Items / Inventory action', () {
     final everyRoute = <String>{for (final perms in DrawerPermissions.route.values) ...perms.map(Permissions.normalize)};
     final catalogActions = [for (final e in _catalogScreens) ...e.$4.map((a) => a.$1)];
     final inventoryActions = [for (final e in _inventoryScreens) ...e.$4.map((a) => a.$1)];
     for (final n in _retired) {
       expect(PermissionTree.placed.contains(n), isFalse, reason: n);
+      expect(PermissionTree.isHidden(n), isTrue, reason: '$n is never offered, even by an older backend that still lists it');
+      expect(PermissionTree.isHidden('PERM_$n'), isTrue, reason: n);
       expect(everyRoute.contains(n), isFalse, reason: n);
       final user = User(id: 1, email: 'u@k', fullName: 'U', roles: const ['X'], permissions: [n, 'PERM_$n']);
       for (final r in DrawerPermissions.route.keys) {

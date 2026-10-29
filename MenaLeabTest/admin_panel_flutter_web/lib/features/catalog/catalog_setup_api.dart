@@ -1,10 +1,10 @@
 // Units and discounts: the catalogue's setup lists, the endpoints the POS's `UnitManagementScreen` and `DiscountManagementScreen` use.
 //
-//   GET  /api/units?q=&page=&size=          a PAGE of every unit, active or not (CATALOG_UNITS_VIEW, PRODUCT_MANAGE, ...): read page by page
+//   GET  /api/units?q=&page=&size=          a PAGE of every unit, active or not (CATALOG_UNITS_VIEW, ...): read page by page
 //   POST /api/units, PUT /api/units/{id}    CATALOG_UNITS_CREATE / CATALOG_UNITS_EDIT (no broader permission opens them)
 //   PATCH /api/units/{id}/status            CATALOG_UNITS_EDIT
-//   GET  /api/discounts                     CATALOG_DISCOUNTS_VIEW, DISCOUNT_MANAGE, ...
-//   POST, PUT, DELETE /api/discounts/{id}   CATALOG_DISCOUNTS_CREATE / _EDIT / _DELETE, or DISCOUNT_MANAGE
+//   GET  /api/discounts                     CATALOG_DISCOUNTS_VIEW, ...
+//   POST, PUT, DELETE /api/discounts/{id}   CATALOG_DISCOUNTS_CREATE / _EDIT / _DELETE
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_service.dart';
@@ -13,17 +13,11 @@ import '../../core/auth/session_provider.dart';
 double _d(final Object? v) => v is num ? v.toDouble() : double.tryParse('${v ?? ''}') ?? 0;
 int? _i(final Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
 
-/// The Units / Discounts buttons: each action's own permission, or the older one the server's guards still accept next to it.
+/// The Units / Discounts buttons: each action's own permission, and only that one.
 class CatalogSetupAccess {
   const CatalogSetupAccess._();
 
-  static const Map<String, List<String>> _accepted = {
-    'CATALOG_DISCOUNTS_CREATE': ['DISCOUNT_MANAGE'],
-    'CATALOG_DISCOUNTS_EDIT': ['DISCOUNT_MANAGE'],
-    'CATALOG_DISCOUNTS_DELETE': ['DISCOUNT_MANAGE'],
-  };
-
-  static bool can(final AdminUser? u, final String action) => u?.canAny([action, ...?_accepted[action]]) ?? false;
+  static bool can(final AdminUser? u, final String action) => u?.can(action) ?? false;
 }
 
 // ── Units ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

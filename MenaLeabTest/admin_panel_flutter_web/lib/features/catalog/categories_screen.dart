@@ -9,7 +9,7 @@ import '../employees/employee_form_screen.dart' show apiErrorText;
 import 'catalog_api.dart';
 
 /// Categories, ported from the POS's `CategoryManagementScreen` as a desktop table: English and Khmer names, the parent category and the
-/// status, with a two-column dialog to add or edit one (CATALOG_CATEGORIES_CREATE / _EDIT, or CATEGORY_MANAGE).
+/// status, with a two-column dialog to add or edit one (CATALOG_CATEGORIES_CREATE / _EDIT).
 class CategoriesScreen extends ConsumerStatefulWidget {
   const CategoriesScreen({super.key});
 

@@ -120,12 +120,38 @@ final List<(String, String, String Function(AppLocalizations), List<(String, Str
   ('POS_ORDER_AUDIT_VIEW', 'order-audit-log', (l) => l.posDrawerOrderAuditLog, []),
 ];
 
+/// The broad permissions the backend retired (V205 backfilled their granular parity, V206 deleted the rows): no client code may name them.
+const List<String> _retired = [
+  'PRODUCT_MANAGE', 'CATEGORY_MANAGE', 'MODIFIER_MANAGE', 'DISCOUNT_MANAGE', 'INVENTORY_ADJUST', 'TRANSFER_MANAGE', 'SUPPLIER_MANAGE',
+];
+
 void main() {
+  test('the retired permissions are no row of the tree, open no drawer entry and no Items / Inventory action', () {
+    final everyRoute = <String>{for (final perms in DrawerPermissions.route.values) ...perms.map(Permissions.normalize)};
+    final catalogActions = [for (final e in _catalogScreens) ...e.$4.map((a) => a.$1)];
+    final inventoryActions = [for (final e in _inventoryScreens) ...e.$4.map((a) => a.$1)];
+    for (final n in _retired) {
+      expect(PermissionTree.placed.contains(n), isFalse, reason: n);
+      expect(everyRoute.contains(n), isFalse, reason: n);
+      final user = User(id: 1, email: 'u@k', fullName: 'U', roles: const ['X'], permissions: [n, 'PERM_$n']);
+      for (final r in DrawerPermissions.route.keys) {
+        expect(DrawerPermissions.canOpen(user, r), isFalse, reason: '$n must not open $r');
+      }
+      for (final a in catalogActions) {
+        expect(CatalogAccess.can(user, a), isFalse, reason: '$n must not allow $a');
+      }
+      for (final a in inventoryActions) {
+        expect(InventoryAccess.can(user, a), isFalse, reason: '$n must not allow $a');
+      }
+      expect(CatalogAccess.canWriteOpeningStock(user), isFalse, reason: n);
+    }
+  });
+
   test('every permission any drawer entry needs is placed in the tree', () {
     final needed = <String>{for (final perms in DrawerPermissions.route.values) ...perms.map(Permissions.normalize)};
     final placed = PermissionTree.placed;
-    // the old broad inventory / catalog permissions are still accepted by the drawer but no longer have a row of their own
-    expect(needed.difference(placed).difference(PermissionTree.legacyInventory).difference(PermissionTree.legacyCatalog).difference(PermissionTree.legacyPos).difference(PermissionTree.legacyDining).difference(PermissionTree.legacyShifts).difference(PermissionTree.legacySettings).difference(PermissionTree.legacyReports).difference(PermissionTree.legacyFinance), isEmpty,
+    // the older names the server still accepts next to the granular ones are listed under "Other", not as rows
+    expect(needed.difference(placed).difference(PermissionTree.legacyPos).difference(PermissionTree.legacyDining).difference(PermissionTree.legacyShifts).difference(PermissionTree.legacySettings).difference(PermissionTree.legacyReports).difference(PermissionTree.legacyFinance), isEmpty,
         reason: 'a drawer permission the owner could never grant from the tree');
   });
 
@@ -149,33 +175,30 @@ void main() {
     for (final p in all) {
       expect(PermissionTree.groupOf(p)?.id, 'inventory', reason: p);
     }
-    // none of the old broad ones, and none of the step-1 names, is a row of this menu
-    for (final old in [...PermissionTree.legacyInventory, 'INV_STOCK_LEVELS', 'INV_COUNTS', 'INV_PURCHASES']) {
+    // none of the step-1 names is a row of this menu
+    for (final old in ['INV_STOCK_LEVELS', 'INV_COUNTS', 'INV_PURCHASES']) {
       expect(PermissionTree.placed.contains(old), isFalse, reason: old);
     }
   });
 
-  test('the step-1 inventory names are never offered any more (hidden), the old broad ones still are (under "Other")', () {
+  test('the step-1 inventory names are never offered any more (hidden)', () {
     for (final n in ['INV_STOCK_LEVELS', 'INV_PURCHASES', 'INV_TRANSFERS', 'INV_ADJUSTMENTS', 'INV_COUNTS', 'INV_PRODUCTION', 'INV_SUPPLIERS', 'INV_HISTORY', 'INV_VALUATION', 'INV_DAILY_PURCHASE', 'INV_SUMMARY']) {
       expect(PermissionTree.isHidden(n), isTrue, reason: n);
     }
-    for (final n in PermissionTree.legacyInventory) {
-      expect(PermissionTree.isHidden(n), isFalse, reason: n);
-    }
   });
 
-  test('every inventory drawer entry opens with its own _VIEW first, and only the older permissions the server still lists after it', () {
+  test('every inventory drawer entry opens with its own _VIEW first', () {
     for (final e in _inventoryScreens) {
       expect(DrawerPermissions.route[e.$2]!.first, e.$1, reason: e.$2);
     }
     expect(DrawerPermissions.route['inventory'], ['INV_STOCK_LEVELS_VIEW']);
     expect(DrawerPermissions.route['purchase-orders'], ['INV_PURCHASES_VIEW']);
-    expect(DrawerPermissions.route['transfer-orders'], contains('TRANSFER_MANAGE'));
-    expect(DrawerPermissions.route['suppliers'], contains('SUPPLIER_MANAGE'));
+    expect(DrawerPermissions.route['transfer-orders'], ['INV_TRANSFERS_VIEW']);
+    expect(DrawerPermissions.route['suppliers'], ['INV_SUPPLIERS_VIEW']);
     expect(DrawerPermissions.route['inventory-valuation'], ['INV_VALUATION_VIEW', 'REPORTS_PROFIT_VIEW']);
     // the inventory summary is a report permission now (not a row), but its drawer entry still opens with it
     expect(DrawerPermissions.route['inventory-summary'], ['INV_SUMMARY_VIEW']);
-    expect(DrawerPermissions.route['stock-adjustments'], ['INV_ADJUSTMENTS_VIEW', 'INVENTORY_ADJUST']);
+    expect(DrawerPermissions.route['stock-adjustments'], ['INV_ADJUSTMENTS_VIEW']);
   });
 
   test('a user holding only one screen\'s _VIEW sees that one screen of the menu, and nothing else; the menu shows when any screen does', () {
@@ -211,22 +234,16 @@ void main() {
       expect(InventoryAccess.can(null, InventoryAccess.countsPost), isFalse);
     });
 
-    test('the older permission the server still lists keeps the button; the purged INVENTORY_MANAGE / PURCHASE_MANAGE no longer do', () {
+    test('the purged INVENTORY_MANAGE / PURCHASE_MANAGE and the retired TRANSFER_MANAGE / SUPPLIER_MANAGE / INVENTORY_ADJUST open no button', () {
       expect(InventoryAccess.can(holding(['INVENTORY_MANAGE']), InventoryAccess.countsPost), isFalse);
       expect(InventoryAccess.can(holding(['INVENTORY_MANAGE']), InventoryAccess.productionStart), isFalse);
       expect(InventoryAccess.can(holding(['PURCHASE_MANAGE']), InventoryAccess.purchasesApprove), isFalse);
       expect(InventoryAccess.can(holding(['PURCHASE_MANAGE']), InventoryAccess.suppliersManage), isFalse);
       expect(InventoryAccess.can(holding(['PURCHASE_MANAGE', 'INVENTORY_MANAGE', 'EXPENSE_MANAGE']), InventoryAccess.dailyPurchaseManage), isFalse);
-      expect(InventoryAccess.can(holding(['TRANSFER_MANAGE']), InventoryAccess.transfersComplete), isTrue);
-      expect(InventoryAccess.can(holding(['SUPPLIER_MANAGE']), InventoryAccess.suppliersDelete), isTrue);
-      expect(InventoryAccess.can(holding(['INVENTORY_ADJUST']), InventoryAccess.adjustmentsCreate), isTrue);
-      expect(InventoryAccess.can(holding(['INVENTORY_ADJUST']), InventoryAccess.adjustmentsStockIn), isFalse, reason: 'the server never took it for stock-in');
+      expect(InventoryAccess.can(holding(['TRANSFER_MANAGE']), InventoryAccess.transfersComplete), isFalse);
+      expect(InventoryAccess.can(holding(['SUPPLIER_MANAGE']), InventoryAccess.suppliersDelete), isFalse);
+      expect(InventoryAccess.can(holding(['INVENTORY_ADJUST']), InventoryAccess.adjustmentsCreate), isFalse);
       expect(InventoryAccess.can(holding(['SETTINGS_MANAGE']), InventoryAccess.countsPost), isFalse);
-    });
-
-    test('every older-permission entry belongs to an action of the tree', () {
-      final inTree = {for (final e in _inventoryScreens) ...e.$4.map((a) => a.$1)};
-      expect(inTree.containsAll(InventoryAccess.legacy.keys), isTrue);
     });
   });
 
@@ -253,27 +270,22 @@ void main() {
       }
     });
 
-    test('the four old permissions are no longer rows of the menu, and the sample-data permission is never one (it shows under "Other")', () {
-      for (final legacy in PermissionTree.legacyCatalog) {
-        expect(PermissionTree.placed.contains(legacy), isFalse, reason: legacy);
-        expect(PermissionTree.isHidden(legacy), isFalse, reason: '$legacy stays grantable');
-      }
-      expect(PermissionTree.legacyCatalog, {'PRODUCT_MANAGE', 'CATEGORY_MANAGE', 'MODIFIER_MANAGE', 'DISCOUNT_MANAGE'});
+    test('the sample-data permission is never a row of the menu (it shows under "Other")', () {
       expect(PermissionTree.placed.contains('CATALOG_ITEMS_SEED'), isFalse);
       expect(PermissionTree.isHidden('CATALOG_ITEMS_SEED'), isFalse);
     });
 
-    test('every Items drawer entry opens with its own permission first, and still with the old one', () {
+    test('every Items drawer entry opens with its own permission, and only with it', () {
       for (final e in _catalogScreens) {
         if (e.$2 == null) continue;
         expect(DrawerPermissions.route[e.$2!]!.first, e.$1, reason: e.$2);
       }
-      expect(DrawerPermissions.route['items'], ['CATALOG_ITEMS_VIEW', 'PRODUCT_MANAGE']);
-      expect(DrawerPermissions.route['add-item'], ['CATALOG_ITEMS_CREATE', 'PRODUCT_MANAGE']);
-      expect(DrawerPermissions.route['categories'], ['CATALOG_CATEGORIES_VIEW', 'CATEGORY_MANAGE']);
-      expect(DrawerPermissions.route['modifiers'], ['CATALOG_MODIFIERS_VIEW', 'MODIFIER_MANAGE']);
-      expect(DrawerPermissions.route['units'], ['CATALOG_UNITS_VIEW', 'PRODUCT_MANAGE']);
-      expect(DrawerPermissions.route['discounts'], ['CATALOG_DISCOUNTS_VIEW', 'DISCOUNT_MANAGE']);
+      expect(DrawerPermissions.route['items'], ['CATALOG_ITEMS_VIEW']);
+      expect(DrawerPermissions.route['add-item'], ['CATALOG_ITEMS_CREATE']);
+      expect(DrawerPermissions.route['categories'], ['CATALOG_CATEGORIES_VIEW']);
+      expect(DrawerPermissions.route['modifiers'], ['CATALOG_MODIFIERS_VIEW']);
+      expect(DrawerPermissions.route['units'], ['CATALOG_UNITS_VIEW']);
+      expect(DrawerPermissions.route['discounts'], ['CATALOG_DISCOUNTS_VIEW']);
     });
 
     test('a user holding only one screen\'s _VIEW sees that one entry and nothing else of the Items menu', () {
@@ -306,25 +318,20 @@ void main() {
       expect(menuShows(holding([])), isFalse);
     });
 
-    test('a user who only holds a catalog permission keeps the entries it opens; SETTINGS_MANAGE no longer opens Units', () {
-      expect(DrawerPermissions.canOpen(holding(['PRODUCT_MANAGE']), 'items'), isTrue);
-      expect(DrawerPermissions.canOpen(holding(['PRODUCT_MANAGE']), 'add-item'), isTrue);
-      expect(DrawerPermissions.canOpen(holding(['PRODUCT_MANAGE']), 'units'), isTrue);
-      expect(DrawerPermissions.canOpen(holding(['PRODUCT_MANAGE']), 'modifiers'), isFalse, reason: 'the modifiers entry always needed MODIFIER_MANAGE');
-      expect(DrawerPermissions.canOpen(holding(['PERM_CATEGORY_MANAGE']), 'categories'), isTrue);
-      expect(DrawerPermissions.canOpen(holding(['MODIFIER_MANAGE']), 'modifiers'), isTrue);
-      expect(DrawerPermissions.canOpen(holding(['DISCOUNT_MANAGE']), 'discounts'), isTrue);
+    test('the retired catalog permissions open no entry; SETTINGS_MANAGE no longer opens Units', () {
+      for (final r in ['items', 'add-item', 'units', 'modifiers', 'categories', 'discounts']) {
+        expect(DrawerPermissions.canOpen(holding(['PRODUCT_MANAGE', 'PERM_CATEGORY_MANAGE', 'MODIFIER_MANAGE', 'DISCOUNT_MANAGE']), r), isFalse, reason: r);
+      }
       expect(DrawerPermissions.canOpen(holding(['SETTINGS_MANAGE']), 'units'), isFalse);
       expect(DrawerPermissions.canOpen(holding(['SETTINGS_MANAGE']), 'items'), isFalse);
     });
 
-    test('CatalogAccess: an action is allowed by its own permission or the legacy one, never by a neighbour or a view', () {
+    test('CatalogAccess: an action is allowed by its own permission only, never by a retired one, a neighbour or a view', () {
       expect(CatalogAccess.can(holding(['CATALOG_ITEMS_EDIT']), CatalogAccess.itemsEdit), isTrue);
       expect(CatalogAccess.can(holding(['PERM_CATALOG_ITEMS_EDIT']), CatalogAccess.itemsEdit), isTrue);
-      expect(CatalogAccess.can(holding(['PRODUCT_MANAGE']), CatalogAccess.itemsDelete), isTrue);
-      expect(CatalogAccess.can(holding(['PERM_CATEGORY_MANAGE']), CatalogAccess.categoriesEdit), isTrue);
+      expect(CatalogAccess.can(holding(['PRODUCT_MANAGE']), CatalogAccess.itemsDelete), isFalse);
+      expect(CatalogAccess.can(holding(['PERM_CATEGORY_MANAGE']), CatalogAccess.categoriesEdit), isFalse);
       expect(CatalogAccess.can(holding(['SETTINGS_MANAGE']), CatalogAccess.unitsEdit), isFalse, reason: 'unit writes need CATALOG_UNITS_EDIT now');
-      expect(CatalogAccess.can(holding(['PRODUCT_MANAGE']), CatalogAccess.unitsEdit), isFalse, reason: 'unit writes never took PRODUCT_MANAGE');
       expect(CatalogAccess.can(holding(['CATALOG_ITEMS_EDIT']), CatalogAccess.itemsDelete), isFalse);
       expect(CatalogAccess.can(holding(['CATALOG_ITEMS_VIEW']), CatalogAccess.itemsEdit), isFalse);
       expect(CatalogAccess.can(holding(['CATALOG_ITEMS_EDIT']), CatalogAccess.itemsCostAdjust), isFalse);
@@ -333,7 +340,7 @@ void main() {
     });
 
     test('CatalogAccess: assigning a modifier group is also allowed to whoever may create or edit items (the form assigns on save)', () {
-      for (final p in ['CATALOG_MODIFIERS_ASSIGN', 'CATALOG_ITEMS_EDIT', 'CATALOG_ITEMS_CREATE', 'MODIFIER_MANAGE', 'PRODUCT_MANAGE']) {
+      for (final p in ['CATALOG_MODIFIERS_ASSIGN', 'CATALOG_ITEMS_EDIT', 'CATALOG_ITEMS_CREATE']) {
         expect(CatalogAccess.can(holding([p]), CatalogAccess.modifiersAssign), isTrue, reason: p);
       }
       expect(CatalogAccess.can(holding(['CATALOG_MODIFIERS_VIEW']), CatalogAccess.modifiersAssign), isFalse);
@@ -347,7 +354,7 @@ void main() {
 
     test('opening stock is offered only to someone who may write stock', () {
       expect(CatalogAccess.canWriteOpeningStock(holding(['INV_ADJUSTMENTS_STOCK_IN'])), isTrue);
-      expect(CatalogAccess.canWriteOpeningStock(holding(['PERM_INVENTORY_ADJUST'])), isTrue);
+      expect(CatalogAccess.canWriteOpeningStock(holding(['PERM_INVENTORY_ADJUST'])), isFalse, reason: 'retired');
       expect(CatalogAccess.canWriteOpeningStock(holding(['INVENTORY_MANAGE'])), isFalse);
       expect(CatalogAccess.canWriteOpeningStock(holding(['CATALOG_ITEMS_CREATE', 'PRODUCT_MANAGE'])), isFalse);
       expect(CatalogAccess.canWriteOpeningStock(holding(['INV_ADJUSTMENTS_CREATE', 'INV_COUNTS_POST'])), isFalse);

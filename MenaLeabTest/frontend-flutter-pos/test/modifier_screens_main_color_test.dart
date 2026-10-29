@@ -222,10 +222,11 @@ void main() {
       expect(find.text(l10n.commonDelete.toUpperCase()), findsNothing);
     });
 
-    testWidgets('the legacy MODIFIER_MANAGE keeps delete', (tester) async {
-      await _pump(tester, const CreateModifier(initialModifier: twoOptions), user: who(['MODIFIER_MANAGE']));
-      expect(find.byTooltip(l10n.createModifierDeleteOptionTooltip), findsNWidgets(2));
-      expect(find.text(l10n.commonDelete.toUpperCase()), findsOneWidget);
+    testWidgets('the retired MODIFIER_MANAGE and PRODUCT_MANAGE give no delete', (tester) async {
+      await _pump(tester, const CreateModifier(initialModifier: twoOptions),
+          user: who(['CATALOG_MODIFIERS_VIEW', 'CATALOG_MODIFIERS_EDIT', 'MODIFIER_MANAGE', 'PRODUCT_MANAGE']));
+      expect(find.byTooltip(l10n.createModifierDeleteOptionTooltip), findsNothing);
+      expect(find.text(l10n.commonDelete.toUpperCase()), findsNothing);
     });
   });
 }

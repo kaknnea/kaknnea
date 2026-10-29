@@ -11,7 +11,7 @@ import 'catalog_api.dart';
 
 /// Modifiers, ported from the POS's `ModifierManagement` as a desktop master-detail page: the modifier groups ("Size", "Toppings") on the
 /// left, the selected group's options with their price change on the right. Creating, editing and deleting each need their own right
-/// (CATALOG_MODIFIERS_CREATE / _EDIT / _DELETE, or MODIFIER_MANAGE / PRODUCT_MANAGE); which items a group applies to is set on the item form.
+/// (CATALOG_MODIFIERS_CREATE / _EDIT / _DELETE); which items a group applies to is set on the item form.
 class ModifiersScreen extends ConsumerStatefulWidget {
   const ModifiersScreen({super.key});
 

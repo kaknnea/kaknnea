@@ -9,8 +9,8 @@ import '../employees/employee_form_screen.dart' show apiErrorText;
 import 'inventory_api.dart';
 
 /// Suppliers, ported from the POS's `SuppliersScreen` as a wide table. The list is the SHARED read - it opens with INV_SUPPLIERS_VIEW,
-/// INV_PURCHASES_VIEW or SUPPLIER_MANAGE (the server also lets report viewers read it) - so whoever buys can look a supplier up; adding or
-/// editing one needs INV_SUPPLIERS_MANAGE (or SUPPLIER_MANAGE).
+/// INV_PURCHASES_VIEW (the server also lets report viewers read it) - so whoever buys can look a supplier up; adding or
+/// editing one needs INV_SUPPLIERS_MANAGE.
 class SuppliersScreen extends ConsumerStatefulWidget {
   const SuppliersScreen({super.key});
 

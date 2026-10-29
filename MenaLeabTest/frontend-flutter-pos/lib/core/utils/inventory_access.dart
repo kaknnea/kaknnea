@@ -3,8 +3,8 @@ import 'permissions.dart';
 
 /// May this user press a sensitive Inventory button? (level 3 of the Inventory permissions)
 ///
-/// Each action has its own permission (`INV_<SCREEN>_<ACTION>`). The few older permissions the server's guards still list next to it
-/// (`TRANSFER_MANAGE`, `INVENTORY_ADJUST`, `SUPPLIER_MANAGE`) stay accepted. The server decides every request; this only decides what is offered.
+/// Each action has its own permission (`INV_<SCREEN>_<ACTION>`), and only that one opens it - exactly like the server's guards. The server
+/// decides every request; this only decides what is offered.
 class InventoryAccess {
   const InventoryAccess._();
 
@@ -32,17 +32,6 @@ class InventoryAccess {
   static const String dailyPurchaseManage = 'INV_DAILY_PURCHASE_MANAGE';
   static const String dailyPurchaseDelete = 'INV_DAILY_PURCHASE_DELETE';
 
-  /// action -> the older permissions the backend still accepts for the same endpoint (an action not listed takes only its own).
-  static const Map<String, List<String>> legacy = <String, List<String>>{
-    transfersCreate: ['TRANSFER_MANAGE'],
-    transfersComplete: ['TRANSFER_MANAGE'],
-    transfersCancel: ['TRANSFER_MANAGE'],
-    adjustmentsCreate: ['INVENTORY_ADJUST'],
-    suppliersManage: ['SUPPLIER_MANAGE'],
-    suppliersDelete: ['SUPPLIER_MANAGE'],
-  };
-
-  /// True when [user] holds [action] or an older permission the server still accepts for it.
-  static bool can(final User? user, final String action) =>
-      Permissions.hasAny(user, <String>[action, ...?legacy[action]]);
+  /// True when [user] holds [action].
+  static bool can(final User? user, final String action) => Permissions.hasAny(user, <String>[action]);
 }

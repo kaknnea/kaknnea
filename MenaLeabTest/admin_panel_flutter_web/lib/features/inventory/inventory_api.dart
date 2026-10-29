@@ -3,7 +3,7 @@
 //   GET  /api/inventory/stocks?storeId=|allStores=      one row per product and store (INV_STOCK_LEVELS_VIEW)
 //   GET  /api/inventory/counts?date=&storeId=           a store's count sheet for a day; POST /api/inventory/snapshots (start),
 //                                                       POST /api/inventory/counts/entry (a counted line), POST /api/inventory/counts/post
-//   GET  /api/suppliers                                 the shared read: INV_SUPPLIERS_VIEW, INV_PURCHASES_VIEW, SUPPLIER_MANAGE or a report view
+//   GET  /api/suppliers                                 the shared read: INV_SUPPLIERS_VIEW, INV_PURCHASES_VIEW or a report view
 //   GET  /api/purchase-orders?storeId=, POST, POST /api/purchase-orders/{id}/{submit|approve|cancel}; POST /api/goods-receipts (receive)
 //   GET  /api/inventory/transfers?storeId=|allStores=, POST, POST /api/inventory/transfers/{id}/{complete|cancel}
 //   GET  /api/stores/destinations                       the stores a transfer may go to (INV_TRANSFERS_CREATE; GET /api/stores needs more)
@@ -25,19 +25,11 @@ double? _dn(final Object? v) => v == null ? null : _d(v);
 int? _i(final Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
 DateTime? _t(final Object? v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
 
-/// The sensitive Inventory buttons (level 3, the POS's `InventoryAccess`): each action's own permission, or the older one the server's
-/// guards still accept next to it.
+/// The sensitive Inventory buttons (level 3, the POS's `InventoryAccess`): each action's own permission, and only that one.
 class InventoryAccess {
   const InventoryAccess._();
 
-  static const Map<String, List<String>> _legacy = {
-    'INV_TRANSFERS_CREATE': ['TRANSFER_MANAGE'],
-    'INV_TRANSFERS_COMPLETE': ['TRANSFER_MANAGE'],
-    'INV_TRANSFERS_CANCEL': ['TRANSFER_MANAGE'],
-    'INV_SUPPLIERS_MANAGE': ['SUPPLIER_MANAGE'],
-  };
-
-  static bool can(final AdminUser? u, final String action) => u?.canAny([action, ...?_legacy[action]]) ?? false;
+  static bool can(final AdminUser? u, final String action) => u?.can(action) ?? false;
 }
 
 
@@ -189,7 +181,7 @@ class Supplier {
   final String? lastPurchaseDate;
 }
 
-/// The suppliers: the SHARED read (`GET /api/suppliers` opens with INV_SUPPLIERS_VIEW, INV_PURCHASES_VIEW, SUPPLIER_MANAGE or a report view),
+/// The suppliers: the SHARED read (`GET /api/suppliers` opens with INV_SUPPLIERS_VIEW, INV_PURCHASES_VIEW or a report view),
 /// so whoever may see purchase orders may also pick a supplier for one.
 final suppliersProvider = FutureProvider.autoDispose<List<Supplier>>((ref) async {
   final response = await _client(ref).get<List<dynamic>>('/api/suppliers');

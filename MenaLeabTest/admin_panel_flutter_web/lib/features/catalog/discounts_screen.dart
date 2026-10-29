@@ -9,9 +9,9 @@ import '../../core/widgets/form_page.dart';
 import '../employees/employee_form_screen.dart' show apiErrorText;
 import 'catalog_setup_api.dart';
 
-/// Discounts (CATALOG_DISCOUNTS_VIEW or DISCOUNT_MANAGE), ported from the POS's `DiscountManagementScreen` as a desktop table: the reusable
+/// Discounts (CATALOG_DISCOUNTS_VIEW), ported from the POS's `DiscountManagementScreen` as a desktop table: the reusable
 /// discounts a cashier applies at the register - names, a fixed amount or a percentage, the status - with a two-column dialog to add or edit
-/// one and a delete per row (CATALOG_DISCOUNTS_CREATE / _EDIT / _DELETE, or DISCOUNT_MANAGE).
+/// one and a delete per row (CATALOG_DISCOUNTS_CREATE / _EDIT / _DELETE).
 class DiscountsScreen extends ConsumerStatefulWidget {
   const DiscountsScreen({super.key});
 

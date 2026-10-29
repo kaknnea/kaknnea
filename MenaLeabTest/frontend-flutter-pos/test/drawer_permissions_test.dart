@@ -235,15 +235,9 @@ void main() {
       }
     });
 
-    testWidgets('Items: PRODUCT_MANAGE alone keeps Item List, Add Item and Units (not Modifiers, Categories or Discounts)', (tester) async {
-      await _openDrawer(tester, _user('X', ['PRODUCT_MANAGE']));
-      await _expand(tester, 'items');
-      expect(find.text(_l10n.posDrawerItemList), findsOneWidget);
-      expect(find.text(_l10n.posDrawerAddItem), findsOneWidget);
-      expect(find.text(_l10n.posDrawerUnits), findsOneWidget);
-      for (final other in [_l10n.navCategories, _l10n.posDrawerModifiers, _l10n.posDrawerDiscounts]) {
-        expect(find.text(other), findsNothing, reason: other);
-      }
+    testWidgets('Items: the retired catalog permissions show no Items menu at all', (tester) async {
+      await _openDrawer(tester, _user('X', ['PRODUCT_MANAGE', 'CATEGORY_MANAGE', 'MODIFIER_MANAGE', 'DISCOUNT_MANAGE', 'POS_REGISTER_SELL']));
+      expect(_menus(tester)['Items'], isFalse);
     });
 
     testWidgets('Items: an edit / delete action alone shows no Items menu at all', (tester) async {

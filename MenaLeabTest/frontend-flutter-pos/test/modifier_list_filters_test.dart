@@ -385,11 +385,11 @@ void main() {
       expect(find.byTooltip(l10n.modifierManagementApplyToProductsTooltip), findsNWidgets(5));
     });
 
-    testWidgets('the legacy MODIFIER_MANAGE keeps every button', (tester) async {
-      await _open(tester, _five, user: who(['MODIFIER_MANAGE']));
-      expect(find.text(l10n.modifierManagementAddModifier), findsOneWidget);
-      expect(find.byTooltip(l10n.modifierManagementDeleteSelectedTooltip), findsOneWidget);
-      expect(find.byTooltip(l10n.modifierManagementApplyToProductsTooltip), findsNWidgets(5));
+    testWidgets('the retired MODIFIER_MANAGE and PRODUCT_MANAGE open no button', (tester) async {
+      await _open(tester, _five, user: who(['CATALOG_MODIFIERS_VIEW', 'MODIFIER_MANAGE', 'PRODUCT_MANAGE']));
+      expect(find.text(l10n.modifierManagementAddModifier), findsNothing);
+      expect(find.byTooltip(l10n.modifierManagementDeleteSelectedTooltip), findsNothing);
+      expect(find.byTooltip(l10n.modifierManagementApplyToProductsTooltip), findsNothing);
     });
   });
 }

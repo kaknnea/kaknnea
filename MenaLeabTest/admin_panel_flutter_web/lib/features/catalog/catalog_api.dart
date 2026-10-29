@@ -18,29 +18,21 @@ import '../inventory/inventory_scope.dart';
 
 Dio _client(final Ref ref) => ref.watch(authServiceProvider).client;
 
-/// The sensitive Items / Catalog buttons (level 3 of the Catalog permissions, the POS's `CatalogAccess`): each action's own permission, or
-/// the catalog's broader one the server's guards still accept.
+/// The sensitive Items / Catalog buttons (level 3 of the Catalog permissions, the POS's `CatalogAccess`): each action's own permission - and,
+/// for assigning a modifier group (part of saving an item), the item permissions the server's guard also accepts.
 class CatalogAccess {
   const CatalogAccess._();
 
   static const Map<String, List<String>> _accepted = {
-    'CATALOG_ITEMS_CREATE': ['PRODUCT_MANAGE'],
-    'CATALOG_ITEMS_EDIT': ['PRODUCT_MANAGE'],
-    'CATALOG_ITEMS_DELETE': ['PRODUCT_MANAGE'],
-    'CATALOG_CATEGORIES_CREATE': ['CATEGORY_MANAGE'],
-    'CATALOG_CATEGORIES_EDIT': ['CATEGORY_MANAGE'],
-    'CATALOG_MODIFIERS_CREATE': ['MODIFIER_MANAGE', 'PRODUCT_MANAGE'],
-    'CATALOG_MODIFIERS_EDIT': ['MODIFIER_MANAGE', 'PRODUCT_MANAGE'],
-    'CATALOG_MODIFIERS_DELETE': ['MODIFIER_MANAGE', 'PRODUCT_MANAGE'],
-    'CATALOG_MODIFIERS_ASSIGN': ['CATALOG_ITEMS_EDIT', 'CATALOG_ITEMS_CREATE', 'MODIFIER_MANAGE', 'PRODUCT_MANAGE'],
+    'CATALOG_MODIFIERS_ASSIGN': ['CATALOG_ITEMS_EDIT', 'CATALOG_ITEMS_CREATE'],
   };
 
   static bool can(final AdminUser? u, final String action) => u?.canAny([action, ...?_accepted[action]]) ?? false;
 
   /// May the user put OPENING STOCK on a new item? It is a stock movement: the same people who may post a stock-in or a manual adjustment
-  /// (INV_ADJUSTMENTS_STOCK_IN, or the older INVENTORY_ADJUST the server still accepts). Without one the server ignores the stock and its
-  /// store (`ProductController#mayWriteOpeningStock`), so the form does not offer them.
-  static bool canWriteOpeningStock(final AdminUser? u) => u?.canAny(const ['INV_ADJUSTMENTS_STOCK_IN', 'INVENTORY_ADJUST']) ?? false;
+  /// (INV_ADJUSTMENTS_STOCK_IN). Without it the server ignores the stock and its store (`ProductController#mayWriteOpeningStock`), so the
+  /// form does not offer them.
+  static bool canWriteOpeningStock(final AdminUser? u) => u?.can('INV_ADJUSTMENTS_STOCK_IN') ?? false;
 
   /// Seeing an item's cost (the server's COST_VIEW, or the profit view).
   static bool canSeeCost(final AdminUser? u) => u?.canAny(const ['COST_VIEW', 'REPORTS_PROFIT_VIEW']) ?? false;

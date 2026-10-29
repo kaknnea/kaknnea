@@ -206,10 +206,10 @@ void main() {
       expect(find.byType(TextField), findsWidgets, reason: 'the editor opened');
     });
 
-    testWidgets('the legacy PERM_CATEGORY_MANAGE keeps add and edit', (tester) async {
-      await open(tester, who(['PERM_CATEGORY_MANAGE']));
-      expect(find.text('Add Category'), findsOneWidget);
-      expect(switchEnabled(tester), isTrue);
+    testWidgets('the retired PERM_CATEGORY_MANAGE opens neither add nor edit', (tester) async {
+      await open(tester, who(['CATALOG_CATEGORIES_VIEW', 'PERM_CATEGORY_MANAGE']));
+      expect(find.text('Add Category'), findsNothing);
+      expect(switchEnabled(tester), isFalse);
     });
   });
 }

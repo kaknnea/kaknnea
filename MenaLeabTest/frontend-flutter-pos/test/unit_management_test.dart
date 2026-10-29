@@ -334,9 +334,9 @@ void main() {
         expect(switchEnabled(tester), isFalse);
       });
 
-      testWidgets('PRODUCT_MANAGE alone sees the list but cannot add or edit', (tester) async {
+      testWidgets('the retired PRODUCT_MANAGE adds neither add nor edit to the list', (tester) async {
         final fakeApi = _FakeApiService()..units = [_unitJson()];
-        await tester.pumpWidget(buildScreen(fakeApi, user: who(['PRODUCT_MANAGE'])));
+        await tester.pumpWidget(buildScreen(fakeApi, user: who(['CATALOG_UNITS_VIEW', 'PRODUCT_MANAGE'])));
         await tester.pumpAndSettle();
         expect(find.textContaining('Kilogram (kg)'), findsOneWidget);
         expect(find.byIcon(Icons.add), findsNothing);

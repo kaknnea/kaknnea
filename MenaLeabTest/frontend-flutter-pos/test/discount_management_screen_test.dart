@@ -285,11 +285,11 @@ void main() {
       expect(switchEnabled(tester), isFalse);
     });
 
-    testWidgets('the legacy DISCOUNT_MANAGE keeps every button', (tester) async {
-      await _pump(tester, one(), user: who(['DISCOUNT_MANAGE']));
-      expect(find.byTooltip(addTooltip), findsNWidgets(2));
-      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
-      expect(switchEnabled(tester), isTrue);
+    testWidgets('the retired DISCOUNT_MANAGE opens no button', (tester) async {
+      await _pump(tester, one(), user: who(['CATALOG_DISCOUNTS_VIEW', 'DISCOUNT_MANAGE']));
+      expect(find.byTooltip(addTooltip), findsNothing);
+      expect(find.byIcon(Icons.delete_outline), findsNothing);
+      expect(switchEnabled(tester), isFalse);
     });
 
     testWidgets('a row tap only opens the editor for someone who may edit', (tester) async {

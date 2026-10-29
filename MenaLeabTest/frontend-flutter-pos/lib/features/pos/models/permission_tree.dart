@@ -53,24 +53,8 @@ class PermissionTree {
     'REPORTS_VIEW', 'EXPENSE_VIEW', 'EXPENSE_MANAGE', 'EMPLOYEE_VIEW', 'EMPLOYEE_MANAGE', 'USERS_MANAGE', 'ROLE_MANAGE',
   };
 
-  /// The older inventory permissions some guards still list next to the `INV_*` ones. They are no longer a row of the Inventory Management menu:
-  /// while they exist they are listed under "Other permissions".
-  static const Set<String> legacyInventory = <String>{
-    'INVENTORY_ADJUST',
-    'TRANSFER_MANAGE',
-    'SUPPLIER_MANAGE',
-  };
-
-  /// The broad Items / Catalog permissions the `CATALOG_*` ones replace. The server and the drawer still accept them (nothing was removed), so a
-  /// role that holds one keeps working, but they are no longer a row of the Items menu: while they exist they are listed under "Other
-  /// permissions". (`CATALOG_ITEMS_SEED`, which loads sample data and can reset the catalog, is deliberately not a row either: it is
-  /// never ticked by a menu checkbox and shows under "Other permissions" with its own warning text.)
-  static const Set<String> legacyCatalog = <String>{
-    'PRODUCT_MANAGE',
-    'CATEGORY_MANAGE',
-    'MODIFIER_MANAGE',
-    'DISCOUNT_MANAGE',
-  };
+  // `CATALOG_ITEMS_SEED` (loads sample data and can reset the catalog) is deliberately not a row of the Items menu: it is never ticked by a
+  // menu checkbox and shows under "Other permissions" with its own warning text.
 
   /// The till action names the approval flow still uses (void, refund, discount, price override) and the order-audit name. They are no longer a
   /// row of the POS & Sales menu: they are listed under "Other permissions".
@@ -84,7 +68,7 @@ class PermissionTree {
   };
 
   /// The older dining permissions some guards still list next to the `DINING_*` ones. They are no longer a row of the Dining & Tickets menu: they
-  /// are listed under "Other permissions". (PRODUCT_MANAGE is `legacyCatalog`.)
+  /// are listed under "Other permissions".
   static const Set<String> legacyDining = <String>{
     'RESERVATION_VIEW',
     'DINING_SESSION_VIEW',

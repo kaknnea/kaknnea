@@ -26,15 +26,14 @@ class DrawerPermissions {
     // Held Tickets is part of the "Dining & Tickets" menu (see below): its own _VIEW, and the Register's permission
     'open-tickets': DiningAccess.tickets,
     // 3 Inventory Management (3 levels: this menu shows when ANY screen below does; a screen opens with its _VIEW; its sensitive actions are
-    // separate permissions, see InventoryAccess). The few older permissions the server's guards still list (TRANSFER_MANAGE, INVENTORY_ADJUST,
-    // SUPPLIER_MANAGE) stay after the _VIEW.
+    // separate permissions, see InventoryAccess).
     'inventory': ['INV_STOCK_LEVELS_VIEW'],
     'purchase-orders': ['INV_PURCHASES_VIEW'],
-    'transfer-orders': ['INV_TRANSFERS_VIEW', 'TRANSFER_MANAGE'],
-    'stock-adjustments': ['INV_ADJUSTMENTS_VIEW', 'INVENTORY_ADJUST'],
+    'transfer-orders': ['INV_TRANSFERS_VIEW'],
+    'stock-adjustments': ['INV_ADJUSTMENTS_VIEW'],
     'inventory-counts': ['INV_COUNTS_VIEW'],
     'productions': ['INV_PRODUCTION_VIEW'],
-    'suppliers': ['INV_SUPPLIERS_VIEW', 'SUPPLIER_MANAGE'],
+    'suppliers': ['INV_SUPPLIERS_VIEW'],
     'inventory-history': ['INV_HISTORY_VIEW'],
     // the server's valuation guard: INV_VALUATION_VIEW or REPORTS_PROFIT_VIEW (REPORTS_INVENTORY_VIEW with COST_VIEW also opens it, but a
     // drawer entry is an any-of list, so that pair is not offered here)
@@ -73,17 +72,17 @@ class DrawerPermissions {
     'expenses': FinancialAccess.expensesView,
     'other-income': FinancialAccess.incomeView,
     // 6 Items / Catalog (3 levels, like Inventory: the menu shows when ANY entry below does; a screen opens with its _VIEW; its sensitive
-    // actions are separate permissions, see CatalogAccess). The catalog's own broader permission stays listed after the new one - exactly what
-    // the server still accepts. "Add Item" is a shortcut to the item form, so it is opened by the CREATE action, not by a view.
-    'items': ['CATALOG_ITEMS_VIEW', 'PRODUCT_MANAGE'],
-    'add-item': ['CATALOG_ITEMS_CREATE', 'PRODUCT_MANAGE'],
-    'categories': ['CATALOG_CATEGORIES_VIEW', 'CATEGORY_MANAGE'],
-    'modifiers': ['CATALOG_MODIFIERS_VIEW', 'MODIFIER_MANAGE'],
+    // actions are separate permissions, see CatalogAccess). "Add Item" is a shortcut to the item form, so it is opened by the CREATE action,
+    // not by a view.
+    'items': ['CATALOG_ITEMS_VIEW'],
+    'add-item': ['CATALOG_ITEMS_CREATE'],
+    'categories': ['CATALOG_CATEGORIES_VIEW'],
+    'modifiers': ['CATALOG_MODIFIERS_VIEW'],
     // the modifier form, opened from the Modifiers list
-    'create-modifier': ['CATALOG_MODIFIERS_CREATE', 'MODIFIER_MANAGE'],
-    // the Units list is also readable with PRODUCT_MANAGE on the server; unit writes need CATALOG_UNITS_CREATE / _EDIT
-    'units': ['CATALOG_UNITS_VIEW', 'PRODUCT_MANAGE'],
-    'discounts': ['CATALOG_DISCOUNTS_VIEW', 'DISCOUNT_MANAGE'],
+    'create-modifier': ['CATALOG_MODIFIERS_CREATE'],
+    // unit writes need CATALOG_UNITS_CREATE / _EDIT
+    'units': ['CATALOG_UNITS_VIEW'],
+    'discounts': ['CATALOG_DISCOUNTS_VIEW'],
     // 7 Employees & Identity (3 levels: this menu shows when ANY entry does; the Employee List, User Accounts and Roles open with their own _VIEW and the
     // Permission Catalog with its own right, see HrAccess / UserAccess)
     'employeelist': HrAccess.employeesView,

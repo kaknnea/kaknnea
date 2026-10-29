@@ -291,14 +291,11 @@ void main() {
       expect(tester.widget<CheckboxListTile>(_row('INV_HISTORY_VIEW')).value, isFalse);
     });
 
-    testWidgets('the older inventory permissions the server still lists are not rows of that menu (they land under "Other"); the purged and step-1 names are never offered', (tester) async {
-      await _open(tester, _info(rolePermissions: [], grantable: ['INV_COUNTS_VIEW', 'INVENTORY_ADJUST', 'TRANSFER_MANAGE', 'INVENTORY_MANAGE', 'PURCHASE_MANAGE', 'INV_COUNTS']));
+    testWidgets('the purged and step-1 inventory names are never offered', (tester) async {
+      await _open(tester, _info(rolePermissions: [], grantable: ['INV_COUNTS_VIEW', 'INVENTORY_MANAGE', 'PURCHASE_MANAGE', 'INV_COUNTS']));
       await _expand(tester, 'inventory');
       expect(_row('INV_COUNTS_VIEW'), findsOneWidget);
-      expect(_row('INVENTORY_ADJUST'), findsNothing);
-      await _expand(tester, 'other');
-      expect(_row('INVENTORY_ADJUST'), findsOneWidget);
-      expect(_row('TRANSFER_MANAGE'), findsOneWidget);
+      expect(_group('other'), findsNothing, reason: 'nothing left to list under "Other"');
       expect(_row('INVENTORY_MANAGE'), findsNothing, reason: 'purged');
       expect(_row('PURCHASE_MANAGE'), findsNothing, reason: 'purged');
       expect(_row('INV_COUNTS'), findsNothing, reason: 'the V188 name is retired');
@@ -392,16 +389,13 @@ void main() {
       expect(_masterValue(tester, 'items'), isFalse);
     });
 
-    testWidgets('the four old permissions are not rows of the Items menu; the sample-data permission lands under "Other", never under a screen', (tester) async {
-      await _open(tester, _info(rolePermissions: [], grantable: ['CATALOG_ITEMS_VIEW', 'PRODUCT_MANAGE', 'PERM_CATEGORY_MANAGE', 'MODIFIER_MANAGE', 'DISCOUNT_MANAGE', 'CATALOG_ITEMS_SEED']));
+    testWidgets('the sample-data permission lands under "Other", never under a screen of the Items menu', (tester) async {
+      await _open(tester, _info(rolePermissions: [], grantable: ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_SEED']));
       await _expand(tester, 'items');
       expect(_row('CATALOG_ITEMS_VIEW'), findsOneWidget);
-      expect(_row('PRODUCT_MANAGE'), findsNothing);
       expect(_row('CATALOG_ITEMS_SEED'), findsNothing);
       await _expand(tester, 'other');
-      for (final p in ['PRODUCT_MANAGE', 'MODIFIER_MANAGE', 'DISCOUNT_MANAGE', 'CATALOG_ITEMS_SEED']) {
-        expect(_row(p), findsOneWidget, reason: p);
-      }
+      expect(_row('CATALOG_ITEMS_SEED'), findsOneWidget);
       // ticking the Items menu master never ticks the sample-data permission
       await tester.tap(_master('items'));
       await tester.pumpAndSettle();

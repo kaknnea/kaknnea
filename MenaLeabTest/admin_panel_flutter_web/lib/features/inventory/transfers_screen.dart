@@ -9,8 +9,8 @@ import '../shell/nav_state.dart';
 import 'inventory_api.dart';
 
 /// Cross-Store Transfers (INV_TRANSFERS_VIEW), ported from the POS's `TransferOrdersScreen` as a wide table: number, from, to, state, lines
-/// and dates, with Complete (the stock moves) and Cancel on an open transfer - each its own right (INV_TRANSFERS_COMPLETE / _CANCEL, or
-/// TRANSFER_MANAGE). Store scope: the transfers touching the store picked in the App Bar (as sender or receiver), every transfer on "All
+/// and dates, with Complete (the stock moves) and Cancel on an open transfer - each its own right (INV_TRANSFERS_COMPLETE / _CANCEL).
+/// Store scope: the transfers touching the store picked in the App Bar (as sender or receiver), every transfer on "All
 /// stores", a branch manager's own store's.
 class TransfersScreen extends ConsumerStatefulWidget {
   const TransfersScreen({super.key});

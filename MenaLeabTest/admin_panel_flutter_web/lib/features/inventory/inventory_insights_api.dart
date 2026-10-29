@@ -3,7 +3,7 @@
 //
 //   GET  /api/inventory/movements?storeId=|allStores=        every stock movement (INV_HISTORY_VIEW, INV_ADJUSTMENTS_VIEW or a report view)
 //   POST /api/inventory/stocks/adjust                        a manual adjustment: a signed change for one product in one store
-//                                                            (INV_ADJUSTMENTS_CREATE, or the older INVENTORY_ADJUST)
+//                                                            (INV_ADJUSTMENTS_CREATE)
 //   GET  /api/inventory/valuation?storeId=|allStores=        the stock rows with their value and the total (INV_VALUATION_VIEW, ...)
 //   GET  /api/daily-purchases?from=&to=&storeId=, /summary   purchases made without a supplier (INV_DAILY_PURCHASE_VIEW / INV_SUMMARY_VIEW)
 //   GET  /api/reports/purchase-summary?from=&to=&storeId=    orders and goods receipts per day (the report scope interceptor reads storeId)
@@ -90,8 +90,8 @@ Future<void> postAdjustment(final AuthService auth, {required int storeId, requi
     auth.client.post<Map<String, dynamic>>('/api/inventory/stocks/adjust',
         data: {'storeId': storeId, 'productId': productId, 'quantity': delta, 'reason': reason});
 
-/// Adjusting stock by hand: INV_ADJUSTMENTS_CREATE, or the older INVENTORY_ADJUST the server still accepts.
-bool canAdjustStock(final AdminUser? u) => u?.canAny(const ['INV_ADJUSTMENTS_CREATE', 'INVENTORY_ADJUST']) ?? false;
+/// Adjusting stock by hand: INV_ADJUSTMENTS_CREATE.
+bool canAdjustStock(final AdminUser? u) => u?.can('INV_ADJUSTMENTS_CREATE') ?? false;
 
 // ── Valuation ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 

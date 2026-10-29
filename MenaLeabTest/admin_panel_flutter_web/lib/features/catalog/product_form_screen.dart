@@ -20,8 +20,7 @@ const Map<String, String> _productTypes = {
 /// Add / Edit Item, ported from the POS's `ProductFormScreen` as a desktop form: basic information (names, codes, category, type,
 /// description) and the modifier groups on the left; pricing, units, inventory and status on the right.
 ///
-/// * INITIAL STOCK is offered on a NEW item only to someone who may write stock - INV_ADJUSTMENTS_STOCK_IN (or the older INVENTORY_ADJUST the
-///   server still accepts): the server ignores the stock and its store for anyone else (`ProductController#mayWriteOpeningStock`). It goes to
+/// * INITIAL STOCK is offered on a NEW item only to someone who may write stock - INV_ADJUSTMENTS_STOCK_IN: the server ignores the stock and its store for anyone else (`ProductController#mayWriteOpeningStock`). It goes to
 ///   the page's ONE store (inventory_scope.dart); editing an item shows its stock read-only (stock changes through adjustments).
 /// * The cost of an existing item is shown, not edited: receipts own it (the server ignores it on a save).
 class ProductFormScreen extends ConsumerStatefulWidget {

@@ -126,7 +126,7 @@ void main() {
         // Repeated runs of this test (and the Kitchen Display's own
         // integration tests, against the same dev DB) eventually occupy
         // every table that already had a QR token — mint one on an
-        // AVAILABLE table rather than failing. Requires PERM_PRODUCT_MANAGE,
+        // AVAILABLE table rather than failing. Requires PERM_DINING_TABLES_QR,
         // which CASHIER doesn't have, hence a separate owner login here.
         final ownerLogin = await api.post<Map<String, dynamic>>(
           '/api/auth/login',

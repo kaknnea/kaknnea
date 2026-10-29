@@ -15,9 +15,9 @@ import 'inventory_scope.dart';
 import 'line_items.dart';
 import 'movements_table.dart';
 
-/// Stock Adjustments (INV_ADJUSTMENTS_VIEW, or the older INVENTORY_ADJUST), ported from the POS's `StockAdjustmentsScreen`: the stock changes
-/// people posted by hand (ADJUSTMENT, STOCK_IN), newest first, scoped like every inventory read. "New adjustment" (INV_ADJUSTMENTS_CREATE or
-/// INVENTORY_ADJUST) opens [StockAdjustmentFormScreen].
+/// Stock Adjustments (INV_ADJUSTMENTS_VIEW), ported from the POS's `StockAdjustmentsScreen`: the stock changes
+/// people posted by hand (ADJUSTMENT, STOCK_IN), newest first, scoped like every inventory read. "New adjustment" (INV_ADJUSTMENTS_CREATE)
+/// opens [StockAdjustmentFormScreen].
 class StockAdjustmentsScreen extends ConsumerStatefulWidget {
   const StockAdjustmentsScreen({super.key});
 

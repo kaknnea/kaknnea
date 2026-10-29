@@ -529,16 +529,16 @@ void main() {
       expect(find.byIcon(Icons.add), findsNothing);
     });
 
-    testWidgets('the legacy PRODUCT_MANAGE keeps Add, Edit and Delete', (tester) async {
-      await openList(tester, ['PRODUCT_MANAGE']);
-      expect(find.byIcon(Icons.add), findsWidgets);
-      expect(find.byTooltip(deleteTooltip), findsOneWidget);
+    testWidgets('the retired PRODUCT_MANAGE opens no Add, Edit or Delete', (tester) async {
+      await openList(tester, ['CATALOG_ITEMS_VIEW', 'PRODUCT_MANAGE']);
+      expect(find.byIcon(Icons.add), findsNothing);
+      expect(find.byTooltip(deleteTooltip), findsNothing);
       await tester.tap(find.text('Flour'));
       await tester.pumpAndSettle();
-      expect(find.text('Edit Item'), findsOneWidget);
+      expect(find.text('Edit Item'), findsNothing);
     });
 
-    testWidgets('Adjust cost needs CATALOG_ITEMS_COST_ADJUST (or PRODUCT_MANAGE) on top of COST_VIEW', (tester) async {
+    testWidgets('Adjust cost needs CATALOG_ITEMS_COST_ADJUST on top of COST_VIEW', (tester) async {
       await openList(tester, ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_EDIT', 'COST_VIEW']);
       await tester.tap(find.text('Flour'));
       await tester.pumpAndSettle();
@@ -583,13 +583,13 @@ void main() {
       expect(find.byType(StorePickerField), findsOneWidget);
     });
 
-    testWidgets('creating with INVENTORY_ADJUST: the opening stock is offered too', (tester) async {
-      await openCreateForm(tester, ['PRODUCT_MANAGE', 'INVENTORY_ADJUST']);
-      expect(find.widgetWithText(TextFormField, 'Initial Stock'), findsOneWidget);
+    testWidgets('creating with the retired INVENTORY_ADJUST: no opening stock is offered', (tester) async {
+      await openCreateForm(tester, ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_CREATE', 'INVENTORY_ADJUST']);
+      expect(find.widgetWithText(TextFormField, 'Initial Stock'), findsNothing);
     });
 
     testWidgets('creating with the purged INVENTORY_MANAGE: no opening stock is offered', (tester) async {
-      await openCreateForm(tester, ['PRODUCT_MANAGE', 'INVENTORY_MANAGE']);
+      await openCreateForm(tester, ['CATALOG_ITEMS_VIEW', 'CATALOG_ITEMS_CREATE', 'INVENTORY_MANAGE']);
       expect(find.widgetWithText(TextFormField, 'Initial Stock'), findsNothing);
     });
 

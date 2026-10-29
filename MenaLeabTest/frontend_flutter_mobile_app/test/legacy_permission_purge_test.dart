@@ -1,6 +1,6 @@
 // The mobile app follows the POS app's strict granular permissions: a legacy-only name (POS_SALE, REPORTS_VIEW, TABLE_MANAGE,
-// INVENTORY_MANAGE, ...) opens nothing, while the few names the server's guards still accept next to the granular ones
-// (PRODUCT_MANAGE, SHIFT_OPEN, ...) keep working.
+// INVENTORY_MANAGE, and the retired PRODUCT_MANAGE, CATEGORY_MANAGE, ...) opens nothing, while the few names the server's guards still
+// accept next to the granular ones (SHIFT_OPEN, ...) keep working.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_mobile_app/core/models/auth_models.dart';
 import 'package:frontend_flutter_mobile_app/core/utils/shift_access.dart';
@@ -59,10 +59,11 @@ void main() {
   });
 
   group('the names the server still accepts next to the granular ones keep working', () {
-    test('PRODUCT_MANAGE opens Items and Units, CATEGORY_MANAGE Categories', () {
-      expect(DrawerPermissions.canOpen(_user(const ['PRODUCT_MANAGE']), 'items'), isTrue);
-      expect(DrawerPermissions.canOpen(_user(const ['PRODUCT_MANAGE']), 'units'), isTrue);
-      expect(DrawerPermissions.canOpen(_user(const ['CATEGORY_MANAGE']), 'categories'), isTrue);
+    test('the retired catalog / inventory names (V206) open no entry', () {
+      const retired = ['PRODUCT_MANAGE', 'CATEGORY_MANAGE', 'MODIFIER_MANAGE', 'DISCOUNT_MANAGE', 'INVENTORY_ADJUST', 'TRANSFER_MANAGE', 'SUPPLIER_MANAGE'];
+      for (final r in DrawerPermissions.route.keys) {
+        expect(DrawerPermissions.canOpen(_user(retired), r), isFalse, reason: r);
+      }
     });
     test('SHIFT_OPEN / SHIFT_CLOSE / CASH_EVENT work for the shift actions', () {
       expect(ShiftAccess.canOpenShift(_user(const ['SHIFT_OPEN'])), isTrue);

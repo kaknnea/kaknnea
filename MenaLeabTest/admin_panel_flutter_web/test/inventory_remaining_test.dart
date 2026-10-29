@@ -352,15 +352,16 @@ void main() {
       expect((body['baseUnit'], body['baseUnitId'], body['conversionFactor']), (false, 1, 12.0));
     });
 
-    testWidgets('units read with PRODUCT_MANAGE alone: no add, no switch', (tester) async {
-      await _pump(tester, 'units', permissions: [...ownerPermissions, 'PRODUCT_MANAGE']);
+    testWidgets('units read with the view (and the retired PRODUCT_MANAGE): no add, no switch', (tester) async {
+      await _pump(tester, 'units', permissions: [...ownerPermissions, 'CATALOG_UNITS_VIEW', 'PRODUCT_MANAGE']);
       expect(find.byKey(const ValueKey('units-table')), findsOneWidget);
       expect(find.byKey(const ValueKey('units-add')), findsNothing);
       expect(tester.widget<Switch>(find.byKey(const ValueKey('unit-active-1'))).onChanged, isNull);
     });
 
-    testWidgets('discounts: percent and fixed values, a new one with DISCOUNT_MANAGE, a delete after confirming', (tester) async {
-      var b = await _pump(tester, 'discounts', permissions: [...ownerPermissions, 'DISCOUNT_MANAGE']);
+    testWidgets('discounts: percent and fixed values, a new one with CREATE, a delete after confirming', (tester) async {
+      var b = await _pump(tester, 'discounts',
+          permissions: [...ownerPermissions, 'CATALOG_DISCOUNTS_VIEW', 'CATALOG_DISCOUNTS_CREATE', 'CATALOG_DISCOUNTS_DELETE']);
       expect(_text(tester, 'discount-value-1'), '10%');
       expect(_text(tester, 'discount-value-2'), r'$5.00');
       await tester.tap(find.byKey(const ValueKey('discounts-add')));
@@ -381,7 +382,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(b.requests.where((r) => r.method == 'DELETE' && r.path == '/api/discounts/2'), hasLength(1));
 
-      b = await _pump(tester, 'discounts', permissions: [...ownerPermissions, 'CATALOG_DISCOUNTS_VIEW']);
+      b = await _pump(tester, 'discounts', permissions: [...ownerPermissions, 'CATALOG_DISCOUNTS_VIEW', 'DISCOUNT_MANAGE']);
       expect(find.byKey(const ValueKey('discounts-table')), findsOneWidget);
       expect(find.byKey(const ValueKey('discounts-add')), findsNothing);
       expect(find.byKey(const ValueKey('discount-delete-2')), findsNothing);
@@ -391,8 +392,10 @@ void main() {
   test('the new forms highlight their list and open only with their create right', () {
     expect(NavRegistry.menuRouteOf(NavRegistry.adjustmentForm), 'stock-adjustments');
     expect(NavRegistry.menuRouteOf(NavRegistry.productionForm), 'productions');
-    final adjuster = AdminUser(id: 1, email: 'u@k', fullName: 'U', roles: const [], permissions: const ['INVENTORY_ADJUST']);
-    expect(NavRegistry.entryOf(NavRegistry.adjustmentForm)!.visibleTo(adjuster), isTrue, reason: 'the older right the server still accepts');
+    final adjuster = AdminUser(id: 1, email: 'u@k', fullName: 'U', roles: const [], permissions: const ['INV_ADJUSTMENTS_CREATE']);
+    expect(NavRegistry.entryOf(NavRegistry.adjustmentForm)!.visibleTo(adjuster), isTrue);
     expect(NavRegistry.entryOf(NavRegistry.productionForm)!.visibleTo(adjuster), isFalse);
+    final retired = AdminUser(id: 1, email: 'u@k', fullName: 'U', roles: const [], permissions: const ['INVENTORY_ADJUST']);
+    expect(NavRegistry.entryOf(NavRegistry.adjustmentForm)!.visibleTo(retired), isFalse, reason: 'retired (V206)');
   });
 }

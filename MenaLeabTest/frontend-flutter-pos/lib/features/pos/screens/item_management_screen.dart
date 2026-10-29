@@ -1381,7 +1381,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
 
   /// The only way to change the cost of an EXISTING product. The Cost field is read-only while editing because a normal save never
   /// writes the cost (goods receipts own it, as a weighted average). The server requires the permission a product edit needs
-  /// (PERM_PRODUCT_MANAGE) and keeps the reason in the audit log.
+  /// (CATALOG_ITEMS_COST_ADJUST) and keeps the reason in the audit log.
   Future<void> _adjustCost() async {
     final product = widget.product;
     if (product == null) return;

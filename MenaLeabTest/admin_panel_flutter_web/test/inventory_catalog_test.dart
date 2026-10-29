@@ -94,9 +94,9 @@ Map<String, dynamic> _q(FakeBackend b, String path) => b.to(path).last.queryPara
 AdminUser _user(List<String> p) => AdminUser(id: 1, email: 'u@k', fullName: 'U', roles: const [], permissions: p);
 
 void main() {
-  test('opening stock: INV_ADJUSTMENTS_STOCK_IN, or the older INVENTORY_ADJUST the server still accepts - nothing else', () {
+  test('opening stock: INV_ADJUSTMENTS_STOCK_IN - nothing else, not the retired INVENTORY_ADJUST', () {
     expect(CatalogAccess.canWriteOpeningStock(_user(['INV_ADJUSTMENTS_STOCK_IN'])), isTrue);
-    expect(CatalogAccess.canWriteOpeningStock(_user(['INVENTORY_ADJUST'])), isTrue);
+    expect(CatalogAccess.canWriteOpeningStock(_user(['INVENTORY_ADJUST'])), isFalse);
     expect(CatalogAccess.canWriteOpeningStock(_user(['CATALOG_ITEMS_CREATE', 'INV_ADJUSTMENTS_CREATE', 'PRODUCT_MANAGE'])), isFalse);
   });
 

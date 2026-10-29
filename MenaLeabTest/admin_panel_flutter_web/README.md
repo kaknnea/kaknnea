@@ -10,6 +10,19 @@ Every staff app signs in as a device and sends a `terminalId`. The backend refus
 - `X-Client: web` on every request (`lib/core/api/web_client_interceptor.dart`)
 - `clientType: web` in the login body (`lib/core/auth/auth_service.dart`)
 
+## Session
+
+The token and the signed-in user are saved in the browser (`shared_preferences`, i.e. localStorage; approved by the Principal
+Engineer) and restored when the panel starts, so a reload (F5) keeps the user signed in. An expired token is forgotten, the
+permissions are refreshed from `GET /api/auth/me` after a restore, and a 401 from the server signs the panel out.
+
+## Layout
+
+- `lib/features/shell/`: the web shell. A permanent left menu built from `NavRegistry` (the POS's Phase H registry format, same four
+  sections), shrinking to an icon rail below 1100 px; the App Bar holds the page title, the store switcher and the user menu.
+- `lib/features/dashboard/`: the Dashboard ported from the POS. Top management lands on the Global Dashboard ("All stores") and
+  can pick one store in the App Bar; everyone else sees their own store. Pages not ported yet show a placeholder.
+
 ## Running locally
 
 ```sh

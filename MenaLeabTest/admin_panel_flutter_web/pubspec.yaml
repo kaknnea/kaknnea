@@ -38,6 +38,10 @@ dependencies:
   pos_core_commons:
     path: ../packages/pos_core_commons
   dio: ^5.3.3
+  flutter_riverpod: ^2.4.9
+  # the signed-in session (token + user) survives a page reload: localStorage on the web
+  shared_preferences: ^2.2.2
+  intl: ^0.20.2
 
 dev_dependencies:
   flutter_test:

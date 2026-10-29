@@ -1,0 +1,202 @@
+import 'package:flutter/material.dart';
+
+import '../../core/access/dashboard_access.dart';
+import '../../core/auth/auth_service.dart';
+
+/// Something the side menu lists inside a section: a single [NavEntry] or a [NavGroup] of them.
+sealed class NavItem {
+  const NavItem();
+
+  /// Every route this item leads to, in menu order.
+  Iterable<String> get routes;
+}
+
+/// One destination. [route] is the POS route name (so a page keeps one name across the apps); [permissions] is the any-of rule of the
+/// page's endpoint, copied from the POS (`DrawerPermissions.route`).
+class NavEntry extends NavItem {
+  const NavEntry(this.route, this.icon, this.label, this.permissions);
+
+  final String route;
+  final IconData icon;
+  final String label;
+  final List<String> permissions;
+
+  bool visibleTo(final AdminUser? user) => user?.canAny(permissions) ?? false;
+
+  @override
+  Iterable<String> get routes => [route];
+}
+
+/// A collapsible group of entries (Reports, Items, ...). [id] keys its expanded state.
+class NavGroup extends NavItem {
+  const NavGroup(this.id, this.icon, this.label, this.entries);
+
+  final String id;
+  final IconData icon;
+  final String label;
+  final List<NavEntry> entries;
+
+  @override
+  Iterable<String> get routes => entries.map((e) => e.route);
+}
+
+/// A top-level section with a fixed (never collapsible) header.
+class NavSection {
+  const NavSection(this.id, this.label, this.items);
+
+  final String id;
+  final String label;
+  final List<NavItem> items;
+
+  Iterable<String> get routes => items.expand((i) => i.routes);
+}
+
+/// The panel's whole menu, as data - the POS's Phase H registry (`DrawerRegistry`) for the back office: the same four sections
+/// (Operations, Inventory & Catalog, Reports & Finance, Administration), the same route names and permission rules, without the pages that
+/// only make sense on a device (the Register, Add Table, Manage Shift, this device's register, My account & device).
+///
+/// The shell renders it with progressive disclosure (see [NavRegistry.visibleFor]): what the user may not open is left out, a group left
+/// with one entry shows as that entry, and an empty section disappears.
+class NavRegistry {
+  const NavRegistry._();
+
+  static const String home = 'home';
+
+  static const List<NavSection> sections = [
+    NavSection('operations', 'Operations', [
+      NavEntry(home, Icons.space_dashboard_rounded, 'Dashboard', DashboardAccess.home),
+      NavGroup('dining', Icons.table_restaurant_rounded, 'Dining & Tickets', [
+        NavEntry('open-tickets', Icons.history_rounded, 'Held Tickets', DashboardAccess.heldTickets),
+        NavEntry('tables', Icons.list_alt_rounded, 'Table List', ['DINING_TABLES_VIEW']),
+        NavEntry('reservations', Icons.event_seat_rounded, 'Reservations', ['DINING_RESERVATIONS_VIEW', 'RESERVATION_VIEW']),
+      ]),
+      NavGroup('receipts', Icons.receipt_long_rounded, 'Receipts', [
+        NavEntry('receipts', Icons.receipt_long_rounded, 'Receipts',
+            ['POS_RECEIPTS_VIEW', 'POS_RECEIPTS_VIEW_ALL', 'POS_RECEIPTS_REPRINT_ANY']),
+        NavEntry('order-audit-log', Icons.fact_check_outlined, 'Order Audit Log', ['POS_ORDER_AUDIT_VIEW', 'ORDER_AUDIT_VIEW']),
+      ]),
+      NavGroup('customers', Icons.people_outline_rounded, 'Customers', [
+        NavEntry('customers', Icons.list_alt_rounded, 'Customer List', ['CUSTOMERS_LIST_VIEW']),
+        NavEntry('add-customer', Icons.person_add_alt_1_rounded, 'Add Customer', ['CUSTOMERS_LIST_CREATE']),
+      ]),
+      NavGroup('shifts', Icons.schedule_rounded, 'Shifts & Cash', [
+        NavEntry('shift-history', Icons.history_rounded, 'Shift History', DashboardAccess.shifts),
+        NavEntry('report-x', Icons.receipt_long_rounded, 'X Report', ['SHIFTS_XREPORT_VIEW']),
+        NavEntry('report-z', Icons.lock_clock_rounded, 'Z Report', ['SHIFTS_ZREPORT_VIEW']),
+        NavEntry('stores-registers', Icons.store_outlined, 'Stores & Registers', ['SHIFTS_REGISTERS_VIEW']),
+        NavEntry('devices', Icons.phonelink_setup_outlined, 'Devices', ['SHIFTS_REGISTERS_VIEW']),
+      ]),
+    ]),
+    NavSection('inventory-catalog', 'Inventory & Catalog', [
+      NavGroup('inventory-management', Icons.inventory_2_rounded, 'Inventory Management', [
+        NavEntry('inventory', Icons.search_rounded, 'Stock Lookup', ['INV_STOCK_LEVELS_VIEW']),
+        NavEntry('purchase-orders', Icons.shopping_cart_outlined, 'Purchase Orders', ['INV_PURCHASES_VIEW']),
+        NavEntry('transfer-orders', Icons.swap_horiz_rounded, 'Transfer Orders', ['INV_TRANSFERS_VIEW', 'TRANSFER_MANAGE']),
+        NavEntry('stock-adjustments', Icons.tune_rounded, 'Stock Adjustments', ['INV_ADJUSTMENTS_VIEW', 'INVENTORY_ADJUST']),
+        NavEntry('inventory-counts', Icons.playlist_add_check_rounded, 'Inventory Counts', ['INV_COUNTS_VIEW']),
+        NavEntry('productions', Icons.precision_manufacturing_outlined, 'Productions', ['INV_PRODUCTION_VIEW']),
+        NavEntry('suppliers', Icons.local_shipping_outlined, 'Suppliers', ['INV_SUPPLIERS_VIEW', 'SUPPLIER_MANAGE']),
+        NavEntry('inventory-history', Icons.history_rounded, 'Inventory History', ['INV_HISTORY_VIEW']),
+        NavEntry('inventory-valuation', Icons.attach_money_rounded, 'Inventory Valuation', ['INV_VALUATION_VIEW', 'REPORTS_PROFIT_VIEW']),
+        NavEntry('daily-purchases', Icons.shopping_basket_outlined, 'Daily Purchases', ['INV_DAILY_PURCHASE_VIEW']),
+        NavEntry('inventory-summary', Icons.insights_outlined, 'Inventory Summary', ['INV_SUMMARY_VIEW']),
+      ]),
+      NavGroup('items', Icons.sell_rounded, 'Items', [
+        NavEntry('items', Icons.list_alt_rounded, 'Item List', ['CATALOG_ITEMS_VIEW', 'PRODUCT_MANAGE']),
+        NavEntry('add-item', Icons.add_box_outlined, 'Add Item', ['CATALOG_ITEMS_CREATE', 'PRODUCT_MANAGE']),
+        NavEntry('categories', Icons.category_outlined, 'Categories', ['CATALOG_CATEGORIES_VIEW', 'CATEGORY_MANAGE']),
+        NavEntry('modifiers', Icons.tune_rounded, 'Modifiers', ['CATALOG_MODIFIERS_VIEW', 'MODIFIER_MANAGE']),
+        NavEntry('units', Icons.straighten_rounded, 'Units', ['CATALOG_UNITS_VIEW', 'PRODUCT_MANAGE']),
+        NavEntry('discounts', Icons.percent_rounded, 'Discounts', ['CATALOG_DISCOUNTS_VIEW', 'DISCOUNT_MANAGE']),
+      ]),
+    ]),
+    NavSection('reports-finance', 'Reports & Finance', [
+      // the hub lists every report the user may open; the entries below are shortcuts to the main ones
+      NavGroup('reports', Icons.trending_up_rounded, 'Reports', [
+        NavEntry('reports', Icons.dashboard_customize_rounded, 'Reports Hub', _reportsHub),
+        NavEntry('report-sales-summary', Icons.date_range_rounded, 'Sales Summary', DashboardAccess.sales),
+        NavEntry('report-sales-by-item', Icons.inventory_rounded, 'Sales by Item', DashboardAccess.sales),
+        NavEntry('report-sales-by-category', Icons.category_rounded, 'Sales by Category', DashboardAccess.sales),
+        NavEntry('report-sales-by-employee', Icons.person_rounded, 'Sales by Cashier', ['REPORTS_STAFF_VIEW']),
+        NavEntry('report-sales-by-payment-type', Icons.payment_rounded, 'Sales by Payment Type', DashboardAccess.sales),
+        NavEntry('report-sales-by-modifier', Icons.tune_rounded, 'Sales by Modifier', DashboardAccess.sales),
+        NavEntry('report-discounts', Icons.discount_rounded, 'Discounts', ['REPORTS_STAFF_VIEW']),
+        NavEntry('report-taxes', Icons.request_quote_rounded, 'Taxes', ['REPORTS_TAXES_VIEW']),
+        NavEntry('report-profit-loss', Icons.trending_up_rounded, 'Profit & Loss', ['REPORTS_PROFIT_VIEW']),
+        NavEntry('report-income', Icons.point_of_sale_rounded, 'Income', ['REPORTS_FINANCE_VIEW']),
+        NavEntry('report-cogs', Icons.inventory_2_outlined, 'Cost of goods sold', ['REPORTS_PROFIT_VIEW']),
+        NavEntry('report-purchase-cost', Icons.local_shipping_outlined, 'Purchase Cost', ['REPORTS_PROFIT_VIEW']),
+        NavEntry('owner-eod', Icons.event_available_outlined, 'Owner end of day', ['OWNER_REPORT_VIEW']),
+      ]),
+      NavGroup('finance', Icons.account_balance_wallet_outlined, 'Finance', [
+        NavEntry('expenses', Icons.receipt_long_outlined, 'Expenses', DashboardAccess.expenses),
+        NavEntry('other-income', Icons.savings_outlined, 'Other income', DashboardAccess.income),
+      ]),
+    ]),
+    NavSection('administration', 'Administration', [
+      NavGroup('employees', Icons.assignment_ind, 'Employees', [
+        NavEntry('employeelist', Icons.toc_rounded, 'Employees List', ['HR_EMPLOYEES_VIEW']),
+        NavEntry('useraccount', Icons.account_box, 'User Account', ['USERS_VIEW']),
+        NavEntry('accessRole', Icons.accessibility_new, 'Role', ['ROLES_VIEW']),
+        NavEntry('permission', Icons.paste_rounded, 'Permission', ['ROLES_CATALOG_VIEW']),
+      ]),
+      NavEntry('settings', Icons.settings_outlined, 'Settings', _settingsViews),
+      NavEntry('store-settings', Icons.storefront_outlined, 'Company & store settings', ['SETTINGS_STORE_VIEW', 'SETTINGS_STORE_MANAGE']),
+    ]),
+  ];
+
+  static const List<String> _reportsHub = [
+    'REPORTS_SALES_VIEW', 'REPORTS_STAFF_VIEW', 'REPORTS_DAILY_VIEW', 'REPORTS_TAXES_VIEW', //
+    'REPORTS_INVENTORY_VIEW', 'REPORTS_FINANCE_VIEW', 'REPORTS_PROFIT_VIEW', 'REPORTS_AUDIT_VIEW',
+  ];
+
+  static const List<String> _settingsViews = [
+    'SETTINGS_GENERAL_VIEW', 'SETTINGS_COMPANY_VIEW', 'SETTINGS_TAX_VIEW', 'SETTINGS_PAYMENT_METHODS_VIEW', //
+    'SETTINGS_CURRENCIES_VIEW', 'SETTINGS_PRINTERS_VIEW', 'SETTINGS_POS_VIEW', 'SETTINGS_STORE_VIEW',
+  ];
+
+  /// Every route the menu can lead to, in menu order.
+  static Iterable<String> get routes => sections.expand((s) => s.routes);
+
+  /// The entry of [route], or null.
+  static NavEntry? entryOf(final String route) {
+    for (final NavSection s in sections) {
+      for (final NavItem i in s.items) {
+        for (final NavEntry e in switch (i) { NavEntry() => [i], NavGroup() => i.entries }) {
+          if (e.route == route) return e;
+        }
+      }
+    }
+    return null;
+  }
+
+  /// The menu as [user] sees it: entries they may not open are dropped, a group left with one entry becomes that entry, an empty group
+  /// or section disappears.
+  static List<NavSection> visibleFor(final AdminUser? user) => [
+        for (final NavSection s in sections)
+          if (_visibleItems(s, user) case final items when items.isNotEmpty) NavSection(s.id, s.label, items),
+      ];
+
+  static List<NavItem> _visibleItems(final NavSection s, final AdminUser? user) => [
+        for (final NavItem i in s.items)
+          ...switch (i) {
+            NavEntry() => [if (i.visibleTo(user)) i],
+            NavGroup() => switch (i.entries.where((e) => e.visibleTo(user)).toList()) {
+                [] => const <NavItem>[],
+                [final only] => [only],
+                final some => [NavGroup(i.id, i.icon, i.label, some)],
+              },
+          },
+      ];
+
+  /// The first page [user] may open: the Dashboard when they may, else the first visible entry, else null (no page at all).
+  static String? landingFor(final AdminUser? user) {
+    if (DashboardAccess.canOpen(user)) return home;
+    for (final NavSection s in visibleFor(user)) {
+      for (final String r in s.routes) {
+        return r;
+      }
+    }
+    return null;
+  }
+}

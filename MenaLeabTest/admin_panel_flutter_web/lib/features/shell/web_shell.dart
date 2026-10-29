@@ -1,0 +1,150 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/auth/auth_service.dart';
+import '../../core/auth/session_provider.dart';
+import '../../core/stores/store_scope.dart';
+import '../dashboard/dashboard_screen.dart';
+import 'nav_registry.dart';
+import 'nav_state.dart';
+import 'side_menu.dart';
+import 'store_switcher.dart';
+
+/// The signed-in panel: the permanent [SideMenu] on the left, and on the right the App Bar (page title, [StoreSwitcher], the user's menu)
+/// over the page. Below [compactBelow] logical pixels of width the menu shrinks to an icon rail; it is never hidden.
+class WebShell extends ConsumerWidget {
+  const WebShell({super.key});
+
+  static const double compactBelow = 1100;
+
+  @override
+  Widget build(final BuildContext context, final WidgetRef ref) {
+    final AdminUser? user = ref.watch(currentUserProvider);
+    final List<NavSection> sections = NavRegistry.visibleFor(user);
+    final String? requested = ref.watch(currentRouteProvider);
+    // a page the user may not (or no longer) open falls back to their landing page
+    final String? route = requested != null && (NavRegistry.entryOf(requested)?.visibleTo(user) ?? false)
+        ? requested
+        : NavRegistry.landingFor(user);
+    final bool global = ref.watch(allStoresViewProvider);
+    final String title = route == NavRegistry.home
+        ? DashboardScreen.titleFor(global)
+        : (route == null ? 'No access' : NavRegistry.entryOf(route)?.label ?? '');
+
+    return LayoutBuilder(
+      builder: (context, constraints) => Scaffold(
+        body: Row(
+          children: [
+            SideMenu(
+              sections: sections,
+              current: route,
+              compact: constraints.maxWidth < compactBelow,
+              onSelect: (r) => ref.read(currentRouteProvider.notifier).state = r,
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: Column(
+                children: [
+                  AppBar(
+                    automaticallyImplyLeading: false,
+                    title: Text(title, key: const ValueKey('page-title')),
+                    actions: [
+                      const StoreSwitcher(),
+                      const SizedBox(width: 12),
+                      if (user != null) _UserMenu(user: user),
+                      const SizedBox(width: 12),
+                    ],
+                  ),
+                  const Divider(height: 1),
+                  Expanded(child: _page(route)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Widget _page(final String? route) => switch (route) {
+        NavRegistry.home => const DashboardScreen(),
+        null => const _NoAccessPage(),
+        final String r => _NotPortedPage(label: NavRegistry.entryOf(r)?.label ?? r),
+      };
+}
+
+class _UserMenu extends ConsumerWidget {
+  const _UserMenu({required this.user});
+
+  final AdminUser user;
+
+  @override
+  Widget build(final BuildContext context, final WidgetRef ref) => PopupMenuButton<String>(
+        key: const ValueKey('user-menu'),
+        tooltip: user.email,
+        position: PopupMenuPosition.under,
+        onSelected: (v) {
+          if (v == 'sign-out') ref.read(sessionProvider.notifier).logout();
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem<String>(
+            enabled: false,
+            child: ListTile(title: Text(user.displayName), subtitle: Text(user.email)),
+          ),
+          const PopupMenuDivider(),
+          const PopupMenuItem<String>(
+            key: ValueKey('sign-out'),
+            value: 'sign-out',
+            child: ListTile(leading: Icon(Icons.logout), title: Text('Sign out')),
+          ),
+        ],
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircleAvatar(radius: 16, child: Text(user.displayName.characters.first.toUpperCase())),
+            const SizedBox(width: 8),
+            Text(user.displayName),
+            const Icon(Icons.arrow_drop_down),
+          ],
+        ),
+      );
+}
+
+/// A menu destination whose page has not been ported from the POS yet.
+class _NotPortedPage extends StatelessWidget {
+  const _NotPortedPage({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(final BuildContext context) => Center(
+        key: const ValueKey('not-ported-page'),
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.construction_rounded, size: 48, color: Theme.of(context).colorScheme.onSurfaceVariant),
+              const SizedBox(height: 16),
+              Text('$label is not on the web panel yet', style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              const Text('Use the POS app for this page in the meantime.'),
+            ],
+          ),
+        ),
+      );
+}
+
+/// A signed-in user whose permissions open no page at all.
+class _NoAccessPage extends StatelessWidget {
+  const _NoAccessPage();
+
+  @override
+  Widget build(final BuildContext context) => const Center(
+        key: ValueKey('no-access-page'),
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Text('Your account has no page it can open yet. Ask a manager to give your role the permissions you need.'),
+        ),
+      );
+}

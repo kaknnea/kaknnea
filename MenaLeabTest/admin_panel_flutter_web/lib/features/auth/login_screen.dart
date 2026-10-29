@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/auth_service.dart';
+import '../../core/auth/session_provider.dart';
 
-/// Back-office sign-in: email and password, no device.
-class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.auth, required this.onSignedIn});
-
-  final AuthService auth;
-  final ValueChanged<AdminUser> onSignedIn;
+/// Back-office sign-in: email and password, no device. A successful sign-in is saved (see SessionNotifier), and the AuthGate swaps to
+/// the shell.
+class LoginScreen extends ConsumerStatefulWidget {
+  const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final GlobalKey<FormState> _form = GlobalKey<FormState>();
   final TextEditingController _email = TextEditingController();
   final TextEditingController _password = TextEditingController();
@@ -34,8 +34,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      final AdminUser user = await widget.auth.login(_email.text, _password.text);
-      if (mounted) widget.onSignedIn(user);
+      await ref.read(sessionProvider.notifier).login(_email.text, _password.text);
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {

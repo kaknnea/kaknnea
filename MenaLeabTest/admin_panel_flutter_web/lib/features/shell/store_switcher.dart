@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/stores/store_scope.dart';
+
+/// The App Bar's store control.
+///
+/// Top management gets a dropdown: "All stores" (the Global Dashboard) or one of the stores they may use (`GET /api/users/me/stores`).
+/// Everyone else is locked to their own store and sees its name as a badge (when they have exactly one), never a choice.
+class StoreSwitcher extends ConsumerWidget {
+  const StoreSwitcher({super.key});
+
+  static const String _all = 'all';
+
+  @override
+  Widget build(final BuildContext context, final WidgetRef ref) {
+    final List<StoreRef>? stores = ref.watch(myStoresProvider).valueOrNull;
+    if (!ref.watch(canSwitchStoreProvider)) {
+      if (stores == null || stores.length != 1) return const SizedBox.shrink();
+      return Chip(
+        key: const ValueKey('store-locked-badge'),
+        avatar: const Icon(Icons.store_outlined, size: 18),
+        label: Text(stores.single.name),
+      );
+    }
+
+    final StoreSelection selection = ref.watch(storeSelectionProvider);
+    if (stores != null) {
+      // a remembered store this user may no longer use falls back to "All stores" (after this frame: no state change while building)
+      WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(storeSelectionProvider.notifier).ensureValid(stores));
+    }
+    final String value = selection.allStores ? _all : '${selection.storeId}';
+    final List<DropdownMenuItem<String>> items = [
+      const DropdownMenuItem(
+        value: _all,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.public, size: 18), SizedBox(width: 8), Text('All stores')]),
+      ),
+      for (final StoreRef s in stores ?? const <StoreRef>[])
+        DropdownMenuItem(
+          value: '${s.id}',
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.store_outlined, size: 18),
+            const SizedBox(width: 8),
+            Text(s.name),
+          ]),
+        ),
+    ];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            key: const ValueKey('store-switcher'),
+            // until the stores arrive only "All stores" is known: show it rather than a value the list does not hold
+            value: items.any((i) => i.value == value) ? value : _all,
+            items: items,
+            onChanged: (v) {
+              if (v == null) return;
+              final notifier = ref.read(storeSelectionProvider.notifier);
+              v == _all ? notifier.selectAllStores() : notifier.selectStore(int.parse(v));
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}

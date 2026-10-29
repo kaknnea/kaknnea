@@ -1,43 +1,33 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'core/auth/auth_service.dart';
+import 'core/auth/session_provider.dart';
 import 'features/auth/login_screen.dart';
-import 'features/home/home_screen.dart';
+import 'features/shell/web_shell.dart';
 
-void main() => runApp(AdminPanelApp(auth: AuthService()));
+void main() => runApp(const ProviderScope(child: AdminPanelApp()));
 
 /// KAKNNEA back-office admin panel (Flutter Web), the successor of the retired Angular panel.
-class AdminPanelApp extends StatefulWidget {
-  const AdminPanelApp({super.key, required this.auth});
-
-  final AuthService auth;
-
-  @override
-  State<AdminPanelApp> createState() => _AdminPanelAppState();
-}
-
-class _AdminPanelAppState extends State<AdminPanelApp> {
-  AdminUser? _user;
-
-  @override
-  void initState() {
-    super.initState();
-    _user = widget.auth.currentUser;
-  }
+class AdminPanelApp extends StatelessWidget {
+  const AdminPanelApp({super.key});
 
   @override
   Widget build(final BuildContext context) => MaterialApp(
         title: 'KAKNNEA Admin',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo)),
-        home: _user == null
-            ? LoginScreen(auth: widget.auth, onSignedIn: (user) => setState(() => _user = user))
-            : HomeScreen(
-                user: _user!,
-                onSignOut: () {
-                  widget.auth.logout();
-                  setState(() => _user = null);
-                },
-              ),
+        home: const AuthGate(),
+      );
+}
+
+/// The saved session is read first (a page reload keeps the user signed in), then the sign-in page or the shell.
+class AuthGate extends ConsumerWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(final BuildContext context, final WidgetRef ref) => ref.watch(sessionProvider).when(
+        loading: () => const Scaffold(body: Center(child: CircularProgressIndicator(key: ValueKey('session-restoring')))),
+        error: (_, _) => const LoginScreen(),
+        data: (user) => user == null ? const LoginScreen() : const WebShell(),
       );
 }

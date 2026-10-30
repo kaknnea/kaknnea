@@ -146,7 +146,17 @@ class _ModifiersScreenState extends ConsumerState<ModifiersScreen> {
                         icon: const Icon(Icons.delete_outline),
                         label: const Text('Delete'),
                       ),
-                    if (canEdit) FilledButton.tonalIcon(key: const ValueKey('modifier-add-option'), onPressed: () => _optionDialog(group), icon: const Icon(Icons.add), label: const Text('Add option')),
+                    if (canEdit) FilledButton.tonalIcon(
+                        key: const ValueKey('modifier-add-option'),
+                        // the theme's filled style is for the primary action: this one stays quieter
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+                          foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
+                        ),
+                        onPressed: () => _optionDialog(group),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add option'),
+                      ),
                   ]),
                   child: group.options.isEmpty
                       ? const Text('No options yet.')

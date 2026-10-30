@@ -54,13 +54,16 @@ class SideMenu extends StatelessWidget {
     );
   }
 
+  /// Behind the selected entry, whose icon and text are the theme's primary colour.
+  static Color _selectedFill(final BuildContext context) => Theme.of(context).colorScheme.primary.withValues(alpha: 0.12);
+
   Widget _entry(final BuildContext context, final NavEntry e, {required bool indent}) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
         child: ListTile(
           key: ValueKey('nav-${e.route}'),
           dense: true,
           selected: e.route == current,
-          selectedTileColor: Theme.of(context).colorScheme.secondaryContainer,
+          selectedTileColor: _selectedFill(context),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           contentPadding: EdgeInsets.only(left: indent ? 40 : 12, right: 12),
           leading: Icon(e.icon, size: 20),
@@ -91,7 +94,7 @@ class SideMenu extends StatelessWidget {
           tooltip: e.label,
           isSelected: e.route == current,
           style: IconButton.styleFrom(
-            backgroundColor: e.route == current ? Theme.of(context).colorScheme.secondaryContainer : null,
+            backgroundColor: e.route == current ? _selectedFill(context) : null,
           ),
           icon: Icon(e.icon),
           onPressed: () => onSelect(e.route),
@@ -120,10 +123,10 @@ class SideMenu extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: active ? Theme.of(context).colorScheme.secondaryContainer : null,
+              color: active ? _selectedFill(context) : null,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: Icon(g.icon),
+            child: Icon(g.icon, color: active ? Theme.of(context).colorScheme.primary : null),
           ),
         ),
       ),

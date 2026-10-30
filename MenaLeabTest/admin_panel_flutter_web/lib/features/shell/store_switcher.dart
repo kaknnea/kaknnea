@@ -14,12 +14,14 @@ class StoreSwitcher extends ConsumerWidget {
 
   @override
   Widget build(final BuildContext context, final WidgetRef ref) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final List<StoreRef>? stores = ref.watch(myStoresProvider).valueOrNull;
     if (!ref.watch(canSwitchStoreProvider)) {
       if (stores == null || stores.length != 1) return const SizedBox.shrink();
       return Chip(
         key: const ValueKey('store-locked-badge'),
-        avatar: const Icon(Icons.store_outlined, size: 18),
+        backgroundColor: scheme.surface,
+        avatar: Icon(Icons.store_outlined, size: 18, color: scheme.onSurface),
         label: Text(stores.single.name),
       );
     }
@@ -45,24 +47,29 @@ class StoreSwitcher extends ConsumerWidget {
           ]),
         ),
     ];
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: DropdownButtonHideUnderline(
-          child: DropdownButton<String>(
-            key: const ValueKey('store-switcher'),
-            // until the stores arrive only "All stores" is known: show it rather than a value the list does not hold
-            value: items.any((i) => i.value == value) ? value : _all,
-            items: items,
-            onChanged: (v) {
-              if (v == null) return;
-              final notifier = ref.read(storeSelectionProvider.notifier);
-              v == _all ? notifier.selectAllStores() : notifier.selectStore(int.parse(v));
-            },
+    // filled, with its own icon colour (the App Bar's is for the App Bar's fill): the control reads the same on a bar of any store's colour
+    return IconTheme.merge(
+      data: IconThemeData(color: scheme.onSurface),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          border: Border.all(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              key: const ValueKey('store-switcher'),
+              // until the stores arrive only "All stores" is known: show it rather than a value the list does not hold
+              value: items.any((i) => i.value == value) ? value : _all,
+              items: items,
+              onChanged: (v) {
+                if (v == null) return;
+                final notifier = ref.read(storeSelectionProvider.notifier);
+                v == _all ? notifier.selectAllStores() : notifier.selectStore(int.parse(v));
+              },
+            ),
           ),
         ),
       ),

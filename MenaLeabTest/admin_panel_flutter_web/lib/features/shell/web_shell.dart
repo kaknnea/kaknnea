@@ -210,7 +210,12 @@ class _UserMenu extends ConsumerWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircleAvatar(radius: 16, child: Text(user.displayName.characters.first.toUpperCase())),
+            CircleAvatar(
+              radius: 16,
+              backgroundColor: Theme.of(context).colorScheme.surface,
+              foregroundColor: Theme.of(context).colorScheme.primary,
+              child: Text(user.displayName.characters.first.toUpperCase()),
+            ),
             const SizedBox(width: 8),
             Text(user.displayName),
             const Icon(Icons.arrow_drop_down),

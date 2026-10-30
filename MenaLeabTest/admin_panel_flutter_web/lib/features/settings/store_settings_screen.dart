@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/auth/session_provider.dart';
 import '../../core/stores/store_scope.dart';
+import '../../core/stores/store_theme.dart';
 import '../../core/widgets/data_view.dart';
 import '../../core/widgets/form_page.dart';
 import '../employees/employee_form_screen.dart' show apiErrorText;
@@ -114,6 +115,8 @@ class _StoreSettingsFormState extends ConsumerState<_StoreSettingsForm> {
     try {
       await saveStoreSettings(ref.read(authServiceProvider), widget.storeId, values: values, clear: clear);
       ref.invalidate(storeSettingsProvider(widget.storeId));
+      // a new theme colour paints at once
+      await ref.read(storeThemeColorProvider.notifier).reload();
       messenger.showSnackBar(SnackBar(content: Text('${_source?.storeName ?? 'Store'} settings saved')));
     } catch (e) {
       if (mounted) setState(() => _error = apiErrorText(e));

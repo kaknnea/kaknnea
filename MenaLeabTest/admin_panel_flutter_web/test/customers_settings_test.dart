@@ -256,7 +256,8 @@ void main() {
     testWidgets('a branch manager is locked to their own store', (tester) async {
       final b = await _pump(tester, 'store-settings', allStoresAccess: false, myStores: [{'id': 1, 'name': 'Central'}]);
       expect(b.to('/api/settings/store'), hasLength(1));
-      expect(b.requests.where((r) => r.path.startsWith('/api/settings/stores/')), isEmpty);
+      // (the store's theme colour is a separate read, for any store the user may use)
+      expect(b.requests.where((r) => r.path.startsWith('/api/settings/stores/') && !r.path.endsWith('/theme')), isEmpty);
       expect(find.byKey(const ValueKey('store-settings-locked')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('store-inherit-discountLimitPercent')));
       await tester.pump();

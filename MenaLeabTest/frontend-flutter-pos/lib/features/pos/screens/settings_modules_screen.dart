@@ -1026,6 +1026,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
           title: Text(category == null
               ? l10n.settingsTitle
               : _categoryTitle(l10n, category)),
+          // With its own back button the title sits after it: the shell's inset is for pages without one.
+          titleSpacing: category == null ? null : NavigationToolbar.kMiddleSpacing,
           leading: category == null
               ? null
               : BackButton(

@@ -60,9 +60,17 @@ class CurrencySetting {
   final bool active;
 }
 
+/// Every currency, active or not: `GET /api/settings/currencies` is a PAGE, read page by page.
 final currenciesProvider = FutureProvider.autoDispose<List<CurrencySetting>>((ref) async {
-  final response = await ref.watch(authServiceProvider).client.get<List<dynamic>>('/api/settings/currencies');
-  final rows = [for (final c in response.data ?? const []) if (c is Map<String, dynamic>) CurrencySetting.fromJson(c)];
+  final client = ref.watch(authServiceProvider).client;
+  final List<CurrencySetting> rows = [];
+  for (int page = 0; page < 50; page++) {
+    final response = await client.get<Map<String, dynamic>>('/api/settings/currencies', queryParameters: {'page': page, 'size': 100});
+    final Map<String, dynamic> body = response.data ?? const {};
+    final List<dynamic> content = (body['content'] as List<dynamic>?) ?? const [];
+    rows.addAll([for (final c in content) if (c is Map<String, dynamic>) CurrencySetting.fromJson(c)]);
+    if (body['last'] != false || content.isEmpty) break;
+  }
   rows.sort((a, b) => a.order.compareTo(b.order));
   return rows;
 });

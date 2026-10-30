@@ -204,6 +204,41 @@ void main() {
       expect(find.byIcon(Icons.menu), findsOneWidget);
     });
 
+    group('an app bar title is never drawn under the menu icon', () {
+      final page = <String, WidgetBuilder>{
+        '/titled': (c) => Scaffold(appBar: AppBar(title: const Text('PAGE TITLE'))),
+      };
+      double titleLeft(WidgetTester tester) => tester.getTopLeft(find.text('PAGE TITLE').last).dx;
+
+      testWidgets('with the shell as the navigator root (no implied back button)', (tester) async {
+        await pumpShell(tester, page, '/titled');
+        expect(titleLeft(tester), kToolbarHeight + NavigationToolbar.kMiddleSpacing);
+      });
+
+      testWidgets('with the shell pushed (the implied back button keeps the title clear): the same place', (tester) async {
+        await pumpShell(tester, page, '/titled');
+        Navigator.of(tester.element(find.byType(DrawerShell))).push(PageRouteBuilder<void>(
+              transitionDuration: Duration.zero,
+              pageBuilder: (_, __, ___) => DrawerShell(initialRoute: '/titled', routes: page),
+            ));
+        await tester.pumpAndSettle();
+        expect(titleLeft(tester), kToolbarHeight + NavigationToolbar.kMiddleSpacing);
+      });
+
+      testWidgets('a page with its own leading keeps the plain spacing it asks for', (tester) async {
+        await pumpShell(tester, {
+          '/titled': (c) => Scaffold(
+                appBar: AppBar(
+                  leading: const BackButton(),
+                  titleSpacing: NavigationToolbar.kMiddleSpacing,
+                  title: const Text('PAGE TITLE'),
+                ),
+              ),
+        }, '/titled');
+        expect(titleLeft(tester), kToolbarHeight + NavigationToolbar.kMiddleSpacing);
+      });
+    });
+
     testWidgets('system back pops the sub-page before leaving the shell',
         (tester) async {
       final routes = <String, WidgetBuilder>{

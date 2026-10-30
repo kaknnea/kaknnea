@@ -59,10 +59,14 @@ Map<String, Object> _routes({required List<String> permissions, required bool al
       '/api/settings/tax': {'taxRate': 10, 'taxEnabled': true, 'showTax': true, 'globalTaxModeEnabled': true, 'itemTaxModeEnabled': false},
       '/api/settings/company': {'values': {'discountLimitPercent': 10, 'cashOutLimit': 100, 'refundApprovalLimit': 50,
         'unassignedTicketAlertHours': 4, 'heldTicketStaleTimeoutMinutes': 30, 'requireShiftForSales': true}},
-      'GET /api/settings/currencies': [
-        {'id': 1, 'code': 'USD', 'name': 'US Dollar', 'symbol': r'$', 'exchangeRate': 1, 'displayOrder': 0, 'defaultCurrency': true, 'active': true},
-        {'id': 2, 'code': 'KHR', 'name': 'Riel', 'symbol': '៛', 'exchangeRate': 4100, 'displayOrder': 1, 'defaultCurrency': false, 'active': true},
-      ],
+      // a PAGE, as the server sends it
+      'GET /api/settings/currencies': {
+        'content': [
+          {'id': 1, 'code': 'USD', 'name': 'US Dollar', 'symbol': r'$', 'exchangeRate': 1, 'displayOrder': 0, 'defaultCurrency': true, 'active': true},
+          {'id': 2, 'code': 'KHR', 'name': 'Riel', 'symbol': '៛', 'exchangeRate': 4100, 'displayOrder': 1, 'defaultCurrency': false, 'active': true},
+        ],
+        'last': true,
+      },
       'POST /api/settings/currencies': {'id': 3},
       '/api/settings/stores/2': _storeSettings(2, 'Riverside'),
       '/api/settings/store': _storeSettings(1, 'Central'),

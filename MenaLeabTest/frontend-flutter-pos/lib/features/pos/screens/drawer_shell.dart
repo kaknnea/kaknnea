@@ -244,10 +244,11 @@ class _DrawerShellState extends State<DrawerShell>
   static const double _lockedStoreBarHeight = 32;
 
   Widget _scaffoldBody(BuildContext context, {required int epoch, required StoreBarMode barMode, String? lockedStore}) {
-    final bar = Theme.of(context).appBarTheme;
+    final theme = Theme.of(context);
+    final bar = theme.appBarTheme;
     final back = _back;
     final inset = MediaQuery.paddingOf(context).top;
-    final barColor = bar.backgroundColor ?? Theme.of(context).colorScheme.primary;
+    final barColor = bar.backgroundColor ?? theme.colorScheme.primary;
     final barForeground = bar.foregroundColor ?? Colors.white;
     final showSwitcherBar = barMode != StoreBarMode.none;
     final showLockedBar = !showSwitcherBar && lockedStore != null;
@@ -255,6 +256,12 @@ class _DrawerShellState extends State<DrawerShell>
     // With the store bar the pages start below it, and it takes over the status-bar inset.
     final pageTop = showStoreBar ? inset + (showLockedBar ? _lockedStoreBarHeight : _storeBarHeight) : 0.0;
     final menuTop = showStoreBar ? pageTop : inset;
+    // The menu icon below covers the app bar's leading slot. A pushed shell's pages get an implied back button there, which keeps their titles
+    // clear of it; as the navigator's root (LandingRoot) there is nothing to go back to, so they would start under the icon without this.
+    final hasImpliedLeading = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
+    final pageTheme = hasImpliedLeading
+        ? theme
+        : theme.copyWith(appBarTheme: bar.copyWith(titleSpacing: kToolbarHeight + NavigationToolbar.kMiddleSpacing));
     return Scaffold(
       // expand: with only positioned children a Stack shrinks to 0x0 under
       // the Scaffold's loose body constraints, which blanks the whole page.
@@ -271,17 +278,20 @@ class _DrawerShellState extends State<DrawerShell>
             child: MediaQuery.removePadding(
               context: context,
               removeTop: showStoreBar,
-              child: KeyedSubtree(
-                key: ValueKey(epoch),
-                child: IndexedStack(
-                  index: _stack.length - 1,
-                  children: [
-                    for (var i = 0; i < _stack.length; i++)
-                      KeyedSubtree(
-                        key: ValueKey(i == 0 ? _stack[i] : '$i:${_stack[i]}'),
-                        child: Builder(builder: widget.routes[_stack[i]]!),
-                      ),
-                  ],
+              child: Theme(
+                data: pageTheme,
+                child: KeyedSubtree(
+                  key: ValueKey(epoch),
+                  child: IndexedStack(
+                    index: _stack.length - 1,
+                    children: [
+                      for (var i = 0; i < _stack.length; i++)
+                        KeyedSubtree(
+                          key: ValueKey(i == 0 ? _stack[i] : '$i:${_stack[i]}'),
+                          child: Builder(builder: widget.routes[_stack[i]]!),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

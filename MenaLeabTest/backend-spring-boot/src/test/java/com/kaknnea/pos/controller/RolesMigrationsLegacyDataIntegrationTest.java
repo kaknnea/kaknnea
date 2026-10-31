@@ -273,9 +273,9 @@ class RolesMigrationsLegacyDataIntegrationTest {
         int perms = count("select count(*) from permissions");
         int grants = count("select count(*) from role_permissions");
         Path dir = Path.of("src/main/resources/db/migration");
-        // V207 last: V165 and V187 grant what it took back, so the seeds' end state is only stable with it
+        // V207 and V208 last: V165 and V187 grant what they took back or narrowed, so the seeds' end state is only stable with them
         for (String f : new String[] {"V164__roles_permission_catalog.sql", "V165__roles_permission_matrix.sql",
-                "V187__seed_device_terminate_perms.sql", "V207__infrastructure_permissions_system_admin_only.sql"}) {
+                "V187__seed_device_terminate_perms.sql", "V207__infrastructure_permissions_system_admin_only.sql", "V208__restore_device_terminate.sql"}) {
             exec(Files.readString(dir.resolve(f)));
         }
         assertEquals(perms, count("select count(*) from permissions"));

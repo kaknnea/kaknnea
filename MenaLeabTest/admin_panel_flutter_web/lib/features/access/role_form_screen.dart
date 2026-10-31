@@ -77,8 +77,10 @@ class _RoleFormScreenState extends ConsumerState<RoleFormScreen> {
     }
   }
 
-  Future<void> _grantAll(final Map<String, String> offered) async {
-    if (!await confirmGrantAll(context, _role.name, offered.length) || !mounted) return;
+  Future<void> _grantAll(final Map<String, String> offered, final Set<String> restricted) async {
+    // a restricted permission the role does not hold yet stays out: the server leaves it out of this caller's "all"
+    final int count = offered.keys.where((p) => !restricted.contains(p) || _selected!.contains(p)).length;
+    if (!await confirmGrantAll(context, _role.name, count, withheld: restricted.isNotEmpty) || !mounted) return;
     setState(() {
       _saving = true;
       _error = null;
@@ -95,7 +97,7 @@ class _RoleFormScreenState extends ConsumerState<RoleFormScreen> {
         _role = updated;
         _selected = {for (final p in updated.permissions) if (offered.containsKey(PermissionNames.normalize(p))) PermissionNames.normalize(p)};
       });
-      messenger.showSnackBar(SnackBar(content: Text('${updated.name} now has every permission')));
+      messenger.showSnackBar(SnackBar(content: Text('${updated.name} now has every permission${restricted.isEmpty ? '' : ' you can grant'}')));
     } catch (e) {
       // e.g. the delegation rule: a non-owner cannot hand out a permission they do not hold
       if (mounted) setState(() => _error = apiErrorText(e));
@@ -113,6 +115,7 @@ class _RoleFormScreenState extends ConsumerState<RoleFormScreen> {
     final String? lockReason = roleLockReason(_role, me, access.valueOrNull ?? const RoleAccess());
     final bool readOnly = lockReason != null || (catalogue.valueOrNull ?? const []).isEmpty;
     final Map<String, String> offered = _offered(catalogue.valueOrNull ?? const []);
+    final Set<String> restricted = {...?access.valueOrNull?.lockedPermissions}..retainAll(offered.keys);
     _selected ??= {for (final p in _role.permissions) if (offered.containsKey(PermissionNames.normalize(p))) PermissionNames.normalize(p)};
     final int hiddenKept = _role.permissions.where((p) => !offered.containsKey(PermissionNames.normalize(p))).length;
     final ColorScheme scheme = Theme.of(context).colorScheme;
@@ -132,7 +135,7 @@ class _RoleFormScreenState extends ConsumerState<RoleFormScreen> {
               ? OutlinedButton.icon(
                   key: const ValueKey('role-grant-all'),
                   style: OutlinedButton.styleFrom(foregroundColor: scheme.error),
-                  onPressed: _saving ? null : () => _grantAll(offered),
+                  onPressed: _saving ? null : () => _grantAll(offered, restricted),
                   icon: const Icon(Icons.done_all),
                   label: const Text('Grant all permissions'),
                 )
@@ -180,6 +183,7 @@ class _RoleFormScreenState extends ConsumerState<RoleFormScreen> {
           child: PermissionTreeEditor(
             offered: offered,
             selected: _selected!,
+            restricted: restricted,
             readOnly: readOnly || _saving,
             onChanged: (next) => setState(() => _selected = next),
           ),

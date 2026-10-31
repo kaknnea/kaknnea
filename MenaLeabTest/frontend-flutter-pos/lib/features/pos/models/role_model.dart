@@ -18,10 +18,14 @@ class PermissionModel {
 /// What the signed-in user may do about roles (`GET /api/roles/access`): the server decides, so the app never looks at role names
 /// of the CALLER. [editable] roles may have their permissions changed; [assignable] roles may be given to a user.
 class RoleAccess {
-  const RoleAccess({this.editable = const {}, this.assignable = const {}, this.known = false});
+  const RoleAccess({this.editable = const {}, this.assignable = const {}, this.lockedPermissions = const {}, this.known = false});
 
   final Set<String> editable;
   final Set<String> assignable;
+
+  /// The permissions this caller may neither add to a role nor remove from one (only a system administrator hands them out): an editor shows
+  /// them as they are and cannot move them, so a save never hits the server's refusal.
+  final Set<String> lockedPermissions;
 
   /// False when the server did not answer (an older backend): the app then offers everything except OWNER and lets the server refuse.
   final bool known;
@@ -32,6 +36,7 @@ class RoleAccess {
   factory RoleAccess.fromJson(Map<String, dynamic> json) => RoleAccess(
         editable: ((json['editable'] as List?) ?? const []).map((e) => e.toString()).toSet(),
         assignable: ((json['assignable'] as List?) ?? const []).map((e) => e.toString()).toSet(),
+        lockedPermissions: ((json['lockedPermissions'] as List?) ?? const []).map((e) => e.toString()).toSet(),
         known: true,
       );
 }

@@ -2,7 +2,7 @@
 //
 //   GET  /api/roles                         the roles with their permissions (ROLES_VIEW)
 //   GET  /api/permissions                   the permission catalogue (ROLES_CATALOG_VIEW or ROLES_PERMISSIONS_EDIT)
-//   GET  /api/roles/access                  which roles this caller may edit / assign
+//   GET  /api/roles/access                  which roles this caller may edit / assign, which permissions they may not touch
 //   PUT  /api/roles/{id}/permissions        replace a role's permissions (ROLES_PERMISSIONS_EDIT)
 //   POST /api/roles                         create a role (ROLES_CREATE, V204; 409 ROLE_NAME_TAKEN, 400 ROLE_NAME_INVALID)
 //   PUT  /api/roles/{id}/permissions/grant-all   give a role every permission (ROLES_GRANT_ALL)
@@ -90,16 +90,21 @@ class PermissionInfo {
 /// Which roles this caller may edit and assign (`GET /api/roles/access`). [known] false: the server did not say (an older backend); then
 /// everything but OWNER is offered and the server refuses what it must.
 class RoleAccess {
-  const RoleAccess({this.editable = const {}, this.assignable = const {}, this.known = false});
+  const RoleAccess({this.editable = const {}, this.assignable = const {}, this.lockedPermissions = const {}, this.known = false});
 
   factory RoleAccess.fromJson(final Map<String, dynamic> json) => RoleAccess(
         editable: {for (final e in (json['editable'] as List<dynamic>?) ?? const []) '$e'},
         assignable: {for (final e in (json['assignable'] as List<dynamic>?) ?? const []) '$e'},
+        lockedPermissions: {for (final e in (json['lockedPermissions'] as List<dynamic>?) ?? const []) PermissionNames.normalize('$e')},
         known: true,
       );
 
   final Set<String> editable;
   final Set<String> assignable;
+
+  /// The permissions this caller may neither add to a role nor remove from one (normalized): only a system administrator hands them out, so an
+  /// editor shows them as they are and never sends a change the server would refuse.
+  final Set<String> lockedPermissions;
   final bool known;
 
   bool canEdit(final String role) => known ? editable.contains(role) : role != 'OWNER';

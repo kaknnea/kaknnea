@@ -13267,6 +13267,12 @@ abstract class AppLocalizations {
   /// **'Only an owner can edit this role.'**
   String get roleOwnerOnlyEdit;
 
+  /// No description provided for @rolePermissionSystemAdminOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only a system administrator can change this.'**
+  String get rolePermissionSystemAdminOnly;
+
   /// No description provided for @roleReadOnlyBadge.
   ///
   /// In en, this message translates to:

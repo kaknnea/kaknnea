@@ -79,9 +79,13 @@ class RolesPermissionsMigrationsIntegrationTest {
         for (String p : List.of("DEVICE_TERMINATE", "DEVICE_TERMINATE_ALL")) {
             assertEquals(1, jdbc.queryForObject("select count(*) from permissions where name = ?", Integer.class, p), p);
         }
-        // V207: a device is the administrator's
+        // V208: stopping a device of one's own store is an emergency, so OWNER and MANAGER hold that; any store and reinstating stay the administrator's
         assertTrue(permissionsOf("SYSTEM_ADMIN").containsAll(Set.of("DEVICE_TERMINATE", "DEVICE_TERMINATE_ALL")));
-        for (String role : List.of("OWNER", "MANAGER", "CASHIER", "ACCOUNTANT")) {
+        for (String role : List.of("OWNER", "MANAGER")) {
+            assertTrue(permissionsOf(role).contains("DEVICE_TERMINATE"), role);
+            assertFalse(permissionsOf(role).contains("DEVICE_TERMINATE_ALL"), role);
+        }
+        for (String role : List.of("CASHIER", "ACCOUNTANT")) {
             assertFalse(permissionsOf(role).contains("DEVICE_TERMINATE"), role);
             assertFalse(permissionsOf(role).contains("DEVICE_TERMINATE_ALL"), role);
         }
@@ -212,7 +216,8 @@ class RolesPermissionsMigrationsIntegrationTest {
         jdbc.update("delete from permissions where description = ?", RESTORED);
         // the replays commit, and an older migration puts back grants V207 took away: leave the roles as a migrated database has them
         new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
-                new org.springframework.core.io.FileSystemResource("src/main/resources/db/migration/V207__infrastructure_permissions_system_admin_only.sql"))
+                new org.springframework.core.io.FileSystemResource("src/main/resources/db/migration/V207__infrastructure_permissions_system_admin_only.sql"),
+                new org.springframework.core.io.FileSystemResource("src/main/resources/db/migration/V208__restore_device_terminate.sql"))
                 .execute(dataSource);
     }
 

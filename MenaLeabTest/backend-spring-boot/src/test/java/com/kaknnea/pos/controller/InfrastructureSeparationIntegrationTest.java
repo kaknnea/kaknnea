@@ -8,6 +8,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+import com.jayway.jsonpath.JsonPath;
+import com.kaknnea.pos.domain.Store;
+import com.kaknnea.pos.repository.DeviceRepository;
 import com.kaknnea.pos.security.AuthorityService;
 import com.kaknnea.pos.security.InfrastructurePermissions;
 import java.util.ArrayList;
@@ -30,7 +33,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * V207: stores, registers and devices belong to SYSTEM_ADMIN. The separation is proven on requests, not on rows: the OWNER role is widened at
+ * V207: stores, registers and devices belong to SYSTEM_ADMIN (V208: but stopping a device of one's own store is an emergency anyone in charge may
+ * do). The separation is proven on requests, not on rows: the OWNER role is widened at
  * runtime, so deleting its role_permissions rows alone changes nothing. Each caller here is a real account with the seeded role, and holds
  * exactly what {@link AuthorityService} says - ROLE_OWNER is widened by OwnerAuthorityFilter as in production.
  */
@@ -46,6 +50,18 @@ class InfrastructureSeparationIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private AuthorityService authorityService;
     @Autowired private jakarta.persistence.EntityManager entityManager;
+    @Autowired private org.springframework.context.ApplicationContext ctx;
+    @Autowired private DeviceRepository devices;
+
+    private Phase1Fixtures fixtures() {
+        return new Phase1Fixtures(ctx);
+    }
+
+    private long deviceIn(Store store) {
+        StoreTerminals terminals = new StoreTerminals(devices, ctx.getBean(com.kaknnea.pos.repository.RegisterRepository.class),
+                ctx.getBean(com.kaknnea.pos.repository.StoreRepository.class));
+        return devices.findByTerminalId(terminals.forStore(store.getId())).orElseThrow().getId();
+    }
 
     private long account(String role, String email) {
         jdbc.update("insert into users (email, password_hash, full_name, active, created_at) values (?, 'x', ?, true, now())", email, role);
@@ -98,14 +114,73 @@ class InfrastructureSeparationIntegrationTest {
     void onlySystemAdminHoldsTheInfrastructurePermissionsInTheDatabase() {
         assertEquals(InfrastructurePermissions.ALL,
                 new TreeSet<>(jdbc.queryForList("select name from permissions where name in ('STORE_MANAGE', 'SHIFTS_REGISTERS_MANAGE', "
-                        + "'SHIFTS_REGISTERS_BIND_DEVICE', 'DEVICE_TERMINATE', 'DEVICE_TERMINATE_ALL')", String.class)),
+                        + "'SHIFTS_REGISTERS_BIND_DEVICE', 'DEVICE_TERMINATE_ALL')", String.class)),
                 "every name of the set is a real permission");
         for (String role : jdbc.queryForList("select name from roles", String.class)) {
             Set<String> infrastructure = new TreeSet<>(held(role));
             infrastructure.retainAll(InfrastructurePermissions.ALL);
             assertEquals("SYSTEM_ADMIN".equals(role) ? new TreeSet<>(InfrastructurePermissions.ALL) : Set.of(), infrastructure, role);
         }
-        assertTrue(held("SYSTEM_ADMIN").containsAll(List.of("ROLES_CREATE", "ROLES_GRANT_ALL")));
+        assertTrue(held("SYSTEM_ADMIN").containsAll(List.of("ROLES_CREATE", "ROLES_GRANT_ALL", "DEVICE_TERMINATE")));
+    }
+
+    @Test
+    void aManagerStopsADeviceOfTheirOwnStore_notAnotherStores_andCannotBringItBack() throws Exception {
+        Store mine = fixtures().store("Infra mine");
+        Store other = fixtures().store("Infra other");
+        String email = fixtures().member("infraManager", mine).getEmail();
+        jdbc.update("insert into user_roles (user_id, role_id) select u.id, r.id from users u, roles r where u.email = ? and r.name = 'MANAGER'", email);
+        long own = deviceIn(mine);
+        long foreign = deviceIn(other);
+        RequestPostProcessor manager = as("MANAGER", email);
+
+        assertEquals(403, status(post("/api/devices/{id}/terminate", foreign), manager), "another store's device");
+        assertEquals(200, status(post("/api/devices/{id}/terminate", own), manager));
+        assertFalse(devices.findById(own).orElseThrow().isActive());
+
+        assertEquals(403, status(post("/api/devices/{id}/reinstate", own), manager));
+        assertEquals(403, status(post("/api/stores/{id}/unbind-all-devices", mine.getId()), manager), "that is DEVICE_TERMINATE_ALL");
+    }
+
+    @Test
+    void anOwnerStopsADeviceOfAnyStore_butOnlyAnAdministratorBringsItBack() throws Exception {
+        Store store = fixtures().store("Infra owner");
+        long device = deviceIn(store);
+        RequestPostProcessor owner = newCaller("OWNER");
+
+        assertEquals(200, status(post("/api/devices/{id}/terminate", device), owner));
+        assertFalse(devices.findById(device).orElseThrow().isActive());
+        assertEquals(403, status(post("/api/devices/{id}/reinstate", device), owner));
+        assertEquals(403, status(post("/api/stores/{id}/unbind-all-devices", store.getId()), owner));
+
+        assertEquals(200, status(post("/api/devices/{id}/reinstate", device), newCaller("SYSTEM_ADMIN")));
+    }
+
+    @Test
+    void aCashierAndAnAccountantCannotStopADevice() throws Exception {
+        long device = deviceIn(fixtures().store("Infra staff"));
+        assertEquals(403, status(post("/api/devices/{id}/terminate", device), newCaller("CASHIER")));
+        assertEquals(403, status(post("/api/devices/{id}/terminate", device), newCaller("ACCOUNTANT")));
+    }
+
+    @Test
+    void theRolesAccessEndpointTellsAnEditorWhatItMayNotTouch() throws Exception {
+        List<String> locked = JsonPath.read(mockMvc.perform(get("/api/roles/access").with(newCaller("OWNER"))).andReturn().getResponse().getContentAsString(),
+                "$.lockedPermissions");
+        assertEquals(new TreeSet<>(InfrastructurePermissions.ALL), new TreeSet<>(locked));
+        assertFalse(locked.contains("DEVICE_TERMINATE"), "an owner may hand this one out");
+
+        List<String> none = JsonPath.read(mockMvc.perform(get("/api/roles/access").with(newCaller("SYSTEM_ADMIN"))).andReturn().getResponse().getContentAsString(),
+                "$.lockedPermissions");
+        assertTrue(none.isEmpty());
+    }
+
+    @Test
+    void anOwnerMayEditARoleThatHoldsLockedPermissionsAsLongAsTheyStayTheSame() throws Exception {
+        long adminRole = jdbc.queryForObject("select id from roles where name = 'SYSTEM_ADMIN'", Long.class);
+        List<String> same = new ArrayList<>(held("SYSTEM_ADMIN"));
+        same.remove("CATALOG_UNITS_VIEW");
+        assertEquals(200, status(json(put("/api/roles/" + adminRole + "/permissions"), "{\"permissions\":[\"" + String.join("\",\"", same) + "\"]}"), newCaller("OWNER")));
     }
 
     @Test

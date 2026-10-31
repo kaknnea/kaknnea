@@ -97,6 +97,8 @@ class PermissionTreeEditor extends StatefulWidget {
     required this.onChanged,
     this.locked = const {},
     this.lockedLabel = 'From role',
+    this.restricted = const {},
+    this.restrictedLabel = 'Only a system administrator can change this',
     this.readOnly = false,
   });
 
@@ -110,6 +112,11 @@ class PermissionTreeEditor extends StatefulWidget {
   /// Shown ticked and disabled (normalized): what a user's role already gives.
   final Set<String> locked;
   final String lockedLabel;
+
+  /// Shown disabled in whatever state [selected] has them (normalized): what the caller may not change, ticked or not. Nothing here moves them,
+  /// so a role keeps exactly what it held.
+  final Set<String> restricted;
+  final String restrictedLabel;
   final bool readOnly;
 
   /// Screen blocks across [width]: three on a 1080p monitor, two on a laptop, one in a narrow window.
@@ -131,12 +138,15 @@ class _PermissionTreeEditorState extends State<PermissionTreeEditor> {
 
   bool _isOn(final String p) => widget.locked.contains(p) || widget.selected.contains(p);
 
+  /// Neither the group checkbox nor a screen's cascade may change these.
+  bool _fixed(final String p) => widget.locked.contains(p) || widget.restricted.contains(p);
+
   void _set(final String permission, final bool on) => widget.onChanged(
-        togglePermission(widget.selected, permission, on, offered: widget.offered.keys.toSet(), locked: widget.locked),
+        togglePermission(widget.selected, permission, on, offered: widget.offered.keys.toSet(), locked: {...widget.locked, ...widget.restricted}),
       );
 
   void _toggleGroup(final PermissionGroupView g) {
-    final selectable = g.all.map((r) => r.permission).where((p) => !widget.locked.contains(p)).toList();
+    final selectable = g.all.map((r) => r.permission).where((p) => !_fixed(p)).toList();
     if (selectable.isEmpty) return;
     final bool allOn = selectable.every(widget.selected.contains);
     widget.onChanged(allOn ? ({...widget.selected}..removeAll(selectable)) : {...widget.selected, ...selectable});
@@ -218,7 +228,7 @@ class _PermissionTreeEditorState extends State<PermissionTreeEditor> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final int on = g.all.where((r) => _isOn(r.permission)).length;
     final bool? master = on == g.all.length ? true : (on == 0 ? false : null);
-    final bool selectable = g.all.any((r) => !widget.locked.contains(r.permission));
+    final bool selectable = g.all.any((r) => !_fixed(r.permission));
     return Card(
       key: ValueKey('perm-group-${g.id}'),
       margin: EdgeInsets.zero,
@@ -294,7 +304,9 @@ class _PermissionTreeEditorState extends State<PermissionTreeEditor> {
 
   Widget _row(final PermissionRow r, {bool nested = false, bool bold = false}) {
     final bool inRole = widget.locked.contains(r.permission);
-    final String? subtitle = inRole ? widget.lockedLabel : (r.opens.isEmpty ? null : 'Opens: ${r.opens.join(', ')}');
+    final bool restricted = widget.restricted.contains(r.permission);
+    final String? subtitle =
+        restricted ? widget.restrictedLabel : (inRole ? widget.lockedLabel : (r.opens.isEmpty ? null : 'Opens: ${r.opens.join(', ')}'));
     return CheckboxListTile(
       key: ValueKey('perm-${r.permission}'),
       dense: true,
@@ -304,7 +316,7 @@ class _PermissionTreeEditorState extends State<PermissionTreeEditor> {
       title: Text(r.title, style: bold ? const TextStyle(fontWeight: FontWeight.w600) : null),
       subtitle: subtitle == null ? null : Text(subtitle, style: const TextStyle(fontSize: 11)),
       value: _isOn(r.permission),
-      onChanged: widget.readOnly || inRole ? null : (v) => _set(r.permission, v == true),
+      onChanged: widget.readOnly || _fixed(r.permission) ? null : (v) => _set(r.permission, v == true),
     );
   }
 }

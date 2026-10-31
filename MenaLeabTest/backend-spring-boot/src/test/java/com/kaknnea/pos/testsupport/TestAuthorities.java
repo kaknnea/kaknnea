@@ -32,6 +32,8 @@ public final class TestAuthorities {
                     "DISCOUNT_APPLY", "KITCHEN_OPERATE", "PAYMENT_PROCESS", "POS_SALE", "RESERVATION_MANAGE", "RESERVATION_VIEW",
                     "SHIFT_CLOSE", "SHIFT_OPEN"),
             "MANAGER", List.of(
+                    // V208: the emergency stop for a device of their store
+                    "DEVICE_TERMINATE",
                     // V199: POS_SALE, and PURCHASE_MANAGE / EXPENSE_MANAGE / REPORTS_VIEW for the payables
                     "POS_DELIVERY_MANAGE", "POS_RECURRING_INVOICE_MANAGE", "POS_PREDEFINED_TICKETS_MANAGE", "FINANCE_PAYABLES_VIEW", "FINANCE_PAYABLES_MANAGE",
                     // V198: EMPLOYEE_VIEW + EMPLOYEE_MANAGE + USERS_MANAGE (no ROLE_MANAGE: no role assignment, no roles)

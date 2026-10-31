@@ -64,6 +64,7 @@ public class RoleController {
      * What the caller may do about roles, decided here so no app has to look at role names: {@code editable} are the roles whose
      * permissions the caller may change, {@code assignable} the roles the caller may give to a user. OWNER is never editable;
      * SYSTEM_ADMIN is editable and assignable by an owner only (the same rules the PUT endpoints and UserService apply).
+     * {@code lockedPermissions} the permissions the caller may neither add to a role nor remove from one, so an editor shows them locked.
      */
     @GetMapping("/access")
     @PreAuthorize(VIEW)
@@ -81,7 +82,9 @@ public class RoleController {
                 assignable.add(n);
             }
         }
-        return java.util.Map.of("editable", editable, "assignable", assignable);
+        List<String> locked = delegationGuard.mayGrantInfrastructure() ? List.of()
+                : com.kaknnea.pos.security.InfrastructurePermissions.ALL.stream().sorted().toList();
+        return java.util.Map.of("editable", editable, "assignable", assignable, "lockedPermissions", locked);
     }
 
     /** Who changed which role or user role, when and why - newest first (role_permission_audit). */

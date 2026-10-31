@@ -6,6 +6,8 @@ import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart' show authServiceProvider;
 import '../../core/widgets/form_page.dart';
 import '../employees/employee_form_screen.dart' show apiErrorText;
+import 'package:pos_core_commons/pos_core_commons.dart';
+
 import 'access_api.dart';
 
 /// The name the server will store (`RoleController.normalizeRoleName`): "store supervisor" -> STORE_SUPERVISOR.
@@ -24,7 +26,8 @@ String? roleNameProblem(final String normalized) {
 }
 
 /// "New role" (`POST /api/roles`, ROLES_CREATE and the all-stores scope): a name, and optionally the permissions of an existing role to start
-/// from (each one must be a permission the creator may hand out - the server's delegation rule). Pops the created role.
+/// from (each one must be a permission the creator may hand out - the server's delegation rule, so what they may not is left out of the copy).
+/// Pops the created role.
 class NewRoleDialog extends ConsumerStatefulWidget {
   const NewRoleDialog({super.key});
 
@@ -64,11 +67,12 @@ class _NewRoleDialogState extends ConsumerState<NewRoleDialog> {
       _error = null;
     });
     final RoleModel? source = roles.where((r) => r.id == _copyFrom).firstOrNull;
+    final Set<String> locked = ref.read(roleAccessProvider).valueOrNull?.lockedPermissions ?? const {};
     try {
       final RoleModel created = await createRole(
         ref.read(authServiceProvider),
         name,
-        permissions: source?.permissions ?? const [],
+        permissions: [...?source?.permissions.where((p) => !locked.contains(PermissionNames.normalize(p)))],
         reason: _reason.text.trim().isNotEmpty ? _reason.text : (source == null ? null : 'copied from ${source.name}'),
       );
       ref.invalidate(rolesProvider);
@@ -99,6 +103,7 @@ class _NewRoleDialogState extends ConsumerState<NewRoleDialog> {
   @override
   Widget build(final BuildContext context) {
     final List<RoleModel> roles = ref.watch(rolesProvider).valueOrNull ?? const [];
+    final Set<String> locked = ref.watch(roleAccessProvider).valueOrNull?.lockedPermissions ?? const {};
     final String preview = normalizeRoleName(_name.text);
     return AlertDialog(
       key: const ValueKey('new-role-dialog'),
@@ -137,6 +142,14 @@ class _NewRoleDialogState extends ConsumerState<NewRoleDialog> {
                 onChanged: (v) => setState(() => _copyFrom = v),
               ),
             ]),
+            if (roles.where((r) => r.id == _copyFrom).firstOrNull?.permissions.any((p) => locked.contains(PermissionNames.normalize(p))) ?? false) ...[
+              const SizedBox(height: 8),
+              Text(
+                'The permissions only a system administrator can grant are left out of the copy.',
+                key: const ValueKey('new-role-copy-restricted'),
+                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+            ],
             const SizedBox(height: 16),
             TextField(
               key: const ValueKey('new-role-reason'),
@@ -162,8 +175,8 @@ class _NewRoleDialogState extends ConsumerState<NewRoleDialog> {
   }
 }
 
-/// Asks before "Grant all": the role gets every one of [count] permissions. True to go ahead.
-Future<bool> confirmGrantAll(final BuildContext context, final String role, final int count) async =>
+/// Asks before "Grant all": the role gets every one of [count] permissions; [withheld] says some are not the caller's to give. True to go ahead.
+Future<bool> confirmGrantAll(final BuildContext context, final String role, final int count, {final bool withheld = false}) async =>
     await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -174,6 +187,7 @@ Future<bool> confirmGrantAll(final BuildContext context, final String role, fina
           width: 480,
           child: Text(
             'Everyone with the $role role gets all $count permissions at once - including user, role and settings management. '
+            '${withheld ? 'Permissions only a system administrator can grant are not included. ' : ''}'
             'Each grant is written to the role audit. Use the permission list to give a narrower set instead.',
           ),
         ),

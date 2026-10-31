@@ -112,7 +112,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a manager sees Items with Discounts, the Audit Log, Reports and Employees but no role/user administration or Settings', (
+  testWidgets('a manager sees Items with Discounts, the Audit Log, Reports, their staff and Settings, but no role administration', (
     tester,
   ) async {
     await _pump(tester, ['MANAGER']);
@@ -120,10 +120,10 @@ void main() {
     expect(find.text('Discounts'), findsOneWidget);
     expect(find.text('Order Audit Log'), findsOneWidget);
     expect(_shown('Reports'), isTrue);
-    expect(_group('employees'), isTrue, reason: 'the employee list only, so the menu is that one entry');
+    expect(_group('employees'), isTrue);
     expect(_shown('Role'), isFalse);
-    expect(_shown('User Account'), isFalse);
-    expect(_shown('Settings'), isFalse);
+    expect(_shown('User Account'), isTrue, reason: 'their store\'s accounts (V186)');
+    expect(_shown('Settings'), isTrue, reason: 'their store\'s settings (V186)');
     expect(tester.takeException(), isNull);
   });
 
@@ -214,12 +214,14 @@ void main() {
     });
 
     testWidgets('a group left with one entry shows as that entry; with several it stays a collapsible group', (tester) async {
+      await _pump(tester, ['SYSTEM_ADMIN']);
+      await _settle(tester);
+      // a system administrator holds the Units entry of Items only
+      expect(_group('items'), isTrue);
+      expect(find.descendant(of: find.byKey(const ValueKey('more-group-items')), matching: find.byType(ExpansionTile)), findsNothing);
+      expect(find.byKey(const ValueKey('more-entry-units')), findsOneWidget);
       await _pump(tester, ['ACCOUNTANT']);
       await _settle(tester);
-      // an accountant holds the valuation entry of Inventory only
-      expect(_group('inventory-management'), isTrue);
-      expect(find.descendant(of: find.byKey(const ValueKey('more-group-inventory-management')), matching: find.byType(ExpansionTile)), findsNothing);
-      expect(find.byKey(const ValueKey('more-entry-inventory-valuation')), findsOneWidget);
       // ... and both finance lists: a group
       expect(find.descendant(of: find.byKey(const ValueKey('more-group-finance')), matching: find.byType(ExpansionTile)), findsOneWidget);
     });

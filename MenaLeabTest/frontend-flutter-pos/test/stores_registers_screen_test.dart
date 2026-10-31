@@ -115,7 +115,7 @@ void main() {
 
     testWidgets('DEVICE_TERMINATE_ALL holders see it on each store; confirming calls the store endpoint and reports the count', (tester) async {
       final fake = _FakeAdmin();
-      await _pump(tester, fake, _user(['OWNER']));
+      await _pump(tester, fake, _user(['SYSTEM_ADMIN']));
       expect(_k('store-unbind-all-1'), findsOneWidget);
       await tester.tap(_k('store-unbind-all-1'));
       await tester.pumpAndSettle();
@@ -130,7 +130,7 @@ void main() {
 
     testWidgets('cancelling the dialog calls nothing', (tester) async {
       final fake = _FakeAdmin();
-      await _pump(tester, fake, _user(['OWNER']));
+      await _pump(tester, fake, _user(['SYSTEM_ADMIN']));
       await tester.tap(_k('store-unbind-all-1'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(AppLocalizations.of(tester.element(find.byType(Scaffold).first)).commonCancel));
@@ -157,7 +157,7 @@ void main() {
     testWidgets('a refusal (active shift) shows the server reason and the list is unchanged', (tester) async {
       final fake = _FakeAdmin()
         ..failNextWith = ApiException('This device cannot be unbound while register REG1 has an active shift (open, or waiting for manager approval)', statusCode: 400);
-      await _pump(tester, fake, _user(['OWNER']));
+      await _pump(tester, fake, _user(['SYSTEM_ADMIN']));
       await tester.tap(_k('store-unbind-all-1'));
       await tester.pumpAndSettle();
       await tester.tap(_k('stores-unbind-all-confirm'));
@@ -168,7 +168,7 @@ void main() {
 
     testWidgets('a 403 shows the permission message', (tester) async {
       final fake = _FakeAdmin()..failNextWith = ApiException('Access forbidden', statusCode: 403);
-      await _pump(tester, fake, _user(['OWNER']));
+      await _pump(tester, fake, _user(['SYSTEM_ADMIN']));
       await tester.tap(_k('store-unbind-all-1'));
       await tester.pumpAndSettle();
       await tester.tap(_k('stores-unbind-all-confirm'));
@@ -177,21 +177,28 @@ void main() {
     });
   });
 
-  testWidgets('an owner sees each store with its registers', (tester) async {
-    await _pump(tester, _FakeAdmin(), _user(['OWNER']));
+  testWidgets('a system administrator sees each store with its registers', (tester) async {
+    await _pump(tester, _FakeAdmin(), _user(['SYSTEM_ADMIN']));
     expect(find.text('Main Store'), findsOneWidget);
     expect(find.text('Phnom Penh · 012'), findsOneWidget);
     expect(find.textContaining('REG1'), findsOneWidget);
     expect(_k('stores-add-store'), findsOneWidget);
   });
 
-  testWidgets('a manager can manage registers but is not offered store creation or store editing', (tester) async {
-    await _pump(tester, _FakeAdmin(), _user(['MANAGER']));
-    expect(_k('stores-add-store'), findsNothing);
-    expect(_k('store-edit-1'), findsNothing);
-    expect(_k('store-add-register-1'), findsOneWidget);
-    expect(_k('register-active-1'), findsOneWidget);
-  });
+  // V207: stores and registers are the administrator's. Whoever else reads them sees them and is offered nothing.
+  for (final role in ['OWNER', 'MANAGER']) {
+    testWidgets('$role reads stores and registers and is offered no way to change them', (tester) async {
+      await _pump(tester, _FakeAdmin(), _user([role]));
+      expect(find.text('Main Store'), findsOneWidget);
+      expect(find.textContaining('REG1'), findsOneWidget);
+      expect(_k('stores-add-store'), findsNothing);
+      expect(_k('store-edit-1'), findsNothing);
+      expect(_k('store-add-register-1'), findsNothing);
+      expect(_k('register-active-1'), findsNothing);
+      expect(_k('register-status-1'), findsOneWidget, reason: 'the state still reads');
+      expect(_k('store-unbind-all-1'), findsNothing);
+    });
+  }
 
   testWidgets('an admin is offered store creation', (tester) async {
     await _pump(tester, _FakeAdmin(), _user(['ADMIN']));
@@ -209,7 +216,7 @@ void main() {
 
   testWidgets('adding a store sends its name, address and phone and shows it', (tester) async {
     final fake = _FakeAdmin();
-    await _pump(tester, fake, _user(['OWNER']));
+    await _pump(tester, fake, _user(['SYSTEM_ADMIN']));
     await tester.tap(_k('stores-add-store'));
     await tester.pumpAndSettle();
     await _fill(tester, 'name', 'Branch 2');
@@ -222,7 +229,7 @@ void main() {
 
   testWidgets('a store needs a name: nothing is sent without one', (tester) async {
     final fake = _FakeAdmin();
-    await _pump(tester, fake, _user(['OWNER']));
+    await _pump(tester, fake, _user(['SYSTEM_ADMIN']));
     await tester.tap(_k('stores-add-store'));
     await tester.pumpAndSettle();
     await tester.tap(_k('stores-form-save'));
@@ -233,7 +240,7 @@ void main() {
 
   testWidgets('adding a register creates it in that store with code and name', (tester) async {
     final fake = _FakeAdmin();
-    await _pump(tester, fake, _user(['MANAGER']));
+    await _pump(tester, fake, _user(['SYSTEM_ADMIN']));
     await tester.tap(_k('store-add-register-1'));
     await tester.pumpAndSettle();
     await _fill(tester, 'code', 'REG2');
@@ -246,7 +253,7 @@ void main() {
 
   testWidgets('switching a register off sends only the active flag', (tester) async {
     final fake = _FakeAdmin();
-    await _pump(tester, fake, _user(['OWNER']));
+    await _pump(tester, fake, _user(['SYSTEM_ADMIN']));
     await tester.tap(_k('register-active-1'));
     await tester.pumpAndSettle();
     expect(fake.calls, ['updateRegister 1 name=null active=false']);
@@ -255,7 +262,7 @@ void main() {
 
   testWidgets('renaming a register sends only the name', (tester) async {
     final fake = _FakeAdmin();
-    await _pump(tester, fake, _user(['OWNER']));
+    await _pump(tester, fake, _user(['SYSTEM_ADMIN']));
     await tester.tap(_k('register-edit-1'));
     await tester.pumpAndSettle();
     await _fill(tester, 'name', 'Front counter');
@@ -266,7 +273,7 @@ void main() {
 
   testWidgets('a 403 shows the permission message, and any other refusal shows the server reason', (tester) async {
     final fake = _FakeAdmin();
-    await _pump(tester, fake, _user(['OWNER']));
+    await _pump(tester, fake, _user(['SYSTEM_ADMIN']));
 
     fake.failNextWith = ApiException('Access forbidden', statusCode: 403);
     await tester.tap(_k('stores-add-store'));

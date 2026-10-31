@@ -3782,6 +3782,7 @@
   "roleGroupBoth": "Both",
   "roleLockedOwner": "The OWNER role always holds every permission and cannot be edited.",
   "roleOwnerOnlyEdit": "Only an owner can edit this role.",
+  "rolePermissionSystemAdminOnly": "Only a system administrator can change this.",
   "roleReadOnlyBadge": "Read only",
   "roleEditorReasonLabel": "Why are you changing this? (optional, kept in the history)",
   "roleSaved": "Role saved.",

@@ -129,17 +129,17 @@ void main() {
       expect(_menus(tester), _only(['Register', 'Dining & Tickets', 'Receipts', 'Customers', 'Shifts & Cash']));
     });
 
-    testWidgets('MANAGER sees every menu except Settings', (tester) async {
+    testWidgets('MANAGER sees every menu: their store\'s Settings too (V186)', (tester) async {
       await _openDrawer(tester, _user('MANAGER'));
       expect(_menus(tester), _only([
         'Register', 'Dining & Tickets', 'Inventory Management', 'Receipts', 'Reports', 'Finance', 'Items', 'Employees',
-        'Customers', 'Shifts & Cash',
+        'Customers', 'Shifts & Cash', 'Settings',
       ]));
     });
 
-    testWidgets('ACCOUNTANT: reports, employees, customers, Receipts (view-all / reprint-any), the Z Report (Shifts & Cash), and the valuation entry of Inventory', (tester) async {
+    testWidgets('ACCOUNTANT: reports, customers, Receipts (view-all / reprint-any), the Z Report (Shifts & Cash), and the valuation and purchases entries of Inventory; no employee records (V207)', (tester) async {
       await _openDrawer(tester, _user('ACCOUNTANT'));
-      expect(_menus(tester), _only(['Inventory Management', 'Receipts', 'Reports', 'Finance', 'Employees', 'Customers', 'Shifts & Cash']));
+      expect(_menus(tester), _only(['Inventory Management', 'Receipts', 'Reports', 'Finance', 'Customers', 'Shifts & Cash']));
     });
 
     testWidgets('SYSTEM_ADMIN: the administration menus (Employees holds users and roles, and Settings) and an Items menu that holds only Units', (tester) async {
@@ -166,11 +166,11 @@ void main() {
   });
 
   group('sub-items inside a menu follow permissions too', () {
-    testWidgets('MANAGER: Employees shows the list but not user accounts, roles or permissions', (tester) async {
+    testWidgets('MANAGER: Employees shows the list and their store\'s user accounts, but not roles or permissions', (tester) async {
       await _openDrawer(tester, _user('MANAGER'));
       await _expand(tester, 'employees');
       expect(find.text(_l10n.posDrawerEmployeesList), findsOneWidget);
-      expect(find.text(_l10n.posDrawerUserAccount), findsNothing);
+      expect(find.text(_l10n.posDrawerUserAccount), findsOneWidget);
       expect(find.text(_l10n.posDrawerRole), findsNothing);
       expect(find.text(_l10n.posDrawerPermission), findsNothing);
     });

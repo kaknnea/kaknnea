@@ -63,6 +63,7 @@ class _RoleManagementScreenState extends ConsumerState<RoleManagementScreen> {
 
   Future<void> _openPermissionEditor(RoleModel role) async {
     final allPermissions = ref.read(roleProvider).permissions;
+    final lockedPermissions = ref.read(roleProvider).access.lockedPermissions;
     final lockReason = _lockReason(role);
     final readOnly = lockReason != null;
     final selected = <String>{...role.permissions.map((p) => p.name)};
@@ -125,11 +126,14 @@ class _RoleManagementScreenState extends ConsumerState<RoleManagementScreen> {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       title: Text(permission.name),
-                      subtitle: permission.description != null && permission.description!.isNotEmpty
-                          ? Text(permission.description!, style: const TextStyle(fontSize: 12))
-                          : null,
-                      // Read-only roles show their switches but cannot move them.
-                      onChanged: readOnly || saving
+                      subtitle: lockedPermissions.contains(permission.name)
+                          ? Text(context.l10n.rolePermissionSystemAdminOnly,
+                              key: ValueKey('permission-locked-${permission.name}'), style: const TextStyle(fontSize: 12))
+                          : permission.description != null && permission.description!.isNotEmpty
+                              ? Text(permission.description!, style: const TextStyle(fontSize: 12))
+                              : null,
+                      // Read-only roles show their switches but cannot move them; a locked permission stays as the role holds it.
+                      onChanged: readOnly || saving || lockedPermissions.contains(permission.name)
                           ? null
                           : (checked) => setDialogState(() {
                                 if (checked) {

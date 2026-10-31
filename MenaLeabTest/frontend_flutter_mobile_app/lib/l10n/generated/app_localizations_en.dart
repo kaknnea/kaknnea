@@ -6419,6 +6419,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roleOwnerOnlyEdit => 'Only an owner can edit this role.';
 
   @override
+  String get rolePermissionSystemAdminOnly =>
+      'Only a system administrator can change this.';
+
+  @override
   String get roleReadOnlyBadge => 'Read only';
 
   @override

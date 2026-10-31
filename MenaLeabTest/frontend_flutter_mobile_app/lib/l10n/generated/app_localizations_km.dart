@@ -6435,6 +6435,10 @@ class AppLocalizationsKm extends AppLocalizations {
   String get roleOwnerOnlyEdit => 'មានតែម្ចាស់ប៉ុណ្ណោះដែលអាចកែតួនាទីនេះបាន។';
 
   @override
+  String get rolePermissionSystemAdminOnly =>
+      'មានតែអ្នកគ្រប់គ្រងប្រព័ន្ធប៉ុណ្ណោះដែលអាចផ្លាស់ប្ដូរវាបាន។';
+
+  @override
   String get roleReadOnlyBadge => 'មើលតែប៉ុណ្ណោះ';
 
   @override

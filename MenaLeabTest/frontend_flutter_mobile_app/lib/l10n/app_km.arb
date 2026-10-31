@@ -2082,6 +2082,7 @@
   "roleGroupBoth": "ទាំងពីរ",
   "roleLockedOwner": "តួនាទី OWNER មានគ្រប់សិទ្ធិជានិច្ច ហើយមិនអាចកែបានទេ។",
   "roleOwnerOnlyEdit": "មានតែម្ចាស់ប៉ុណ្ណោះដែលអាចកែតួនាទីនេះបាន។",
+  "rolePermissionSystemAdminOnly": "មានតែអ្នកគ្រប់គ្រងប្រព័ន្ធប៉ុណ្ណោះដែលអាចផ្លាស់ប្ដូរវាបាន។",
   "roleReadOnlyBadge": "មើលតែប៉ុណ្ណោះ",
   "roleEditorReasonLabel": "ហេតុអ្វីបានជាកែ? (មិនបង្ខំ រក្សាទុកក្នុងប្រវត្តិ)",
   "roleSaved": "បានរក្សាទុកតួនាទី។",

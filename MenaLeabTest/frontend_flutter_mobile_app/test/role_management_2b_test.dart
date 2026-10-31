@@ -218,6 +218,54 @@ void main() {
     });
   });
 
+  group('role screen: what only a system administrator may change', () {
+    // the server names them (GET /api/roles/access), so the app holds no list of its own: any name serves here
+    const locked = RoleAccess(known: true, editable: {'MANAGER', 'SYSTEM_ADMIN', 'CASHIER'}, assignable: {'MANAGER'}, lockedPermissions: {'SETTINGS_MANAGE'});
+
+    testWidgets('a locked permission the role does not hold cannot be ticked, and is not added on save', (tester) async {
+      final roles = _FakeRoles(access: locked);
+      await _pumpScreen(tester, const RoleManagementScreen(), [roleServiceProvider.overrideWithValue(roles)]);
+      await _openRole(tester, 'CASHIER');
+      final before = roles.roles.firstWhere((r) => r.name == 'CASHIER').permissions.map((p) => p.name).toSet();
+      expect(before.contains('SETTINGS_MANAGE'), isFalse);
+      expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('permission-switch-SETTINGS_MANAGE'))).value, isFalse);
+      expect(_switchEnabled(tester, 'SETTINGS_MANAGE'), isFalse);
+      expect(find.text(_l10n.rolePermissionSystemAdminOnly), findsOneWidget);
+      expect(_switchEnabled(tester, 'CASH_EVENT'), isTrue, reason: 'everything else moves as before');
+
+      await tester.tap(find.byKey(const ValueKey('permission-switch-SETTINGS_MANAGE')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('role-editor-save')));
+      await tester.pumpAndSettle();
+      expect(roles.saved.single.$2.toSet(), before);
+    });
+
+    testWidgets('a locked permission the role holds stays on it through a save', (tester) async {
+      final roles = _FakeRoles(access: locked);
+      roles.roles = [for (final r in roles.roles) r.name == 'CASHIER' ? _role(r.id, r.name, [...r.permissions, _permissions[3]]) : r];
+      await _pumpScreen(tester, const RoleManagementScreen(), [roleServiceProvider.overrideWithValue(roles)]);
+      await _openRole(tester, 'CASHIER');
+      expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('permission-switch-SETTINGS_MANAGE'))).value, isTrue);
+      expect(_switchEnabled(tester, 'SETTINGS_MANAGE'), isFalse);
+
+      await tester.tap(find.byKey(const ValueKey('role-editor-save')));
+      await tester.pumpAndSettle();
+      expect(roles.saved.single.$2.contains('SETTINGS_MANAGE'), isTrue);
+    });
+
+    testWidgets('with nothing locked (a system administrator) every switch moves', (tester) async {
+      await _pumpScreen(tester, const RoleManagementScreen(), [roleServiceProvider.overrideWithValue(_FakeRoles(access: _sysAdminAccess))]);
+      await _openRole(tester, 'CASHIER');
+      expect(_switchEnabled(tester, 'SETTINGS_MANAGE'), isTrue);
+      expect(find.text(_l10n.rolePermissionSystemAdminOnly), findsNothing);
+    });
+
+    test('the server names them; an older backend that does not simply locks nothing', () {
+      expect(RoleAccess.fromJson(const {'editable': <String>[], 'assignable': <String>[], 'lockedPermissions': ['STORE_MANAGE']}).lockedPermissions, {'STORE_MANAGE'});
+      expect(RoleAccess.fromJson(const {'editable': <String>[], 'assignable': <String>[]}).lockedPermissions, isEmpty);
+    });
+  });
+
   group('role change history', () {
     testWidgets('lists who changed what, when and why', (tester) async {
       final roles = _FakeRoles(access: _ownerAccess, audit: [

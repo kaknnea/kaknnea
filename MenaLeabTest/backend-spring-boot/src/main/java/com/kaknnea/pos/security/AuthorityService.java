@@ -66,7 +66,7 @@ public class AuthorityService {
         perms.addAll(jdbc.queryForList("select distinct p.name from users u join user_permissions up on up.user_id = u.id "
                 + "join permissions p on p.id = up.permission_id where u.email = ?", String.class, email));
         if (roles.contains("OWNER")) {
-            perms.addAll(allPermissionNames());
+            perms.addAll(ownerPermissionNames());
         }
         Snapshot s = new Snapshot(roles, perms);
         cache.put(email, new Cached(s, Instant.now().plusSeconds(ttlSeconds)));
@@ -81,6 +81,13 @@ public class AuthorityService {
         Set<String> all = new LinkedHashSet<>(jdbc.queryForList("select name from permissions order by name", String.class));
         allPermissions = new Cached(new Snapshot(List.of(), all), Instant.now().plusSeconds(ttlSeconds));
         return all;
+    }
+
+    /** What the OWNER role holds structurally: every permission except the infrastructure ones. */
+    public Set<String> ownerPermissionNames() {
+        Set<String> owner = new LinkedHashSet<>(allPermissionNames());
+        owner.removeIf(InfrastructurePermissions::contains);
+        return owner;
     }
 
     public void invalidate(String email) {

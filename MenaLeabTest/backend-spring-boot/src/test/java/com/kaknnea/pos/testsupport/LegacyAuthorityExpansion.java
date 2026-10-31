@@ -49,7 +49,10 @@ public final class LegacyAuthorityExpansion {
                 String sql = Files.readAllLines(f).stream().filter(l -> !l.trim().startsWith("--")).collect(Collectors.joining("\n"));
                 Matcher mt = pair.matcher(sql);
                 while (mt.find()) {
-                    if (!RETIRED.contains(mt.group(1))) m.computeIfAbsent(mt.group(1), k -> new TreeSet<>()).add(mt.group(2));
+                    // V207 took the infrastructure permissions back from everyone the old grants gave them to, so no legacy name may open them here
+                    if (!RETIRED.contains(mt.group(1)) && !com.kaknnea.pos.security.InfrastructurePermissions.contains(mt.group(2))) {
+                        m.computeIfAbsent(mt.group(1), k -> new TreeSet<>()).add(mt.group(2));
+                    }
                 }
             }
         } catch (IOException e) {

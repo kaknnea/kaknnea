@@ -125,7 +125,7 @@ public class RoleController {
     }
 
     /**
-     * Who may edit which role: nobody edits OWNER (it holds every permission, structurally); a role-manager who is not an
+     * Who may edit which role: nobody edits OWNER (what it holds is structural); a role-manager who is not an
      * OWNER does not edit SYSTEM_ADMIN (their own role). Every grant and revoke is written to role_permission_audit.
      */
     private Role requireEditable(Long id, java.util.List<String> permissions) {
@@ -222,6 +222,10 @@ public class RoleController {
         Role role = requireEditable(id, HrPermissions.ROLES_GRANT_ALL);
         Set<String> before = role.getPermissions().stream().map(Permission::getName).collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
         java.util.LinkedHashSet<Permission> all = new java.util.LinkedHashSet<>(permissionRepository.findAll());
+        if (!delegationGuard.mayGrantInfrastructure()) {
+            // "all" is everything this caller may hand out; what the role already holds stays
+            all.removeIf(p -> com.kaknnea.pos.security.InfrastructurePermissions.contains(p.getName()) && !before.contains(p.getName()));
+        }
         requireMayChange(before, all);
         return replace(role, all, before, "grant all");
     }

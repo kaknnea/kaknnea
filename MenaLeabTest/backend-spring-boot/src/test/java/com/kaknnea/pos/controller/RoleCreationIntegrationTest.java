@@ -71,10 +71,10 @@ class RoleCreationIntegrationTest {
     }
 
     @Test
-    void theMigrationGivesRolesCreateToTheOwnerRoleOnly() {
+    void rolesCreateIsHeldByTheOwnerAndTheSystemAdministratorOnly() {
         List<String> holders = jdbc.queryForList("select r.name from roles r join role_permissions rp on rp.role_id = r.id "
                 + "join permissions p on p.id = rp.permission_id where p.name = 'ROLES_CREATE' order by r.name", String.class);
-        assertEquals(List.of("OWNER"), holders);
+        assertEquals(List.of("OWNER", "SYSTEM_ADMIN"), holders); // V204 gave it to the owner, V207 to the administrator
     }
 
     @Test

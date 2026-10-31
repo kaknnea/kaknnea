@@ -90,9 +90,10 @@ public class AuthService {
                 .flatMap(r -> r.getPermissions().stream())
                 .map(Permission::getName)
                 .collect(Collectors.toSet()));
-        // Only the OWNER role holds every permission. (ADMIN does not exist; SYSTEM_ADMIN administers but does not sell.)
+        // The OWNER role holds every permission but the infrastructure ones. (ADMIN does not exist; SYSTEM_ADMIN administers but does not sell.)
         if (roles.stream().anyMatch("OWNER"::equals)) {
-            permissions.addAll(permissionRepository.findAll().stream().map(Permission::getName).toList());
+            permissions.addAll(permissionRepository.findAll().stream().map(Permission::getName)
+                    .filter(p -> !com.kaknnea.pos.security.InfrastructurePermissions.contains(p)).toList());
         }
         List<String> permissionList = List.copyOf(permissions);
         String token = jwtUtil.generateToken(user.getEmail(), roles, permissionList, request.getTerminalId(), user.getTokenVersion());

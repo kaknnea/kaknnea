@@ -22,8 +22,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Creating or editing a store (POST/PUT /api/stores): the PERM_STORE_MANAGE permission (V163 created it; the OWNER role holds
- * every permission). The ADMIN role does not exist and its name opens nothing. A MANAGER, an ACCOUNTANT and a CASHIER may not.
+ * Creating or editing a store (POST/PUT /api/stores): the PERM_STORE_MANAGE permission (V163 created it; since V207 only the SYSTEM_ADMIN
+ * role holds it). The ADMIN role does not exist and its name opens nothing. An OWNER, a MANAGER, an ACCOUNTANT and a CASHIER may not.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -44,15 +44,15 @@ class StoreManageAuthorizationIntegrationTest {
     }
 
     @Test
-    void anOwnerCanCreateAStore_andAnEditIsAllowedToo() throws Exception {
-        String name = "Owner store " + UUID.randomUUID().toString().substring(0, 6);
-        MvcResult created = create(as("ROLE_OWNER"), name);
+    void aSystemAdministratorCanCreateAStore_andAnEditIsAllowedToo() throws Exception {
+        String name = "Admin store " + UUID.randomUUID().toString().substring(0, 6);
+        MvcResult created = create(as("ROLE_SYSTEM_ADMIN"), name);
         assertEquals(200, created.getResponse().getStatus(), created.getResponse().getContentAsString());
         long id = ((Number) JsonPath.read(created.getResponse().getContentAsString(), "$.id")).longValue();
         assertEquals(name, JsonPath.read(created.getResponse().getContentAsString(), "$.name"));
 
         MvcResult edited = mockMvc.perform(put("/api/stores/{id}", id).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"%s renamed\"}".formatted(name)).with(as("ROLE_OWNER"))).andReturn();
+                .content("{\"name\":\"%s renamed\"}".formatted(name)).with(as("ROLE_SYSTEM_ADMIN"))).andReturn();
         assertEquals(200, edited.getResponse().getStatus(), edited.getResponse().getContentAsString());
     }
 
@@ -67,9 +67,9 @@ class StoreManageAuthorizationIntegrationTest {
     }
 
     @Test
-    void aManagerAnAccountantAndACashierCannot_andNothingIsCreated() throws Exception {
+    void anOwnerAManagerAnAccountantAndACashierCannot_andNothingIsCreated() throws Exception {
         long before = storeRepository.count();
-        for (String role : new String[] {"ROLE_MANAGER", "ROLE_ACCOUNTANT", "ROLE_CASHIER"}) {
+        for (String role : new String[] {"ROLE_OWNER", "ROLE_MANAGER", "ROLE_ACCOUNTANT", "ROLE_CASHIER"}) {
             assertEquals(403, create(as(role, "PERM_POS_SALE", "PERM_SHIFT_MANAGE"), "Refused " + role).getResponse().getStatus(), role);
         }
         MvcResult edit = mockMvc.perform(put("/api/stores/{id}", storeRepository.findAll().get(0).getId())

@@ -149,12 +149,13 @@ class AuthRevocationAndRolesIntegrationTest {
     }
 
     @Test
-    void loginReturnsEveryPermissionForTheOwnerOnly() throws Exception {
+    void loginReturnsEveryPermissionButTheInfrastructureOnesForTheOwnerOnly() throws Exception {
         User owner = newUser("OWNER");
         String json = mockMvc.perform(post("/api/auth/login").header("X-Client", "web").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(owner.getEmail(), PASSWORD))).andReturn().getResponse().getContentAsString();
         List<String> perms = JsonPath.read(json, "$.user.permissions");
-        assertEquals(jdbc.queryForObject("select count(*) from permissions", Integer.class), perms.size());
+        assertEquals(jdbc.queryForObject("select count(*) from permissions", Integer.class) - com.kaknnea.pos.security.InfrastructurePermissions.ALL.size(), perms.size());
+        assertTrue(perms.stream().noneMatch(com.kaknnea.pos.security.InfrastructurePermissions::contains), "V207: stores, registers and devices are the administrator's");
 
         User sa = newUser("SYSTEM_ADMIN");
         String saJson = mockMvc.perform(post("/api/auth/login").header("X-Client", "web").contentType(MediaType.APPLICATION_JSON)

@@ -24,6 +24,7 @@ import com.kaknnea.pos.repository.PaymentRepository;
 import com.kaknnea.pos.repository.ProductRepository;
 import com.kaknnea.pos.repository.StoreRepository;
 import jakarta.persistence.EntityManager;
+import com.kaknnea.pos.testsupport.SystemAdminCaller;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
@@ -124,7 +125,7 @@ class DeviceRegisterBindingIntegrationTest {
     // ── helpers ──────────────────────────────────────────────────────────
 
     private Long createRegister(Long storeId, String code) throws Exception {
-        String body = mockMvc.perform(post("/api/registers").with(boss).contentType(MediaType.APPLICATION_JSON)
+        String body = mockMvc.perform(post("/api/registers").with(SystemAdminCaller.systemAdmin()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"storeId\":%d,\"code\":\"%s\",\"name\":\"%s\"}".formatted(storeId, code, code)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(body, "$.id")).longValue();
@@ -147,7 +148,7 @@ class DeviceRegisterBindingIntegrationTest {
 
     private Device bound(Long registerId) throws Exception {
         Device d = device();
-        bind(boss, d, registerId, false).andExpect(status().isOk());
+        bind(SystemAdminCaller.systemAdmin(), d, registerId, false).andExpect(status().isOk());
         return d;
     }
 
@@ -245,9 +246,9 @@ class DeviceRegisterBindingIntegrationTest {
     // ── binding ──────────────────────────────────────────────────────────
 
     @Test
-    void aManagerBindsADeviceToARegisterAndItIsReadBack() throws Exception {
+    void anAdministratorBindsADeviceToARegisterAndItIsReadBack() throws Exception {
         Device d = device();
-        bind(manager, d, regA1, false).andExpect(status().isOk())
+        bind(SystemAdminCaller.systemAdmin(), d, regA1, false).andExpect(status().isOk())
                 .andExpect(jsonPath("$.terminalId").value(d.getTerminalId()))
                 .andExpect(jsonPath("$.register.id").value(regA1.intValue()))
                 .andExpect(jsonPath("$.register.storeId").value(storeA.getId().intValue()));
@@ -262,35 +263,37 @@ class DeviceRegisterBindingIntegrationTest {
     }
 
     @Test
-    void ownerAndShiftManageHoldersCanBindButACashierCannot() throws Exception {
+    void onlyTheSystemAdministratorBinds_notTheOwnerAShiftManagerOrACashier() throws Exception {
         Device d = device();
         bind(john, d, regA1, false).andExpect(status().isForbidden());
-        bind(shiftManager, d, regA1, false).andExpect(status().isOk());
-        bind(boss, d, regA1, false).andExpect(status().isOk()); // already bound there: idempotent
+        bind(shiftManager, d, regA1, false).andExpect(status().isForbidden());
+        bind(boss, d, regA1, false).andExpect(status().isForbidden());
+        bind(SystemAdminCaller.systemAdmin(), d, regA1, false).andExpect(status().isOk());
+        bind(SystemAdminCaller.systemAdmin(), d, regA1, false).andExpect(status().isOk()); // already bound there: idempotent
         mockMvc.perform(delete("/api/devices/{id}/register", d.getId()).with(john)).andExpect(status().isForbidden());
     }
 
     @Test
     void anInactiveRegisterCannotBeBound() throws Exception {
-        mockMvc.perform(put("/api/registers/{id}", regA2).with(boss).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(put("/api/registers/{id}", regA2).with(SystemAdminCaller.systemAdmin()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"active\":false}")).andExpect(status().isOk());
-        bind(boss, device(), regA2, false).andExpect(status().is4xxClientError());
+        bind(SystemAdminCaller.systemAdmin(), device(), regA2, false).andExpect(status().is4xxClientError());
     }
 
     @Test
     void aDeviceCanBeUnboundAndRebound() throws Exception {
         Device d = bound(regA1);
-        mockMvc.perform(delete("/api/devices/{id}/register", d.getId()).with(boss))
+        mockMvc.perform(delete("/api/devices/{id}/register", d.getId()).with(SystemAdminCaller.systemAdmin()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.register").doesNotExist());
-        bind(boss, d, regA2, false).andExpect(status().isOk()).andExpect(jsonPath("$.register.id").value(regA2.intValue()));
+        bind(SystemAdminCaller.systemAdmin(), d, regA2, false).andExpect(status().isOk()).andExpect(jsonPath("$.register.id").value(regA2.intValue()));
     }
 
     @Test
     void aRegisterHasOneDeviceAndADeviceHasOneRegister() throws Exception {
         bound(regA1);
-        bind(boss, device(), regA1, false).andExpect(status().is4xxClientError()); // register already taken
+        bind(SystemAdminCaller.systemAdmin(), device(), regA1, false).andExpect(status().is4xxClientError()); // register already taken
         Device d = bound(regA2);
-        bind(boss, d, regA1, false).andExpect(status().is4xxClientError()); // taken by the first device
+        bind(SystemAdminCaller.systemAdmin(), d, regA1, false).andExpect(status().is4xxClientError()); // taken by the first device
         entityManager.flush();
         entityManager.clear();
         assertEquals(regA2, deviceRepository.findById(d.getId()).orElseThrow().getRegister().getId()); // unchanged
@@ -299,8 +302,8 @@ class DeviceRegisterBindingIntegrationTest {
     @Test
     void movingABoundDeviceToAnotherStoreMustBeExplicitAndIsAudited() throws Exception {
         Device d = bound(regA1);
-        bind(boss, d, regB1, false).andExpect(status().is4xxClientError());
-        bind(boss, d, regB1, true).andExpect(status().isOk())
+        bind(SystemAdminCaller.systemAdmin(), d, regB1, false).andExpect(status().is4xxClientError());
+        bind(SystemAdminCaller.systemAdmin(), d, regB1, true).andExpect(status().isOk())
                 .andExpect(jsonPath("$.register.storeId").value(storeB.getId().intValue()));
         entityManager.flush();
         assertTrue(auditLogRepository.findTop500ByOrderByCreatedAtDesc().stream()
@@ -310,7 +313,7 @@ class DeviceRegisterBindingIntegrationTest {
 
     @Test
     void anUnboundDeviceMayBeBoundToAnyStoresRegister() throws Exception {
-        bind(boss, device(), regB1, false).andExpect(status().isOk());
+        bind(SystemAdminCaller.systemAdmin(), device(), regB1, false).andExpect(status().isOk());
     }
 
     @Test
@@ -318,18 +321,18 @@ class DeviceRegisterBindingIntegrationTest {
         Device d = bound(regA1);
         Long shift = openShift(john, d, null, "100");
 
-        bind(boss, d, regA2, false).andExpect(status().is4xxClientError());
-        mockMvc.perform(delete("/api/devices/{id}/register", d.getId()).with(boss)).andExpect(status().is4xxClientError());
+        bind(SystemAdminCaller.systemAdmin(), d, regA2, false).andExpect(status().is4xxClientError());
+        mockMvc.perform(delete("/api/devices/{id}/register", d.getId()).with(SystemAdminCaller.systemAdmin())).andExpect(status().is4xxClientError());
 
         mockMvc.perform(post("/api/shifts/{id}/close", shift).with(john).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"closingCash\":900}")).andExpect(status().isOk()); // PENDING_APPROVAL still counts
-        bind(boss, d, regA2, false).andExpect(status().is4xxClientError());
+        bind(SystemAdminCaller.systemAdmin(), d, regA2, false).andExpect(status().is4xxClientError());
 
         mockMvc.perform(post("/api/shifts/{id}/approve-variance", shift).with(boss)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"managerEmail\":\"manager@kaknnea.local\",\"password\":\"Password123!\"}"))
                 .andExpect(status().isOk());
-        bind(boss, d, regA2, false).andExpect(status().isOk()); // CLOSED: safe
+        bind(SystemAdminCaller.systemAdmin(), d, regA2, false).andExpect(status().isOk()); // CLOSED: safe
     }
 
     // ── shifts follow the binding ────────────────────────────────────────

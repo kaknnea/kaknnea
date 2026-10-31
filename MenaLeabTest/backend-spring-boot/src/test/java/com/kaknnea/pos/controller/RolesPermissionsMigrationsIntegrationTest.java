@@ -79,12 +79,9 @@ class RolesPermissionsMigrationsIntegrationTest {
         for (String p : List.of("DEVICE_TERMINATE", "DEVICE_TERMINATE_ALL")) {
             assertEquals(1, jdbc.queryForObject("select count(*) from permissions where name = ?", Integer.class, p), p);
         }
-        assertTrue(permissionsOf("MANAGER").contains("DEVICE_TERMINATE"));
-        assertFalse(permissionsOf("MANAGER").contains("DEVICE_TERMINATE_ALL"));
-        for (String role : List.of("OWNER", "SYSTEM_ADMIN")) {
-            assertTrue(permissionsOf(role).containsAll(Set.of("DEVICE_TERMINATE", "DEVICE_TERMINATE_ALL")), role);
-        }
-        for (String role : List.of("CASHIER", "ACCOUNTANT")) {
+        // V207: a device is the administrator's
+        assertTrue(permissionsOf("SYSTEM_ADMIN").containsAll(Set.of("DEVICE_TERMINATE", "DEVICE_TERMINATE_ALL")));
+        for (String role : List.of("OWNER", "MANAGER", "CASHIER", "ACCOUNTANT")) {
             assertFalse(permissionsOf(role).contains("DEVICE_TERMINATE"), role);
             assertFalse(permissionsOf(role).contains("DEVICE_TERMINATE_ALL"), role);
         }
@@ -136,10 +133,10 @@ class RolesPermissionsMigrationsIntegrationTest {
         for (String role : List.of("CASHIER", "SYSTEM_ADMIN")) {
             for (String p : concat(INVENTORY_VIEWS, INVENTORY_ACTIONS)) assertFalse(permissionsOf(role).contains(p), role + " " + p);
         }
-        // the accountant (COST_VIEW + REPORTS_VIEW) could open the valuation screen, so only that view is mapped to them
+        // the accountant (COST_VIEW + REPORTS_VIEW) could open the valuation screen, so only that view is mapped to them; V207 adds reading purchases
         Set<String> accountant = new TreeSet<>(permissionsOf("ACCOUNTANT"));
         accountant.retainAll(concat(INVENTORY_VIEWS, INVENTORY_ACTIONS));
-        assertEquals(Set.of("INV_VALUATION_VIEW"), accountant);
+        assertEquals(Set.of("INV_VALUATION_VIEW", "INV_PURCHASES_VIEW"), accountant);
         // no stored parent-menu permission and no inventory permission for money (supplier payments / bills stay in Finance)
         assertEquals(0, jdbc.queryForObject("select count(*) from permissions where name in ('INV_MENU', 'INV_PURCHASES_PAY')", Integer.class));
     }
@@ -213,6 +210,10 @@ class RolesPermissionsMigrationsIntegrationTest {
     @AfterEach
     void dropRestoredRows() {
         jdbc.update("delete from permissions where description = ?", RESTORED);
+        // the replays commit, and an older migration puts back grants V207 took away: leave the roles as a migrated database has them
+        new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.FileSystemResource("src/main/resources/db/migration/V207__infrastructure_permissions_system_admin_only.sql"))
+                .execute(dataSource);
     }
 
     private void runV189() {
@@ -492,9 +493,12 @@ class RolesPermissionsMigrationsIntegrationTest {
             assertEquals(1, jdbc.queryForObject("select count(*) from permissions where name = ?", Integer.class, p), p);
         }
         assertEquals(18, jdbc.queryForObject("select count(*) from permissions where name like 'SHIFTS\\_%'", Integer.class), "no other SHIFTS_ permission");
-        assertEquals(new TreeSet<>(SHIFTS_PERMISSIONS), shiftsOf("OWNER"));
-        // MANAGER holds SHIFT_MANAGE: all 18
-        assertEquals(new TreeSet<>(SHIFTS_PERMISSIONS), shiftsOf("MANAGER"));
+        // V207: the registers' administration is SYSTEM_ADMIN's, so OWNER and MANAGER (SHIFT_MANAGE) hold the other 16
+        Set<String> withoutInfrastructure = new TreeSet<>(SHIFTS_PERMISSIONS);
+        withoutInfrastructure.removeIf(com.kaknnea.pos.security.InfrastructurePermissions::contains);
+        assertEquals(16, withoutInfrastructure.size());
+        assertEquals(withoutInfrastructure, shiftsOf("OWNER"));
+        assertEquals(withoutInfrastructure, shiftsOf("MANAGER"));
         // CASHIER: SHIFT_OPEN, SHIFT_CLOSE, CASH_EVENT, POS_SALE. No history, force close, variance approval, over-limit, view all, daily close, registers.
         assertEquals(Set.of("SHIFTS_CURRENT_VIEW", "SHIFTS_CURRENT_OPEN", "SHIFTS_CURRENT_CLOSE", "SHIFTS_CASH_VIEW", "SHIFTS_CASH_IN", "SHIFTS_CASH_OUT",
                 "SHIFTS_CASH_OPEN_DRAWER", "SHIFTS_XREPORT_VIEW", "SHIFTS_ZREPORT_VIEW"), shiftsOf("CASHIER"));
@@ -591,8 +595,11 @@ class RolesPermissionsMigrationsIntegrationTest {
         assertEquals(8, SETTINGS_PERMISSIONS.stream().filter(p -> p.endsWith("_VIEW")).count());
         // OWNER holds all 21, the maintenance one included
         assertEquals(new TreeSet<>(SETTINGS_PERMISSIONS), settingsOf("OWNER"));
-        // the roles that hold SETTINGS_MANAGE (MANAGER, SYSTEM_ADMIN) get the 20 that go with it - never the maintenance one
-        assertEquals(mappedFromSettingsManage(), settingsOf("MANAGER"));
+        // the roles that hold SETTINGS_MANAGE get the 20 that go with it - never the maintenance one; V207 took the company-wide writes back from MANAGER
+        Set<String> branchSettings = new TreeSet<>(mappedFromSettingsManage());
+        branchSettings.removeAll(Set.of("SETTINGS_COMPANY_DEFAULTS_MANAGE", "SETTINGS_COMPANY_MANAGE", "SETTINGS_GENERAL_MANAGE", "SETTINGS_TAX_MANAGE",
+                "SETTINGS_PRINTERS_MANAGE", "SETTINGS_PAYMENT_METHODS_MANAGE", "SETTINGS_CURRENCIES_MANAGE", "SETTINGS_CURRENCIES_RATE_MANAGE"));
+        assertEquals(branchSettings, settingsOf("MANAGER"));
         assertEquals(mappedFromSettingsManage(), settingsOf("SYSTEM_ADMIN"));
         // the roles that do not hold it get nothing
         assertEquals(Set.of(), settingsOf("CASHIER"));
@@ -677,8 +684,8 @@ class RolesPermissionsMigrationsIntegrationTest {
         // CASHIER (CUSTOMER_VIEW, CUSTOMER_MANAGE, POS_SALE): views, add / edit, collect - never delete, credit limit, hold, notes, opening balance, points, rewards
         assertEquals(new TreeSet<>(Set.of("CUSTOMERS_LIST_VIEW", "CUSTOMERS_CREDIT_VIEW", "CUSTOMERS_LOYALTY_VIEW", "CUSTOMERS_REWARDS_VIEW",
                 "CUSTOMERS_LIST_CREATE", "CUSTOMERS_LIST_EDIT", "CUSTOMERS_CREDIT_COLLECT")), customersOf("CASHIER"));
-        // ACCOUNTANT (CUSTOMER_VIEW, CUSTOMER_CREDIT_MANAGE): the views and every credit right, no add / edit / delete, no points or rewards management
-        assertEquals(new TreeSet<>(Set.of("CUSTOMERS_LIST_VIEW", "CUSTOMERS_CREDIT_VIEW", "CUSTOMERS_LOYALTY_VIEW", "CUSTOMERS_REWARDS_VIEW",
+        // ACCOUNTANT (CUSTOMER_VIEW, CUSTOMER_CREDIT_MANAGE): the list and every credit right, no add / edit / delete; V207 took loyalty and rewards away
+        assertEquals(new TreeSet<>(Set.of("CUSTOMERS_LIST_VIEW", "CUSTOMERS_CREDIT_VIEW",
                 "CUSTOMERS_CREDIT_COLLECT", "CUSTOMERS_CREDIT_OPENING_BALANCE", "CUSTOMERS_CREDIT_ADJUST", "CUSTOMERS_CREDIT_LIMIT_MANAGE",
                 "CUSTOMERS_CREDIT_HOLD_MANAGE")), customersOf("ACCOUNTANT"));
         // SYSTEM_ADMIN holds none of the legacy customer permissions, so none of the new ones
@@ -938,16 +945,16 @@ class RolesPermissionsMigrationsIntegrationTest {
         assertEquals(new TreeSet<>(Set.of("HR_EMPLOYEES_VIEW", "HR_EMPLOYEES_SALARY_VIEW", "HR_EMPLOYEES_CREATE", "HR_EMPLOYEES_EDIT", "HR_EMPLOYEES_DELETE",
                 "USERS_VIEW", "USERS_CREATE", "USERS_STATUS_MANAGE", "USERS_PERMISSIONS_MANAGE", "USERS_STORES_MANAGE",
                 "HR_POSITIONS_MANAGE", "HR_DEPARTMENTS_MANAGE")), hrOf("MANAGER"));
-        // ACCOUNTANT: EMPLOYEE_VIEW only
-        assertEquals(new TreeSet<>(Set.of("HR_EMPLOYEES_VIEW", "HR_EMPLOYEES_SALARY_VIEW")), hrOf("ACCOUNTANT"));
+        // ACCOUNTANT: nothing since V207
+        assertEquals(Set.of(), hrOf("ACCOUNTANT"));
         // SYSTEM_ADMIN: USERS_MANAGE + ROLE_MANAGE - the user and role rights and USERS_ROLE_ASSIGN, no employee rights
         assertEquals(new TreeSet<>(Set.of("USERS_VIEW", "USERS_CREATE", "USERS_STATUS_MANAGE", "USERS_ROLE_ASSIGN", "USERS_PERMISSIONS_MANAGE",
                 "USERS_STORES_MANAGE", "HR_POSITIONS_MANAGE", "HR_DEPARTMENTS_MANAGE", "ROLES_VIEW", "ROLES_PERMISSIONS_EDIT", "ROLES_AUDIT_VIEW",
-                "ROLES_CATALOG_VIEW")), hrOf("SYSTEM_ADMIN"));
+                "ROLES_CATALOG_VIEW", "ROLES_GRANT_ALL")), hrOf("SYSTEM_ADMIN"));
         assertEquals(Set.of(), hrOf("CASHIER"));
-        // ROLES_GRANT_ALL belongs to the OWNER role only
-        assertEquals(1, jdbc.queryForObject("select count(*) from role_permissions rp join permissions p on p.id = rp.permission_id "
-                + "where p.name = 'ROLES_GRANT_ALL'", Integer.class));
+        // ROLES_GRANT_ALL belongs to the OWNER role, and since V207 to SYSTEM_ADMIN
+        assertEquals(List.of("OWNER", "SYSTEM_ADMIN"), jdbc.queryForList("select r.name from role_permissions rp join permissions p on p.id = rp.permission_id "
+                + "join roles r on r.id = rp.role_id where p.name = 'ROLES_GRANT_ALL' order by r.name", String.class));
     }
 
     @Test
@@ -1255,6 +1262,8 @@ class RolesPermissionsMigrationsIntegrationTest {
                 "HR_POSITIONS_MANAGE", "HR_DEPARTMENTS_MANAGE", "ROLES_VIEW", "ROLES_PERMISSIONS_EDIT", "ROLES_AUDIT_VIEW", "ROLES_CATALOG_VIEW",
                 // V199: the Top Management scope
                 "SYSTEM_GLOBAL_ACCESS",
+                // V207: creating roles and granting all, next to the infrastructure this role alone holds
+                "ROLES_CREATE", "ROLES_GRANT_ALL",
                 "DEVICE_TERMINATE", "DEVICE_TERMINATE_ALL", "USERS_MANAGE", "ROLE_MANAGE", "STORE_MANAGE", "SETTINGS_MANAGE",
                 "CATALOG_UNITS_VIEW", "CATALOG_UNITS_CREATE", "CATALOG_UNITS_EDIT",
                 // V193: SETTINGS_MANAGE has always opened the register / device administration
@@ -1276,9 +1285,10 @@ class RolesPermissionsMigrationsIntegrationTest {
     }
 
     @Test
-    void ownerRoleHoldsEveryPermission() {
-        int all = jdbc.queryForObject("select count(*) from permissions", Integer.class);
-        assertEquals(all, permissionsOf("OWNER").size());
+    void ownerRoleHoldsEveryPermissionButTheInfrastructureOnes() {
+        Set<String> expected = new TreeSet<>(jdbc.queryForList("select name from permissions", String.class));
+        expected.removeIf(com.kaknnea.pos.security.InfrastructurePermissions::contains);
+        assertEquals(expected, permissionsOf("OWNER"));
     }
 
     @Test

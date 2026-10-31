@@ -218,8 +218,14 @@ public class UserService {
         return out;
     }
 
-    /** Subset rule for a role assignment: a non-king may give a role only when every permission of it is one they hold. */
+    /**
+     * Subset rule for a role assignment: a non-king may give a role only when every permission of it is one they hold. An OWNER appointing a
+     * SYSTEM_ADMIN is the exception: it is the only way to get a new administrator, so a shop that loses its own is never locked out.
+     */
     private void requireRoleWithinCaller(Role role) {
+        if (RoleConstants.SYSTEM_ADMIN.equals(role.getName()) && RoleUtil.hasRole(RoleConstants.OWNER)) {
+            return;
+        }
         delegationGuard.requireMayGrant(role.getPermissions().stream().map(com.kaknnea.pos.domain.Permission::getName).toList());
     }
 
@@ -280,7 +286,10 @@ public class UserService {
     @Transactional
     public UserDtos.UserPermissionsResponse setPermissions(Long id, UserDtos.UserPermissionsRequest request) {
         User user = userRepository.findById(id).orElseThrow(() -> new ApiException("User not found"));
-        requireMayManage(user);
+        // a SYSTEM_ADMIN may reach an OWNER here, and only here: it is how an owner is given an infrastructure permission
+        if (!(holds(user, RoleConstants.OWNER) && RoleUtil.hasRole(RoleConstants.SYSTEM_ADMIN))) {
+            requireMayManage(user);
+        }
         requireSharesStore(user);
         java.util.Map<String, Long> catalogue = new java.util.HashMap<>();
         permissionRepository.findAll().forEach(p -> catalogue.put(p.getName(), p.getId()));

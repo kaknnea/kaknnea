@@ -50,7 +50,7 @@ class DeviceEnrollmentIntegrationTest {
     @Autowired private DeviceRepository devices;
     @Autowired private DeviceEnrollmentCodeRepository codes;
 
-    private User owner;
+    private User admin;
     private User cashier;
 
     private User user(String role) {
@@ -64,7 +64,7 @@ class DeviceEnrollmentIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        owner = user("OWNER");
+        admin = user("SYSTEM_ADMIN");
         cashier = user("CASHIER");
     }
 
@@ -101,8 +101,8 @@ class DeviceEnrollmentIntegrationTest {
     }
 
     @Test
-    void aManagerIssuesACode_theDeviceExchangesIt_andThenItsTerminalIdAloneNoLongerSignsIn() throws Exception {
-        String bearer = token(owner, "POS-" + UUID.randomUUID());
+    void anAdministratorIssuesACode_theDeviceExchangesIt_andThenItsTerminalIdAloneNoLongerSignsIn() throws Exception {
+        String bearer = token(admin, "POS-" + UUID.randomUUID());
         MockHttpServletResponse issued = issue(bearer);
         assertEquals(200, issued.getStatus(), issued.getContentAsString());
         String code = code(issued);
@@ -136,7 +136,7 @@ class DeviceEnrollmentIntegrationTest {
 
     @Test
     void aCodeWorksOnce() throws Exception {
-        String code = code(issue(token(owner, "POS-" + UUID.randomUUID())));
+        String code = code(issue(token(admin, "POS-" + UUID.randomUUID())));
         assertEquals(200, enroll("POS-" + UUID.randomUUID(), code).getStatus());
         MockHttpServletResponse again = enroll("POS-" + UUID.randomUUID(), code);
         assertEquals(400, again.getStatus());
@@ -146,7 +146,7 @@ class DeviceEnrollmentIntegrationTest {
 
     @Test
     void reEnrollingADeviceReplacesItsSecret() throws Exception {
-        String bearer = token(owner, "POS-" + UUID.randomUUID());
+        String bearer = token(admin, "POS-" + UUID.randomUUID());
         String terminal = "POS-" + UUID.randomUUID();
         String first = JsonPath.read(enroll(terminal, code(issue(bearer))).getContentAsString(), "$.deviceSecret");
         String second = JsonPath.read(enroll(terminal, code(issue(bearer))).getContentAsString(), "$.deviceSecret");
@@ -162,7 +162,7 @@ class DeviceEnrollmentIntegrationTest {
         dead.setName("Lost tablet");
         dead.setActive(false);
         devices.saveAndFlush(dead);
-        MockHttpServletResponse r = enroll(dead.getTerminalId(), code(issue(token(owner, "POS-" + UUID.randomUUID()))));
+        MockHttpServletResponse r = enroll(dead.getTerminalId(), code(issue(token(admin, "POS-" + UUID.randomUUID()))));
         assertEquals(400, r.getStatus());
         assertEquals("DEVICE_TERMINATED", errorCode(r));
         assertNull(devices.findByTerminalId(dead.getTerminalId()).orElseThrow().getSecretHash());
@@ -182,7 +182,7 @@ class DeviceEnrollmentIntegrationTest {
 
     @Test
     void theDeviceListSaysWhichDevicesAreEnrolled() throws Exception {
-        String bearer = token(owner, "POS-" + UUID.randomUUID());
+        String bearer = token(admin, "POS-" + UUID.randomUUID());
         String terminal = "POS-" + UUID.randomUUID();
         enroll(terminal, code(issue(bearer)));
         MockHttpServletResponse list = mockMvc.perform(get("/api/devices").header("Authorization", "Bearer " + bearer)).andReturn().getResponse();

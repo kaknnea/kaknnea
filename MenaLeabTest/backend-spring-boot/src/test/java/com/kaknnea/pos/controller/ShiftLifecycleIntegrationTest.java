@@ -94,7 +94,7 @@ class ShiftLifecycleIntegrationTest {
             return storeRepository.save(s);
         });
         String code = "LC-" + UUID.randomUUID().toString().substring(0, 6);
-        String body = mockMvc.perform(post("/api/registers").with(boss).contentType(MediaType.APPLICATION_JSON)
+        String body = mockMvc.perform(post("/api/registers").with(com.kaknnea.pos.testsupport.SystemAdminCaller.systemAdmin()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"storeId\":%d,\"code\":\"%s\",\"name\":\"%s\"}".formatted(store.getId(), code, code)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         reg = ((Number) JsonPath.read(body, "$.id")).longValue();
@@ -402,7 +402,7 @@ class ShiftLifecycleIntegrationTest {
     void theSameCashierMayHoldShiftsOnDifferentRegisters() throws Exception {
         String code = "LC2-" + UUID.randomUUID().toString().substring(0, 6);
         Long storeId = storeRepository.findAll().get(0).getId();
-        Long other = ((Number) JsonPath.read(mockMvc.perform(post("/api/registers").with(boss)
+        Long other = ((Number) JsonPath.read(mockMvc.perform(post("/api/registers").with(com.kaknnea.pos.testsupport.SystemAdminCaller.systemAdmin())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"storeId\":%d,\"code\":\"%s\",\"name\":\"x\"}".formatted(storeId, code)))
                 .andReturn().getResponse().getContentAsString(), "$.id")).longValue();

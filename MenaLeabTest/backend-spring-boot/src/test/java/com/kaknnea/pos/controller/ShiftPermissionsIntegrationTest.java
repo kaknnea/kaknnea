@@ -78,7 +78,7 @@ class ShiftPermissionsIntegrationTest {
             return storeRepository.save(s);
         });
         String code = "SP-" + UUID.randomUUID().toString().substring(0, 6);
-        String body = mockMvc.perform(post("/api/registers").with(boss).contentType(MediaType.APPLICATION_JSON)
+        String body = mockMvc.perform(post("/api/registers").with(com.kaknnea.pos.testsupport.SystemAdminCaller.systemAdmin()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"storeId\":%d,\"code\":\"%s\",\"name\":\"%s\"}".formatted(store.getId(), code, code)))
                 .andReturn().getResponse().getContentAsString();
         registerId = ((Number) JsonPath.read(body, "$.id")).longValue();
@@ -337,21 +337,23 @@ class ShiftPermissionsIntegrationTest {
     }
 
     @Test
-    void registersAreManagedWithTheirPermissionOrTheLegacyOnes_aViewOrBindingDoesNotManage() throws Exception {
-        for (String p : new String[] {"SHIFTS_REGISTERS_MANAGE", "SETTINGS_MANAGE", "SHIFT_MANAGE"}) {
-            assertEquals(200, status(createRegister(as("owner@kaknnea.local", "ROLE_OWNER", "PERM_" + p))), p);
-        }
+    void registersAreManagedWithTheirPermissionOnly_aLegacyNameAViewOrBindingDoesNotManage() throws Exception {
+        assertEquals(200, status(createRegister(only("owner@kaknnea.local", "SHIFTS_REGISTERS_MANAGE"))));
+        forbidden(createRegister(only("owner@kaknnea.local", "SETTINGS_MANAGE")));
+        forbidden(createRegister(only("owner@kaknnea.local", "SHIFT_MANAGE")));
         forbidden(createRegister(only("owner@kaknnea.local", "SHIFTS_REGISTERS_VIEW")));
         forbidden(createRegister(only("owner@kaknnea.local", "SHIFTS_REGISTERS_BIND_DEVICE")));
         forbidden(createRegister(only("owner@kaknnea.local", "POS_REGISTER_VIEW", "POS_SALE")));
     }
 
     @Test
-    void devicesAreBoundWithTheirPermissionOrTheLegacyOnes() throws Exception {
+    void devicesAreBoundWithTheirPermissionOnly() throws Exception {
         String body = "{\"registerId\":" + registerId + "}";
-        for (String p : new String[] {"SHIFTS_REGISTERS_BIND_DEVICE", "SETTINGS_MANAGE", "SHIFT_MANAGE"}) {
-            allowed(json(put("/api/devices/" + MISSING + "/register").with(only("owner@kaknnea.local", p)), body));
-            allowed(delete("/api/devices/" + MISSING + "/register").with(only("owner@kaknnea.local", p)));
+        allowed(json(put("/api/devices/" + MISSING + "/register").with(only("owner@kaknnea.local", "SHIFTS_REGISTERS_BIND_DEVICE")), body));
+        allowed(delete("/api/devices/" + MISSING + "/register").with(only("owner@kaknnea.local", "SHIFTS_REGISTERS_BIND_DEVICE")));
+        for (String p : new String[] {"SETTINGS_MANAGE", "SHIFT_MANAGE"}) {
+            forbidden(json(put("/api/devices/" + MISSING + "/register").with(only("owner@kaknnea.local", p)), body));
+            forbidden(delete("/api/devices/" + MISSING + "/register").with(only("owner@kaknnea.local", p)));
         }
         forbidden(json(put("/api/devices/" + MISSING + "/register").with(only("owner@kaknnea.local", "SHIFTS_REGISTERS_MANAGE")), body));
         forbidden(json(put("/api/devices/" + MISSING + "/register").with(only("owner@kaknnea.local", "SHIFTS_REGISTERS_VIEW")), body));

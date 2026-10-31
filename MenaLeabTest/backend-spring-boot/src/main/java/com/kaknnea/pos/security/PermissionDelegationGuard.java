@@ -11,11 +11,13 @@ import org.springframework.stereotype.Component;
 /**
  * The subset rule of permission delegation: a caller may hand out only permissions they hold themselves. An OWNER or SYSTEM_ADMIN (a
  * "king") is exempt. Everything that gives, or takes away, a permission - a role assignment, a role edit, a per-user grant - goes
- * through {@link #requireMayGrant}, so the rule lives in one place.
+ * through {@link #requireMayGrant}, so the rule lives in one place. The infrastructure permissions are stricter: only a SYSTEM_ADMIN hands
+ * them out, whoever else holds one, so the separation of IT from the business cannot be undone from the business side.
  */
 @Component
 public class PermissionDelegationGuard {
     public static final String MESSAGE = "You cannot grant permissions you do not possess";
+    public static final String INFRASTRUCTURE_MESSAGE = "Only a system administrator can grant store, register and device permissions";
 
     private final AuthorityService authorityService;
 
@@ -27,21 +29,34 @@ public class PermissionDelegationGuard {
         return RoleConstants.PROTECTED_ROLES.stream().anyMatch(RoleUtil::hasRole);
     }
 
-    /** What the caller may hand out: every permission for a king, otherwise exactly the permissions they hold (names without PERM_). */
-    public Set<String> grantable() {
-        if (callerIsKing()) {
-            return authorityService.allPermissionNames();
-        }
-        String me = SecurityUtil.currentUsername();
-        return me == null ? Set.of() : authorityService.snapshot(me).permissions();
+    public boolean mayGrantInfrastructure() {
+        return RoleUtil.hasRole(RoleConstants.SYSTEM_ADMIN);
     }
 
-    /** @throws ActionForbiddenException (403) when {@code requested} contains a permission the caller does not hold. */
+    /** What the caller may hand out: every permission for a king, otherwise exactly the permissions they hold (names without PERM_). */
+    public Set<String> grantable() {
+        String me = SecurityUtil.currentUsername();
+        Set<String> held = callerIsKing() ? authorityService.allPermissionNames()
+                : me == null ? Set.of() : authorityService.snapshot(me).permissions();
+        if (mayGrantInfrastructure()) {
+            return held;
+        }
+        Set<String> grantable = new TreeSet<>(held);
+        grantable.removeIf(InfrastructurePermissions::contains);
+        return grantable;
+    }
+
+    /** @throws ActionForbiddenException (403) when {@code requested} contains a permission the caller may not hand out. */
     public void requireMayGrant(Collection<String> requested) {
-        if (requested == null || requested.isEmpty() || callerIsKing()) {
+        if (requested == null || requested.isEmpty()) {
             return;
         }
-        requireSubset(grantable(), requested);
+        if (!mayGrantInfrastructure() && requested.stream().anyMatch(InfrastructurePermissions::contains)) {
+            throw new ActionForbiddenException(INFRASTRUCTURE_MESSAGE);
+        }
+        if (!callerIsKing()) {
+            requireSubset(grantable(), requested);
+        }
     }
 
     /** The pure rule, for tests: every name in {@code requested} must be in {@code held}. */

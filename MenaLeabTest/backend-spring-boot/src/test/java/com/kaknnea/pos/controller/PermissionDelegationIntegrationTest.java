@@ -136,8 +136,9 @@ class PermissionDelegationIntegrationTest {
     }
 
     @Test
-    void defaultMatrix_ownerHoldsEverything_managerCanDelegateButNotEditRolesOrCompany_systemAdminStaysAdministrationOnly() {
+    void defaultMatrix_ownerHoldsAllButInfrastructure_managerCanDelegateButNotEditRolesOrCompany_systemAdminStaysAdministrationOnly() {
         java.util.Set<String> all = new java.util.HashSet<>(jdbc.queryForList("select name from permissions", String.class));
+        all.removeIf(com.kaknnea.pos.security.InfrastructurePermissions::contains); // V207: the administrator's alone
         assertEquals(all, seeded("OWNER"));
         java.util.Set<String> manager = seeded("MANAGER");
         assertTrue(manager.containsAll(List.of("USERS_MANAGE", "SETTINGS_MANAGE", "POS_SALE", "VOID_SALE", "POS_REFUND", "SHIFT_MANAGE", "CASH_EVENT")));
@@ -162,7 +163,7 @@ class PermissionDelegationIntegrationTest {
                 "USERS_VIEW", "USERS_CREATE", "USERS_STATUS_MANAGE", "USERS_ROLE_ASSIGN", "USERS_PERMISSIONS_MANAGE", "USERS_STORES_MANAGE",
                 "HR_POSITIONS_MANAGE", "HR_DEPARTMENTS_MANAGE", "ROLES_VIEW", "ROLES_PERMISSIONS_EDIT", "ROLES_AUDIT_VIEW", "ROLES_CATALOG_VIEW",
                 // V199: the Top Management scope
-                "SYSTEM_GLOBAL_ACCESS"), seeded("SYSTEM_ADMIN"));
+                "SYSTEM_GLOBAL_ACCESS", "ROLES_CREATE", "ROLES_GRANT_ALL"), seeded("SYSTEM_ADMIN"));
         assertFalse(seeded("CASHIER").contains("VOID_SALE") || seeded("CASHIER").contains("POS_REFUND") || seeded("CASHIER").contains("USERS_MANAGE"));
     }
 

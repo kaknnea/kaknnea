@@ -19,7 +19,7 @@ public class SeededRoleSecurityContextFactory implements WithSecurityContextFact
     public SecurityContext createSecurityContext(AsSeededRole annotation) {
         String role = annotation.value();
         List<String> permissions = "OWNER".equals(role)
-                ? jdbc.queryForList("select name from permissions", String.class)
+                ? jdbc.queryForList("select name from permissions", String.class).stream().filter(p -> !com.kaknnea.pos.security.InfrastructurePermissions.contains(p)).toList()
                 : jdbc.queryForList("select p.name from role_permissions rp join roles r on r.id = rp.role_id "
                         + "join permissions p on p.id = rp.permission_id where r.name = ?", String.class, role);
         List<GrantedAuthority> authorities = new ArrayList<>();

@@ -135,7 +135,7 @@ class RegisterShiftIntegrationTest {
     // ── helpers ──────────────────────────────────────────────────────────
 
     private Long createRegister(Long storeId, String code) throws Exception {
-        String body = mockMvc.perform(post("/api/registers").with(boss).contentType(MediaType.APPLICATION_JSON)
+        String body = mockMvc.perform(post("/api/registers").with(com.kaknnea.pos.testsupport.SystemAdminCaller.systemAdmin()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"storeId\":%d,\"code\":\"%s\",\"name\":\"%s\"}".formatted(storeId, code, code)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(body, "$.id")).longValue();
@@ -238,7 +238,7 @@ class RegisterShiftIntegrationTest {
         String code = "DUP-" + UUID.randomUUID().toString().substring(0, 6);
         createRegister(storeA.getId(), code);
         createRegister(storeB.getId(), code); // same code, other store: fine
-        mockMvc.perform(post("/api/registers").with(boss).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/registers").with(com.kaknnea.pos.testsupport.SystemAdminCaller.systemAdmin()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"storeId\":%d,\"code\":\"%s\",\"name\":\"again\"}".formatted(storeA.getId(), code.toLowerCase())))
                 .andExpect(status().is4xxClientError());
         assertEquals(1, registerRepository.findByStoreIdOrderByCodeAsc(storeA.getId()).stream()
@@ -254,7 +254,7 @@ class RegisterShiftIntegrationTest {
 
     @Test
     void anInactiveRegisterCannotOpenAShift() throws Exception {
-        mockMvc.perform(put("/api/registers/{id}", regA1).with(boss).contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(put("/api/registers/{id}", regA1).with(com.kaknnea.pos.testsupport.SystemAdminCaller.systemAdmin()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"active\":false}")).andExpect(status().isOk());
         expectOpenRejected(john, regA1);
     }

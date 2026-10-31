@@ -145,7 +145,7 @@ class PaymentImmutabilityIntegrationTest {
     // ── helpers: making events ───────────────────────────────────────────────────────────────────────────────────
 
     private Long register(Long store, String code) throws Exception {
-        String body = mockMvc.perform(post("/api/registers").with(boss).contentType(MediaType.APPLICATION_JSON)
+        String body = mockMvc.perform(post("/api/registers").with(com.kaknnea.pos.testsupport.SystemAdminCaller.systemAdmin()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"storeId\":%d,\"code\":\"%s\",\"name\":\"%s\"}".formatted(store, code, code)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return ((Number) JsonPath.read(body, "$.id")).longValue();

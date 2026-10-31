@@ -15,9 +15,8 @@ import java.util.List;
 @RequestMapping("/api/stores")
 public class StoreController {
     /**
-     * Creating or editing a store: the OWNER or ADMIN role, or the PERM_STORE_MANAGE permission. (That permission is not
-     * created by any migration, so before this rule nobody - the owner included - could create a store through the API.)
-     * A MANAGER may use the stores but not create them.
+     * Creating or editing a store: the PERM_STORE_MANAGE permission, an infrastructure task the SYSTEM_ADMIN role holds by default. An OWNER
+     * or a MANAGER may use the stores but not create them.
      */
     private static final String MANAGE_STORES = "hasAuthority('PERM_STORE_MANAGE')";
 

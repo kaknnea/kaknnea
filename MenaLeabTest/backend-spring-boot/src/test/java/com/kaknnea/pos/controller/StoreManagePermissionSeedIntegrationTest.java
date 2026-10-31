@@ -9,7 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 
-/** V163: the STORE_MANAGE permission exists and the OWNER (and SYSTEM_ADMIN) roles hold it; a manager and a cashier do not. */
+/** V163: the STORE_MANAGE permission exists. Since V207 only the SYSTEM_ADMIN role holds it. */
 @SpringBootTest
 @Transactional
 @TestPropertySource(locations = "classpath:application-test.properties")
@@ -24,10 +24,10 @@ class StoreManagePermissionSeedIntegrationTest {
     }
 
     @Test
-    void thePermissionExistsOnce_andTheOwnerHoldsIt() {
+    void thePermissionExistsOnce_andOnlyTheSystemAdministratorHoldsIt() {
         assertEquals(1, ((Number) em.createNativeQuery("select count(*) from permissions where name = 'STORE_MANAGE'")
                 .getSingleResult()).intValue());
-        assertEquals(1, rolesHolding("OWNER"));
+        assertEquals(0, rolesHolding("OWNER"));
         assertEquals(1, rolesHolding("SYSTEM_ADMIN"));
     }
 

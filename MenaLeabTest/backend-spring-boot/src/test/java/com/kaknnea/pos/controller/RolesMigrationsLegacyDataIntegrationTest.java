@@ -148,6 +148,19 @@ class RolesMigrationsLegacyDataIntegrationTest {
                     expected.addAll(RolesPermissionsMigrationsIntegrationTest.V205_PARITY.get(retired));
                 }
             }
+            // V207, deliberate: stores, registers and devices are SYSTEM_ADMIN's; a manager keeps to the branch and an accountant to finance and reports
+            expected.removeIf(com.kaknnea.pos.security.InfrastructurePermissions::contains);
+            if (email.equals("manager@kaknnea.local")) {
+                expected.removeAll(Set.of("SETTINGS_COMPANY_DEFAULTS_MANAGE", "SETTINGS_COMPANY_MANAGE", "SETTINGS_GENERAL_MANAGE", "SETTINGS_TAX_MANAGE",
+                        "SETTINGS_PRINTERS_MANAGE", "SETTINGS_PAYMENT_METHODS_MANAGE", "SETTINGS_CURRENCIES_MANAGE", "SETTINGS_CURRENCIES_RATE_MANAGE"));
+            }
+            if (email.equals("accountant@kaknnea.local")) {
+                expected.removeAll(Set.of("CUSTOMERS_LOYALTY_VIEW", "CUSTOMERS_REWARDS_VIEW", "EMPLOYEE_VIEW", "HR_EMPLOYEES_VIEW", "HR_EMPLOYEES_SALARY_VIEW"));
+            }
+            if (email.equals("multi@legacy.test")) {
+                // CASHIER + ACCOUNTANT: the employee records came from ACCOUNTANT alone; CASHIER still gives the loyalty views
+                expected.removeAll(Set.of("EMPLOYEE_VIEW", "HR_EMPLOYEES_VIEW", "HR_EMPLOYEES_SALARY_VIEW"));
+            }
             assertTrue(after.get(email).containsAll(expected), email + " lost: " + diff(expected, after.get(email)));
             for (String retired : RolesPermissionsMigrationsIntegrationTest.RETIRED) {
                 assertFalse(after.get(email).contains(retired), email + " still holds the retired " + retired);
@@ -171,7 +184,9 @@ class RolesMigrationsLegacyDataIntegrationTest {
                 "USERS_VIEW", "USERS_CREATE", "USERS_STATUS_MANAGE", "USERS_ROLE_ASSIGN", "USERS_PERMISSIONS_MANAGE", "USERS_STORES_MANAGE",
                 "HR_POSITIONS_MANAGE", "HR_DEPARTMENTS_MANAGE", "ROLES_VIEW", "ROLES_PERMISSIONS_EDIT", "ROLES_AUDIT_VIEW", "ROLES_CATALOG_VIEW",
                 // V199: the Top Management scope
-                "SYSTEM_GLOBAL_ACCESS"), after.get(sa));
+                "SYSTEM_GLOBAL_ACCESS",
+                // V207
+                "ROLES_CREATE", "ROLES_GRANT_ALL"), after.get(sa));
         // nothing but the ADMIN holder's role changed in user_roles
         assertEquals(userRolesBefore, count("select count(*) from user_roles ur join users u on u.id = ur.user_id where u.email <> 'admin@legacy.test'"));
         assertEquals(List.of("CASHIER", "ACCOUNTANT").stream().sorted().toList(), rolesOf("multi@legacy.test"));
@@ -258,8 +273,9 @@ class RolesMigrationsLegacyDataIntegrationTest {
         int perms = count("select count(*) from permissions");
         int grants = count("select count(*) from role_permissions");
         Path dir = Path.of("src/main/resources/db/migration");
+        // V207 last: V165 and V187 grant what it took back, so the seeds' end state is only stable with it
         for (String f : new String[] {"V164__roles_permission_catalog.sql", "V165__roles_permission_matrix.sql",
-                "V187__seed_device_terminate_perms.sql"}) {
+                "V187__seed_device_terminate_perms.sql", "V207__infrastructure_permissions_system_admin_only.sql"}) {
             exec(Files.readString(dir.resolve(f)));
         }
         assertEquals(perms, count("select count(*) from permissions"));

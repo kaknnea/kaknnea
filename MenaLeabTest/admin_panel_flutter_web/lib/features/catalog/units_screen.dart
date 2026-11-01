@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -221,7 +222,8 @@ class _UnitDialogState extends ConsumerState<_UnitDialog> {
   Widget build(final BuildContext context) {
     final List<UnitDef> candidates = _candidates;
     InputDecoration deco(final String label) => InputDecoration(labelText: label, border: const OutlineInputBorder());
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_busy,
       key: const ValueKey('unit-dialog'),
       title: Text(widget.unit == null ? 'New unit' : 'Edit unit ${widget.unit!.code}'),
       content: SizedBox(

@@ -23,6 +23,7 @@ import '../services/user_account_service.dart';
 import '../services/user_store_service.dart';
 import '../widgets/store_assignment_field.dart';
 import '../../../core/services/store_admin_service.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 const List<String> _payTypes = ['MONTHLY', 'HOURLY', 'DAILY'];
 const List<String> _statuses = ['ACTIVE', 'INACTIVE'];
@@ -887,7 +888,7 @@ class _NewOrgItemDialogState extends State<_NewOrgItemDialog> {
   @override
   Widget build(BuildContext context) {
     final departments = widget.departments;
-    return AlertDialog(
+    return HeaderedAlertDialog(
       title: Text(widget.title),
       content: SizedBox(
         width: 360,

@@ -23,6 +23,7 @@ import '../providers/inventory_provider.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import '../widgets/inventory_store_gate.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 const List<String> _adjustmentReasons = [
   'Received',
@@ -243,7 +244,8 @@ class _StockAdjustmentsScreenState
               }
             }
 
-            return AlertDialog(
+            return HeaderedAlertDialog(
+              closeEnabled: !saving,
               title: Text(context.l10n.stockAdjustmentsNewTitle),
               content: SizedBox(
                 width: 380,

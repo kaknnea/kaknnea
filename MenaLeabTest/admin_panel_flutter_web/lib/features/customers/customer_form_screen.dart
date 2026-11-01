@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -284,7 +285,7 @@ class _AdjustPointsDialogState extends State<_AdjustPointsDialog> {
   }
 
   @override
-  Widget build(final BuildContext context) => AlertDialog(
+  Widget build(final BuildContext context) => HeaderedAlertDialog(
         key: const ValueKey('points-dialog'),
         title: const Text('Adjust points'),
         content: SizedBox(

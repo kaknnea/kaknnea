@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -50,7 +51,7 @@ class _CountsScreenState extends ConsumerState<CountsScreen> {
   Future<void> _post(final int store, final int lines) async {
     final bool? ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => HeaderedAlertDialog(
         title: const Text('Post the count?'),
         content: Text('$lines counted line${lines == 1 ? '' : 's'} become stock adjustments: the stock is set to what was counted.'),
         actions: [
@@ -190,7 +191,7 @@ class _CountEntryDialogState extends State<_CountEntryDialog> {
   }
 
   @override
-  Widget build(final BuildContext context) => AlertDialog(
+  Widget build(final BuildContext context) => HeaderedAlertDialog(
         key: const ValueKey('count-entry-dialog'),
         title: Text('Count · ${widget.line.productName}'),
         content: SizedBox(

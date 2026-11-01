@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -43,7 +44,7 @@ class _FinanceListScreenState extends ConsumerState<FinanceListScreen> {
   Future<void> _delete(final FinanceEntry e) async {
     final bool? ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => HeaderedAlertDialog(
         title: Text('Delete ${e.number ?? 'this ${_kind.noun.toLowerCase()}'}?'),
         content: Text('${formatAmount(e.amount, ref.read(currencyCodeProvider).valueOrNull)} on ${e.date} is removed from the reports.'),
         actions: [

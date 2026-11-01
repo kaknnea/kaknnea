@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/config/pos_theme.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/lan_address.dart';
@@ -12,6 +11,7 @@ import '../../../core/utils/pairing_qr_data.dart';
 import '../providers/customer_display_provider.dart';
 import '../services/customer_display_relay.dart';
 import 'pairing_qr_section.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// App-bar icon that starts/stops a customer-display pairing session and
 /// shows the session code the customer-screen device should be connected
@@ -59,17 +59,9 @@ class CustomerDisplayStatusButton extends ConsumerWidget {
     await showDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: Row(
-            children: [
-              Icon(
-                Icons.tv,
-                color: PosTheme.primaryGreen,
-              ),
-              const SizedBox(width: 10),
-              Text(context.l10n.customerDisplayDialogTitle),
-            ],
-          ),
+        return HeaderedAlertDialog(
+          icon: Icons.tv,
+          title: Text(context.l10n.customerDisplayDialogTitle),
           // QR section can push content past the screen height on shorter
           // Android phones. AlertDialog's own `scrollable: true` also
           // wraps content in an IntrinsicWidth alongside the actions row,

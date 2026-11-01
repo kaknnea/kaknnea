@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/session_provider.dart';
 import '../employees/employee_form_screen.dart' show apiErrorText;
@@ -88,7 +89,8 @@ class _ReceiveGoodsDialogState extends ConsumerState<ReceiveGoodsDialog> {
   @override
   Widget build(final BuildContext context) {
     final PurchaseOrder po = widget.order;
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_busy,
       key: const ValueKey('receive-dialog'),
       title: Text('Receive goods · ${po.reference ?? '#${po.id}'}'),
       content: SizedBox(

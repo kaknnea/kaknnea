@@ -17,6 +17,7 @@ import 'package:frontend_flutter_pos/core/widgets/pos_filter_chip.dart';
 import 'package:frontend_flutter_pos/core/widgets/pos_filter_dropdown.dart';
 import 'package:frontend_flutter_pos/core/widgets/store_filter_dropdown.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/store_assignment_field.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 class EmployeeManagementScreen extends ConsumerStatefulWidget {
   const EmployeeManagementScreen({super.key});
@@ -268,7 +269,7 @@ class _EmployeeManagementScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
+        return HeaderedAlertDialog(
           title: Text(dialogContext.l10n.employeeManagementDeleteDialogTitle),
           content: Text(
             dialogContext.l10n.employeeManagementDeleteDialogMessage(

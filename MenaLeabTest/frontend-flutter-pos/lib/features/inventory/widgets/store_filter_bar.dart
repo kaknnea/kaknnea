@@ -7,6 +7,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/store_dropdown_bar.dart';
 import '../../pos/providers/cart_provider.dart';
 import '../providers/inventory_store_filter_provider.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// The store filter at the top of a read-only inventory screen: "All stores" plus each store, for top management only. Draws nothing for
 /// anyone else (a branch manager stays on their own store) and until the stores are known.
@@ -44,7 +45,7 @@ class StoreFilterBar extends ConsumerWidget {
       if (id != selected && ref.read(cartProvider).items.isNotEmpty) {
         final discard = await showDialog<bool>(
           context: context,
-          builder: (final dialogContext) => AlertDialog(
+          builder: (final dialogContext) => HeaderedAlertDialog(
             title: Text(l10n.storeSwitchDiscardTitle),
             content: Text(l10n.storeSwitchDiscardMessage),
             actions: [

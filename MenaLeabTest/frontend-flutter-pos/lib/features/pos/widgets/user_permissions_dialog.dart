@@ -9,6 +9,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../models/permission_tree.dart';
 import '../models/user_account_model.dart';
 import '../services/user_account_service.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// The extra-permission list to send back to the server.
 ///
@@ -221,7 +222,8 @@ class _UserPermissionsDialogState extends State<_UserPermissionsDialog> {
     final AppLocalizations l10n = context.l10n;
     final Set<String> fromRole = info?.rolePermissions.map(Permissions.normalize).toSet() ?? <String>{};
     final List<_VisibleGroup> groups = info == null ? const <_VisibleGroup>[] : _visibleGroups(info, l10n);
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_saving,
       key: const ValueKey('user-permissions-dialog'),
       title: Text(l10n.userPermissionsDialogTitle(widget.user.fullName)),
       content: SizedBox(

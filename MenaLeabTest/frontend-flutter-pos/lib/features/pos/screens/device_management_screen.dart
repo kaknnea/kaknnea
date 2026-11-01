@@ -12,6 +12,7 @@ import '../../../core/services/terminal_id_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/register_access.dart';
 import '../../../core/widgets/store_filter_dropdown.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Settings -> Devices.
 ///
@@ -116,9 +117,9 @@ class _DeviceManagementScreenState extends ConsumerState<DeviceManagementScreen>
       barrierDismissible: false,
       builder: (ctx) {
         final l10n = ctx.l10n;
-        return AlertDialog(
+        return HeaderedAlertDialog(
           key: const ValueKey('device-terminate-dialog'),
-          icon: const Icon(Icons.warning_amber_rounded, color: PosTheme.errorRed, size: 40),
+          icon: Icons.warning_amber_rounded,
           title: Text(l10n.deviceMgmtTerminateTitle(d.displayName)),
           content: Text(d.inUse ? '${l10n.deviceMgmtTerminateBody}\n\n${l10n.deviceMgmtTerminateShiftNote}' : l10n.deviceMgmtTerminateBody),
           actions: [
@@ -142,7 +143,7 @@ class _DeviceManagementScreenState extends ConsumerState<DeviceManagementScreen>
       context: context,
       builder: (ctx) {
         final l10n = ctx.l10n;
-        return AlertDialog(
+        return HeaderedAlertDialog(
           key: const ValueKey('device-reinstate-dialog'),
           title: Text(l10n.deviceMgmtReinstateTitle(d.displayName)),
           content: Text(l10n.deviceMgmtReinstateBody),
@@ -382,7 +383,7 @@ class _RenameDialogState extends State<_RenameDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return HeaderedAlertDialog(
       title: Text(l10n.deviceMgmtRename),
       content: Form(
         key: _formKey,

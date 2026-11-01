@@ -5,6 +5,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/api_service.dart' show ApiException;
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Lets the logged-in user change their own password via
 /// `POST /api/auth/change-password`. Opened from the "My Account" section of
@@ -85,7 +86,8 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_submitting,
       title: Text(l10n.changePasswordDialogTitle),
       content: SizedBox(
         width: 400,

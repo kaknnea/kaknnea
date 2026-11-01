@@ -41,6 +41,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../utils/credit_status.dart';
 import '../widgets/credit_repayment_dialog.dart';
 import '../widgets/receipt_paper_view.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Progress shown while "Print All" is preparing (fetching full receipt
 /// detail per sale) or printing (building/emitting the batch print job).
@@ -510,7 +511,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => HeaderedAlertDialog(
         title: Text(l10n.receiptsScreenPrintAllConfirmTitle),
         content: Text(l10n.receiptsScreenPrintAllConfirmBody(sales.length)),
         actions: [
@@ -1978,7 +1979,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     final emailCtl = TextEditingController(text: receipt.customerPhone ?? '');
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => HeaderedAlertDialog(
         title: Text(context.l10n.receiptsScreenEmailDialogTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2131,7 +2132,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             }
           }
 
-          return AlertDialog(
+          return HeaderedAlertDialog(
+            closeEnabled: !submitting,
             title: Text(context.l10n.receiptsScreenRefund),
             content: SingleChildScrollView(
               child: Column(
@@ -2270,7 +2272,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             }
           }
 
-          return AlertDialog(
+          return HeaderedAlertDialog(
+            closeEnabled: !submitting,
             title: Text(context.l10n.receiptsScreenRestoreAction),
             content: SingleChildScrollView(
               child: Column(

@@ -6,6 +6,7 @@ import '../providers/my_stores_provider.dart';
 import '../providers/store_context_provider.dart';
 import '../utils/l10n_extensions.dart';
 import 'store_dropdown_bar.dart';
+import 'dialog_header.dart';
 
 /// The store filter of the pages that follow the app's selected store (reports, expenses, the register, end of day, ...), in the same
 /// look as the inventory filter ([StoreDropdownBar]). Top management only: it draws nothing for anyone else, and until the stores are known.
@@ -39,7 +40,7 @@ class StoreContextBar extends ConsumerWidget {
           final l10n = context.l10n;
           final discard = await showDialog<bool>(
             context: context,
-            builder: (dialogContext) => AlertDialog(
+            builder: (dialogContext) => HeaderedAlertDialog(
               title: Text(l10n.storeSwitchDiscardTitle),
               content: Text(l10n.storeSwitchDiscardMessage),
               actions: [

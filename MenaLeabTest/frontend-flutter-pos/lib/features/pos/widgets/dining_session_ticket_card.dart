@@ -463,7 +463,7 @@ class DiningSessionTicketCard extends ConsumerWidget {
     if (ref.read(cartProvider).items.isNotEmpty) {
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
+        builder: (dialogContext) => HeaderedAlertDialog(
           title:
               Text(dialogContext.l10n.heldTicketsSessionNewOrderConfirmTitle),
           content: Text(dialogContext.l10n
@@ -1072,6 +1072,7 @@ class _MoveTableDialogState extends ConsumerState<_MoveTableDialog> {
       title: DialogHeader(
         icon: Icons.swap_horiz,
         title: l10n.moveTableDialogTitle(widget.fromLabel),
+        onClose: () => Navigator.of(context).pop(),
       ),
       content: SizedBox(
         width: 420,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/session_provider.dart';
 import '../../core/widgets/data_view.dart';
@@ -25,7 +26,7 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
   Future<void> _transition(final TransferOrder t, final String action) async {
     final bool? ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => HeaderedAlertDialog(
         title: Text(action == 'complete' ? 'Complete ${t.number ?? 'the transfer'}?' : 'Cancel ${t.number ?? 'the transfer'}?'),
         content: Text(action == 'complete'
             ? 'The stock of ${t.lines.length} line${t.lines.length == 1 ? '' : 's'} leaves ${t.fromStoreName ?? 'the source'} and arrives at ${t.toStoreName ?? 'the destination'}.'

@@ -15,6 +15,7 @@ import 'drawer_permissions.dart';
 import 'drawer_registry.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import 'drawer_shell.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// The drawer header's round badge: the company logo from Settings → Company
 /// Profile when one is set (a `data:` URI, an absolute URL, or a server-relative
@@ -466,7 +467,7 @@ class _LogoutTile extends ConsumerWidget {
 
         final confirmed = await showDialog<bool>(
           context: context,
-          builder: (dialogContext) => AlertDialog(
+          builder: (dialogContext) => HeaderedAlertDialog(
             title: Text(context.l10n.authLogout),
             content: Text(context.l10n.posDrawerLogoutConfirm),
             actions: [

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/session_provider.dart';
 import '../../core/format/currency.dart';
@@ -147,7 +148,8 @@ class _RewardDialogState extends ConsumerState<_RewardDialog> {
   @override
   Widget build(final BuildContext context) {
     InputDecoration deco(final String label) => InputDecoration(labelText: label, border: const OutlineInputBorder());
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_busy,
       key: const ValueKey('reward-dialog'),
       title: Text(widget.reward == null ? 'New reward' : 'Edit reward'),
       content: SizedBox(

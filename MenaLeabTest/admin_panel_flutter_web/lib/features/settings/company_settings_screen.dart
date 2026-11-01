@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -393,7 +394,8 @@ class _CurrencyDialogState extends ConsumerState<_CurrencyDialog> {
   @override
   Widget build(final BuildContext context) {
     InputDecoration deco(final String label) => InputDecoration(labelText: label, border: const OutlineInputBorder());
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_busy,
       key: const ValueKey('currency-dialog'),
       title: Text(widget.currency == null ? 'New currency' : 'Edit ${widget.currency!.code}'),
       content: SizedBox(

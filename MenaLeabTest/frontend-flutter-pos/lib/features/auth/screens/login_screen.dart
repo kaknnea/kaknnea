@@ -6,6 +6,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/services/device_enrollment_service.dart';
 import 'package:pos_core_commons/pos_core_commons.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -705,7 +706,8 @@ class _EnrollmentDialogState extends ConsumerState<_EnrollmentDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_busy,
       key: const ValueKey('enrollment-dialog'),
       title: Text(l10n.enrollPromptTitle),
       content: ConstrainedBox(

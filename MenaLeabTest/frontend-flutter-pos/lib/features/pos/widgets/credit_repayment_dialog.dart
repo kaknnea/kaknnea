@@ -11,6 +11,7 @@ import '../../../core/utils/receipt_date_format.dart';
 import '../screens/payment_screen.dart' show PaymentMethodX;
 import '../services/print_service.dart';
 import '../services/sale_service.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Payment methods the backend's `SaleService.normalizePaymentMethod`
 /// actually accepts today. Deliberately not `payment_screen.dart`'s full
@@ -140,7 +141,8 @@ class _CreditRepaymentDialogState
   Widget build(BuildContext context) {
     final sale = widget.sale;
     final cur = sale.currency ?? readCurrency(ref);
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_submitting,
       title: Text(context.l10n.creditRepaymentDialogTitle),
       content: SizedBox(
         width: 360,

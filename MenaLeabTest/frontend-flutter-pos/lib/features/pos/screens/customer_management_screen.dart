@@ -26,6 +26,7 @@ import '../widgets/customer_loyalty_card.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../../core/widgets/pos_filter_dropdown.dart';
 import '../../../core/widgets/scroll_to_top_button.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Full customer management screen — follows the same list UI as
 /// Employees: inline ADD button, checkbox multi-select + bulk delete,
@@ -157,7 +158,7 @@ class _CustomerManagementScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
+        return HeaderedAlertDialog(
           title: Text(context.l10n.customerManagementDeleteTitle),
           content: Text(
             '${context.l10n.customerManagementDeleteConfirmPrefix} '
@@ -1622,7 +1623,7 @@ class _CustomerDetailScreenState extends ConsumerState<_CustomerDetailScreen> {
     final cur = watchCurrency(ref);
     await showDialog<void>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
+      builder: (dialogCtx) => HeaderedAlertDialog(
         title: Text(sale.invoiceNumber ?? '#${sale.id}'),
         content: SizedBox(
           width: 360,

@@ -13,6 +13,7 @@ import '../../../core/widgets/admin_list_skeleton.dart';
 import '../models/shift_model.dart';
 import '../providers/shift_provider.dart';
 import '../services/shift_service.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 class ShiftHistoryScreen extends ConsumerStatefulWidget {
   const ShiftHistoryScreen({super.key});
@@ -299,7 +300,8 @@ class _ForceCloseDialogState extends ConsumerState<_ForceCloseDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_submitting,
       key: const ValueKey('history-force-close-dialog'),
       title: Text(l10n.shiftScreenForceCloseShift),
       content: SingleChildScrollView(

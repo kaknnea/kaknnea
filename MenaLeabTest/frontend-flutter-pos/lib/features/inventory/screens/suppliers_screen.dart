@@ -13,6 +13,7 @@ import '../models/inventory_models.dart';
 import '../providers/inventory_provider.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import 'create_supplier.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 class SuppliersScreen extends ConsumerStatefulWidget {
   const SuppliersScreen({super.key});
@@ -74,7 +75,7 @@ class _SuppliersScreenState extends ConsumerState<SuppliersScreen> {
     if (_selectedIds.isEmpty) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(context.l10n.suppliersDeleteTitle),
         content: Text(
           context.l10n.suppliersDeleteConfirm('${_selectedIds.length}'),

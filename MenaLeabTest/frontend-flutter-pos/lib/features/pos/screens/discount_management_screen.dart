@@ -10,6 +10,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import '../models/discount_models.dart';
 import '../services/discount_service.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// OWNER/MANAGER-facing CRUD screen for the named discount catalog — see
 /// `_pos_drawer.dart`'s `_itemsExpansionMenu` doc comment for the role gate
@@ -75,7 +76,7 @@ class _DiscountManagementScreenState
     final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(l10n.discountManagementDeleteTitle),
         content: Text(l10n.discountManagementDeleteMessage(discount.nameEn)),
         actions: [
@@ -394,7 +395,8 @@ class _DiscountFormDialogState extends ConsumerState<_DiscountFormDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_saving,
       title: Text(_isEditing
           ? l10n.discountManagementEditTitle
           : l10n.discountManagementAddTitle),

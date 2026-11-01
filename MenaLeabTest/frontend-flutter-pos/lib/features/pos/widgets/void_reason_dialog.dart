@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Asks why a ticket or sale is being voided. A reason is required (the server keeps it with who voided and who approved).
 /// Returns the trimmed reason, or null when cancelled. [message] is the explanation shown above the field.
@@ -51,7 +52,7 @@ class _VoidReasonDialogState extends State<_VoidReasonDialog> {
   @override
   Widget build(final BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return HeaderedAlertDialog(
       key: const ValueKey('void-reason-dialog'),
       title: Text(widget.title),
       content: SingleChildScrollView(

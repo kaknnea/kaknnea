@@ -23,6 +23,7 @@ import '../../../core/utils/receipt_date_format.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import '../../../core/widgets/hover_builder.dart';
 import '../../../core/widgets/hover_button_styles.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 class ShiftScreen extends ConsumerStatefulWidget {
   const ShiftScreen({super.key});
@@ -288,7 +289,8 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     await showDialog<void>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+        builder: (context, setDialogState) => HeaderedAlertDialog(
+          closeEnabled: !submitting,
           title: Text(context.l10n.shiftScreenOpenShift),
           content: TextField(
             controller: controller,
@@ -401,7 +403,8 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
           final l10n = context.l10n;
           final needsApproval = preview?['requiresApproval'] == true;
           final limit = preview?['varianceThreshold'];
-          return AlertDialog(
+          return HeaderedAlertDialog(
+            closeEnabled: !submitting,
             key: ValueKey(force ? 'force-close-dialog' : 'close-shift-dialog'),
             title: Text(force ? l10n.shiftScreenForceCloseShift : l10n.shiftScreenCloseShift),
             // Wrapped in a scroll view — the keyboard shrinks the available
@@ -674,7 +677,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
     final reasonCtl = TextEditingController();
     await showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => HeaderedAlertDialog(
         title: Text(type.label),
         // Wrapped in a scroll view so the on-screen keyboard shrinking the
         // available height (especially the Khmer keyboard, which is taller
@@ -1049,7 +1052,7 @@ class _PendingApprovalsSectionState extends ConsumerState<_PendingApprovalsSecti
         return StatefulBuilder(builder: (ctx, setState) {
           final textMissing = !approve && textCtl.text.trim().isEmpty;
           final ready = emailCtl.text.trim().isNotEmpty && passCtl.text.isNotEmpty && !textMissing;
-          return AlertDialog(
+          return HeaderedAlertDialog(
             key: const ValueKey('shift-decision-dialog'),
             title: Text(approve ? l10n.shiftApprovalApproveTitle : l10n.shiftApprovalRejectTitle),
             content: SingleChildScrollView(

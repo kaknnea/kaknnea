@@ -20,6 +20,7 @@ import '../widgets/table_reservation_badge.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import 'create_table.dart';
 import 'table_qr_screen.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Table management screen — follows the same list UI as Employees: inline
 /// ADD button, checkbox multi-select + bulk delete, search box, and
@@ -168,7 +169,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
+        return HeaderedAlertDialog(
           title: Text(context.l10n.tableManagementDeleteTablesTitle),
           content: Text(
             context.l10n.tableManagementDeleteTablesMessage('$numberSelected'),

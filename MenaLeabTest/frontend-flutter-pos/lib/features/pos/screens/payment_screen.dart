@@ -46,6 +46,7 @@ import '../providers/customer_display_provider.dart';
 import '../providers/customer_provider.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 import '../../../core/navigation/register_navigation.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // Enums
@@ -875,7 +876,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               if (picked != null) setDialogState(() => expiresAt = picked);
             }
 
-            return AlertDialog(
+            return HeaderedAlertDialog(
               title: Text(dialogCtx.l10n.paymentScreenCreditDialogTitle),
               content: SizedBox(
                 width: 340,
@@ -1948,7 +1949,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final ctl = TextEditingController(text: split.amount.toStringAsFixed(2));
     final result = await showDialog<double>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => HeaderedAlertDialog(
         title: Text(
             ctx.l10n.paymentScreenSplitAmountTitle((index + 1).toString())),
         content: TextField(

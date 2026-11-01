@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../providers/cart_provider.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 class CartActions extends ConsumerWidget {
   const CartActions({Key? key}) : super(key: key);
@@ -21,7 +22,7 @@ class CartActions extends ConsumerWidget {
                       context: context,
                       builder: (ctx) {
                         final ctl = TextEditingController();
-                        return AlertDialog(
+                        return HeaderedAlertDialog(
                           title: Text(ctx.l10n.cartActionsApplyDiscountTitle),
                           content: TextField(
                             controller: ctl,

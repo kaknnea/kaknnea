@@ -14,6 +14,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/user_access.dart';
 import '../models/permission_groups.dart';
 import 'role_audit_screen.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 class RoleManagementScreen extends ConsumerStatefulWidget {
   const RoleManagementScreen({super.key});
@@ -155,7 +156,8 @@ class _RoleManagementScreenState extends ConsumerState<RoleManagementScreen> {
               );
             }
 
-            return AlertDialog(
+            return HeaderedAlertDialog(
+              closeEnabled: !saving,
               title: Text(context.l10n.roleManagementScreenPermissionsFor(role.name)),
               content: SizedBox(
                 width: 460,

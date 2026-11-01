@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -10,6 +9,7 @@ import '../../../l10n/generated/app_localizations.dart';
 import '../models/qr_order_event.dart';
 import '../providers/order_notifications_provider.dart';
 import '../services/sale_service.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Register-screen AppBar icon for new customer/waiter orders — replaces
 /// the old "Notifications coming soon" stub with a real unread badge (see
@@ -52,15 +52,10 @@ class OrderNotificationsButton extends ConsumerWidget {
 
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.notifications_none, color: PosTheme.primaryGreen),
-            const SizedBox(width: 10),
-            Expanded(child: Text(l10n.posNotifications)),
-            const _RefreshButton(),
-          ],
-        ),
+      builder: (dialogContext) => HeaderedAlertDialog(
+        icon: Icons.notifications_none,
+        title: Text(l10n.posNotifications),
+        headerActions: const [_RefreshButton()],
         content: SizedBox(
           width: 440,
           child: Consumer(
@@ -116,21 +111,19 @@ class _RefreshButtonState extends ConsumerState<_RefreshButton> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     if (_refreshing) {
-      return const Padding(
-        padding: EdgeInsets.all(12),
+      return Padding(
+        padding: const EdgeInsets.all(12),
         child: SizedBox(
           width: 20,
           height: 20,
-          child: CircularProgressIndicator(strokeWidth: 2),
+          // it sits on the dialog's header: the default colour is the header's own
+          child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.onPrimary),
         ),
       );
     }
     return IconButton(
       tooltip: l10n.commonRefresh,
-      icon: Icon(
-        Icons.refresh,
-        color: PosTheme.primaryGreen,
-      ),
+      icon: const Icon(Icons.refresh),
       onPressed: () async {
         setState(() => _refreshing = true);
         try {
@@ -302,7 +295,7 @@ class _NotificationTileState extends ConsumerState<_NotificationTile> {
     final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(l10n.orderNotificationsRejectConfirmTitle),
         content: Text(l10n.orderNotificationsRejectConfirmBody),
         actions: [

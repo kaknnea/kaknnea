@@ -9,6 +9,7 @@ import '../../../core/services/store_scoped_reads.dart';
 import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../services/owner_eod_service.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// The owner's end of day: pick a business day, see the sales / cash / receivables figures for the store selected in the top
 /// bar (or every store together under "All stores"), and run the end of day to save them.
@@ -86,7 +87,7 @@ class _OwnerEodScreenState extends ConsumerState<OwnerEodScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => HeaderedAlertDialog(
         title: Text(l10n.ownerEodRun),
         content: Text(l10n.ownerEodRunConfirm(DateFormat.yMMMd().format(_date))),
         actions: [

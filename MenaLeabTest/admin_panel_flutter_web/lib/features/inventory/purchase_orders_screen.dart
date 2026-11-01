@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -68,7 +69,7 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
     if (action == 'cancel') {
       final bool? ok = await showDialog<bool>(
         context: context,
-        builder: (c) => AlertDialog(
+        builder: (c) => HeaderedAlertDialog(
           title: Text('Cancel ${po.reference ?? 'this order'}?'),
           content: const Text('A cancelled purchase order cannot be reopened.'),
           actions: [

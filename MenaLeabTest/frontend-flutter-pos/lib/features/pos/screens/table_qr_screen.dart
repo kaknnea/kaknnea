@@ -13,6 +13,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../models/table_models.dart';
 import '../services/printing/table_qr_pdf.dart';
 import '../services/table_service.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// "Generate QR" screen for a single table — reached from
 /// `table_management_screen.dart`'s per-row QR action. Lazily creates (or
@@ -84,7 +85,7 @@ class _TableQrScreenState extends ConsumerState<TableQrScreen> {
     final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(dialogContext.l10n.tableQrRegenerateConfirmTitle),
         content: Text(dialogContext.l10n.tableQrRegenerateConfirmMessage),
         actions: [

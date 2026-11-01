@@ -33,6 +33,7 @@ class DiscountCatalogPickerDialog extends ConsumerWidget {
       title: DialogHeader(
         icon: Icons.local_offer_outlined,
         title: context.l10n.discountPickerTitle,
+        onClose: () => Navigator.of(context).pop(),
       ),
       contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
       content: SizedBox(

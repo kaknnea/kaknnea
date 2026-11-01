@@ -14,6 +14,7 @@ import '../../reports/widgets/report_skeleton.dart';
 import '../models/finance_models.dart';
 import '../services/finance_service.dart';
 import 'finance_entry_dialog.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Expenses, or other income: pick a period, see the total and the entries,
 /// add / edit / delete. Both are the same screen over different endpoints.
@@ -141,7 +142,7 @@ class _FinanceEntriesScreenState extends ConsumerState<FinanceEntriesScreen> {
     final l10n = context.l10n;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => HeaderedAlertDialog(
         title: Text(l10n.financeDeleteTitle),
         content: Text(l10n.financeDeleteMessage(row.description)),
         actions: [

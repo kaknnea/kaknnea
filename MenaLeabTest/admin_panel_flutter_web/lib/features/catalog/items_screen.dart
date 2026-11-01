@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -70,7 +71,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     final ids = [for (final p in visible) if (_selected.contains(p.id)) p.id];
     final bool? ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => HeaderedAlertDialog(
         title: const Text('Delete items'),
         content: Text('Delete ${ids.length} selected item${ids.length == 1 ? '' : 's'}? Items with sales or stock history may be refused.'),
         actions: [

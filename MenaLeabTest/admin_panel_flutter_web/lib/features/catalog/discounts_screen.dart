@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -39,7 +40,7 @@ class _DiscountsScreenState extends ConsumerState<DiscountsScreen> {
   Future<void> _delete(final Discount d) async {
     final bool? ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => HeaderedAlertDialog(
         title: Text('Delete "${d.nameEn}"?'),
         content: const Text('Cashiers can no longer apply it. Sales that already used it keep it.'),
         actions: [
@@ -198,7 +199,8 @@ class _DiscountDialogState extends ConsumerState<_DiscountDialog> {
   }
 
   @override
-  Widget build(final BuildContext context) => AlertDialog(
+  Widget build(final BuildContext context) => HeaderedAlertDialog(
+    closeEnabled: !_busy,
         key: const ValueKey('discount-dialog'),
         title: Text(widget.discount == null ? 'New discount' : 'Edit discount'),
         content: SizedBox(

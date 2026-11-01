@@ -24,6 +24,7 @@ import '../widgets/store_filter_bar.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import 'create_transfer_order.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 String _fmtDate(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -100,7 +101,7 @@ class _TransferOrdersScreenState extends ConsumerState<TransferOrdersScreen> {
   Future<void> _cancel(TransferOrder order) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(context.l10n.transferOrdersCancelTitle),
         content: Text(context.l10n
             .transferOrdersCancelConfirm(order.transferNumber ?? '#${order.id}')),

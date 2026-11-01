@@ -5,6 +5,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/quantity_input.dart';
 import '../models/inventory_models.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// What the cashier entered in [ReceiveGoodsDialog]: the lines to post (only
 /// those with a quantity) and the optional note.
@@ -126,7 +127,7 @@ class _ReceiveGoodsDialogState extends State<ReceiveGoodsDialog> {
     final l10n = context.l10n;
     const headStyle = TextStyle(fontSize: 12, fontWeight: FontWeight.w700);
 
-    return AlertDialog(
+    return HeaderedAlertDialog(
       title: Text(
         l10n.receiveGoodsTitle(
           widget.order.referenceNumber ?? '#${widget.order.id}',

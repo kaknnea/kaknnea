@@ -19,6 +19,7 @@ import 'cart_items_list.dart';
 import 'cart_totals.dart';
 import 'customer_picker_dialog.dart';
 import 'waiting_tickets_dialog.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Main cart panel with a horizontally scrollable header section.
 class CartPanel extends ConsumerWidget {
@@ -131,7 +132,7 @@ class CartPanel extends ConsumerWidget {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(dialogContext.l10n.cartPanelCancelTicketTitle),
         content: Text(
           dialogContext.l10n

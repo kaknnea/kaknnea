@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// What the currency dialog hands back when the user taps Save.
 class CurrencyEdit {
@@ -60,7 +61,7 @@ class _CurrencyEditDialogState extends State<CurrencyEditDialog> {
   @override
   Widget build(final BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return HeaderedAlertDialog(
       title: Text('${l10n.settingsCurrencies} — ${widget.currency['code']}'),
       content: Column(
         mainAxisSize: MainAxisSize.min,

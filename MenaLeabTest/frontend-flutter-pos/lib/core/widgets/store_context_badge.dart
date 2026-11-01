@@ -6,6 +6,7 @@ import '../providers/my_stores_provider.dart';
 import '../providers/store_context_provider.dart';
 import '../utils/l10n_extensions.dart';
 import '../../features/pos/providers/cart_provider.dart';
+import 'dialog_header.dart';
 
 /// The store shown at the top of the app. Top management (whoever holds `allStoresAccess`) gets a switcher - every store
 /// from `GET /api/users/me/stores`, plus "All stores" where [allowAllStores] (report screens only, never the Register);
@@ -105,7 +106,7 @@ class _Badge extends ConsumerWidget {
         if (id != ctx.selectedId && ref.read(cartProvider).items.isNotEmpty) {
           final discard = await showDialog<bool>(
             context: context,
-            builder: (dialogContext) => AlertDialog(
+            builder: (dialogContext) => HeaderedAlertDialog(
               title: Text(l10n.storeSwitchDiscardTitle),
               content: Text(l10n.storeSwitchDiscardMessage),
               actions: [

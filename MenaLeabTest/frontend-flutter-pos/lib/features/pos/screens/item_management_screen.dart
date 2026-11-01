@@ -30,6 +30,7 @@ import '../services/demo_product_service.dart';
 import '../services/modifier_service.dart';
 import '../services/unit_service.dart';
 import '../utils/item_list_options.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Full end-to-end Item management screen — follows the same list UI as
 /// Employees: inline ADD button, checkbox multi-select + bulk delete,
@@ -168,7 +169,7 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
+        return HeaderedAlertDialog(
           title: Text(dialogContext.l10n.itemManagementDeleteItemsTitle),
           content: Text(
             dialogContext.l10n.itemManagementDeleteItemsMessage(numberSelected),
@@ -1242,7 +1243,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       context: context,
       builder: (ctx) {
         final urlCtl = TextEditingController();
-        return AlertDialog(
+        return HeaderedAlertDialog(
           title: Text(ctx.l10n.itemManagementProductImageTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1391,7 +1392,7 @@ class ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     final formKey = GlobalKey<FormState>();
     final newCost = await showDialog<double>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(l10n.itemManagementAdjustCostTitle),
         content: Form(
           key: formKey,

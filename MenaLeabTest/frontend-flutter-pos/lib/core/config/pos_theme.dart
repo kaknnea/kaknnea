@@ -47,6 +47,10 @@ class PosTheme {
     return hsl.withLightness(lightness).toColor();
   }
 
+  /// What reads on [color]: white, unless the colour is too pale for it (3:1 against white). A store can choose any colour, so the seed's own
+  /// onPrimary cannot be trusted: white on a yellow store, or dark text on a purple one in dark mode, cannot be read.
+  static Color onPrimaryOf(Color color) => 1.05 / (color.computeLuminance() + 0.05) >= 3 ? Colors.white : textPrimary;
+
   static const Color accentBlue = Color(0xFF2196F3);
   static const Color accentBlueLight = Color(0xFFE3F2FD);
 
@@ -138,6 +142,7 @@ class PosTheme {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: primaryGreen,
       primary: primaryGreen,
+      onPrimary: onPrimaryOf(primaryGreen),
       secondary: accentBlue,
       surface: backgroundCard,
       error: errorRed,
@@ -290,6 +295,7 @@ class PosTheme {
     final colorScheme = ColorScheme.fromSeed(
       seedColor: primaryGreen,
       primary: primaryGreen,
+      onPrimary: onPrimaryOf(primaryGreen),
       secondary: accentBlue,
       brightness: Brightness.dark,
       error: errorRed,

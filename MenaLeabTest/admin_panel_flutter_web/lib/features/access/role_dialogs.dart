@@ -105,7 +105,8 @@ class _NewRoleDialogState extends ConsumerState<NewRoleDialog> {
     final List<RoleModel> roles = ref.watch(rolesProvider).valueOrNull ?? const [];
     final Set<String> locked = ref.watch(roleAccessProvider).valueOrNull?.lockedPermissions ?? const {};
     final String preview = normalizeRoleName(_name.text);
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_busy,
       key: const ValueKey('new-role-dialog'),
       title: const Text('New role'),
       content: SizedBox(
@@ -179,9 +180,9 @@ class _NewRoleDialogState extends ConsumerState<NewRoleDialog> {
 Future<bool> confirmGrantAll(final BuildContext context, final String role, final int count, {final bool withheld = false}) async =>
     await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         key: const ValueKey('grant-all-confirm'),
-        icon: Icon(Icons.warning_amber_rounded, color: Theme.of(dialogContext).colorScheme.error),
+        icon: Icons.warning_amber_rounded,
         title: Text('Give $role every permission?'),
         content: SizedBox(
           width: 480,

@@ -10,6 +10,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
 import '../models/loyalty_models.dart';
 import '../services/loyalty_service.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Manager-facing CRUD screen for the redeemable reward catalog — the one
 /// piece of loyalty management with no other UI (customer search/creation
@@ -379,7 +380,8 @@ class _RewardFormDialogState extends ConsumerState<_RewardFormDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_saving,
       title: Text(_isEditing
           ? l10n.rewardsManagementEditTitle
           : l10n.rewardsManagementAddTitle),

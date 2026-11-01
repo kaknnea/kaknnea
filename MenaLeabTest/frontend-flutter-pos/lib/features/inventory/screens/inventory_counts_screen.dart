@@ -19,6 +19,7 @@ import '../providers/inventory_provider.dart';
 import '../widgets/inventory_store_gate.dart';
 import '../utils/inventory_count_format.dart';
 import '../../../core/widgets/admin_list_skeleton.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Inventory Counts — today's stock take: start a count (snapshots every
 /// active product's expected quantity), enter what was actually counted
@@ -119,7 +120,8 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
               }
             }
 
-            return AlertDialog(
+            return HeaderedAlertDialog(
+              closeEnabled: !saving,
               title: Text(item.productName),
               content: SizedBox(
                 width: 320,
@@ -202,7 +204,7 @@ class _InventoryCountsScreenState extends ConsumerState<InventoryCountsScreen> {
   Future<void> _postCount() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(context.l10n.inventoryCountsPostDialogTitle),
         content: Text(
           context.l10n.inventoryCountsPostDialogMessage,

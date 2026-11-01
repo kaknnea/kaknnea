@@ -57,7 +57,8 @@ class _WideDialog extends StatelessWidget {
   final double width;
 
   @override
-  Widget build(final BuildContext context) => AlertDialog(
+  Widget build(final BuildContext context) => HeaderedAlertDialog(
+    closeEnabled: !busy,
         title: Text(title),
         content: SizedBox(
           width: width,

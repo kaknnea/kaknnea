@@ -17,6 +17,7 @@ import '../../../core/widgets/pos_filter_dropdown.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 class ModifierManagement extends ConsumerStatefulWidget {
   const ModifierManagement({super.key});
@@ -193,7 +194,7 @@ class _ModifierManagementState extends ConsumerState<ModifierManagement> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
+        return HeaderedAlertDialog(
           title: Text(dialogContext.l10n.modifierManagementDeleteDialogTitle),
           content: Text(
             dialogContext.l10n.modifierManagementDeleteDialogMessage(

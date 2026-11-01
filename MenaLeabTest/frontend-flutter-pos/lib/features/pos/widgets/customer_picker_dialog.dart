@@ -100,6 +100,7 @@ class _CustomerPickerDialogState extends ConsumerState<CustomerPickerDialog> {
       title: DialogHeader(
         icon: Icons.person_search_outlined,
         title: context.l10n.cartSelectCustomer,
+        onClose: () => Navigator.of(context).pop(),
       ),
       contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       content: SizedBox(

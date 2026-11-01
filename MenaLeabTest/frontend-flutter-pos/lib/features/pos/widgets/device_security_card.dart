@@ -8,6 +8,7 @@ import '../../../core/services/api_service.dart';
 import '../../../core/services/device_enrollment_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/register_access.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Register & POS Device -> Device security: whether THIS POS is enrolled (holds a device secret, so a copied terminal id cannot sign in
 /// as it), and - for whoever may bind devices (`SHIFTS_REGISTERS_BIND_DEVICE`, the server's rule for issuing codes) - the two ways to
@@ -62,7 +63,7 @@ class _DeviceSecurityCardState extends ConsumerState<DeviceSecurityCard> {
         if (!mounted) return;
         await showDialog<void>(
           context: context,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => HeaderedAlertDialog(
             key: const ValueKey('enrollment-code-dialog'),
             title: Text(l10n.deviceSecurityCodeTitle),
             content: Column(

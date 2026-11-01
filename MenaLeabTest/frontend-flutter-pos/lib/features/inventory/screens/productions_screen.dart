@@ -25,6 +25,7 @@ import '../widgets/current_store_line.dart';
 import '../widgets/store_filter_bar.dart';
 import 'create_recipe.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Production order flow (ProductionService): DRAFT --start--> IN_PROGRESS
 /// --complete--> COMPLETED. DRAFT or IN_PROGRESS --cancel--> CANCELLED.
@@ -220,7 +221,8 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
               }
             }
 
-            return AlertDialog(
+            return HeaderedAlertDialog(
+              closeEnabled: !saving,
               title: Text(context.l10n.productionsNewOrderTitle),
               content: SizedBox(
                 width: 380,
@@ -380,7 +382,8 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
               }
             }
 
-            return AlertDialog(
+            return HeaderedAlertDialog(
+              closeEnabled: !saving,
               title: Text(context.l10n.productionsCompleteOrderTitle),
               content: SizedBox(
                 width: 340,
@@ -552,7 +555,7 @@ class _OrdersTabState extends ConsumerState<_OrdersTab> {
     if (action == 'cancel') {
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
+        builder: (dialogContext) => HeaderedAlertDialog(
           title: Text(context.l10n.productionsCancelOrderTitle),
           content: Text(context.l10n
               .productionsCancelOrderConfirm(order.orderNumber ?? '#${order.id}')),
@@ -799,7 +802,7 @@ class _RecipesTabState extends ConsumerState<_RecipesTab> {
   Future<void> _deactivate(Recipe recipe) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(context.l10n.productionsDeactivateRecipeTitle),
         content: Text(context.l10n.productionsDeactivateRecipeConfirm(recipe.name)),
         actions: [

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -157,7 +158,8 @@ class _CategoryDialogState extends ConsumerState<_CategoryDialog> {
   }
 
   @override
-  Widget build(final BuildContext context) => AlertDialog(
+  Widget build(final BuildContext context) => HeaderedAlertDialog(
+    closeEnabled: !_busy,
         key: const ValueKey('category-dialog'),
         title: Text(widget.category == null ? 'New category' : 'Edit category'),
         content: SizedBox(

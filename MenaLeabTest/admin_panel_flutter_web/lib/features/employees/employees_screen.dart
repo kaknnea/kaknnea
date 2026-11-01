@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -99,7 +100,7 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
     if (ids.isEmpty) return;
     final bool? confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: const Text('Delete employees'),
         content: Text('Delete ${ids.length} selected employee${ids.length == 1 ? '' : 's'}? This cannot be undone.'),
         actions: [

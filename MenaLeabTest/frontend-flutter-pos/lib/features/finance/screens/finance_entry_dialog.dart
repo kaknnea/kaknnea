@@ -156,7 +156,7 @@ class _FinanceEntryDialogState extends ConsumerState<_FinanceEntryDialog> {
     final km = TextEditingController();
     final created = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => HeaderedAlertDialog(
         title: Text(l10n.financeNewCategory),
         content: Column(
           mainAxisSize: MainAxisSize.min,

@@ -12,6 +12,7 @@ import '../screens/payment_screen.dart';
 import '../services/settings_service.dart';
 import '../providers/waiting_ticket_provider.dart' as waiting;
 import 'discount_catalog_picker_dialog.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Loyverse-inspired cart totals panel.
 ///
@@ -561,27 +562,12 @@ void _showDiscountDialog(
             });
           }
 
-          return AlertDialog(
+          return HeaderedAlertDialog(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(PosTheme.radiusLarge),
             ),
-            title: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: PosTheme.accentBlue.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-                  ),
-                  child: const Icon(Icons.discount,
-                      color: PosTheme.accentBlue, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Text(ctx.l10n.cartDiscount,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w700, fontSize: 18)),
-              ],
-            ),
+            icon: Icons.discount,
+            title: Text(ctx.l10n.cartDiscount),
             content: SizedBox(
               width: 300,
               // Scrollable so a full preset row (or the keyboard) never

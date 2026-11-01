@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/config/pos_theme.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/lan_address.dart';
@@ -14,6 +13,7 @@ import '../services/scanner_relay_role.dart';
 import 'pairing_qr_section.dart';
 import '../../../core/services/pairing_codes.dart';
 import '../../../core/services/ws_ticket.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 class PhoneScannerReceiverButton extends ConsumerStatefulWidget {
   const PhoneScannerReceiverButton({super.key});
@@ -218,17 +218,9 @@ class _PhoneScannerReceiverButtonState
     await showDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) {
-        return AlertDialog(
-          title: Row(
-            children: [
-              Icon(
-                Icons.phone_android,
-                color: PosTheme.primaryGreen,
-              ),
-              const SizedBox(width: 10),
-              Text(dialogContext.l10n.phoneScannerDialogTitle),
-            ],
-          ),
+        return HeaderedAlertDialog(
+          icon: Icons.phone_android,
+          title: Text(dialogContext.l10n.phoneScannerDialogTitle),
           // QR section can push content past the screen height on shorter
           // Android phones. AlertDialog's own `scrollable: true` also
           // wraps content in an IntrinsicWidth alongside the actions row,

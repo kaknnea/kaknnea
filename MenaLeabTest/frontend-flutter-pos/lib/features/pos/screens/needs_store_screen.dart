@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// "Needs a store": the open tickets, tables and reservations nobody has placed in a store yet, for owners and managers. A manager
 /// chooses a store for each. An unassigned open ticket is never voided automatically; once it is older than the configured number of
@@ -57,7 +58,9 @@ class _NeedsStoreScreenState extends ConsumerState<NeedsStoreScreen> {
     final storeId = await showDialog<int>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
-        title: Text(dialogContext.l10n.needsStoreChoose),
+        clipBehavior: Clip.antiAlias,
+        titlePadding: EdgeInsets.zero,
+        title: DialogHeader(title: dialogContext.l10n.needsStoreChoose, onClose: () => Navigator.of(dialogContext).pop()),
         children: [
           for (final s in _stores)
             SimpleDialogOption(

@@ -13,6 +13,7 @@ import '../../../core/models/auth_models.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 class CreateModifier extends ConsumerStatefulWidget {
   final ModifierGroupResponse? initialModifier;
@@ -161,7 +162,7 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
-        return AlertDialog(
+        return HeaderedAlertDialog(
           title: Text(
             context.l10n.dialogUnsavedChangesTitle,
           ),
@@ -351,7 +352,7 @@ class _CreateModifierState extends ConsumerState<CreateModifier> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
+        return HeaderedAlertDialog(
           title: Text(context.l10n.createModifierDeleteTitle),
           content: Text(
             '${context.l10n.createModifierDeleteConfirmPrefix} '

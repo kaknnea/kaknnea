@@ -30,6 +30,7 @@ import '../widgets/void_reason_dialog.dart';
 import 'combined_bill_customer_screen.dart';
 import 'payment_screen.dart';
 import '../../../core/navigation/register_navigation.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 class OpenTicketPage extends ConsumerStatefulWidget {
   const OpenTicketPage({super.key});
@@ -319,7 +320,7 @@ class _OpenTicketPageState extends ConsumerState<OpenTicketPage> {
   Future<void> _confirmAndRelease(HeldOrder ticket) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(context.l10n.openTicketPageReleaseDialogTitle),
         content: Text(context.l10n.openTicketPageReleaseDialogMessage),
         actions: [

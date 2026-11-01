@@ -8,6 +8,7 @@ import '../../../core/services/api_service.dart';
 import '../../../core/services/store_admin_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/register_access.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Settings -> Stores & Registers.
 ///
@@ -94,7 +95,7 @@ class _StoresRegistersScreenState extends ConsumerState<StoresRegistersScreen> {
     final formKey = GlobalKey<FormState>();
     return showDialog<Map<String, String>>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(title),
         content: Form(
           key: formKey,
@@ -189,9 +190,9 @@ class _StoresRegistersScreenState extends ConsumerState<StoresRegistersScreen> {
       barrierDismissible: false,
       builder: (ctx) {
         final l10n = ctx.l10n;
-        return AlertDialog(
+        return HeaderedAlertDialog(
           key: const ValueKey('stores-unbind-all-dialog'),
-          icon: const Icon(Icons.warning_amber_rounded, color: PosTheme.errorRed, size: 40),
+          icon: Icons.warning_amber_rounded,
           title: Text(l10n.storesRegistersUnbindAllTitle(s.name)),
           content: Text(l10n.storesRegistersUnbindAllBody),
           actions: [

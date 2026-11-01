@@ -25,6 +25,7 @@ import '../../../core/widgets/admin_list_skeleton.dart';
 import 'create_purchase_order.dart';
 import 'receive_goods_dialog.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 String _fmtDate(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -149,7 +150,7 @@ class _PurchaseOrdersScreenState extends ConsumerState<PurchaseOrdersScreen> {
     if (action == 'cancel') {
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
+        builder: (dialogContext) => HeaderedAlertDialog(
           title: Text(context.l10n.purchaseOrdersCancelTitle),
           content: Text(context.l10n
               .purchaseOrdersCancelConfirm(order.referenceNumber ?? '#${order.id}')),

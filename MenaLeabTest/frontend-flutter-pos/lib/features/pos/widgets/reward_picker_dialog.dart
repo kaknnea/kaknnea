@@ -50,6 +50,7 @@ class RewardPickerDialog extends ConsumerWidget {
       title: DialogHeader(
         icon: Icons.card_giftcard_outlined,
         title: context.l10n.loyaltyRedeemRewardTitle,
+        onClose: () => Navigator.of(context).pop(),
       ),
       contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       content: SizedBox(

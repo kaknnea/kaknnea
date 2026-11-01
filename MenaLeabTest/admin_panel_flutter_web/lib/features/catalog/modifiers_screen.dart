@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -58,7 +59,7 @@ class _ModifiersScreenState extends ConsumerState<ModifiersScreen> {
   Future<void> _delete(final String what, final String path) async {
     final bool? ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => HeaderedAlertDialog(
         title: Text('Delete $what?'),
         content: const Text('Items that use it lose it from their next sale on.'),
         actions: [
@@ -229,7 +230,7 @@ class _GroupDialogState extends State<_GroupDialog> {
   }
 
   @override
-  Widget build(final BuildContext context) => AlertDialog(
+  Widget build(final BuildContext context) => HeaderedAlertDialog(
         key: const ValueKey('modifier-group-dialog'),
         title: Text(widget.group == null ? 'New modifier group' : 'Edit modifier group'),
         content: SizedBox(
@@ -297,7 +298,7 @@ class _OptionDialogState extends State<_OptionDialog> {
   }
 
   @override
-  Widget build(final BuildContext context) => AlertDialog(
+  Widget build(final BuildContext context) => HeaderedAlertDialog(
         key: const ValueKey('modifier-option-dialog'),
         title: Text(widget.option == null ? 'New option' : 'Edit option'),
         content: SizedBox(

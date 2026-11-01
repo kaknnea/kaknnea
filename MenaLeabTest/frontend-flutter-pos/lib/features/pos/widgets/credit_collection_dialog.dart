@@ -5,6 +5,7 @@ import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../services/credit_collection_service.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 const _methods = ['CASH', 'KHQR', 'CARD', 'BANK_TRANSFER'];
 
@@ -128,7 +129,8 @@ class _CreditCollectionDialogState
     final cur = watchCurrency(ref);
     final preview = _preview;
     final canSubmit = !_submitting && !_previewing && preview?.valid == true;
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_submitting,
       title: Text(l10n.creditCollectionTitle),
       content: SizedBox(
         width: 380,

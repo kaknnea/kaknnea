@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -155,7 +156,7 @@ class _ShiftSource extends DataTableSource {
 /// A shift's X or Z report in a wide dialog.
 Future<void> showShiftReportDialog(final BuildContext context, final String kind, final int shiftId, final String title) => showDialog<void>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => HeaderedAlertDialog(
         key: const ValueKey('shift-report-dialog'),
         title: Text(title),
         content: SizedBox(width: 900, height: 600, child: ShiftReportView(kind: kind, shiftId: shiftId)),

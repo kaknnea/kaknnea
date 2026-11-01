@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -238,7 +239,7 @@ class _CompleteDialogState extends State<_CompleteDialog> {
   }
 
   @override
-  Widget build(final BuildContext context) => AlertDialog(
+  Widget build(final BuildContext context) => HeaderedAlertDialog(
         key: const ValueKey('production-complete-dialog'),
         title: Text('Complete ${widget.order.number ?? '#${widget.order.id}'}'),
         content: SizedBox(
@@ -279,7 +280,7 @@ class _CancelDialogState extends State<_CancelDialog> {
   }
 
   @override
-  Widget build(final BuildContext context) => AlertDialog(
+  Widget build(final BuildContext context) => HeaderedAlertDialog(
         title: Text('Cancel ${widget.order.number ?? '#${widget.order.id}'}?'),
         content: SizedBox(
           width: 460,

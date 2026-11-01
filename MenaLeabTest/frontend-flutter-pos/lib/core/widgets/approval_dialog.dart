@@ -5,6 +5,7 @@ import '../navigation/app_navigation_keys.dart';
 import '../services/api_service.dart';
 import '../services/approval_coordinator.dart';
 import '../utils/l10n_extensions.dart';
+import 'dialog_header.dart';
 
 /// The shared manager-approval dialog. It collects an approver's e-mail and password, sends them to the server
 /// (`POST /api/approvals`) and returns the one-time token the server answers with. **The app never decides whether the
@@ -121,15 +122,11 @@ class _ApprovalDialogState extends State<ApprovalDialog> {
         ? null
         : (widget.amountFormatter?.call(widget.request) ??
             widget.request.amount!.toStringAsFixed(2));
-    return AlertDialog(
+    return HeaderedAlertDialog(
+      closeEnabled: !_busy,
       key: const ValueKey('approval-dialog'),
-      title: Row(
-        children: <Widget>[
-          Icon(Icons.admin_panel_settings_outlined, color: PosTheme.primaryGreen),
-          const SizedBox(width: 8),
-          Expanded(child: Text(l10n.approvalDialogTitle)),
-        ],
-      ),
+      icon: Icons.admin_panel_settings_outlined,
+      title: Text(l10n.approvalDialogTitle),
       content: SingleChildScrollView(
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 320, maxWidth: 420),

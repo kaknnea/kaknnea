@@ -161,9 +161,10 @@ void main() {
                 of: find.byType(DialogHeader), matching: find.byType(Container))
             .first,
       );
-      expect(bar.color, PosTheme.primaryGreen);
+      final ColorScheme scheme = Theme.of(tester.element(find.byType(DialogHeader))).colorScheme;
+      expect(bar.color, scheme.primary);
       expect(tester.widget<Text>(find.text('Add Purchase')).style?.color,
-          Colors.white);
+          scheme.onPrimary);
 
       // The X closes it without saving.
       await tester.tap(find.byIcon(Icons.close));

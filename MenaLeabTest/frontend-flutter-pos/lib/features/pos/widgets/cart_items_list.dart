@@ -17,6 +17,7 @@ import '../services/printing/receipt_view_model.dart';
 import 'held_tickets_dialog.dart';
 import 'product_modifier_sheet.dart';
 import 'qty_stepper.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Fires [item] to the kitchen on its own, as a single-item picking slip —
 /// for the item that needs to start cooking now, before the rest of the
@@ -315,7 +316,7 @@ class _CartItemCard extends StatelessWidget {
         text: (item.discountAmount ?? 0).toStringAsFixed(2));
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => HeaderedAlertDialog(
         title: Text(ctx.l10n
             .cartItemsListEditItemTitle(item.product.localizedName(lang))),
         content: SingleChildScrollView(

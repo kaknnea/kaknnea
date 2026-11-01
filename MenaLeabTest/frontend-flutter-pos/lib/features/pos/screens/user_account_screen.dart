@@ -22,6 +22,7 @@ import '../utils/role_limits.dart';
 import '../widgets/store_assignment_field.dart';
 import '../../../core/widgets/store_filter_dropdown.dart';
 import '../widgets/user_permissions_dialog.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 class UserAccountScreen extends ConsumerStatefulWidget {
   const UserAccountScreen({super.key});
@@ -218,7 +219,8 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
               }
             }
 
-            return AlertDialog(
+            return HeaderedAlertDialog(
+              closeEnabled: !saving,
               title: Text(context.l10n.userAccountAddTitle),
               content: SizedBox(
                 width: 380,
@@ -393,7 +395,8 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
             }
           }
 
-          return AlertDialog(
+          return HeaderedAlertDialog(
+            closeEnabled: !saving,
             key: const ValueKey('change-role-dialog'),
             title: Text(context.l10n.roleChangeTitle(user.fullName)),
             content: SizedBox(

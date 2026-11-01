@@ -110,7 +110,7 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
   ) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(dialogContext.l10n.heldTicketsCancelTitle),
         content: Text(
           dialogContext.l10n.heldTicketsCancelConfirm(ticket.id.toString()),
@@ -490,6 +490,7 @@ class _HeldTicketsDialogState extends ConsumerState<HeldTicketsDialog> {
         DialogHeader(
         icon: Icons.history,
         title: context.l10n.heldTicketsTitle,
+        onClose: () => Navigator.of(context).pop(),
         actions: [
           if (!_combineMode && grouped.sessions.length >= 2)
             IconButton(

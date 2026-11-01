@@ -14,6 +14,7 @@ import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/register_access.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../widgets/device_security_card.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Settings -> Register & POS Device.
 ///
@@ -141,7 +142,7 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
       context: context,
       builder: (ctx) {
         final l10n = ctx.l10n;
-        return AlertDialog(
+        return HeaderedAlertDialog(
           key: const ValueKey('register-confirm-dialog'),
           title: Text(rebind
               ? l10n.registerDeviceConfirmChangeTitle
@@ -181,7 +182,7 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
       context: context,
       builder: (ctx) {
         final l10n = ctx.l10n;
-        return AlertDialog(
+        return HeaderedAlertDialog(
           key: const ValueKey('register-confirm-dialog'),
           title: Text(l10n.registerDeviceForceUnbindTitle),
           content: Text(l10n.registerDeviceForceUnbindBody),
@@ -217,7 +218,7 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
       context: context,
       builder: (ctx) {
         final l10n = ctx.l10n;
-        return AlertDialog(
+        return HeaderedAlertDialog(
           key: const ValueKey('register-confirm-dialog'),
           title: Text(l10n.registerDeviceConfirmRemoveTitle),
           content: Text(l10n.registerDeviceConfirmRemoveBody),
@@ -448,7 +449,7 @@ class _RegisterPickerDialogState extends State<_RegisterPickerDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return AlertDialog(
+    return HeaderedAlertDialog(
       key: const ValueKey('register-picker-dialog'),
       title: Text(l10n.registerDevicePickTitle),
       content: SizedBox(

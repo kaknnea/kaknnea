@@ -10,6 +10,7 @@ import '../models/reservation_models.dart';
 import '../providers/reservation_provider.dart';
 import '../services/reservation_service.dart';
 import '../widgets/reservation_status_badge.dart';
+import '../../../core/widgets/dialog_header.dart';
 
 /// Reservation detail + staff actions. Which actions are offered is driven
 /// entirely by the reservation's current status (no client-side state
@@ -80,7 +81,7 @@ class _ReservationDetailScreenState extends ConsumerState<ReservationDetailScree
     final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(l10n.reservationCancelConfirmTitle),
         content: Text(l10n.reservationCancelConfirmMessage(
           _reservation!.tableLabel,

@@ -33,7 +33,7 @@ public class DeviceContextFilter extends OncePerRequestFilter {
 
     public static final String TERMINAL_HEADER = "X-Terminal-Id";
     public static final String TERMINATED_CODE = "DEVICE_TERMINATED";
-    /** 403 code: the request came from a device no manager has placed anywhere yet (no register, no store). */
+    /** 403 code: the request came from a device no administrator has placed anywhere yet (no register, no store). */
     public static final String UNASSIGNED_CODE = "DEVICE_UNASSIGNED";
     public static final String TERMINAL_ATTRIBUTE = "kaknnea.terminalId";
     public static final String BOUND_REGISTER_ATTRIBUTE = "kaknnea.boundRegisterId";
@@ -92,7 +92,7 @@ public class DeviceContextFilter extends OncePerRequestFilter {
      * What an unplaced device may still do:
      * <ul>
      *   <li>ask who it is and whether it is placed: {@code /api/auth/me}, {@code /api/auth/logout}, {@code /api/devices/current};</li>
-     *   <li>be set up: a manager on a brand-new POS binds THIS device to a register from it ({@code /api/devices/**}, and the store /
+     *   <li>be set up: an administrator on a brand-new POS binds THIS device to a register from it ({@code /api/devices/**}, and the store /
      *       register lists that screen reads). Each of those endpoints still checks its own permission and the target store;</li>
      *   <li>anything, for Top Management (SYSTEM_GLOBAL_ACCESS): their device never fixes their store (they switch stores), so an owner's
      *       phone or an unbound owner terminal is not "unassigned".</li>

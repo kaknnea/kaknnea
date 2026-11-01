@@ -1,5 +1,5 @@
 // Phase J on the Kitchen app: device enrollment secrets - the code exchange, the secret in secure storage, the secret sent at every
-// sign-in, and the login screen asking for a manager's code when the server will not take the terminal id alone.
+// sign-in, and the login screen asking for a system administrator's code when the server will not take the terminal id alone.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

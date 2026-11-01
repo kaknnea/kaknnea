@@ -27,7 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
  * Device enrollment (Master Plan phase J): the answer to terminal id spoofing.
  *
  * <ol>
- *   <li>A manager (or top management) issues a one-time <b>enrollment code</b> ({@link #issue}): 10 characters, valid for {@link #CODE_TTL},
+ *   <li>A system administrator issues a one-time <b>enrollment code</b> ({@link #issue}): 10 characters, valid for {@link #CODE_TTL},
  *       one use. Only its SHA-256 hash is stored, with who issued it.</li>
  *   <li>The new device exchanges the code for a <b>device secret</b> ({@link #enroll}): 32 random bytes, returned once. The device keeps it
  *       in its secure storage; the server keeps only its SHA-256 hash ({@code devices.secret_hash}).</li>
@@ -51,7 +51,7 @@ public class DeviceEnrollmentService {
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int SECRET_BYTES = 32;
 
-    /** One issued code, in clear text exactly once (the caller shows it to the manager). */
+    /** One issued code, in clear text exactly once (the caller shows it to the administrator). */
     public record IssuedCode(String code, Instant expiresAt) {}
 
     private final DeviceEnrollmentCodeRepository codes;

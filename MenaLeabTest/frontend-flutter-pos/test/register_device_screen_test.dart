@@ -593,7 +593,7 @@ void main() {
   group('DEVICE_NOT_REGISTERED', () {
     test('opening a shift from an unbound device: the 400 code makes the app reload the device context (the gate closes)', () async {
       final adapter = _ScriptedAdapter((o) => ResponseBody.fromString(
-          '{"message":"This device is not registered to a POS register. Ask a manager to assign it to a register first.","code":"DEVICE_NOT_REGISTERED"}',
+          '{"message":"This device is not registered to a POS register. Ask a system administrator to assign it to a register first.","code":"DEVICE_NOT_REGISTERED"}',
           400,
           headers: {Headers.contentTypeHeader: ['application/json']}));
       final api = ApiService.forTesting(Dio(BaseOptions(baseUrl: 'http://pos.test'))..httpClientAdapter = adapter);

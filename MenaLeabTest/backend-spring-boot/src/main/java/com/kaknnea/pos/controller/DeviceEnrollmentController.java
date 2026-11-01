@@ -12,8 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Device enrollment (see {@link DeviceEnrollmentService}):
  * <ul>
- *   <li>{@code POST /api/devices/enrollment-codes} - a manager or top management (the bind-device right) gets a one-time code, valid for
- *       15 minutes. Under {@code /api/devices/} so a manager can enroll a brand-new POS that is not placed in a store yet
+ *   <li>{@code POST /api/devices/enrollment-codes} - a system administrator (the bind-device right) gets a one-time code, valid for
+ *       15 minutes. Under {@code /api/devices/} so an administrator can enroll a brand-new POS that is not placed in a store yet
  *       (DeviceContextFilter lets that path through).</li>
  *   <li>{@code POST /api/auth/device-enrollment} {"terminalId", "code"} - the device exchanges the code for its device secret. No sign-in:
  *       the code is the credential (one use, per-address brake on wrong codes).</li>

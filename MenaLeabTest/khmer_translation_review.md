@@ -18,7 +18,8 @@ How to read the table:
 | Device enrollment secrets (Phase J) | 17 |
 | Satellite device enrollment | 18 |
 | System administrator messages | 8 |
-| **Total** | **116** |
+| Device enrollment messages | 13 |
+| **Total** | **129** |
 
 ## Terminal identity / device gate (Phase D)
 
@@ -208,3 +209,44 @@ The English of the first six POS rows has changed, but their Khmer has not: it i
 | Key / context | English | Current Khmer |
 |---|---|---|
 | `rolePermissionSystemAdminOnly` | Only a system administrator can change this. | មានតែអ្នកគ្រប់គ្រងប្រព័ន្ធប៉ុណ្ណោះដែលអាចផ្លាស់ប្ដូរវាបាន។ |
+
+## Device enrollment messages
+
+The last messages that sent staff to a manager for something only a system administrator can do: enrollment codes, reinstating a device, and assigning a device to a branch.
+
+The English has changed, but the Khmer has not: it is still the old text that says manager, so each row needs a new translation. Please use the same term as the System administrator messages section above.
+
+`deviceRevokedBody` also changes in meaning: the first sentence no longer says who removed the device, only that it was removed.
+
+### POS app (`frontend-flutter-pos/lib/l10n/app_km.arb`)
+
+| Key / context | English | Current Khmer |
+|---|---|---|
+| `enrollPromptNotEnrolled` | This device must be enrolled before anyone can sign in on it. Ask a system administrator for an enrollment code (Register & POS Device, Code for another device) and type it here. | ឧបករណ៍នេះត្រូវតែចុះឈ្មោះ មុនពេលនរណាម្នាក់អាចចូលប្រើវាបាន។ សូមសុំលេខកូដចុះឈ្មោះពីអ្នកគ្រប់គ្រង (កន្លែងគិតលុយ និងឧបករណ៍ POS, លេខកូដសម្រាប់ឧបករណ៍ផ្សេង) ហើយវាយវានៅទីនេះ។ |
+| `enrollPromptSecretInvalid` | This device could not prove its identity: its device secret is missing or no longer valid. Ask a system administrator for a new enrollment code and type it here. | ឧបករណ៍នេះមិនអាចបញ្ជាក់អត្តសញ្ញាណរបស់វាបានទេ៖ សោសម្ងាត់ឧបករណ៍របស់វាបាត់ ឬលែងមានសុពលភាព។ សូមសុំលេខកូដចុះឈ្មោះថ្មីពីអ្នកគ្រប់គ្រង ហើយវាយវានៅទីនេះ។ |
+
+### Mobile app (`frontend_flutter_mobile_app/lib/l10n/app_km.arb`)
+
+| Key / context | English | Current Khmer |
+|---|---|---|
+| `enrollPromptNotEnrolled` | This device must be enrolled before anyone can sign in on it. Ask a system administrator for an enrollment code (on the POS: Register & POS Device, Code for another device) and type it here. | ឧបករណ៍នេះត្រូវតែចុះឈ្មោះ មុនពេលនរណាម្នាក់អាចចូលប្រើវាបាន។ សូមសុំលេខកូដចុះឈ្មោះពីអ្នកគ្រប់គ្រង (នៅលើ POS៖ កន្លែងគិតលុយ និងឧបករណ៍ POS, លេខកូដសម្រាប់ឧបករណ៍ផ្សេង) ហើយវាយវានៅទីនេះ។ |
+| `enrollPromptSecretInvalid` | This device could not prove its identity: its device secret is missing or no longer valid. Ask a system administrator for a new enrollment code and type it here. | ឧបករណ៍នេះមិនអាចបញ្ជាក់អត្តសញ្ញាណរបស់វាបានទេ៖ សោសម្ងាត់ឧបករណ៍របស់វាបាត់ ឬលែងមានសុពលភាព។ សូមសុំលេខកូដចុះឈ្មោះថ្មីពីអ្នកគ្រប់គ្រង ហើយវាយវានៅទីនេះ។ |
+| `deviceRevokedBody` | This device was removed, so it can no longer sign in. Ask a system administrator to reinstate it. | អ្នកគ្រប់គ្រងបានដកឧបករណ៍នេះចេញ ដូច្នេះវាមិនអាចចូលប្រើបានទៀតទេ។ សូមសុំអ្នកគ្រប់គ្រងឱ្យបើកវាឡើងវិញ។ |
+
+### Waiter app (`frontend_flutter_waiter_order/lib/l10n/app_km.arb`)
+
+| Key / context | English | Current Khmer |
+|---|---|---|
+| `enrollPromptNotEnrolled` | This device must be enrolled before anyone can sign in on it. Ask a system administrator for an enrollment code (on the POS: Register & POS Device, Code for another device) and type it here. | ឧបករណ៍នេះត្រូវតែចុះឈ្មោះ មុនពេលនរណាម្នាក់អាចចូលប្រើវាបាន។ សូមសុំលេខកូដចុះឈ្មោះពីអ្នកគ្រប់គ្រង (នៅលើ POS៖ កន្លែងគិតលុយ និងឧបករណ៍ POS, លេខកូដសម្រាប់ឧបករណ៍ផ្សេង) ហើយវាយវានៅទីនេះ។ |
+| `enrollPromptSecretInvalid` | This device could not prove its identity: its device secret is missing or no longer valid. Ask a system administrator for a new enrollment code and type it here. | ឧបករណ៍នេះមិនអាចបញ្ជាក់អត្តសញ្ញាណរបស់វាបានទេ៖ សោសម្ងាត់ឧបករណ៍របស់វាបាត់ ឬលែងមានសុពលភាព។ សូមសុំលេខកូដចុះឈ្មោះថ្មីពីអ្នកគ្រប់គ្រង ហើយវាយវានៅទីនេះ។ |
+| `deviceRevokedBody` | This device was removed, so it can no longer sign in. Ask a system administrator to reinstate it. | អ្នកគ្រប់គ្រងបានដកឧបករណ៍នេះចេញ ដូច្នេះវាមិនអាចចូលប្រើបានទៀតទេ។ សូមសុំអ្នកគ្រប់គ្រងឱ្យបើកវាឡើងវិញ។ |
+| `deviceGateAwaitingBody` | Waiting for a system administrator to assign this device to a branch. | កំពុងរង់ចាំអ្នកគ្រប់គ្រងកំណត់ឧបករណ៍នេះទៅសាខាមួយ។ |
+
+### Kitchen app (`frontend_flutter_displayscreen_kitchen/lib/l10n/app_km.arb`)
+
+| Key / context | English | Current Khmer |
+|---|---|---|
+| `enrollPromptNotEnrolled` | This device must be enrolled before anyone can sign in on it. Ask a system administrator for an enrollment code (on the POS: Register & POS Device, Code for another device) and type it here. | ឧបករណ៍នេះត្រូវតែចុះឈ្មោះ មុនពេលនរណាម្នាក់អាចចូលប្រើវាបាន។ សូមសុំលេខកូដចុះឈ្មោះពីអ្នកគ្រប់គ្រង (នៅលើ POS៖ កន្លែងគិតលុយ និងឧបករណ៍ POS, លេខកូដសម្រាប់ឧបករណ៍ផ្សេង) ហើយវាយវានៅទីនេះ។ |
+| `enrollPromptSecretInvalid` | This device could not prove its identity: its device secret is missing or no longer valid. Ask a system administrator for a new enrollment code and type it here. | ឧបករណ៍នេះមិនអាចបញ្ជាក់អត្តសញ្ញាណរបស់វាបានទេ៖ សោសម្ងាត់ឧបករណ៍របស់វាបាត់ ឬលែងមានសុពលភាព។ សូមសុំលេខកូដចុះឈ្មោះថ្មីពីអ្នកគ្រប់គ្រង ហើយវាយវានៅទីនេះ។ |
+| `deviceRevokedBody` | This device was removed, so it can no longer sign in. Ask a system administrator to reinstate it. | អ្នកគ្រប់គ្រងបានដកឧបករណ៍នេះចេញ ដូច្នេះវាមិនអាចចូលប្រើបានទៀតទេ។ សូមសុំអ្នកគ្រប់គ្រងឱ្យបើកវាឡើងវិញ។ |
+| `deviceGateAwaitingBody` | Waiting for a system administrator to assign this device to a branch. | កំពុងរង់ចាំអ្នកគ្រប់គ្រងកំណត់ឧបករណ៍នេះទៅសាខាមួយ។ |

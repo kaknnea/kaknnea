@@ -37,7 +37,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         .read(authProvider.notifier)
         .login(_emailController.text.trim(), _passwordController.text.trim());
     // The server will not take this device's terminal id alone (an enrolled device without its secret, or enrollment is required):
-    // enroll it with a manager's one-time code, then sign in again.
+    // enroll it with a system administrator's one-time code, then sign in again.
     final error = ref.read(authProvider).error;
     if (!mounted || !needsEnrollment(error)) return;
     final enrolled = await showEnrollmentDialog(

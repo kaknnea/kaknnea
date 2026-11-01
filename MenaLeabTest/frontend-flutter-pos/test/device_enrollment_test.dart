@@ -1,5 +1,5 @@
 // Phase J: device enrollment secrets on the POS - the code exchange, the secret in secure storage, the secret sent at every sign-in, the
-// Register & POS Device card, and the login screen asking for a manager's code when the server will not take the terminal id alone.
+// Register & POS Device card, and the login screen asking for a system administrator's code when the server will not take the terminal id alone.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -132,7 +132,7 @@ void main() {
       return api;
     }
 
-    testWidgets('a cashier on an unenrolled POS is told to ask a manager, with no enroll buttons', (tester) async {
+    testWidgets('a cashier on an unenrolled POS is told to ask a system administrator, with no enroll buttons', (tester) async {
       await pump(tester, const ['POS_REGISTER_VIEW']);
       expect(find.byKey(const ValueKey('device-security-not-enrolled')), findsOneWidget);
       expect(find.text(_l10n.deviceSecurityAskManager), findsOneWidget);

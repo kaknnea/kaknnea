@@ -8816,11 +8816,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get enrollPromptNotEnrolled =>
-      'This device must be enrolled before anyone can sign in on it. Ask a manager for an enrollment code (Register & POS Device, Code for another device) and type it here.';
+      'This device must be enrolled before anyone can sign in on it. Ask a system administrator for an enrollment code (Register & POS Device, Code for another device) and type it here.';
 
   @override
   String get enrollPromptSecretInvalid =>
-      'This device could not prove its identity: its device secret is missing or no longer valid. Ask a manager for a new enrollment code and type it here.';
+      'This device could not prove its identity: its device secret is missing or no longer valid. Ask a system administrator for a new enrollment code and type it here.';
 
   @override
   String get enrollCodeLabel => 'Enrollment code';

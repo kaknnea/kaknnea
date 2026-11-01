@@ -144,7 +144,7 @@ public class DeviceService {
 
     /**
      * Lets a terminated device sign in again. Top management only (all-stores access, on top of the endpoint's permission). It comes back
-     * bound to no register - its store is remembered - so a manager assigns a register again before it can sell. Idempotent.
+     * bound to no register - its store is remembered - so a system administrator assigns a register again before it can sell. Idempotent.
      */
     @Transactional
     public DeviceDtos.DeviceResponse reinstate(Long deviceId) {

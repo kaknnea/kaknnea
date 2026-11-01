@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  *       of an enrolled POS cannot sign in "as" it;</li>
  *   <li>a device that was never enrolled signs in as before while {@code app.security.require-device-secret} is off (the default, so the
  *       satellite apps keep working until each of them enrolls); with it on, it is refused with {@code 400 DEVICE_NOT_ENROLLED} and must
- *       be enrolled with a manager's code first.</li>
+ *       be enrolled with a system administrator's code first.</li>
  * </ul>
  * A sign-in without a terminal id (the admin web panel) is not a device sign-in: {@link ClientIdentityPolicy} decides whether it is allowed.
  */
@@ -42,12 +42,12 @@ public class DeviceSecretPolicy {
         Device device = devices.findByTerminalId(terminalId.trim()).orElse(null);
         if (device != null && device.isEnrolled()) {
             if (!DeviceEnrollmentService.secretMatches(device.getSecretHash(), presentedSecret)) {
-                throw new CodedApiException(SECRET_INVALID, "This device could not prove its identity. Enroll it again with a manager's code.");
+                throw new CodedApiException(SECRET_INVALID, "This device could not prove its identity. Enroll it again with a system administrator's code.");
             }
             return;
         }
         if (required) {
-            throw new CodedApiException(NOT_ENROLLED, "This device is not enrolled. Ask a manager for an enrollment code.");
+            throw new CodedApiException(NOT_ENROLLED, "This device is not enrolled. Ask a system administrator for an enrollment code.");
         }
     }
 }

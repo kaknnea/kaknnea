@@ -11,14 +11,14 @@ bool needsEnrollment(Object? error) =>
     error is ApiException &&
     (error.code == DeviceSecretHeader.secretInvalid || error.code == DeviceSecretHeader.notEnrolled);
 
-/// Asks for a manager's enrollment code and exchanges it for this device's secret. True once the device is enrolled.
+/// Asks for a system administrator's enrollment code and exchanges it for this device's secret. True once the device is enrolled.
 Future<bool?> showEnrollmentDialog(BuildContext context, {required bool notEnrolled}) => showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => EnrollmentDialog(notEnrolled: notEnrolled),
     );
 
-/// The one-time enrollment code a manager issued on the POS (Register & POS Device, "Code for another device"): exchanged for this
+/// The one-time enrollment code a system administrator issued on the POS (Register & POS Device, "Code for another device"): exchanged for this
 /// device's secret (see DeviceEnrollmentService). Pops true once the device is enrolled.
 class EnrollmentDialog extends ConsumerStatefulWidget {
   const EnrollmentDialog({super.key, required this.notEnrolled});

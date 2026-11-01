@@ -664,7 +664,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceGateAwaitingBody.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for a manager to assign this device to a branch.'**
+  /// **'Waiting for a system administrator to assign this device to a branch.'**
   String get deviceGateAwaitingBody;
 
   /// No description provided for @deviceGateDeviceId.
@@ -706,7 +706,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceRevokedBody.
   ///
   /// In en, this message translates to:
-  /// **'A manager removed this device, so it can no longer sign in. Ask a manager to reinstate it.'**
+  /// **'This device was removed, so it can no longer sign in. Ask a system administrator to reinstate it.'**
   String get deviceRevokedBody;
 
   /// No description provided for @enrollPromptTitle.
@@ -718,13 +718,13 @@ abstract class AppLocalizations {
   /// No description provided for @enrollPromptNotEnrolled.
   ///
   /// In en, this message translates to:
-  /// **'This device must be enrolled before anyone can sign in on it. Ask a manager for an enrollment code (on the POS: Register & POS Device, Code for another device) and type it here.'**
+  /// **'This device must be enrolled before anyone can sign in on it. Ask a system administrator for an enrollment code (on the POS: Register & POS Device, Code for another device) and type it here.'**
   String get enrollPromptNotEnrolled;
 
   /// No description provided for @enrollPromptSecretInvalid.
   ///
   /// In en, this message translates to:
-  /// **'This device could not prove its identity: its device secret is missing or no longer valid. Ask a manager for a new enrollment code and type it here.'**
+  /// **'This device could not prove its identity: its device secret is missing or no longer valid. Ask a system administrator for a new enrollment code and type it here.'**
   String get enrollPromptSecretInvalid;
 
   /// No description provided for @enrollCodeLabel.

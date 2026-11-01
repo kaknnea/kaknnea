@@ -11,7 +11,7 @@ import '../../../core/utils/register_access.dart';
 /// Keeps the Register (cart) and the Shift screen out of reach of a POS device that is not bound to a register.
 ///
 /// Nothing is guessed for an unbound device: whoever holds `SHIFTS_REGISTERS_BIND_DEVICE` is sent to Register & POS Device to bind it,
-/// everyone else is told to ask a manager. The device status is the one [deviceRegisterProvider] loads from `GET /api/devices/current`;
+/// everyone else is told to ask a system administrator. The device status is the one [deviceRegisterProvider] loads from `GET /api/devices/current`;
 /// until it has answered (or when it could not be asked) the page stays closed too. The server refuses to open a shift from an unbound
 /// device as well (`DEVICE_NOT_REGISTERED`) - this only decides what is offered.
 ///

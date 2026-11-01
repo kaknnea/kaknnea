@@ -7227,7 +7227,7 @@ abstract class AppLocalizations {
   /// No description provided for @registerDeviceContactManager.
   ///
   /// In en, this message translates to:
-  /// **'Contact a manager to assign this POS to a register.'**
+  /// **'Contact a system administrator to assign this POS to a register.'**
   String get registerDeviceContactManager;
 
   /// No description provided for @registerDeviceUnknownDevice.
@@ -10744,7 +10744,7 @@ abstract class AppLocalizations {
   /// No description provided for @inventoryStoreUnboundMessage.
   ///
   /// In en, this message translates to:
-  /// **'Inventory belongs to a store, and this POS gets its store from its register. Ask a manager to assign this device to an active register, then try again.'**
+  /// **'Inventory belongs to a store, and this POS gets its store from its register. Ask a system administrator to assign this device to an active register, then try again.'**
   String get inventoryStoreUnboundMessage;
 
   /// No description provided for @inventoryStoreErrorTitle.
@@ -12934,7 +12934,7 @@ abstract class AppLocalizations {
   /// No description provided for @storesRegistersNotAllowed.
   ///
   /// In en, this message translates to:
-  /// **'Only an owner or manager can manage stores and registers.'**
+  /// **'Only a system administrator can manage stores and registers.'**
   String get storesRegistersNotAllowed;
 
   /// No description provided for @storesRegistersAddStore.
@@ -15424,7 +15424,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceGateNotRegisteredBody.
   ///
   /// In en, this message translates to:
-  /// **'This device is not registered to a POS terminal. Please ask a manager.'**
+  /// **'This device is not registered to a POS terminal. Please ask a system administrator.'**
   String get deviceGateNotRegisteredBody;
 
   /// No description provided for @deviceGateRefresh.
@@ -15610,7 +15610,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceMgmtReinstateBody.
   ///
   /// In en, this message translates to:
-  /// **'This device will be able to sign in again. It comes back bound to no register; a manager assigns one before it can sell.'**
+  /// **'This device will be able to sign in again. It comes back bound to no register; a system administrator assigns one before it can sell.'**
   String get deviceMgmtReinstateBody;
 
   /// No description provided for @deviceMgmtReinstateConfirm.
@@ -15856,7 +15856,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceSecurityAskManager.
   ///
   /// In en, this message translates to:
-  /// **'Ask a manager to enroll this device.'**
+  /// **'Ask a system administrator to enroll this device.'**
   String get deviceSecurityAskManager;
 
   /// No description provided for @enrollPromptTitle.

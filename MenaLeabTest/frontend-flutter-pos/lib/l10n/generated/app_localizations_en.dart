@@ -3974,7 +3974,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get registerDeviceContactManager =>
-      'Contact a manager to assign this POS to a register.';
+      'Contact a system administrator to assign this POS to a register.';
 
   @override
   String get registerDeviceUnknownDevice =>
@@ -5998,7 +5998,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inventoryStoreUnboundMessage =>
-      'Inventory belongs to a store, and this POS gets its store from its register. Ask a manager to assign this device to an active register, then try again.';
+      'Inventory belongs to a store, and this POS gets its store from its register. Ask a system administrator to assign this device to an active register, then try again.';
 
   @override
   String get inventoryStoreErrorTitle => 'Couldn\'t load this device\'s store';
@@ -7186,7 +7186,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storesRegistersNotAllowed =>
-      'Only an owner or manager can manage stores and registers.';
+      'Only a system administrator can manage stores and registers.';
 
   @override
   String get storesRegistersAddStore => 'Add store';
@@ -8548,7 +8548,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceGateNotRegisteredBody =>
-      'This device is not registered to a POS terminal. Please ask a manager.';
+      'This device is not registered to a POS terminal. Please ask a system administrator.';
 
   @override
   String get deviceGateRefresh => 'Check again';
@@ -8662,7 +8662,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceMgmtReinstateBody =>
-      'This device will be able to sign in again. It comes back bound to no register; a manager assigns one before it can sell.';
+      'This device will be able to sign in again. It comes back bound to no register; a system administrator assigns one before it can sell.';
 
   @override
   String get deviceMgmtReinstateConfirm => 'Reinstate';
@@ -8808,7 +8808,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deviceSecurityAskManager => 'Ask a manager to enroll this device.';
+  String get deviceSecurityAskManager =>
+      'Ask a system administrator to enroll this device.';
 
   @override
   String get enrollPromptTitle => 'Enroll this device';

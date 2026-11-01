@@ -52,7 +52,7 @@ void main() {
     await _pump(tester, _cashier, FakeDeviceService((_) => unboundDeviceJson));
     expect(find.text(cart), findsNothing);
     expect(find.byKey(const ValueKey('device-gate-unbound-cashier')), findsOneWidget);
-    expect(find.text('This device is not registered to a POS terminal. Please ask a manager.'), findsOneWidget);
+    expect(find.text('This device is not registered to a POS terminal. Please ask a system administrator.'), findsOneWidget);
     expect(find.byKey(const ValueKey('device-gate-open-setup')), findsNothing);
     expect(find.byKey(const ValueKey('device-gate-refresh')), findsOneWidget);
     expect(find.byKey(const ValueKey('device-gate-logout')), findsOneWidget);

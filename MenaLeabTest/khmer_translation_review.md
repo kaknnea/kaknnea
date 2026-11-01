@@ -7,6 +7,7 @@ How to read the table:
 - **Key** is the message id in the app's translation file (shown under each section), so a correction can be applied exactly.
 - Text in `{curly braces}` is a placeholder the app fills in (a name, a number, a code). Keep it unchanged, in a place that reads naturally in Khmer.
 - The same key can appear for several apps (Mobile, Waiter, Kitchen share the enrollment screens). Each app has its own file, so each row is corrected separately; the texts can differ.
+- If a key appears in more than one section, the latest section is the current text.
 - The web admin panel is English-only for now and has no Khmer strings yet.
 
 | Section | Strings |
@@ -16,7 +17,8 @@ How to read the table:
 | Cross-store filters & mobile dashboard (Phase I) | 25 |
 | Device enrollment secrets (Phase J) | 17 |
 | Satellite device enrollment | 18 |
-| **Total** | **108** |
+| System administrator messages | 8 |
+| **Total** | **116** |
 
 ## Terminal identity / device gate (Phase D)
 
@@ -180,3 +182,29 @@ How to read the table:
 | `enrollCodeLabel` | Enrollment code | លេខកូដចុះឈ្មោះ |
 | `enrollSubmit` | Enroll and sign in | ចុះឈ្មោះ និងចូល |
 | `enrollCodeInvalid` | That code is not valid (unknown, already used or expired). | លេខកូដនោះមិនត្រឹមត្រូវទេ (មិនស្គាល់ ប្រើរួចហើយ ឬផុតកំណត់)។ |
+
+## System administrator messages
+
+Only a system administrator can now create stores and registers and enroll or assign devices, so these messages name that person instead of a manager or an owner.
+
+The English of the first six POS rows has changed, but their Khmer has not: it is still the old text that says manager (or owner), so each one needs a new translation. Please use the same term for "system administrator" in all of them, so staff always know who to ask. The current term is the one in the last row, អ្នកគ្រប់គ្រងប្រព័ន្ធ.
+
+`rolePermissionSystemAdminOnly` is new. It already says the right thing and only needs checking.
+
+### POS app (`frontend-flutter-pos/lib/l10n/app_km.arb`)
+
+| Key / context | English | Current Khmer |
+|---|---|---|
+| `registerDeviceContactManager` | Contact a system administrator to assign this POS to a register. | សូមទាក់ទងអ្នកគ្រប់គ្រងដើម្បីកំណត់ POS នេះទៅម៉ាស៊ីនគិតលុយ។ |
+| `deviceGateNotRegisteredBody` | This device is not registered to a POS terminal. Please ask a system administrator. | ឧបករណ៍នេះមិនទាន់បានចុះឈ្មោះជាស្ថានីយ POS ទេ។ សូមសួរអ្នកគ្រប់គ្រង។ |
+| `deviceSecurityAskManager` | Ask a system administrator to enroll this device. | សូមសុំអ្នកគ្រប់គ្រងឱ្យចុះឈ្មោះឧបករណ៍នេះ។ |
+| `inventoryStoreUnboundMessage` | Inventory belongs to a store, and this POS gets its store from its register. Ask a system administrator to assign this device to an active register, then try again. | ស្តុកជាកម្មសិទ្ធិរបស់ហាងមួយ ហើយ POS នេះដឹងហាងរបស់វាតាមរយៈម៉ាស៊ីនគិតលុយ។ សូមឱ្យអ្នកគ្រប់គ្រងកំណត់ឧបករណ៍នេះទៅម៉ាស៊ីនគិតលុយដែលដំណើរការ រួចព្យាយាមម្តងទៀត។ |
+| `storesRegistersNotAllowed` | Only a system administrator can manage stores and registers. | មានតែម្ចាស់ ឬអ្នកគ្រប់គ្រងប៉ុណ្ណោះដែលអាចគ្រប់គ្រងហាង និងម៉ាស៊ីនគិតលុយ។ |
+| `deviceMgmtReinstateBody` | This device will be able to sign in again. It comes back bound to no register; a system administrator assigns one before it can sell. | ឧបករណ៍នេះនឹងអាចចូលម្តងទៀត។ វាត្រឡប់មកវិញដោយមិនទាន់ភ្ជាប់ម៉ាស៊ីនគិតលុយ ត្រូវឱ្យអ្នកគ្រប់គ្រងកំណត់ម៉ាស៊ីនគិតលុយមុនពេលវាអាចលក់។ |
+| `rolePermissionSystemAdminOnly` | Only a system administrator can change this. | មានតែអ្នកគ្រប់គ្រងប្រព័ន្ធប៉ុណ្ណោះដែលអាចផ្លាស់ប្ដូរវាបាន។ |
+
+### Mobile app (`frontend_flutter_mobile_app/lib/l10n/app_km.arb`)
+
+| Key / context | English | Current Khmer |
+|---|---|---|
+| `rolePermissionSystemAdminOnly` | Only a system administrator can change this. | មានតែអ្នកគ្រប់គ្រងប្រព័ន្ធប៉ុណ្ណោះដែលអាចផ្លាស់ប្ដូរវាបាន។ |

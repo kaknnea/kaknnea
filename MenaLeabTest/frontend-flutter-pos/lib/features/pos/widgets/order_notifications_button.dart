@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/permissions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/qr_order_event.dart';
@@ -23,6 +26,8 @@ class OrderNotificationsButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final features = ref.watch(activeStoreFeaturesProvider);
+    if (!features.qrMenu && !features.waiterApp) return const SizedBox.shrink();
     final state = ref.watch(orderNotificationsProvider);
     final l10n = context.l10n;
 
@@ -231,36 +236,38 @@ class _NotificationTileState extends ConsumerState<_NotificationTile> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                key: Key('reject_order_${event.saleId}'),
-                onPressed: _busy ? null : _reject,
-                child: _rejecting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(l10n.orderNotificationsReject),
-              ),
-              const SizedBox(width: 4),
-              FilledButton(
-                key: Key('accept_order_${event.saleId}'),
-                onPressed: _busy ? null : _accept,
-                child: _accepting
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : Text(l10n.orderNotificationsAccept),
-              ),
-            ],
-          ),
+          if (Permissions.has(ref.watch(currentUserProvider), 'DINING_KITCHEN_SEND')) ...[
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  key: Key('reject_order_${event.saleId}'),
+                  onPressed: _busy ? null : _reject,
+                  child: _rejecting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(l10n.orderNotificationsReject),
+                ),
+                const SizedBox(width: 4),
+                FilledButton(
+                  key: Key('accept_order_${event.saleId}'),
+                  onPressed: _busy ? null : _accept,
+                  child: _accepting
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : Text(l10n.orderNotificationsAccept),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

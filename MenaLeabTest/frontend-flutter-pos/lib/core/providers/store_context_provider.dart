@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/permitted_store.dart';
+import '../models/store_type.dart';
 import '../services/store_scoped_reads.dart';
 import '../utils/settings_access.dart';
 import '../utils/user_access.dart';
@@ -30,6 +31,12 @@ final Provider<int?> sessionUserIdProvider = Provider<int?>(
 /// Only they get the store switcher; everyone else is locked to their own store.
 final Provider<bool> canSwitchStoreProvider = Provider<bool>(
   (final Ref ref) => ref.watch(storePolicyProvider.select((p) => p.allStoresAccess)),
+);
+
+/// Back Office General Staff (and Top Management): may open Back Office screens (Dashboard, Reports, Finance)
+/// without being bound to a physical POS register, while still requiring a bound register to open `/pos` or `/shifts`.
+final Provider<bool> hasBackofficeAccessProvider = Provider<bool>(
+  (final Ref ref) => ref.watch(storePolicyProvider.select((p) => p.backofficeAccess || p.allStoresAccess)),
 );
 
 /// May this user change COMPANY-WIDE settings (a "king")? Exactly the server's `requireTopManagement`: a permission that writes company-wide
@@ -176,4 +183,26 @@ final Provider<int?> activeStoreIdProvider = Provider<int?>((final Ref ref) {
   ref.watch(deviceRegisterProvider);
   if (ctx.allStores) return null;
   return ctx.selectedId ?? StoreScopedReads.deviceStoreId ?? ref.watch(pickedStoreIdProvider);
+});
+
+/// The currently active [PermittedStore], or null when in "All stores" view or before stores load.
+final Provider<PermittedStore?> activeStoreProvider = Provider<PermittedStore?>((final Ref ref) {
+  final stores = ref.watch(myStoresProvider).valueOrNull;
+  if (stores == null || stores.isEmpty) return null;
+  final activeId = ref.watch(activeStoreIdProvider);
+  if (activeId == null) {
+    final ctx = ref.watch(storeContextProvider);
+    if (ctx.allStores) return null;
+    return stores.length == 1 ? stores.single : null;
+  }
+  for (final s in stores) {
+    if (s.id == activeId) return s;
+  }
+  return null;
+});
+
+/// Resolved feature flags for the active store (`RESTAURANT` defaults when unknown or in "All stores" view).
+final Provider<StoreFeatures> activeStoreFeaturesProvider = Provider<StoreFeatures>((final Ref ref) {
+  final store = ref.watch(activeStoreProvider);
+  return store?.resolvedFeatures ?? StoreFeatures.forType(StoreType.restaurant);
 });

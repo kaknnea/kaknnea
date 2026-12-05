@@ -30,7 +30,7 @@ class DeviceBindingGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
     if (user == null) return child; // signed out: the login flow owns the screen
-    if (allowTopManagement && ref.watch(canSwitchStoreProvider)) return child;
+    if (allowTopManagement && ref.watch(hasBackofficeAccessProvider)) return child;
     final device = ref.watch(deviceRegisterProvider);
     return device.when(
       loading: () => const _GateScaffold(key: ValueKey('device-gate-loading'), child: CircularProgressIndicator()),

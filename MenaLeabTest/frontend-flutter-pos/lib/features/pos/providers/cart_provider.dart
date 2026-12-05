@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/utils/money.dart';
 import '../../../core/utils/tax_calculator.dart';
 import '../models/cart_models.dart';
@@ -96,8 +97,8 @@ class CartState {
     this.hasRestoredOnce = false,
   });
 
-  factory CartState.initial() =>
-      CartState(items: <CartItem>[], orderMode: OrderMode.dineIn);
+  factory CartState.initial({OrderMode orderMode = OrderMode.dineIn}) =>
+      CartState(items: <CartItem>[], orderMode: orderMode);
 
   final List<CartItem> items;
   final double discount;
@@ -359,23 +360,34 @@ class CartMutationResult {
 class CartNotifier extends StateNotifier<CartState> {
   static const _cartPrefsKey = 'cart_state_v2';
 
+  String get _prefsKey =>
+      _userId == null ? _cartPrefsKey : '${_cartPrefsKey}_$_userId';
+
+  OrderMode get _defaultOrderMode =>
+      _ref.read(activeStoreFeaturesProvider).barcodeFirst
+          ? OrderMode.takeaway
+          : OrderMode.dineIn;
+
   // ── OFFLINE ───────────────────────────────────────────────────────────
   // Restores the cart when the application starts.
   /// Loading is true while SharedPreferences is being checked.
   /// Loading always becomes false when the operation finishes,
   /// whether cart data exists, does not exist, or restoration fails.
   /// Used by: the constructor below, so it runs once on app startup.
+  bool _hasExplicitMutation = false;
+
   Future<void> restoreCart() async {
     state = state.copyWith(loading: true);
 
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
+      if (!mounted || _hasExplicitMutation) return;
 
-      final String? jsonString = prefs.getString(_cartPrefsKey);
+      final String? jsonString = prefs.getString(_prefsKey);
 
       // No saved cart.
       if (jsonString == null || jsonString.isEmpty) {
-        state = CartState.initial().copyWith(
+        state = CartState.initial(orderMode: _defaultOrderMode).copyWith(
           loading: true,
         );
         return;
@@ -385,26 +397,33 @@ class CartNotifier extends StateNotifier<CartState> {
           json.decode(jsonString) as Map<String, dynamic>;
 
       final CartState restored = CartState.fromJson(decoded);
+      final bool allowDineIn =
+          !_ref.read(activeStoreFeaturesProvider).barcodeFirst;
 
       // Keep loading true until finally executes.
       // Remove an old waiting number when the restored cart is empty.
       state = restored.copyWith(
         loading: true,
+        orderMode: !allowDineIn && restored.orderMode == OrderMode.dineIn
+            ? OrderMode.takeaway
+            : restored.orderMode,
         clearWaitingNumber: restored.items.isEmpty,
       );
     } catch (error, stackTrace) {
       debugPrint('Cart restore failed: $error');
       debugPrintStack(stackTrace: stackTrace);
 
-      state = CartState.initial().copyWith(
+      state = CartState.initial(orderMode: _defaultOrderMode).copyWith(
         loading: true,
       );
     } finally {
       // This always executes, including after return or error.
-      state = state.copyWith(
-        loading: false,
-        hasRestoredOnce: true,
-      );
+      if (mounted) {
+        state = state.copyWith(
+          loading: false,
+          hasRestoredOnce: true,
+        );
+      }
     }
   }
 
@@ -416,7 +435,7 @@ class CartNotifier extends StateNotifier<CartState> {
   Future<void> persistCart() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_cartPrefsKey, json.encode(state.toJson()));
+      await prefs.setString(_prefsKey, json.encode(state.toJson()));
     } catch (e) {
       debugPrint('Cart persist skipped: $e');
     }
@@ -442,8 +461,14 @@ class CartNotifier extends StateNotifier<CartState> {
   CartNotifier(
     this.service,
     this.waitingNumberService,
-    this._ref,
-  ) : super(CartState.initial().copyWith(loading: true)) {
+    this._ref, {
+    int? userId,
+  })  : _userId = userId,
+        super(CartState.initial(
+          orderMode: _ref.read(activeStoreFeaturesProvider).barcodeFirst
+              ? OrderMode.takeaway
+              : OrderMode.dineIn,
+        ).copyWith(loading: true)) {
     restoreCart();
   }
 
@@ -451,6 +476,7 @@ class CartNotifier extends StateNotifier<CartState> {
   final CartService service;
   final WaitingNumberService waitingNumberService;
   final Ref _ref;
+  final int? _userId;
 
   // ── SWITCH POINT (via `service`) ──────────────────────────────────────
   /// Loads the cart from the service. `service` was injected by
@@ -511,6 +537,7 @@ class CartNotifier extends StateNotifier<CartState> {
     String? discountReason,
     OrderMode? orderMode,
   }) async {
+    _hasExplicitMutation = true;
     state = state.copyWith(loading: true);
     try {
       state = CartState.initial().copyWith(
@@ -1041,7 +1068,7 @@ class CartNotifier extends StateNotifier<CartState> {
     // failure below (e.g. a network blip clearing the remote cart) can
     // never leave the SharedPreferences snapshot stuck with stale items
     // that `restoreCart()` would bring back on the next refresh.
-    state = CartState.initial();
+    state = CartState.initial(orderMode: _defaultOrderMode);
     await persistCart();
     await _syncService(() => service.clearCart(), 'clear');
     state = state.copyWith(loading: false);
@@ -1165,6 +1192,9 @@ class CartNotifier extends StateNotifier<CartState> {
 final StateNotifierProvider<CartNotifier, CartState> cartProvider =
     StateNotifierProvider<CartNotifier, CartState>(
         (final StateNotifierProviderRef<CartNotifier, CartState> ref) {
+  // Recreate & isolate the cart per signed-in user so fast shift handoffs
+  // (Cashier A logs out -> Cashier B logs in) never leak unpaid items/customer/table.
+  final int? userId = ref.watch(sessionUserIdProvider);
   final CartService service = ref.read(cartServiceProvider);
   final WaitingNumberService waitingNumberService =
       ref.read(waitingNumberServiceProvider);
@@ -1173,5 +1203,6 @@ final StateNotifierProvider<CartNotifier, CartState> cartProvider =
     service,
     waitingNumberService,
     ref,
+    userId: userId,
   );
 });

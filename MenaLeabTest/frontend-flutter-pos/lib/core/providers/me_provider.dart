@@ -17,6 +17,7 @@ class StorePolicy {
     this.refundApprovalLimit,
     this.refundApprovalExempt = false,
     this.allStoresAccess = false,
+    this.backofficeAccess = false,
   });
 
   /// A till user may discount up to this % of the bill without approval.
@@ -37,6 +38,9 @@ class StorePolicy {
   /// True when the user may use every store: they may edit the company settings (the store settings are always theirs to edit).
   final bool allStoresAccess;
 
+  /// True for Back Office General Staff (and Top Management): may open Back Office screens without a bound POS register.
+  final bool backofficeAccess;
+
   static StorePolicy fromMe(final Map<String, dynamic> json) => StorePolicy(
         discountLimitPercent: (json['discountLimitPercent'] as num?)?.toDouble(),
         cashEventLimit: (json['cashEventLimit'] as num?)?.toDouble(),
@@ -44,6 +48,7 @@ class StorePolicy {
         refundApprovalLimit: (json['refundApprovalLimit'] as num?)?.toDouble(),
         refundApprovalExempt: json['refundApprovalExempt'] == true,
         allStoresAccess: json['allStoresAccess'] == true,
+        backofficeAccess: json['backofficeAccess'] == true,
       );
 }
 
@@ -68,12 +73,13 @@ class PermissionSync {
   void start() {
     _timer?.cancel();
     _timer = Timer.periodic(interval, (_) => refreshNow());
-    unawaited(refreshNow());
+    unawaited(refreshNow(force: true));
   }
 
   void stop() {
     _timer?.cancel();
     _timer = null;
+    _last = null;
   }
 
   /// Fetches `/api/auth/me` and applies it. Never throws: on any failure the permissions stay as they were.
@@ -112,13 +118,22 @@ final Provider<PermissionSync> permissionSyncProvider =
   return sync;
 });
 
-/// Watch this once at the app root: it starts the sync when someone is signed in and stops it on sign-out.
+/// Watch this once at the app root: it starts the sync when someone is signed in, stops it on sign-out,
+/// and resets [storePolicyProvider] whenever the signed-in user signs out or changes account.
 final Provider<void> permissionSyncLifecycleProvider = Provider<void>((final Ref ref) {
-  final bool signedIn = ref.watch(isAuthenticatedProvider);
   final PermissionSync sync = ref.read(permissionSyncProvider);
-  if (signedIn) {
-    sync.start();
-  } else {
-    sync.stop();
-  }
+  ref.listen<int?>(
+    currentUserProvider.select((final User? u) => u?.id),
+    (final int? prev, final int? next) {
+      if (prev != next) {
+        ref.read(storePolicyProvider.notifier).state = const StorePolicy();
+      }
+      if (next != null) {
+        sync.start();
+      } else {
+        sync.stop();
+      }
+    },
+    fireImmediately: true,
+  );
 });

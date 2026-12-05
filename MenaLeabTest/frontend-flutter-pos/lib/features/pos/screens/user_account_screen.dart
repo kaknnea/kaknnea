@@ -766,7 +766,9 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                   onPressed: _mayChange(user) ? () => _openChangeRoleDialog(user) : null,
                 ),
               if (UserAccess.canManageUserPermissions(ref.watch(currentUserProvider)) &&
-                  user.email.toLowerCase() != (ref.watch(currentUserProvider)?.email ?? '').toLowerCase())
+                  user.email.toLowerCase() != (ref.watch(currentUserProvider)?.email ?? '').toLowerCase() &&
+                  (!user.roles.contains('SYSTEM_ADMIN') ||
+                      (ref.watch(currentUserProvider)?.roles.contains('OWNER') ?? false)))
                 IconButton(
                   key: ValueKey('user-permissions-${user.id}'),
                   icon: const Icon(Icons.tune),
@@ -776,7 +778,16 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
               Switch(
                 value: user.active,
                 activeThumbColor: PosTheme.primaryGreen,
-                onChanged: _canSetStatus ? (value) => _toggleActive(user, value) : null,
+                onChanged: (_canSetStatus &&
+                        user.email.toLowerCase() !=
+                            (ref.watch(currentUserProvider)?.email ?? '')
+                                .toLowerCase() &&
+                        (!user.roles.contains('SYSTEM_ADMIN') ||
+                            (ref.watch(currentUserProvider)?.roles
+                                    .contains('OWNER') ??
+                                false)))
+                    ? (value) => _toggleActive(user, value)
+                    : null,
               ),
             ],
           ),

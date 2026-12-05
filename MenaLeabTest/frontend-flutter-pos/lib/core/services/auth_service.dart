@@ -13,6 +13,7 @@ import '../../core/services/api_service.dart';
 import '../models/auth_models.dart';
 import 'package:pos_core_commons/pos_core_commons.dart';
 
+import 'auth_token_store.dart';
 import 'device_secret_store.dart';
 import 'terminal_id_service.dart';
 
@@ -83,17 +84,13 @@ class AuthService {
   /// by ApiService's 401 interceptor (see api_service.dart onUnauthorized)
   /// to force a re-login when the backend rejects the session.
   Future<void> logout() async {
+    await AuthTokenStore.instance.clear();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(AppConfig.authTokenKey);
     await prefs.remove(AppConfig.userKey);
   }
 
-  /// Reads the cached bearer token. Used by ApiService (`_getAuthToken`) to
-  /// stamp the `Authorization` header on every outgoing ONLINE request.
-  Future<String?> getToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(AppConfig.authTokenKey);
-  }
+  /// Reads the cached bearer token from secure storage.
+  Future<String?> getToken() => AuthTokenStore.instance.read();
 
   /// Reads the cached logged-in user. Used by auth_provider.dart to restore
   /// the session on app startup without calling the backend.
@@ -123,11 +120,10 @@ class AuthService {
     await prefs.setString(AppConfig.userKey, json.encode(user.toJson()));
   }
 
-  /// Persists the token + user returned by the ONLINE `login()` call above
-  /// into SharedPreferences.
+  /// Persists the token in secure storage and the non-authoritative user cache in SharedPreferences.
   Future<void> _saveAuthData(final AuthResponse authResponse) async {
+    await AuthTokenStore.instance.write(authResponse.token);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(AppConfig.authTokenKey, authResponse.token);
     await prefs.setString(
       AppConfig.userKey,
       json.encode(authResponse.user.toJson()),

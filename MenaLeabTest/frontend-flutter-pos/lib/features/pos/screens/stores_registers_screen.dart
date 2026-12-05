@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/models/register_option.dart';
+import '../../../core/models/store_type.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/services/store_admin_service.dart';
@@ -89,76 +90,113 @@ class _StoresRegistersScreenState extends ConsumerState<StoresRegistersScreen> {
   Future<Map<String, String>?> _form({
     required String title,
     required List<_Field> fields,
+    StoreType? initialStoreType,
   }) {
     final l10n = context.l10n;
     final controllers = {for (final f in fields) f.key: TextEditingController(text: f.initial)};
     final formKey = GlobalKey<FormState>();
+    StoreType? selectedStoreType = initialStoreType;
     return showDialog<Map<String, String>>(
       context: context,
-      builder: (dialogContext) => HeaderedAlertDialog(
-        title: Text(title),
-        content: Form(
-          key: formKey,
-          child: SizedBox(
-            width: 380,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final f in fields)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: TextFormField(
-                      key: ValueKey('stores-form-${f.key}'),
-                      controller: controllers[f.key],
-                      decoration: InputDecoration(labelText: f.label, hintText: f.hint),
-                      validator: f.required
-                          ? (v) => (v == null || v.trim().isEmpty) ? l10n.storesRegistersRequired : null
-                          : null,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => HeaderedAlertDialog(
+          title: Text(title),
+          content: Form(
+            key: formKey,
+            child: SizedBox(
+              width: 380,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final f in fields)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: TextFormField(
+                        key: ValueKey('stores-form-${f.key}'),
+                        controller: controllers[f.key],
+                        decoration: InputDecoration(labelText: f.label, hintText: f.hint),
+                        validator: f.required
+                            ? (v) => (v == null || v.trim().isEmpty) ? l10n.storesRegistersRequired : null
+                            : null,
+                      ),
                     ),
-                  ),
-              ],
+                  if (selectedStoreType != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: DropdownButtonFormField<StoreType>(
+                        key: const ValueKey('stores-form-storeType'),
+                        value: selectedStoreType,
+                        decoration: const InputDecoration(labelText: 'Store Type'),
+                        items: StoreType.values
+                            .map((t) => DropdownMenuItem<StoreType>(value: t, child: Text(t.label)))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setDialogState(() => selectedStoreType = v);
+                        },
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(l10n.commonCancel)),
+            FilledButton(
+              key: const ValueKey('stores-form-save'),
+              onPressed: () {
+                if (!formKey.currentState!.validate()) return;
+                Navigator.of(dialogContext).pop({
+                  for (final e in controllers.entries) e.key: e.value.text.trim(),
+                  if (selectedStoreType != null) 'storeType': selectedStoreType!.apiValue,
+                });
+              },
+              child: Text(l10n.commonSave),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(l10n.commonCancel)),
-          FilledButton(
-            key: const ValueKey('stores-form-save'),
-            onPressed: () {
-              if (!formKey.currentState!.validate()) return;
-              Navigator.of(dialogContext).pop({for (final e in controllers.entries) e.key: e.value.text.trim()});
-            },
-            child: Text(l10n.commonSave),
-          ),
-        ],
       ),
     );
   }
 
   Future<void> _addStore() async {
     final l10n = context.l10n;
-    final v = await _form(title: l10n.storesRegistersAddStore, fields: [
-      _Field('name', l10n.storesRegistersName, required: true),
-      _Field('address', l10n.storesRegistersAddress),
-      _Field('phone', l10n.storesRegistersPhone),
-    ]);
+    final v = await _form(
+      title: l10n.storesRegistersAddStore,
+      initialStoreType: StoreType.restaurant,
+      fields: [
+        _Field('name', l10n.storesRegistersName, required: true),
+        _Field('address', l10n.storesRegistersAddress),
+        _Field('phone', l10n.storesRegistersPhone),
+      ],
+    );
     if (v == null) return;
-    await _run(() => ref
-        .read(storeAdminServiceProvider)
-        .createStore(name: v['name']!, address: v['address'], phone: v['phone']));
+    await _run(() => ref.read(storeAdminServiceProvider).createStore(
+          name: v['name']!,
+          address: v['address'],
+          phone: v['phone'],
+          storeType: StoreType.parse(v['storeType']),
+        ));
   }
 
   Future<void> _editStore(StoreRecord s) async {
     final l10n = context.l10n;
-    final v = await _form(title: l10n.storesRegistersEditStore, fields: [
-      _Field('name', l10n.storesRegistersName, required: true, initial: s.name),
-      _Field('address', l10n.storesRegistersAddress, initial: s.address ?? ''),
-      _Field('phone', l10n.storesRegistersPhone, initial: s.phone ?? ''),
-    ]);
+    final v = await _form(
+      title: l10n.storesRegistersEditStore,
+      initialStoreType: s.storeType,
+      fields: [
+        _Field('name', l10n.storesRegistersName, required: true, initial: s.name),
+        _Field('address', l10n.storesRegistersAddress, initial: s.address ?? ''),
+        _Field('phone', l10n.storesRegistersPhone, initial: s.phone ?? ''),
+      ],
+    );
     if (v == null) return;
-    await _run(() => ref
-        .read(storeAdminServiceProvider)
-        .updateStore(s.id, name: v['name']!, address: v['address'], phone: v['phone']));
+    await _run(() => ref.read(storeAdminServiceProvider).updateStore(
+          s.id,
+          name: v['name']!,
+          address: v['address'],
+          phone: v['phone'],
+          storeType: StoreType.parse(v['storeType']),
+        ));
   }
 
   Future<void> _addRegister(StoreRecord s) async {
@@ -324,7 +362,29 @@ class _StoresRegistersScreenState extends ConsumerState<StoresRegistersScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(s.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                      Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(s.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                          Container(
+                            key: ValueKey('store-type-${s.id}'),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: PosTheme.primaryGreen.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              s.storeType.label,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: PosTheme.primaryGreen,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                       if (details.isNotEmpty) Text(details, style: const TextStyle(fontSize: 12, color: Colors.black54)),
                     ],
                   ),

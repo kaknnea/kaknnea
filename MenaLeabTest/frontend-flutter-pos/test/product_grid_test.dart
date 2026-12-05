@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:frontend_flutter_pos/core/models/store_type.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:frontend_flutter_pos/core/providers/currency_provider.dart';
+import 'package:frontend_flutter_pos/core/providers/store_context_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_pos/features/pos/models/cart_models.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/cart_provider.dart';
@@ -65,12 +68,8 @@ void main() {
       },
     );
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
     final cartService = RecordingCartService();
-
-    await tester.pumpWidget(ProviderScope(
-      parent: container,
+    final container = ProviderContainer(
       overrides: [
         cartProvider.overrideWith(
             (ref) => CartNotifier(cartService, WaitingNumberService(), ref)),
@@ -79,7 +78,16 @@ void main() {
         // which leave pending timers behind.
         posSettingsProvider.overrideWith((ref) async => <String, dynamic>{}),
         currencyCodeProvider.overrideWith((ref) async => 'USD'),
+        activeStoreFeaturesProvider.overrideWithValue(
+          StoreFeatures.forType(StoreType.restaurant),
+        ),
+        currentUserProvider.overrideWithValue(null),
       ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
       child: MaterialApp(
         home: Scaffold(
           body: SizedBox(

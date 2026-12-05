@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/services/approval_coordinator.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/company_provider.dart';
@@ -46,6 +47,8 @@ import '../providers/customer_display_provider.dart';
 import '../providers/customer_provider.dart';
 import 'package:frontend_flutter_pos/core/utils/quantity_format.dart';
 import '../../../core/navigation/register_navigation.dart';
+import '../../../core/providers/store_context_provider.dart';
+import '../../../core/services/api_service.dart';
 import '../../../core/widgets/dialog_header.dart';
 
 // ═══════════════════════════════════════════════════════════════════
@@ -339,6 +342,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   int _processingIndex = -1;
 
   final _emailCtl = TextEditingController();
+  bool _sendingEmail = false;
+  String? _failureMessage;
   // Owned here (not local to _showCreditSaleDialog) so it's disposed at the
   // normal State lifecycle point — see credit_repayment_dialog.dart's
   // _CreditRepaymentDialogState doc comment for why a dialog-local
@@ -785,6 +790,10 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   void _enterSplitMode() {
     _paymentState = PaymentState.splitting;
     _processingIndex = -1;
+    // Clear any cash tendered on the single-payment screen so it cannot overwrite a Cash split row's amount.
+    _cashReceived = null;
+    _cashReceivedRaw = null;
+    _cashReceivedCtl.clear();
     _rebalance();
     setState(() {});
   }
@@ -794,11 +803,6 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     if (_processingIndex >= 0) return;
     setState(() {
       _processingIndex = index;
-      _splits[index].status = SplitStatus.authorizing;
-    });
-    await Future.delayed(const Duration(milliseconds: 500));
-    if (!mounted) return;
-    setState(() {
       _splits[index].status = SplitStatus.authorized;
       _processingIndex = -1;
     });
@@ -1000,7 +1004,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       // cash split sends the tendered amount, not the amount applied.
       final payments = _splits
           .where((s) => s.status == SplitStatus.authorized)
-          .map((s) => paymentRequestEntry(s, _cashReceived))
+          .map((s) => paymentRequestEntry(s, _splits.length == 1 ? _cashReceived : null))
           .toList();
 
       final request = <String, dynamic>{
@@ -1088,32 +1092,37 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             .markTicketPaid(widget.heldTicketId!);
       }
 
-      // Add the paid order to the local waiting-number list.
+      // Add the paid order to the local waiting-number list on Café stores.
       // The backend currently does not store waiting numbers.
-      try {
-        await ref.read(waiting.waitingNumberServiceProvider).saveWaitingTicket(
-              waitingNumber: widget.waitingNumber,
-              items: saleItems,
-              orderMode: saleOrderMode,
-              status: WaitingTicketStatus.paid,
-              total: _displayTotal,
-              orderId: saleId,
-            );
+      if (ref.read(activeStoreFeaturesProvider).waitingNumber &&
+          widget.waitingNumber > 0) {
+        try {
+          await ref
+              .read(waiting.waitingNumberServiceProvider)
+              .saveWaitingTicket(
+                waitingNumber: widget.waitingNumber,
+                items: saleItems,
+                orderMode: saleOrderMode,
+                status: WaitingTicketStatus.paid,
+                total: _displayTotal,
+                orderId: saleId,
+              );
 
-        // Refresh the dialog opened by clicking "Ticket".
-        ref.invalidate(waitingTicketsProvider);
-      } catch (e) {
-        // Payment already succeeded, so a local queue-storage failure must not
-        // change the sale to a failed payment.
-        debugPrint('Waiting ticket save failed (non-fatal): $e');
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content:
-                  Text(context.l10n.paymentScreenWaitingTicketSaveFailed('$e')),
-              backgroundColor: PosTheme.warningAmber,
-            ),
-          );
+          // Refresh the dialog opened by clicking "Ticket".
+          ref.invalidate(waitingTicketsProvider);
+        } catch (e) {
+          // Payment already succeeded, so a local queue-storage failure must not
+          // change the sale to a failed payment.
+          debugPrint('Waiting ticket save failed (non-fatal): $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                    context.l10n.paymentScreenWaitingTicketSaveFailed('$e')),
+                backgroundColor: PosTheme.warningAmber,
+              ),
+            );
+          }
         }
       }
 
@@ -1161,12 +1170,20 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       if (mounted) {
         unawaited(_autoPrintIfEnabled(context, saleId));
       }
+    } on ApprovalCancelled {
+      if (mounted) {
+        setState(() {
+          _paymentState = _splits.length > 1 ? PaymentState.splitting : PaymentState.idle;
+          _isSubmitting = false;
+        });
+      }
     } catch (e) {
       debugPrint('Sale submission failed: $e');
       if (mounted) {
+        final String errMsg = apiErrorText(context, e);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.l10n.paymentScreenSaleFailed(apiErrorText(context, e))),
+            content: Text(context.l10n.paymentScreenSaleFailed(errMsg)),
             backgroundColor: PosTheme.errorRed,
             action: SnackBarAction(
               label: context.l10n.commonRetry,
@@ -1176,6 +1193,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           ),
         );
         setState(() {
+          _failureMessage = errMsg;
           _paymentState = PaymentState.failed;
           _isSubmitting = false;
         });
@@ -1197,7 +1215,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     try {
       final payments = _splits
           .where((s) => s.status == SplitStatus.authorized)
-          .map((s) => paymentRequestEntry(s, _cashReceived))
+          .map((s) => paymentRequestEntry(s, _splits.length == 1 ? _cashReceived : null))
           .toList();
       // The backend recomputes the reward's actual discount itself
       // (LoyaltyService#applyReward) same as the single-sale path — only
@@ -1465,26 +1483,31 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             .markTicketPaid(widget.heldTicketId!);
       }
 
-      try {
-        await ref.read(waiting.waitingNumberServiceProvider).saveWaitingTicket(
-              waitingNumber: widget.waitingNumber,
-              items: saleItems,
-              orderMode: saleOrderMode,
-              status: WaitingTicketStatus.paid,
-              total: _displayTotal,
-              orderId: saleId,
+      if (ref.read(activeStoreFeaturesProvider).waitingNumber &&
+          widget.waitingNumber > 0) {
+        try {
+          await ref
+              .read(waiting.waitingNumberServiceProvider)
+              .saveWaitingTicket(
+                waitingNumber: widget.waitingNumber,
+                items: saleItems,
+                orderMode: saleOrderMode,
+                status: WaitingTicketStatus.paid,
+                total: _displayTotal,
+                orderId: saleId,
+              );
+          ref.invalidate(waitingTicketsProvider);
+        } catch (e) {
+          debugPrint('Waiting ticket save failed (non-fatal): $e');
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                    context.l10n.paymentScreenWaitingTicketSaveFailed('$e')),
+                backgroundColor: PosTheme.warningAmber,
+              ),
             );
-        ref.invalidate(waitingTicketsProvider);
-      } catch (e) {
-        debugPrint('Waiting ticket save failed (non-fatal): $e');
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content:
-                  Text(context.l10n.paymentScreenWaitingTicketSaveFailed('$e')),
-              backgroundColor: PosTheme.warningAmber,
-            ),
-          );
+          }
         }
       }
 
@@ -1503,6 +1526,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       unawaited(_fetchCompletedReceipt(saleId));
       if (mounted) {
         unawaited(_autoPrintIfEnabled(context, saleId));
+      }
+    } on ApprovalCancelled {
+      if (mounted) {
+        setState(() {
+          _paymentState = _splits.length > 1 ? PaymentState.splitting : PaymentState.idle;
+          _isSubmitting = false;
+        });
       }
     } catch (e) {
       debugPrint('Credit sale submission failed: $e');
@@ -2094,30 +2124,24 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         _isSessionMode ? _sessionLoyaltyAmount : cart.loyalty;
     final displayTax = _isSessionMode ? _sessionTaxAmount : cart.taxAmount;
 
-    return Row(
-      children: [
-        // ─── LEFT: Cart items ───
-        Expanded(
-          flex: 5,
-          child: Container(
-            color: Colors.white,
-            child: Column(
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                  decoration: BoxDecoration(
-                      border: Border(
-                          bottom: BorderSide(
-                              color: PosTheme.dividerColorOf(context)))),
-                  child: Row(children: [
-                    Icon(Icons.shopping_cart,
-                        size: 18, color: PosTheme.textSecondaryOf(context)),
-                    const SizedBox(width: 8),
-                    Text(
-                        context.l10n.paymentScreenCartCount(
-                            displayItemCount.toString()),
-                        style: const TextStyle(
+    final Widget cartColumn = Container(
+      color: PosTheme.backgroundCardOf(context),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            decoration: BoxDecoration(
+                border: Border(
+                    bottom:
+                        BorderSide(color: PosTheme.dividerColorOf(context)))),
+            child: Row(children: [
+              Icon(Icons.shopping_cart,
+                  size: 18, color: PosTheme.textSecondaryOf(context)),
+              const SizedBox(width: 8),
+              Text(
+                  context.l10n.paymentScreenCartCount(
+                      displayItemCount.toString()),
+                  style: const TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w700)),
                   ]),
                 ),
@@ -2169,15 +2193,52 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 ),
               ],
             ),
-          ),
-        ),
-        VerticalDivider(width: 1, color: PosTheme.dividerColorOf(context)),
-        // ─── RIGHT: Payment panel ───
-        Expanded(
-          flex: 5,
-          child: isIdle ? _rightIdle() : _rightSplitPanel(),
-        ),
-      ],
+          );
+
+    final Widget paymentPanel = isIdle ? _rightIdle() : _rightSplitPanel();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 840) {
+          return Row(
+            children: [
+              Expanded(flex: 5, child: cartColumn),
+              VerticalDivider(
+                  width: 1, color: PosTheme.dividerColorOf(context)),
+              Expanded(flex: 5, child: paymentPanel),
+            ],
+          );
+        }
+        return Column(
+          children: [
+            Material(
+              color: PosTheme.backgroundCardOf(context),
+              child: ExpansionTile(
+                leading: Icon(Icons.shopping_cart_outlined,
+                    color: PosTheme.primaryGreen),
+                title: Text(
+                  context.l10n.paymentScreenCartCount(
+                      displayItemCount.toString()),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                trailing: Text(
+                  formatAmount(_displayTotal, _currency),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                    color: PosTheme.primaryGreen,
+                  ),
+                ),
+                children: [
+                  SizedBox(height: 240, child: cartColumn),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: PosTheme.dividerColorOf(context)),
+            Expanded(child: paymentPanel),
+          ],
+        );
+      },
     );
   }
 
@@ -2565,15 +2626,17 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                                               ? Color.alphaBlend(
                                                   PosTheme.primaryGreen
                                                       .withValues(alpha: 0.10),
-                                                  Colors.white)
-                                              : Colors.white);
+                                                  PosTheme.backgroundCardOf(
+                                                      context))
+                                              : PosTheme.backgroundCardOf(
+                                                  context));
                                       return GestureDetector(
                                         onTap: () => _setTenderCurrency(code),
                                         child: AnimatedContainer(
                                           duration:
                                               const Duration(milliseconds: 150),
                                           padding: const EdgeInsets.symmetric(
-                                              horizontal: 24, vertical: 10),
+                                              horizontal: 14, vertical: 8),
                                           decoration: BoxDecoration(
                                             color: fill,
                                             borderRadius: BorderRadius.circular(
@@ -2591,10 +2654,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                                           child: Text(
                                             '${_rates[code]?.symbol ?? code} $code',
                                             style: TextStyle(
-                                                fontSize: 28,
+                                                fontSize: 15,
                                                 fontWeight: FontWeight.w700,
                                                 color: selected
-                                                    ? Colors.white
+                                                    ? PosTheme.onPrimaryOf(
+                                                        PosTheme.primaryGreen)
                                                     : hovered
                                                         ? PosTheme.primaryGreen
                                                         : PosTheme
@@ -2654,10 +2718,11 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                           onPressed: () =>
                               _selectCashReceived(amount.toDouble()),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                isExact ? PosTheme.primaryGreen : Colors.white,
+                            backgroundColor: isExact
+                                ? PosTheme.primaryGreen
+                                : PosTheme.backgroundCardOf(context),
                             foregroundColor: isExact
-                                ? Colors.white
+                                ? PosTheme.onPrimaryOf(PosTheme.primaryGreen)
                                 : PosTheme.textPrimaryOf(context),
                             side: BorderSide(
                                 color: isExact
@@ -2853,7 +2918,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         // Header: total + counter
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          color: Colors.white,
+          color: PosTheme.backgroundCardOf(context),
           child: Row(children: [
             Expanded(
                 child: Column(
@@ -2874,7 +2939,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                           fontWeight:
                               remaining > 0 ? FontWeight.w500 : FontWeight.w700,
                           color: remaining > 0
-                              ? PosTheme.warningAmber
+                              ? PosTheme.warningTextOf(context)
                               : PosTheme.primaryGreen)),
                 ])),
             // +/- counter
@@ -2910,7 +2975,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         // Bottom bar
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          color: Colors.white,
+          color: PosTheme.backgroundCardOf(context),
           child: SafeArea(
               child: SizedBox(
             width: double.infinity,
@@ -3124,7 +3189,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           // A table-session settlement (single or combined) has no local
           // waiting-number ticket — this badge only makes sense for the
           // walk-in cart flow.
-          if (!_isSessionMode) ...[
+          if (!_isSessionMode &&
+              widget.waitingNumber > 0 &&
+              ref.watch(activeStoreFeaturesProvider).waitingNumber) ...[
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.symmetric(
@@ -3448,10 +3515,29 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: _emailCtl,
+                      enabled: !_sendingEmail && _completedSale?.id != null,
                       keyboardType: TextInputType.emailAddress,
-                      decoration: const InputDecoration(
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _sendCompletedReceiptEmail(),
+                      decoration: InputDecoration(
                         hintText: 'customer@example.com',
-                        suffixIcon: Icon(Icons.send, size: 20),
+                        suffixIcon: _sendingEmail
+                            ? const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                              )
+                            : IconButton(
+                                tooltip: context.l10n.paymentScreenEmailReceipt,
+                                icon: const Icon(Icons.send, size: 20),
+                                onPressed: _completedSale?.id == null
+                                    ? null
+                                    : _sendCompletedReceiptEmail,
+                              ),
                       ),
                     ),
                   ],
@@ -3596,24 +3682,100 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     );
   }
 
+  Future<void> _sendCompletedReceiptEmail() async {
+    final int? saleId = _completedSale?.id;
+    final String email = _emailCtl.text.trim();
+    if (saleId == null) return;
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter a valid email address.'),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+      return;
+    }
+    setState(() => _sendingEmail = true);
+    try {
+      await ref.read(apiServiceProvider).post<dynamic>(
+        '/api/pos/sales/$saleId/email',
+        data: <String, dynamic>{'email': email},
+      );
+      if (!mounted) return;
+      _emailCtl.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Receipt sent to $email'),
+          backgroundColor: PosTheme.primaryGreen,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(apiErrorText(context, e)),
+          backgroundColor: PosTheme.errorRed,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _sendingEmail = false);
+    }
+  }
+
   // ═══════════════════════════════════════════════════════════════
   // STATE: FAILED
   // ═══════════════════════════════════════════════════════════════
   Widget _buildFailed() {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.error_outline, size: 72, color: PosTheme.errorRed),
-          const SizedBox(height: 16),
-          Text(context.l10n.paymentScreenPaymentFailed,
-              style:
-                  const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 32),
-          ElevatedButton(
-              onPressed: _resetSplits,
-              child: Text(context.l10n.paymentScreenTryAgain)),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline, size: 72, color: PosTheme.errorRed),
+            const SizedBox(height: 16),
+            Text(context.l10n.paymentScreenPaymentFailed,
+                style:
+                    const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+            if (_failureMessage != null && _failureMessage!.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Text(
+                  _failureMessage!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: PosTheme.textSecondaryOf(context),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 28),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              alignment: WrapAlignment.center,
+              children: [
+                ElevatedButton(
+                  onPressed: () {
+                    setState(() {
+                      _paymentState = _splits.length > 1
+                          ? PaymentState.splitting
+                          : PaymentState.idle;
+                    });
+                  },
+                  child: Text(context.l10n.paymentScreenTryAgain),
+                ),
+                if (_splits.length > 1)
+                  OutlinedButton(
+                    onPressed: _resetSplits,
+                    child: const Text('Reset splits'),
+                  ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/core/models/auth_models.dart';
 import 'package:frontend_flutter_pos/core/models/register_option.dart';
+import 'package:frontend_flutter_pos/core/models/store_type.dart';
 import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/core/services/store_admin_service.dart';
@@ -39,20 +40,37 @@ class _FakeAdmin extends StoreAdminService {
   Future<List<RegisterOption>> listRegisters() async => registers.map(RegisterOption.fromJson).toList();
 
   @override
-  Future<StoreRecord> createStore({required String name, String? address, String? phone}) async {
+  Future<StoreRecord> createStore({
+    required String name,
+    String? address,
+    String? phone,
+    StoreType storeType = StoreType.restaurant,
+  }) async {
     calls.add('createStore $name|${address ?? ''}|${phone ?? ''}');
     _maybeFail();
-    final s = StoreRecord(id: _next++, name: name, address: address, phone: phone);
+    final s = StoreRecord(id: _next++, name: name, address: address, phone: phone, storeType: storeType);
     stores.add(s);
     return s;
   }
 
   @override
-  Future<StoreRecord> updateStore(int id, {required String name, String? address, String? phone}) async {
+  Future<StoreRecord> updateStore(
+    int id, {
+    required String name,
+    String? address,
+    String? phone,
+    StoreType? storeType,
+  }) async {
     calls.add('updateStore $id $name');
     _maybeFail();
     final i = stores.indexWhere((s) => s.id == id);
-    stores[i] = StoreRecord(id: id, name: name, address: address, phone: phone);
+    stores[i] = StoreRecord(
+      id: id,
+      name: name,
+      address: address,
+      phone: phone,
+      storeType: storeType ?? stores[i].storeType,
+    );
     return stores[i];
   }
 

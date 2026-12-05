@@ -2,6 +2,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend_flutter_pos/core/models/store_type.dart';
+import 'package:frontend_flutter_pos/core/providers/store_context_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
 import 'package:frontend_flutter_pos/features/pos/models/cart_models.dart';
@@ -109,6 +111,8 @@ void main() {
     late CartNotifier cartNotifier;
     await tester.pumpWidget(ProviderScope(
       overrides: [
+        activeStoreFeaturesProvider
+            .overrideWithValue(StoreFeatures.forType(StoreType.cafe)),
         heldTicketServiceProvider.overrideWith((ref) => heldService),
         cartProvider.overrideWith((ref) {
           cartNotifier =
@@ -143,6 +147,8 @@ void main() {
     late CartNotifier cartNotifier;
     await tester.pumpWidget(ProviderScope(
       overrides: [
+        activeStoreFeaturesProvider
+            .overrideWithValue(StoreFeatures.forType(StoreType.cafe)),
         heldTicketServiceProvider.overrideWith((ref) => heldService),
         cartProvider.overrideWith((ref) {
           cartNotifier =

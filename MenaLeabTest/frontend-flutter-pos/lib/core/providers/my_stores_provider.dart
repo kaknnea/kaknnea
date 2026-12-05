@@ -12,7 +12,8 @@ import 'auth_provider.dart';
 /// store. Re-read when the signed-in user changes.
 final FutureProvider<List<PermittedStore>> myStoresProvider =
     FutureProvider<List<PermittedStore>>((final Ref ref) async {
-  ref.watch(currentUserProvider.select((final user) => user?.id));
+  final int? userId = ref.watch(currentUserProvider.select((final user) => user?.id));
+  if (userId == null) return const <PermittedStore>[];
   final rows =
       await ref.watch(apiServiceProvider).get<List<dynamic>>('/api/users/me/stores');
   return rows.map(PermittedStore.fromJson).toList(growable: false);

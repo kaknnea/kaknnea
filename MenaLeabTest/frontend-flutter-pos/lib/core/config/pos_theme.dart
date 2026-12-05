@@ -98,6 +98,10 @@ class PosTheme {
   static Color borderColorOf(BuildContext context) =>
       _isDark(context) ? Colors.grey.shade700 : borderColor;
 
+  /// High-contrast amber for warning / discount / balance text (>= 4.5:1 on both light and dark surfaces).
+  static Color warningTextOf(BuildContext context) =>
+      _isDark(context) ? const Color(0xFFFFB74D) : const Color(0xFFB26A00);
+
   // ── Shadows ──────────────────────────────────────────────────────
   static List<BoxShadow> get cardShadow => [
         BoxShadow(
@@ -179,13 +183,13 @@ class PosTheme {
       // color, so the app keeps one clear brand identity either way.
       appBarTheme: AppBarTheme(
         backgroundColor: primaryGreen,
-        foregroundColor: Colors.white,
+        foregroundColor: onPrimaryOf(primaryGreen),
         elevation: 0,
         centerTitle: false,
-        iconTheme: IconThemeData(color: Colors.white),
-        actionsIconTheme: IconThemeData(color: Colors.white),
+        iconTheme: IconThemeData(color: onPrimaryOf(primaryGreen)),
+        actionsIconTheme: IconThemeData(color: onPrimaryOf(primaryGreen)),
         titleTextStyle: TextStyle(
-          color: Colors.white,
+          color: onPrimaryOf(primaryGreen),
           fontSize: 20,
           fontWeight: FontWeight.w600,
         ),
@@ -206,7 +210,7 @@ class PosTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryGreen,
-          foregroundColor: Colors.white,
+          foregroundColor: onPrimaryOf(primaryGreen),
           elevation: 0,
           padding: const EdgeInsets.symmetric(
             horizontal: spacingLg,
@@ -315,13 +319,13 @@ class PosTheme {
 
       appBarTheme: AppBarTheme(
         backgroundColor: primaryGreen,
-        foregroundColor: Colors.white,
+        foregroundColor: onPrimaryOf(primaryGreen),
         elevation: 0,
         centerTitle: false,
-        iconTheme: IconThemeData(color: Colors.white),
-        actionsIconTheme: IconThemeData(color: Colors.white),
+        iconTheme: IconThemeData(color: onPrimaryOf(primaryGreen)),
+        actionsIconTheme: IconThemeData(color: onPrimaryOf(primaryGreen)),
         titleTextStyle: TextStyle(
-          color: Colors.white,
+          color: onPrimaryOf(primaryGreen),
           fontSize: 20,
           fontWeight: FontWeight.w600,
         ),
@@ -338,7 +342,7 @@ class PosTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryGreen,
-          foregroundColor: Colors.white,
+          foregroundColor: onPrimaryOf(primaryGreen),
           elevation: 0,
           padding: const EdgeInsets.symmetric(
             horizontal: spacingLg,

@@ -5,6 +5,7 @@ import '../../inventory/widgets/current_store_line.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/me_provider.dart';
 import '../widgets/void_reason_dialog.dart';
+import '../../../core/services/api_service.dart';
 import '../../../core/services/approval_coordinator.dart';
 import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/customers_access.dart';
@@ -729,7 +730,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                       )
                     : null,
                 filled: true,
-                fillColor: PosTheme.backgroundPage,
+                fillColor: PosTheme.backgroundPageOf(context),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(
                     PosTheme.radiusMedium,
@@ -845,6 +846,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   /// shown as at payment time, not just as separate TKT rows that happen
   /// to reference it.
   Widget _buildViewModeToggle(ReceiptState state) {
+    if (!ref.watch(activeStoreFeaturesProvider).diningTables) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Align(
@@ -1209,6 +1213,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         ),
       ),
       child: InkWell(
+        canRequestFocus: false,
         borderRadius: BorderRadius.circular(10),
         // Without these, Flutter's own defaults take over: a plain
         // translucent-black press/hover/focus tint (instead of this app's
@@ -1219,7 +1224,6 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         // is needed here — the persistent border/fill above already shows
         // which row is active.
         overlayColor: mainColorOverlay(PosTheme.primaryGreen),
-        canRequestFocus: false,
         onTap: () => ref.read(receiptProvider.notifier).loadReceipt(sale.id),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1243,48 +1247,57 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          sale.invoiceNumber ??
-                              context.l10n.receiptsScreenSaleFallback(
-                                sale.id.toString(),
-                              ),
-                          style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Text(
-                              sale.customerName ??
-                                  context.l10n.receiptsScreenWalkIn,
-                              style: TextStyle(
-                                  fontSize: 12, color: PosTheme.textSecondary),
-                            ),
-                            if (sale.createdAt != null) ...[
-                              const SizedBox(width: 8),
-                              Text(
-                                _formatDate(sale.createdAt!),
-                                style: TextStyle(
-                                    fontSize: 11, color: PosTheme.textHint),
-                              ),
-                            ],
-                          ],
-                        ),
-                        if (sale.billNumber != null) ...[
-                          const SizedBox(height: 2),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            context.l10n
-                                .receiptsScreenBillNumber(sale.billNumber!),
-                            style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: PosTheme.accentBlue),
+                            sale.invoiceNumber ??
+                                context.l10n.receiptsScreenSaleFallback(
+                                  sale.id.toString(),
+                                ),
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 14, fontWeight: FontWeight.w600),
                           ),
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  sale.customerName ??
+                                      context.l10n.receiptsScreenWalkIn,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: PosTheme.textSecondaryOf(context)),
+                                ),
+                              ),
+                              if (sale.createdAt != null) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  _formatDate(sale.createdAt!),
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: PosTheme.textSecondaryOf(context)),
+                                ),
+                              ],
+                            ],
+                          ),
+                          if (sale.billNumber != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              context.l10n
+                                  .receiptsScreenBillNumber(sale.billNumber!),
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: PosTheme.accentBlue),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ],
                 ),
@@ -1367,10 +1380,10 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         ),
       ),
       child: InkWell(
+        canRequestFocus: false,
         borderRadius: BorderRadius.circular(10),
         // See _buildSaleCard's matching comment.
         overlayColor: mainColorOverlay(PosTheme.primaryGreen),
-        canRequestFocus: false,
         onTap: () =>
             ref.read(receiptProvider.notifier).loadBill(bill.billNumber),
         child: Padding(
@@ -1512,10 +1525,10 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
         ),
       ),
       child: InkWell(
+        canRequestFocus: false,
         borderRadius: BorderRadius.circular(10),
         // See _buildSaleCard's matching comment.
         overlayColor: mainColorOverlay(PosTheme.primaryGreen),
-        canRequestFocus: false,
         onTap: () => ref
             .read(receiptProvider.notifier)
             .loadCombinedBill(bill.combinedBillNumber),
@@ -1976,47 +1989,87 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   }
 
   void _showEmailDialog(BuildContext context, ReceiptResponse receipt) {
-    final emailCtl = TextEditingController(text: receipt.customerPhone ?? '');
-    showDialog(
+    final emailCtl = TextEditingController();
+    bool sending = false;
+    String? error;
+    showDialog<void>(
       context: context,
-      builder: (ctx) => HeaderedAlertDialog(
-        title: Text(context.l10n.receiptsScreenEmailDialogTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(context.l10n.receiptsScreenEmailDialogBody),
-            const SizedBox(height: 12),
-            TextField(
-              controller: emailCtl,
-              decoration: InputDecoration(
-                hintText: context.l10n.receiptsScreenEmailHint,
-                border: const OutlineInputBorder(),
-                isDense: true,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => HeaderedAlertDialog(
+          closeEnabled: !sending,
+          title: Text(context.l10n.receiptsScreenEmailDialogTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(context.l10n.receiptsScreenEmailDialogBody),
+              const SizedBox(height: 12),
+              TextField(
+                key: const ValueKey('receipt-email-input'),
+                controller: emailCtl,
+                enabled: !sending,
+                decoration: InputDecoration(
+                  hintText: context.l10n.receiptsScreenEmailHint,
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                ),
+                keyboardType: TextInputType.emailAddress,
               ),
-              keyboardType: TextInputType.emailAddress,
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: sending ? null : () => Navigator.pop(ctx),
+              child: Text(context.l10n.commonCancel),
+            ),
+            ElevatedButton(
+              key: const ValueKey('receipt-email-send'),
+              onPressed: sending
+                  ? null
+                  : () async {
+                      final email = emailCtl.text.trim();
+                      if (email.isEmpty || !email.contains('@')) {
+                        setDialogState(() => error = 'Please enter a valid email address.');
+                        return;
+                      }
+                      setDialogState(() {
+                        sending = true;
+                        error = null;
+                      });
+                      try {
+                        await ref.read(apiServiceProvider).post<Map<String, dynamic>>(
+                          '/api/pos/sales/${receipt.saleId}/email',
+                          data: <String, String>{'email': email},
+                        );
+                        if (!ctx.mounted) return;
+                        Navigator.pop(ctx);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(context.l10n.receiptsScreenReceiptSentTo(email)),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (!ctx.mounted) return;
+                        setDialogState(() {
+                          sending = false;
+                          error = apiErrorText(context, e);
+                        });
+                      }
+                    },
+              child: sending
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(context.l10n.receiptsScreenSendButton),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(context.l10n.commonCancel),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    context.l10n.receiptsScreenReceiptSentTo(emailCtl.text),
-                  ),
-                  backgroundColor: Colors.green,
-                ),
-              );
-            },
-            child: Text(context.l10n.receiptsScreenSendButton),
-          ),
-        ],
       ),
     );
   }
@@ -2058,6 +2111,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
           SnackBar(content: Text(l10n.receiptsScreenVoidDone), backgroundColor: Colors.green),
         );
       }
+    } on ApprovalCancelled {
+      // Cashier cancelled manager approval dialog — stay quietly on receipt.
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2070,22 +2125,43 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   void _showRefundDialog(BuildContext context, ReceiptResponse receipt) {
     final remaining = receipt.total - receipt.refundedAmount;
     final cur = readCurrency(ref);
+    final amountCtl = TextEditingController(
+      text: remaining == remaining.roundToDouble()
+          ? remaining.toStringAsFixed(0)
+          : remaining.toStringAsFixed(2),
+    );
     final reasonCtl = TextEditingController();
+    String selectedMethod = 'CASH';
+    const refundMethods = <String, String>{
+      'CASH': 'Cash',
+      'CARD': 'Card',
+      'KHQR': 'KHQR',
+      'ABA': 'ABA',
+      'BANK_TRANSFER': 'Bank Transfer',
+    };
     bool submitting = false;
     String? error;
-    // Who must approve (the server decides; the app asks first, even in AUDIT mode): a user WITHOUT the refund right always needs
-    // a manager; a holder of POS_REFUND refunds alone up to the store's refund limit (the OWNER always) and, above it, another
-    // user who may refund approves through the shared dialog. No credentials are typed in this dialog.
-    final needsToken = ApprovalRules.refundNeedsApproval(
-        ref.read(currentUserProvider), ref.read(storePolicyProvider), ApprovalRules.round2(remaining));
     final holdsRight = ApprovalRules.holdsRefundRight(ref.read(currentUserProvider));
 
-    showDialog(
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
+          final parsedAmount = double.tryParse(amountCtl.text.trim()) ?? remaining;
+          final effectiveAmount = parsedAmount > 0 ? parsedAmount : remaining;
+          final needsToken = ApprovalRules.refundNeedsApproval(
+            ref.read(currentUserProvider),
+            ref.read(storePolicyProvider),
+            ApprovalRules.round2(effectiveAmount),
+          );
+
           Future<void> submit() async {
+            final amt = double.tryParse(amountCtl.text.trim());
+            if (amt == null || amt <= 0 || amt > remaining + 0.0001) {
+              setDialogState(() => error = 'Enter a refund amount between 0 and ${formatAmount(remaining, cur)}.');
+              return;
+            }
             setDialogState(() {
               submitting = true;
               error = null;
@@ -2094,8 +2170,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               await ApprovalCoordinator.run<SaleResponse>(
                 (tokens) => ref.read(saleServiceProvider).refundSale(
                       receipt.saleId,
-                      amount: remaining,
-                      method: 'CASH',
+                      amount: amt,
+                      method: selectedMethod,
                       reason: reasonCtl.text.trim(),
                       approvalToken: tokens.isEmpty ? null : tokens.first,
                     ),
@@ -2104,7 +2180,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                         ApprovalRequest(
                           actionType: 'POS_REFUND',
                           targetId: receipt.saleId,
-                          amount: ApprovalRules.round2(remaining),
+                          amount: ApprovalRules.round2(amt),
                           label: receipt.saleNumber,
                         ),
                       ]
@@ -2124,7 +2200,14 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                   ),
                 );
               }
+            } on ApprovalCancelled {
+              if (!ctx.mounted) return;
+              setDialogState(() {
+                submitting = false;
+                error = null;
+              });
             } catch (e) {
+              if (!ctx.mounted) return;
               setDialogState(() {
                 submitting = false;
                 error = apiErrorText(context, e);
@@ -2155,6 +2238,37 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                         fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('refund-amount-input'),
+                    controller: amountCtl,
+                    enabled: !submitting,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => setDialogState(() {}),
+                    decoration: InputDecoration(
+                      labelText: context.l10n.receiptAmount,
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    key: const ValueKey('refund-method-select'),
+                    value: selectedMethod,
+                    decoration: const InputDecoration(
+                      labelText: 'Refund Method',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: refundMethods.entries
+                        .map((e) => DropdownMenuItem<String>(value: e.key, child: Text(e.value)))
+                        .toList(),
+                    onChanged: submitting
+                        ? null
+                        : (v) {
+                            if (v != null) setDialogState(() => selectedMethod = v);
+                          },
+                  ),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: reasonCtl,
                     enabled: !submitting,

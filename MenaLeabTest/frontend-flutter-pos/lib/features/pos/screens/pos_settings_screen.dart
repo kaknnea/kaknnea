@@ -14,6 +14,8 @@ import '../../../core/providers/auth_provider.dart';
 import '../../../core/utils/settings_access.dart';
 import '../providers/pos_ui_prefs_provider.dart';
 import '../services/settings_service.dart';
+import 'drawer_permissions.dart';
+import 'drawer_shell.dart';
 import 'store_settings_screen.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/form_section_skeleton.dart';
@@ -203,22 +205,34 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final canManage = SettingsAccess.canManagePos(user);
+    final canOpenStoreSettings = DrawerPermissions.canOpen(user, 'store-settings');
     // security and loyalty fields need their own permission on top of the POS one (the Save button is the POS one)
     final lockSecurity = !canManage || !SettingsAccess.canChangePosSecurity(user);
     final lockLoyalty = !canManage || !SettingsAccess.canChangeLoyalty(user);
     final lockKitchenSend = !SettingsAccess.canManageGeneral(user);
+    void openStoreSettings() {
+      final shell = DrawerShellScope.maybeOf(context);
+      if (shell != null) {
+        shell.open('/store-settings');
+      } else {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const StoreSettingsScreen(),
+          ),
+        );
+      }
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.settingsPosSettings),
         actions: [
-          IconButton(
-            key: const ValueKey('open-store-settings'),
-            icon: const Icon(Icons.storefront_outlined),
-            tooltip: context.l10n.storeSettingsTitle,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const StoreSettingsScreen()),
+          if (canOpenStoreSettings)
+            IconButton(
+              key: const ValueKey('open-store-settings'),
+              icon: const Icon(Icons.storefront_outlined),
+              tooltip: context.l10n.storeSettingsTitle,
+              onPressed: openStoreSettings,
             ),
-          ),
           if (_saving)
             const Padding(
               padding: EdgeInsets.all(12),
@@ -431,23 +445,22 @@ class _PosSettingsScreenState extends ConsumerState<PosSettingsScreen> {
                       ],
                     ),
                     // ── Limits live in "Company & store settings" ──
-                    _SectionCard(
-                      title: context.l10n.storeSettingsTitle,
-                      icon: Icons.admin_panel_settings_outlined,
-                      children: [
-                        Text(context.l10n.settingsLimitsMoved, style: const TextStyle(fontSize: 12)),
-                        ListTile(
-                          key: const ValueKey('settings-limits-link'),
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.storefront_outlined),
-                          title: Text(context.l10n.storeSettingsTitle),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(builder: (_) => const StoreSettingsScreen()),
+                    if (canOpenStoreSettings)
+                      _SectionCard(
+                        title: context.l10n.storeSettingsTitle,
+                        icon: Icons.admin_panel_settings_outlined,
+                        children: [
+                          Text(context.l10n.settingsLimitsMoved, style: const TextStyle(fontSize: 12)),
+                          ListTile(
+                            key: const ValueKey('settings-limits-link'),
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.storefront_outlined),
+                            title: Text(context.l10n.storeSettingsTitle),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: openStoreSettings,
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                     // ── Kitchen Display ──
                     _lock(!canManage, _SectionCard(
                       title: context.l10n.posSettingsScreenKitchenDisplay,

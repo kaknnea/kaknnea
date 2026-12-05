@@ -14,6 +14,7 @@ class StartupLog {
   final File? file;
 
   static StartupLog openNextToExe() {
+    if (kIsWeb) return StartupLog(null);
     for (final dir in <String?>[_exeDir(), Directory.systemTemp.path]) {
       if (dir == null) continue;
       try {

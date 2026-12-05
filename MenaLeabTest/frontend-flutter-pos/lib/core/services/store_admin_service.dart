@@ -1,22 +1,31 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/register_option.dart';
+import '../models/store_type.dart';
 import 'api_service.dart';
 
 /// One store from `GET /api/stores`.
 class StoreRecord {
-  const StoreRecord({required this.id, required this.name, this.address, this.phone});
+  const StoreRecord({
+    required this.id,
+    required this.name,
+    this.address,
+    this.phone,
+    this.storeType = StoreType.restaurant,
+  });
 
   final int id;
   final String name;
   final String? address;
   final String? phone;
+  final StoreType storeType;
 
   factory StoreRecord.fromJson(Map<String, dynamic> json) => StoreRecord(
         id: (json['id'] as num).toInt(),
         name: json['name'] as String? ?? '',
         address: json['address'] as String?,
         phone: json['phone'] as String?,
+        storeType: StoreType.parse(json['storeType']),
       );
 }
 
@@ -32,13 +41,30 @@ class StoreAdminService {
     return json.map((e) => StoreRecord.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  Future<StoreRecord> createStore({required String name, String? address, String? phone}) async {
-    final json = await _api.post<Map<String, dynamic>>('/api/stores', data: _storeBody(name, address, phone));
+  Future<StoreRecord> createStore({
+    required String name,
+    String? address,
+    String? phone,
+    StoreType storeType = StoreType.restaurant,
+  }) async {
+    final json = await _api.post<Map<String, dynamic>>(
+      '/api/stores',
+      data: _storeBody(name, address, phone, storeType),
+    );
     return StoreRecord.fromJson(json);
   }
 
-  Future<StoreRecord> updateStore(int id, {required String name, String? address, String? phone}) async {
-    final json = await _api.put<Map<String, dynamic>>('/api/stores/$id', data: _storeBody(name, address, phone));
+  Future<StoreRecord> updateStore(
+    int id, {
+    required String name,
+    String? address,
+    String? phone,
+    StoreType? storeType,
+  }) async {
+    final json = await _api.put<Map<String, dynamic>>(
+      '/api/stores/$id',
+      data: _storeBody(name, address, phone, storeType),
+    );
     return StoreRecord.fromJson(json);
   }
 
@@ -71,10 +97,12 @@ class StoreAdminService {
     return (json['unboundCount'] as num?)?.toInt() ?? 0;
   }
 
-  static Map<String, dynamic> _storeBody(String name, String? address, String? phone) => <String, dynamic>{
+  static Map<String, dynamic> _storeBody(String name, String? address, String? phone, StoreType? storeType) =>
+      <String, dynamic>{
         'name': name,
         if (address != null && address.isNotEmpty) 'address': address,
         if (phone != null && phone.isNotEmpty) 'phone': phone,
+        if (storeType != null) 'storeType': storeType.apiValue,
       };
 }
 

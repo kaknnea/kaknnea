@@ -5,6 +5,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -108,33 +109,35 @@ class CartItemsList extends ConsumerWidget {
               Text(context.l10n.cartItemsListTapToAdd,
                   style: TextStyle(
                       color: PosTheme.textHintOf(context), fontSize: 13)),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                // The theme's outlined style is grey-on-grey, so Material's
-                // default hover overlay (derived from the foreground color)
-                // is barely visible. Hover/press/focus switch the text, icon
-                // and border to the main color instead — the overlay then
-                // derives from that too.
-                style: ButtonStyle(
-                  foregroundColor: WidgetStateProperty.resolveWith((states) {
-                    return _isActive(states)
-                        ? PosTheme.primaryGreen
-                        : PosTheme.textSecondaryOf(context);
-                  }),
-                  side: WidgetStateProperty.resolveWith((states) {
-                    return BorderSide(
-                      color: _isActive(states)
+              if (ref.watch(activeStoreFeaturesProvider).openTickets) ...[
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  // The theme's outlined style is grey-on-grey, so Material's
+                  // default hover overlay (derived from the foreground color)
+                  // is barely visible. Hover/press/focus switch the text, icon
+                  // and border to the main color instead — the overlay then
+                  // derives from that too.
+                  style: ButtonStyle(
+                    foregroundColor: WidgetStateProperty.resolveWith((states) {
+                      return _isActive(states)
                           ? PosTheme.primaryGreen
-                          : PosTheme.borderColorOf(context),
-                    );
-                  }),
+                          : PosTheme.textSecondaryOf(context);
+                    }),
+                    side: WidgetStateProperty.resolveWith((states) {
+                      return BorderSide(
+                        color: _isActive(states)
+                            ? PosTheme.primaryGreen
+                            : PosTheme.borderColorOf(context),
+                      );
+                    }),
+                  ),
+                  icon: const Icon(Icons.history, size: 18),
+                  label: Text(context.l10n.cartItemsListOpenHeldTickets),
+                  onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => const HeldTicketsDialog()),
                 ),
-                icon: const Icon(Icons.history, size: 18),
-                label: Text(context.l10n.cartItemsListOpenHeldTickets),
-                onPressed: () => showDialog<void>(
-                    context: context,
-                    builder: (_) => const HeldTicketsDialog()),
-              ),
+              ],
             ],
           ),
         ),
@@ -229,7 +232,7 @@ class CartItemsListSkeleton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: PosTheme.backgroundCardOf(context),
             borderRadius: BorderRadius.circular(10),
           ),
           child: const Padding(
@@ -272,7 +275,7 @@ class CartItemsListSkeleton extends StatelessWidget {
   }
 }
 
-class _CartItemCard extends StatelessWidget {
+class _CartItemCard extends ConsumerWidget {
   const _CartItemCard(
       {required this.item,
       required this.notifier,
@@ -389,7 +392,7 @@ class _CartItemCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final lineTotal = item.lineTotal;
     final hasNote = item.note != null && item.note!.isNotEmpty;
     final lowStock = item.product.trackInventory && item.product.stock <= 3;
@@ -424,7 +427,7 @@ class _CartItemCard extends StatelessWidget {
         child: Container(
           margin: const EdgeInsets.only(bottom: 8),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: PosTheme.backgroundCardOf(context),
             borderRadius: BorderRadius.circular(10),
             boxShadow: [
               BoxShadow(
@@ -607,46 +610,59 @@ class _CartItemCard extends StatelessWidget {
                       },
                     ),
                     if (item.product.modifierGroups.isNotEmpty) ...[
-                      Tooltip(
-                        message: context.l10n.cartItemsListModifierLink,
-                        child: InkWell(
-                          onTap: () => _editModifiers(context),
-                          borderRadius: BorderRadius.circular(16),
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: Icon(Icons.tune,
-                                size: 18, color: PosTheme.primaryGreen),
-                          ),
-                        ),
+                      const SizedBox(width: 6),
+                      IconButton(
+                        tooltip: context.l10n.cartItemsListModifierLink,
+                        onPressed: () => _editModifiers(context),
+                        constraints:
+                            const BoxConstraints(minWidth: 40, minHeight: 40),
+                        padding: const EdgeInsets.all(8),
+                        icon: Icon(Icons.tune,
+                            size: 20, color: PosTheme.primaryGreen),
                       ),
-                      SizedBox(width: 8),
                     ],
-                    Spacer(),
-                    Tooltip(
-                      message: context.l10n.cartItemsListPrintItemTooltip,
-                      child: InkWell(
-                        onTap: () => onPrint(context),
-                        borderRadius: BorderRadius.circular(16),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Icon(Icons.print_outlined,
-                              size: 18,
-                              color: PosTheme.textSecondaryOf(context)),
-                        ),
+                    const Spacer(),
+                    if (ref.watch(activeStoreFeaturesProvider).kitchenDisplay ||
+                        ref.watch(activeStoreFeaturesProvider).openTickets) ...[
+                      IconButton(
+                        tooltip: context.l10n.cartItemsListPrintItemTooltip,
+                        onPressed: () => onPrint(context),
+                        constraints:
+                            const BoxConstraints(minWidth: 40, minHeight: 40),
+                        padding: const EdgeInsets.all(8),
+                        icon: Icon(Icons.print_outlined,
+                            size: 20,
+                            color: PosTheme.textSecondaryOf(context)),
                       ),
-                    ),
-                    SizedBox(width: 4),
-                    Tooltip(
-                      message: context.l10n.cartRemove,
-                      child: InkWell(
-                        onTap: () => notifier.removeItem(item.id),
-                        borderRadius: BorderRadius.circular(16),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Icon(Icons.delete_outline,
-                              size: 18, color: PosTheme.errorRed),
-                        ),
-                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    IconButton(
+                      tooltip: context.l10n.cartRemove,
+                      onPressed: () {
+                        final removed = item;
+                        notifier.removeItem(item.id);
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                context.l10n.cartItemsListRemovedItem(
+                                  removed.product.localizedName(lang),
+                                ),
+                              ),
+                              duration: const Duration(seconds: 4),
+                              action: SnackBarAction(
+                                label: context.l10n.cartItemsListUndoAction,
+                                onPressed: () => notifier.addItem(removed),
+                              ),
+                            ),
+                          );
+                      },
+                      constraints:
+                          const BoxConstraints(minWidth: 40, minHeight: 40),
+                      padding: const EdgeInsets.all(8),
+                      icon: const Icon(Icons.delete_outline,
+                          size: 20, color: PosTheme.errorRed),
                     ),
                   ],
                 ),

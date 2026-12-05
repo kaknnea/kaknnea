@@ -54,7 +54,9 @@ class HomeDashboardScreen extends ConsumerWidget {
           title: l10n.dashboardOpenShifts,
           value: ref.watch(dashboardShiftsProvider),
           onRetry: () => ref.invalidate(dashboardShiftsProvider),
-          route: '/shift-history',
+          route: (ref.watch(dashboardShiftsProvider).valueOrNull?.pendingApproval ?? 0) > 0
+              ? '/shifts'
+              : '/shift-history',
           primary: (s) => '${s.open}',
           secondary: (s) => switch (s.pendingApproval) {
             null => null,
@@ -62,7 +64,7 @@ class HomeDashboardScreen extends ConsumerWidget {
             final int n => l10n.dashboardPendingApprovals(n),
           },
         ),
-      if (!global && DashboardAccess.canViewHeldTickets(user))
+      if (!global && DashboardAccess.canViewHeldTickets(user) && ref.watch(activeStoreFeaturesProvider).openTickets)
         _DashboardTile<int>(
           key: const ValueKey('dashboard-tile-held'),
           icon: Icons.pause_circle_outline_rounded,
@@ -113,12 +115,19 @@ class HomeDashboardScreen extends ConsumerWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          ref
-            ..invalidate(dashboardSalesProvider)
-            ..invalidate(dashboardShiftsProvider)
-            ..invalidate(dashboardHeldTicketsProvider)
-            ..invalidate(dashboardPurchasesProvider)
-            ..invalidate(dashboardFinanceProvider);
+          final List<Future<void>> tasks = [
+            if (ref.exists(dashboardSalesProvider))
+              ref.refresh(dashboardSalesProvider.future).then((_) {}, onError: (_, __) {}),
+            if (ref.exists(dashboardShiftsProvider))
+              ref.refresh(dashboardShiftsProvider.future).then((_) {}, onError: (_, __) {}),
+            if (ref.exists(dashboardHeldTicketsProvider))
+              ref.refresh(dashboardHeldTicketsProvider.future).then((_) {}, onError: (_, __) {}),
+            if (ref.exists(dashboardPurchasesProvider))
+              ref.refresh(dashboardPurchasesProvider.future).then((_) {}, onError: (_, __) {}),
+            if (ref.exists(dashboardFinanceProvider))
+              ref.refresh(dashboardFinanceProvider.future).then((_) {}, onError: (_, __) {}),
+          ];
+          await Future.wait<void>(tasks);
         },
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -305,7 +314,7 @@ class _DashboardTile<T> extends StatelessWidget {
                             ),
                             if (second != null) ...[
                               const SizedBox(height: 2),
-                              Text(second, style: TextStyle(fontSize: 13, color: PosTheme.textHintOf(context))),
+                              Text(second, style: TextStyle(fontSize: 13, color: PosTheme.textSecondaryOf(context))),
                             ],
                           ],
                         );
@@ -314,6 +323,11 @@ class _DashboardTile<T> extends StatelessWidget {
                   ],
                 ),
               ),
+              if (shell != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(Icons.chevron_right, size: 20, color: PosTheme.textSecondaryOf(context)),
+                ),
             ],
           ),
         ),

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/services/auth_token_store.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../models/qr_order_event.dart';
 import '../services/qr_order_events_client.dart';
@@ -87,8 +88,7 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
   final Queue<String> _seenKeys = Queue<String>();
 
   Future<void> connect() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString(AppConfig.authTokenKey);
+    final token = await AuthTokenStore.instance.read();
     if (token == null || token.isEmpty) return;
 
     try {

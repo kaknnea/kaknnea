@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
+import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/models/qr_order_event.dart';
 import 'package:frontend_flutter_pos/features/pos/providers/order_notifications_provider.dart';
 import 'package:frontend_flutter_pos/features/pos/services/sale_service.dart';
@@ -88,6 +90,13 @@ Future<_FakeSaleService> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        currentUserProvider.overrideWithValue(const User(
+          id: 1,
+          email: 'cashier@test',
+          fullName: 'Cashier',
+          roles: ['CASHIER'],
+          permissions: ['DINING_KITCHEN_SEND'],
+        )),
         orderNotificationsProvider.overrideWith(
           (ref) => _SeededOrderNotificationsNotifier(ref, initial),
         ),

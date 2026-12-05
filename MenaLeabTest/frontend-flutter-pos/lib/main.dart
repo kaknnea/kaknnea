@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,8 +38,8 @@ import 'l10n/generated/app_localizations.dart';
 Future<void> main() async {
   final log = StartupLog.openNextToExe();
   log.info('=== KAKNNEA POS startup session ===');
-  log.info('executable: ${Platform.resolvedExecutable}');
-  log.info('os: ${Platform.operatingSystemVersion}');
+  log.info('executable: ${kIsWeb ? 'web' : Platform.resolvedExecutable}');
+  log.info('os: ${kIsWeb ? 'web' : Platform.operatingSystemVersion}');
   // Every error, even one nobody caught, goes to startup_log.txt (and the app keeps running).
   await runZonedGuarded<Future<void>>(() async {
     try {
@@ -82,41 +83,48 @@ Future<void> _prewarmPrinting() async {
   }
 }
 
-class PosApp extends ConsumerWidget {
+class PosApp extends ConsumerStatefulWidget {
   const PosApp({super.key});
 
   @override
-  Widget build(final BuildContext context, final WidgetRef ref) {
-    final authState = ref.watch(authProvider);
+  ConsumerState<PosApp> createState() => _PosAppState();
+}
 
-    // ONLINE-triggered, OFFLINE cleanup: wires up ApiService's 401
-    // interceptor (core/services/api_service.dart) — fired whenever any
-    // ONLINE request gets rejected by the backend — to authProvider's
-    // logout, which clears the OFFLINE cached session (see
-    // auth_service.dart's `logout()`) so the app returns to the login
-    // screen instead of holding a dead token.
-    ApiService.onUnauthorized = () => ref.read(authProvider.notifier).logout();
-
-    // 401 SESSION_REVOKED: the server ended this session on purpose (role or password changed, account switched off). Say so on
-    // the login screen, and leave whatever page was open.
+class _PosAppState extends ConsumerState<PosApp> {
+  @override
+  void initState() {
+    super.initState();
+    // Wire global ApiService & ApprovalCoordinator callbacks once at mount (not on every build()).
+    ApiService.onUnauthorized = () {
+      ref.read(authProvider.notifier).logout();
+      appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
+    };
     ApiService.onSessionRevoked = () {
       ref.read(sessionEndedNoticeProvider.notifier).state = true;
       appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
     };
-
-    // 403 FORBIDDEN: the user's rights may have changed on the server: re-read them (GET /api/auth/me).
     ApiService.onForbidden = () => ref.read(permissionSyncProvider).refreshNow();
-
-    // Manager approvals (void, refund, discount above the limit, price override, large cash-out) open this dialog.
     ApprovalCoordinator.prompt = showApprovalDialogOnRoot;
+    ApiService.onRegisterMismatch =
+        () => ref.read(deviceRegisterProvider.notifier).refresh();
+  }
+
+  @override
+  void dispose() {
+    ApiService.onUnauthorized = null;
+    ApiService.onSessionRevoked = null;
+    ApiService.onForbidden = null;
+    ApiService.onRegisterMismatch = null;
+    ApprovalCoordinator.prompt = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(final BuildContext context) {
+    final authState = ref.watch(authProvider);
 
     // Permissions follow the server: GET /api/auth/me on start, after sign-in and every few minutes.
     ref.watch(permissionSyncLifecycleProvider);
-
-    // The backend disagreed with the register this POS thought it had: reload
-    // the device context. The failed request is not retried (no money moves twice).
-    ApiService.onRegisterMismatch =
-        () => ref.read(deviceRegisterProvider.notifier).refresh();
 
     // Keeps the `/ws/qr-orders` connection alive for the app's whole
     // session (connect-after-login/disconnect-on-logout is wired inside

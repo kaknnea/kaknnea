@@ -12,21 +12,21 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
 
   Future<void> _initializeAuth() async {
     try {
-      // Only navigate to POS if BOTH token and user exist, and the token
-      // hasn't expired. A cached-but-expired token would otherwise let the
-      // app boot straight into PosScreen and only fail on the first API
-      // call — checking the JWT's `exp` claim here catches it up front.
       final token = await _authService.getToken();
+      if (!mounted) return;
       if (token == null || isJwtExpired(token)) {
         if (token != null) {
           await _authService.logout();
         }
+        if (!mounted) return;
         state = const AsyncValue.data(null);
         return;
       }
       final user = await _authService.getCurrentUser();
+      if (!mounted) return;
       state = AsyncValue.data(user);
     } catch (error, stackTrace) {
+      if (!mounted) return;
       state = AsyncValue.error(error, stackTrace);
     }
   }

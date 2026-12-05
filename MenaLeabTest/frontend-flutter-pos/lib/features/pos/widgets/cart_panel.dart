@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/cart_models.dart';
@@ -126,7 +127,26 @@ class CartPanel extends ConsumerWidget {
     CartState cart,
   ) async {
     if (cart.heldTicketId == null) {
-      await ref.read(cartProvider.notifier).clear();
+      final List<CartItem> snapshot = List<CartItem>.from(cart.items);
+      final cartNotifier = ref.read(cartProvider.notifier);
+      await cartNotifier.clear();
+      if (!context.mounted || snapshot.isEmpty) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Cleared ${snapshot.length} item(s)'),
+            duration: const Duration(seconds: 4),
+            action: SnackBarAction(
+              label: context.l10n.cartItemsListUndoAction,
+              onPressed: () async {
+                for (final item in snapshot) {
+                  await cartNotifier.addItem(item);
+                }
+              },
+            ),
+          ),
+        );
       return;
     }
 
@@ -225,49 +245,68 @@ class CartPanel extends ConsumerWidget {
 
               const SizedBox(width: 8),
 
-              // Fixed ticket button
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(
-                    PosTheme.radiusSmall,
-                  ),
-                  onTap: () {
-                    ref.invalidate(
-                      waiting.waitingTicketsProvider,
-                    );
-
-                    showDialog<void>(
-                      context: context,
-                      builder: (_) => const WaitingTicketsDialog(),
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          context.l10n.cartPanelTicketLabel,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        const Icon(
-                          Icons.keyboard_arrow_down_rounded,
+              // Fixed ticket button (interactive only when open tickets / waiting numbers are enabled)
+              Builder(
+                builder: (context) {
+                  final f = ref.watch(activeStoreFeaturesProvider);
+                  final bool showTickets = f.waitingNumber || f.openTickets;
+                  if (!showTickets) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                      child: Text(
+                        context.l10n.cartPanelTicketLabel,
+                        style: const TextStyle(
                           color: Colors.white,
-                          size: 19,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
                         ),
-                      ],
+                      ),
+                    );
+                  }
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(
+                        PosTheme.radiusSmall,
+                      ),
+                      onTap: () {
+                        ref.invalidate(
+                          waiting.waitingTicketsProvider,
+                        );
+
+                        showDialog<void>(
+                          context: context,
+                          builder: (_) => const WaitingTicketsDialog(),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              context.l10n.cartPanelTicketLabel,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              color: Colors.white,
+                              size: 19,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
 
               const SizedBox(width: 8),
@@ -283,8 +322,8 @@ class CartPanel extends ConsumerWidget {
                     ? () => _handleClearPressed(context, ref, cart)
                     : null,
                 style: IconButton.styleFrom(
-                  minimumSize: const Size(36, 36),
-                  fixedSize: const Size(36, 36),
+                  minimumSize: const Size(40, 40),
+                  fixedSize: const Size(40, 40),
                   padding: EdgeInsets.zero,
                   foregroundColor: Colors.white,
                   disabledForegroundColor: Colors.white.withOpacity(0.35),
@@ -308,29 +347,38 @@ class CartPanel extends ConsumerWidget {
           const SizedBox(height: 8),
           // Own full-width row: next to the title the chips had so little room
           // that Dine In / Table / Customer were cut off in a narrow panel.
-          _ScrollableChipRow(
-            children: [
-              _ItemCountChip(
-                count: cart.items.length,
-              ),
-              const SizedBox(width: 7),
-              _OrderModeChip(
-                mode: cart.orderMode,
-                onChanged: notifier.setOrderMode,
-              ),
-              const SizedBox(width: 7),
-              const _TableChip(),
-              const SizedBox(width: 7),
-              _CustomerChip(
-                customerId: cart.customerId,
-              ),
-              if (cart.waitingNumber != null) ...[
-                const SizedBox(width: 7),
-                _WaitingNumberChip(
-                  number: cart.waitingNumber!,
-                ),
-              ],
-            ],
+          Builder(
+            builder: (context) {
+              final storeFeatures = ref.watch(activeStoreFeaturesProvider);
+              return _ScrollableChipRow(
+                children: [
+                  _ItemCountChip(
+                    count: cart.items.length,
+                  ),
+                  if (storeFeatures.diningTables || storeFeatures.openTickets) ...[
+                    const SizedBox(width: 7),
+                    _OrderModeChip(
+                      mode: cart.orderMode,
+                      onChanged: notifier.setOrderMode,
+                    ),
+                  ],
+                  if (storeFeatures.diningTables) ...[
+                    const SizedBox(width: 7),
+                    const _TableChip(),
+                  ],
+                  const SizedBox(width: 7),
+                  _CustomerChip(
+                    customerId: cart.customerId,
+                  ),
+                  if (cart.waitingNumber != null) ...[
+                    const SizedBox(width: 7),
+                    _WaitingNumberChip(
+                      number: cart.waitingNumber!,
+                    ),
+                  ],
+                ],
+              );
+            },
           ),
         ],
       ),

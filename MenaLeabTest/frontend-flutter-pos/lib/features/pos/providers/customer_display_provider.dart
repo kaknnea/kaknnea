@@ -99,10 +99,12 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
   void broadcastCartState(
     CartState cart, {
     required String currencySymbol,
+    String? storeType,
   }) {
     _send(<String, dynamic>{
       'type': 'cart_update',
       'orderMode': cart.orderMode.name,
+      if (storeType != null) 'storeType': storeType,
       if (cart.tableId != null) 'tableId': cart.tableId,
       'items': cart.items
           .map((CartItem item) => <String, dynamic>{

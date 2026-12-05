@@ -117,6 +117,7 @@ class DrawerShell extends StatefulWidget {
     '/receipts',
     '/stock-adjustments',
     '/inventory-counts',
+    '/store-settings',
   };
 
   /// Which store choices the top bar offers on [route] - to top management only; nobody else sees the bar. The inventory pages that read

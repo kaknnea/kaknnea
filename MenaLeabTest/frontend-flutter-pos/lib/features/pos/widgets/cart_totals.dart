@@ -1,3 +1,4 @@
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/providers/terminal_store_guard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,7 +62,7 @@ class CartTotals extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             // ── Subtotal ──
-            _buildRow(context.l10n.cartSubtotal, formatAmount(subtotal, cur)),
+            _buildRow(context, context.l10n.cartSubtotal, formatAmount(subtotal, cur)),
             // ── Item-level discounts (if any) ──
             if (hasItemDiscounts) ...[
               const SizedBox(height: 4),
@@ -69,18 +70,18 @@ class CartTotals extends ConsumerWidget {
                 children: [
                   Text(
                     context.l10n.cartTotalsItemDiscounts,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
-                      color: PosTheme.warningAmber,
+                      color: PosTheme.warningTextOf(context),
                     ),
                   ),
                   const Spacer(),
                   Text(
-                    '-${formatAmount(cart.total - cart.items.fold<double>(0, (s, i) => s + i.lineTotal), cur)}',
-                    style: const TextStyle(
+                    '-${formatAmount(cart.items.fold<double>(0, (s, i) => s + (i.discountAmount ?? 0) * i.qty), cur)}',
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: PosTheme.warningAmber,
+                      color: PosTheme.warningTextOf(context),
                     ),
                   ),
                 ],
@@ -115,7 +116,7 @@ class CartTotals extends ConsumerWidget {
             // ── Redeemed loyalty reward (if any) ──
             if (cart.loyalty > 0) ...[
               const SizedBox(height: 4),
-              _buildRow(context.l10n.loyaltyRewardDiscountLabel,
+              _buildRow(context, context.l10n.loyaltyRewardDiscountLabel,
                   '-${formatAmount(cart.loyalty, cur)}'),
             ],
             // ── Tax — only when some is actually charged ──
@@ -123,7 +124,7 @@ class CartTotals extends ConsumerWidget {
             // each carry a different rate, so there is no single rate to print.
             if (tax > 0) ...[
               const SizedBox(height: 4),
-              _buildRow(context.l10n.cartTax, formatAmount(tax, cur)),
+              _buildRow(context, context.l10n.cartTax, formatAmount(tax, cur)),
             ],
             const SizedBox(height: 4),
             // ── Divider ──
@@ -160,6 +161,7 @@ class CartTotals extends ConsumerWidget {
             // ── Action buttons row ──
             Row(
               children: [
+                if (ref.watch(activeStoreFeaturesProvider).openTickets) ...[
                 Expanded(
                   child: SizedBox(
                     height: 40,
@@ -175,8 +177,12 @@ class CartTotals extends ConsumerWidget {
                               final double totalSnapshot = cart.finalTotal;
 
                               try {
-                                final int waitingNumber =
-                                    await notifier.ensureWaitingNumber();
+                                final bool useWaitingNumber = ref
+                                    .read(activeStoreFeaturesProvider)
+                                    .waitingNumber;
+                                final int? waitingNumber = useWaitingNumber
+                                    ? await notifier.ensureWaitingNumber()
+                                    : null;
 
                                 final int? heldTicketId = await ref
                                     .read(heldTicketProvider.notifier)
@@ -198,22 +204,24 @@ class CartTotals extends ConsumerWidget {
                                   );
                                 }
 
-                                await ref
-                                    .read(
-                                      waiting.waitingNumberServiceProvider,
-                                    )
-                                    .saveWaitingTicket(
-                                      waitingNumber: waitingNumber,
-                                      items: itemsSnapshot,
-                                      orderMode: orderModeSnapshot,
-                                      status: WaitingTicketStatus.held,
-                                      total: totalSnapshot,
-                                      orderId: heldTicketId,
-                                    );
+                                if (useWaitingNumber && waitingNumber != null) {
+                                  await ref
+                                      .read(
+                                        waiting.waitingNumberServiceProvider,
+                                      )
+                                      .saveWaitingTicket(
+                                        waitingNumber: waitingNumber,
+                                        items: itemsSnapshot,
+                                        orderMode: orderModeSnapshot,
+                                        status: WaitingTicketStatus.held,
+                                        total: totalSnapshot,
+                                        orderId: heldTicketId,
+                                      );
 
-                                ref.invalidate(
-                                  waiting.waitingTicketsProvider,
-                                );
+                                  ref.invalidate(
+                                    waiting.waitingTicketsProvider,
+                                  );
+                                }
 
                                 // Clear the current cart, but do not release
                                 // the held customer's waiting number.
@@ -228,11 +236,13 @@ class CartTotals extends ConsumerWidget {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      context.l10n.cartTotalsTicketHeld(
-                                        waitingNumber
-                                            .toString()
-                                            .padLeft(3, '0'),
-                                      ),
+                                      waitingNumber != null
+                                          ? context.l10n.cartTotalsTicketHeld(
+                                              waitingNumber
+                                                  .toString()
+                                                  .padLeft(3, '0'),
+                                            )
+                                          : 'Ticket held (#$heldTicketId)',
                                     ),
                                   ),
                                 );
@@ -276,6 +286,7 @@ class CartTotals extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: SizedBox(
                     height: 40,
@@ -298,10 +309,17 @@ class CartTotals extends ConsumerWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.delete_sweep, size: 16),
+                          Icon(
+                            cart.heldTicketId != null
+                                ? Icons.pause_circle_outline
+                                : Icons.delete_sweep,
+                            size: 16,
+                          ),
                           const SizedBox(width: 4),
-                          Text(context.l10n.cartClear,
-                              style: const TextStyle(fontSize: 13)),
+                          Text(
+                            cart.heldTicketId != null ? 'Return to Hold' : context.l10n.cartClear,
+                            style: const TextStyle(fontSize: 13),
+                          ),
                         ],
                       ),
                     ),
@@ -397,10 +415,14 @@ class CartTotals extends ConsumerWidget {
               height: 50,
               child: ElevatedButton(
                 // Blocked while this terminal's store differs from the selected one (TerminalStoreBanner explains why).
-                onPressed: finalTotal > 0 && ref.watch(terminalStoreMismatchProvider) == null
+                // Allows $0.00 checkout when items are 100% discounted or fully covered by loyalty rewards.
+                onPressed: cart.items.isNotEmpty && ref.watch(terminalStoreMismatchProvider) == null
                     ? () async {
-                        final int waitingNumber =
-                            await notifier.ensureWaitingNumber();
+                        final int waitingNumber = ref
+                                .read(activeStoreFeaturesProvider)
+                                .waitingNumber
+                            ? await notifier.ensureWaitingNumber()
+                            : 0;
                         // Build sale lines from cart items for backend integration
                         final saleLines = cart.items.map((item) {
                           return <String, dynamic>{
@@ -469,23 +491,23 @@ class CartTotals extends ConsumerWidget {
     );
   }
 
-  Widget _buildRow(String label, String value) {
+  Widget _buildRow(BuildContext context, String label, String value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
-            color: PosTheme.textSecondary,
+            color: PosTheme.textSecondaryOf(context),
           ),
         ),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: PosTheme.textPrimary,
+            color: PosTheme.textPrimaryOf(context),
           ),
         ),
       ],
@@ -769,24 +791,32 @@ Widget _typeChip(
 ) {
   final selected = value == current;
   return Expanded(
-    child: GestureDetector(
-      onTap: () => onSelected(value),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? PosTheme.accentBlue : Colors.white,
-          borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-          border: Border.all(
-            color: selected ? PosTheme.accentBlue : PosTheme.borderColor,
+    child: Builder(
+      builder: (context) => InkWell(
+        onTap: () => onSelected(value),
+        borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? PosTheme.accentBlue
+                : PosTheme.backgroundCardOf(context),
+            borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
+            border: Border.all(
+              color: selected
+                  ? PosTheme.accentBlue
+                  : PosTheme.borderColorOf(context),
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : PosTheme.textSecondary,
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color:
+                  selected ? Colors.white : PosTheme.textSecondaryOf(context),
+            ),
           ),
         ),
       ),

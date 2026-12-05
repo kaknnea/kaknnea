@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/me_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/providers/store_theme_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/services/store_scoped_reads.dart';
@@ -60,9 +61,15 @@ class StoreSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
+  static const Set<String> _heldTicketKeys = <String>{
+    'unassignedTicketAlertHours',
+    'heldTicketStaleTimeoutMinutes',
+  };
+
   Map<String, dynamic>? _store; // GET /api/settings/store
   Map<String, dynamic>? _company; // GET /api/settings/company ('values')
   String? _error;
+  String? _storeError;
   bool _loading = true;
   bool _saving = false;
 
@@ -112,26 +119,53 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _storeError = null;
     });
+    final api = ref.read(apiServiceProvider);
+    final int? storeId = StoreScopedReads.currentStoreId;
+
+    // Load store settings and company defaults independently so top management
+    // viewing "All stores" can still edit Company defaults even when no single
+    // store is picked yet.
     try {
-      final api = ref.read(apiServiceProvider);
-      final int? storeId = StoreScopedReads.currentStoreId;
-      _store = await api.get<Map<String, dynamic>>('/api/settings/store',
-          queryParameters: storeId == null ? null : <String, dynamic>{'storeId': storeId});
-      if (_canEditCompany) {
-        final company = await api.get<Map<String, dynamic>>('/api/settings/company');
-        _company = ((company['values'] as Map?) ?? const {}).cast<String, dynamic>();
-      }
-      _fill();
-      if (!mounted) return;
-      setState(() => _loading = false);
+      _store = await api.get<Map<String, dynamic>>(
+        '/api/settings/store',
+        queryParameters:
+            storeId == null ? null : <String, dynamic>{'storeId': storeId},
+      );
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = '$e';
-        _loading = false;
-      });
+      _store = null;
+      _storeError = e is ApiException ? e.message : '$e';
     }
+
+    if (_canEditCompany) {
+      try {
+        final company =
+            await api.get<Map<String, dynamic>>('/api/settings/company');
+        _company =
+            ((company['values'] as Map?) ?? const {}).cast<String, dynamic>();
+      } catch (e) {
+        _company = null;
+        _error = e is ApiException ? e.message : '$e';
+      }
+    }
+
+    _fill();
+    if (!mounted) return;
+    setState(() => _loading = false);
+  }
+
+  String _storeErrorDisplay(BuildContext context) {
+    final l10n = context.l10n;
+    final err = _storeError;
+    if (err == null || err.isEmpty) return l10n.storeSettingsLoadFailed;
+    final lower = err.toLowerCase();
+    if (lower.contains('choose a store') ||
+        lower.contains('select a store') ||
+        lower.contains('storeid')) {
+      return l10n.storeSettingsChooseStore;
+    }
+    return err;
   }
 
   void _fill() {
@@ -498,40 +532,87 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final bool showHeldTicketSettings =
+        ref.watch(activeStoreFeaturesProvider).openTickets;
+    final List<_Setting> visibleStoreSettings = <_Setting>[
+      for (final s in _settings)
+        if (showHeldTicketSettings || !_heldTicketKeys.contains(s.key)) s,
+    ];
     return Scaffold(
       appBar: AppBar(title: Text(l10n.storeSettingsTitle)),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _store == null
+          : (_store == null && (!(_canEditCompany && _company != null)))
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(_error == null ? l10n.storeSettingsLoadFailed : l10n.storeSettingsChooseStore, textAlign: TextAlign.center),
+                      Text(_storeErrorDisplay(context),
+                          textAlign: TextAlign.center),
                       const SizedBox(height: 12),
-                      OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: Text(l10n.commonRetry)),
+                      OutlinedButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh),
+                          label: Text(l10n.commonRetry)),
                     ]),
                   ),
                 )
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: const TextStyle(color: PosTheme.errorRed))),
+                    if (_error != null)
+                      Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(_error!,
+                              style:
+                                  const TextStyle(color: PosTheme.errorRed))),
                     if (_canEditCompany && _company != null)
                       _section(
                         l10n.storeSettingsCompanySection,
                         l10n.storeSettingsCompanyHint,
                         [for (final s in _settings) _companyField(s)],
-                        FilledButton(key: const ValueKey('company-settings-save'), onPressed: _saving || !_canEditCompany ? null : _saveCompany, child: Text(l10n.storeSettingsSave)),
+                        FilledButton(
+                            key: const ValueKey('company-settings-save'),
+                            onPressed: _saving || !_canEditCompany
+                                ? null
+                                : _saveCompany,
+                            child: Text(l10n.storeSettingsSave)),
                         key: const ValueKey('company-settings-section'),
                       ),
-                    _section(
-                      l10n.storeSettingsThisStore('${_store!['storeName'] ?? ''}'),
-                      null,
-                      [for (final s in _settings) _storeField(s)],
-                      FilledButton(key: const ValueKey('store-settings-save'), onPressed: _saving || !_canEditStore ? null : _saveStore, child: Text(l10n.storeSettingsSave)),
-                      key: const ValueKey('store-settings-section'),
-                    ),
+                    if (_store != null)
+                      _section(
+                        l10n.storeSettingsThisStore(
+                            '${_store!['storeName'] ?? ''}'),
+                        null,
+                        [for (final s in visibleStoreSettings) _storeField(s)],
+                        FilledButton(
+                            key: const ValueKey('store-settings-save'),
+                            onPressed:
+                                _saving || !_canEditStore ? null : _saveStore,
+                            child: Text(l10n.storeSettingsSave)),
+                        key: const ValueKey('store-settings-section'),
+                      )
+                    else if (_storeError != null)
+                      Card(
+                        key: const ValueKey('store-settings-unavailable'),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.storefront_outlined,
+                                  color: PosTheme.warningAmber),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                  child: Text(_storeErrorDisplay(context))),
+                              TextButton.icon(
+                                onPressed: _load,
+                                icon: const Icon(Icons.refresh, size: 18),
+                                label: Text(l10n.commonRetry),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
     );

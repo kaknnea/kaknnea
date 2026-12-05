@@ -117,7 +117,8 @@ class PosDrawer extends ConsumerWidget {
     // Every entry is shown by permission only (see DrawerPermissions): staff never see a tile that would 403, and no role
     // name is looked at.
     final user = ref.watch(currentUserProvider);
-    bool shows(String route) => DrawerPermissions.canOpen(user, route);
+    final storeFeatures = ref.watch(activeStoreFeaturesProvider);
+    bool shows(String route) => DrawerPermissions.canOpen(user, route) && storeFeatures.allowsRoute(route);
     final current = DrawerShellScope.maybeOf(context)?.route ?? RegisterNavigation.registerRoute;
 
     final sections = <Widget>[];

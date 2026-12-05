@@ -18,7 +18,7 @@ class QtyStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 32,
+      height: 40,
       decoration: BoxDecoration(
         color: PosTheme.backgroundPageOf(context),
         borderRadius: BorderRadius.circular(PosTheme.radiusSmall),
@@ -32,12 +32,12 @@ class QtyStepper extends StatelessWidget {
             borderRadius: BorderRadius.horizontal(
                 left: Radius.circular(PosTheme.radiusSmall)),
             child: Container(
-              width: 32,
-              height: 32,
+              width: 40,
+              height: 40,
               alignment: Alignment.center,
               child: Icon(
                 Icons.remove,
-                size: 16,
+                size: 18,
                 color: quantity > 1
                     ? PosTheme.textPrimaryOf(context)
                     : PosTheme.textHintOf(context),
@@ -45,13 +45,13 @@ class QtyStepper extends StatelessWidget {
             ),
           ),
           Container(
-            width: 32,
+            width: 34,
             alignment: Alignment.center,
             child: Text(
               '$quantity',
               style: TextStyle(
                 fontWeight: FontWeight.w700,
-                fontSize: 14,
+                fontSize: 15,
                 color: PosTheme.textPrimaryOf(context),
               ),
             ),
@@ -61,12 +61,12 @@ class QtyStepper extends StatelessWidget {
             borderRadius: BorderRadius.horizontal(
                 right: Radius.circular(PosTheme.radiusSmall)),
             child: Container(
-              width: 32,
-              height: 32,
+              width: 40,
+              height: 40,
               alignment: Alignment.center,
               child: Icon(
                 Icons.add,
-                size: 16,
+                size: 18,
                 color: PosTheme.primaryGreen,
               ),
             ),

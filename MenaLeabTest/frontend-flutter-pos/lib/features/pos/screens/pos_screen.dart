@@ -100,6 +100,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       ref.read(customerDisplayProvider.notifier).broadcastCartState(
             next,
             currencySymbol: currencySymbol(storeCurrency),
+            storeType: ref.read(activeStoreProvider)?.storeType.apiValue,
           );
     });
 
@@ -141,10 +142,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 OutlinedButton.icon(
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.refresh,
                     size: 18,
-                    color: Colors.black,
+                    color: PosTheme.textPrimaryOf(context),
                   ),
                   label: Text(l10n.commonRetry),
                   onPressed: () => notifier.loadProducts(paged: true),
@@ -169,7 +170,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                 size: 56, color: PosTheme.textHintOf(context)),
             const SizedBox(height: 16),
             Text(
-              l10n.posEmptyCart,
+              'No products found',
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w500,
@@ -179,8 +180,8 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             const SizedBox(height: 8),
             Text(
               l10n.errorNotFound,
-              style:
-                  TextStyle(fontSize: 13, color: PosTheme.textHintOf(context)),
+              style: TextStyle(
+                  fontSize: 13, color: PosTheme.textSecondaryOf(context)),
             ),
             const SizedBox(height: 20),
             OutlinedButton.icon(
@@ -200,6 +201,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         // Tap is handled directly by ProductGrid → addItemFromProduct
         // onProductTap: used as modifier sheet trigger via onQuickAdd
         onProductTap: (prod) async {
+          if (!ref.read(activeStoreFeaturesProvider).modifiers) {
+            ref.read(cartProvider.notifier).addItemFromProduct(prod);
+            return;
+          }
           final result = await showModalBottomSheet<CartItem>(
             context: context,
             isScrollControlled: true,
@@ -215,6 +220,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         },
         // Long-press opens modifier sheet too (for mobile users)
         onProductLongPress: (prod) async {
+          if (!ref.read(activeStoreFeaturesProvider).modifiers) {
+            ref.read(cartProvider.notifier).addItemFromProduct(prod);
+            return;
+          }
           final result = await showModalBottomSheet<CartItem>(
             context: context,
             isScrollControlled: true,
@@ -233,7 +242,11 @@ class _PosScreenState extends ConsumerState<PosScreen> {
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+      onTap: () {
+        if (!ref.read(activeStoreFeaturesProvider).barcodeFirst) {
+          FocusManager.instance.primaryFocus?.unfocus();
+        }
+      },
       child: Scaffold(
         // The only text fields on this screen (search/barcode) live in the
         // app bar, which is always pinned above the keyboard — so there's
@@ -249,30 +262,110 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             // Terminal bound to another store than the one selected: checkout is blocked (see CartTotals / PaymentScreen).
             const TerminalStoreBanner(showSwitchBack: true),
             Expanded(
-              child: Row(
-                children: [
-                  // ── Product area (left / main) ──
-                  Expanded(
-                    child: Column(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final bool wide = constraints.maxWidth >= 760;
+                  final productColumn = Column(
+                    children: [
+                      const _CategoryFilterBar(),
+                      Expanded(child: productArea),
+                    ],
+                  );
+                  if (wide) {
+                    return Row(
                       children: [
-                        const _CategoryFilterBar(),
-                        Expanded(child: productArea),
+                        // ── Product area (left / main) ──
+                        Expanded(child: productColumn),
+                        // ── Cart sidebar (fixed 380px, right side — Loyverse standard) ──
+                        Container(
+                          width: 380,
+                          decoration: BoxDecoration(
+                            color: PosTheme.backgroundCardOf(context),
+                            border: Border(
+                              left: BorderSide(
+                                  color: PosTheme.dividerColorOf(context)),
+                            ),
+                          ),
+                          child: const CartPanel(),
+                        ),
                       ],
-                    ),
-                  ),
-                  // ── Cart sidebar (fixed 380px, right side — Loyverse standard) ──
-                  Container(
-                    width: 380,
-                    decoration: BoxDecoration(
-                      color: PosTheme.backgroundCardOf(context),
-                      border: Border(
-                        left:
-                            BorderSide(color: PosTheme.dividerColorOf(context)),
+                    );
+                  }
+                  final cart = ref.watch(cartProvider);
+                  return Column(
+                    children: [
+                      Expanded(child: productColumn),
+                      Material(
+                        elevation: 8,
+                        color: PosTheme.backgroundCardOf(context),
+                        child: SafeArea(
+                          top: false,
+                          child: InkWell(
+                            onTap: () => showModalBottomSheet<void>(
+                              context: context,
+                              isScrollControlled: true,
+                              useSafeArea: true,
+                              builder: (_) => SizedBox(
+                                height:
+                                    MediaQuery.sizeOf(context).height * 0.85,
+                                child: const CartPanel(),
+                              ),
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 12),
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  top: BorderSide(
+                                      color: PosTheme.dividerColorOf(context)),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Badge(
+                                    label: Text(
+                                        '${cart.items.fold<int>(0, (s, i) => s + i.qty)}'),
+                                    isLabelVisible: cart.items.isNotEmpty,
+                                    child: Icon(Icons.shopping_cart_outlined,
+                                        color: PosTheme.primaryGreen),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      formatAmount(
+                                          cart.finalTotal, storeCurrency),
+                                      style: TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w700,
+                                        color: PosTheme.textPrimaryOf(context),
+                                      ),
+                                    ),
+                                  ),
+                                  FilledButton.icon(
+                                    onPressed: () => showModalBottomSheet<void>(
+                                      context: context,
+                                      isScrollControlled: true,
+                                      useSafeArea: true,
+                                      builder: (_) => SizedBox(
+                                        height:
+                                            MediaQuery.sizeOf(context).height *
+                                                0.85,
+                                        child: const CartPanel(),
+                                      ),
+                                    ),
+                                    icon: const Icon(Icons.receipt_long,
+                                        size: 18),
+                                    label: const Text('Cart'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                    child: const CartPanel(),
-                  ),
-                ],
+                    ],
+                  );
+                },
               ),
             ),
           ],

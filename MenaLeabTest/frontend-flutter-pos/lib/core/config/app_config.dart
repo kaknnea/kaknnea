@@ -91,11 +91,11 @@ class AppConfig {
   static String get baseUrl {
     if (_apiBaseUrlOverride.isNotEmpty) return _apiBaseUrlOverride;
     // ignore: always_put_control_body_on_new_line
-    if (kIsWeb) return 'http://192.168.18.234:8081';
+    if (kIsWeb) return 'http://localhost:8081';
     if (defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://192.168.18.234:8081'; // Android Emulator host access
+      return 'http://10.0.2.2:8081'; // Android Emulator host access
     }
-    return 'http://192.168.18.234:8081'; // iOS Simulator / Desktop
+    return 'http://localhost:8081'; // iOS Simulator / Desktop
   }
 
   // ignore: public_member_api_docs

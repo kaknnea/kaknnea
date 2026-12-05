@@ -34,13 +34,20 @@ class ShiftScreen extends ConsumerStatefulWidget {
 
 class _ShiftScreenState extends ConsumerState<ShiftScreen> {
   int? _loadedShiftId;
+  bool _initialLoading = true;
   final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    Future.microtask(() => ref.read(shiftProvider.notifier).loadCurrentShift());
+    Future.microtask(() async {
+      try {
+        await ref.read(shiftProvider.notifier).loadCurrentShift();
+      } finally {
+        if (mounted) setState(() => _initialLoading = false);
+      }
+    });
   }
 
   @override
@@ -155,7 +162,12 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
             ),
           if (ShiftAccess.canDecideShifts(ref.watch(currentUserProvider)))
             const _PendingApprovalsSection(),
-          if (currentShift != null && currentShift.isPendingApproval)
+          if (_initialLoading && currentShift == null)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 48),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (currentShift != null && currentShift.isPendingApproval)
             _PendingShiftCard(shift: currentShift, cur: cur)
           else if (shiftIsInactive)
             _ShiftSummaryCard(
@@ -675,94 +687,118 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
   ) async {
     final amountCtl = TextEditingController();
     final reasonCtl = TextEditingController();
+    bool submitting = false;
+    String? inlineError;
     await showDialog<void>(
       context: context,
-      builder: (context) => HeaderedAlertDialog(
-        title: Text(type.label),
-        // Wrapped in a scroll view so the on-screen keyboard shrinking the
-        // available height (especially the Khmer keyboard, which is taller
-        // than the Latin one — see the reported overflow) makes this
-        // content scroll instead of overflowing the dialog.
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: amountCtl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: context.l10n.receiptAmount,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: reasonCtl,
-                decoration: InputDecoration(
-                  labelText: context.l10n.shiftScreenReasonLabel,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(context.l10n.commonCancel),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final amount = double.tryParse(amountCtl.text) ?? 0;
-              final reason = reasonCtl.text.trim();
-              // A reason is always sent (the server requires one for every cash event).
-              if (reason.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(context.l10n.shiftScreenReasonRequired)),
-                );
-                return;
-              }
-              try {
-                // Cash going out above the store's limit needs a manager. The limit comes from the server (GET /api/auth/me),
-                // and the till asks in AUDIT mode too.
-                final needsApproval = type == CashEventType.cashOut &&
-                    ApprovalRules.cashOutNeedsApproval(
-                        ref.read(currentUserProvider), ref.read(storePolicyProvider), amount);
-                await ApprovalCoordinator.run<void>(
-                  (tokens) => ref.read(cashEventProvider.notifier).createForShift(
-                        shiftId: shiftId,
-                        type: type,
-                        amount: amount,
-                        reason: reason,
-                        approvalToken: tokens.isEmpty ? null : tokens.first,
-                      ),
-                  upfront: needsApproval
-                      ? [
-                          ApprovalRequest(
-                            actionType: 'CASH_EVENT_OVERLIMIT',
-                            targetId: shiftId,
-                            amount: ApprovalRules.round2(amount),
-                          ),
-                        ]
-                      : const [],
-                );
-                if (mounted) Navigator.of(context).pop();
-              } catch (e) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      context.l10n.shiftScreenSaveCashEventFailed(
-                        apiErrorText(context, e),
-                      ),
-                    ),
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => HeaderedAlertDialog(
+          closeEnabled: !submitting,
+          title: Text(type.label),
+          // Wrapped in a scroll view so the on-screen keyboard shrinking the
+          // available height (especially the Khmer keyboard, which is taller
+          // than the Latin one — see the reported overflow) makes this
+          // content scroll instead of overflowing the dialog.
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: amountCtl,
+                  enabled: !submitting,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.receiptAmount,
+                    border: const OutlineInputBorder(),
                   ),
-                );
-              }
-            },
-            child: Text(context.l10n.commonSave),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: reasonCtl,
+                  enabled: !submitting,
+                  decoration: InputDecoration(
+                    labelText: context.l10n.shiftScreenReasonLabel,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+                if (inlineError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(inlineError!, style: const TextStyle(color: PosTheme.errorRed, fontSize: 12)),
+                ],
+              ],
+            ),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: submitting ? null : () => Navigator.of(ctx).pop(),
+              child: Text(context.l10n.commonCancel),
+            ),
+            ElevatedButton(
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      final amount = double.tryParse(amountCtl.text.trim()) ?? 0;
+                      final reason = reasonCtl.text.trim();
+                      if (amount <= 0) {
+                        setDialogState(() => inlineError = 'Amount must be greater than zero.');
+                        return;
+                      }
+                      // A reason is always sent (the server requires one for every cash event).
+                      if (reason.isEmpty) {
+                        setDialogState(() => inlineError = context.l10n.shiftScreenReasonRequired);
+                        return;
+                      }
+                      setDialogState(() {
+                        submitting = true;
+                        inlineError = null;
+                      });
+                      try {
+                        // Cash going out above the store's limit needs a manager. The limit comes from the server (GET /api/auth/me),
+                        // and the till asks in AUDIT mode too.
+                        final needsApproval = type == CashEventType.cashOut &&
+                            ApprovalRules.cashOutNeedsApproval(
+                                ref.read(currentUserProvider), ref.read(storePolicyProvider), amount);
+                        await ApprovalCoordinator.run<void>(
+                          (tokens) => ref.read(cashEventProvider.notifier).createForShift(
+                                shiftId: shiftId,
+                                type: type,
+                                amount: amount,
+                                reason: reason,
+                                approvalToken: tokens.isEmpty ? null : tokens.first,
+                              ),
+                          upfront: needsApproval
+                              ? [
+                                  ApprovalRequest(
+                                    actionType: 'CASH_EVENT_OVERLIMIT',
+                                    targetId: shiftId,
+                                    amount: ApprovalRules.round2(amount),
+                                  ),
+                                ]
+                              : const [],
+                        );
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                      } on ApprovalCancelled {
+                        if (ctx.mounted) {
+                          setDialogState(() => submitting = false);
+                        }
+                      } catch (e) {
+                        if (!ctx.mounted) return;
+                        setDialogState(() {
+                          submitting = false;
+                          inlineError = context.l10n.shiftScreenSaveCashEventFailed(
+                            apiErrorText(context, e),
+                          );
+                        });
+                      }
+                    },
+              child: submitting
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(context.l10n.commonSave),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -809,21 +845,28 @@ class _CashEventTile extends StatelessWidget {
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: CircleAvatar(
-              backgroundColor: PosTheme.primaryGreenLight,
+              backgroundColor: event.type == CashEventType.cashOut
+                  ? PosTheme.errorRed.withValues(alpha: 0.12)
+                  : PosTheme.primaryGreen.withValues(alpha: 0.14),
               child: Icon(
                 event.type == CashEventType.cashOut
                     ? Icons.arrow_upward
                     : Icons.arrow_downward,
-                color: PosTheme.primaryGreen,
+                color: event.type == CashEventType.cashOut
+                    ? PosTheme.errorRed
+                    : PosTheme.primaryGreen,
               ),
             ),
             title: Text(event.type.label),
             subtitle: Text(event.reason),
             trailing: Text(
-              formatAmount(event.amount, currency),
-              style: const TextStyle(
+              '${event.type == CashEventType.cashOut ? '-' : '+'}${formatAmount(event.amount, currency)}',
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
+                color: event.type == CashEventType.cashOut
+                    ? PosTheme.errorRed
+                    : PosTheme.primaryGreen,
               ),
             ),
           ),
@@ -872,19 +915,23 @@ class _ShiftSummaryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: PosTheme.backgroundCardOf(context),
         borderRadius: BorderRadius.circular(PosTheme.radiusMedium),
-        border: Border.all(color: PosTheme.borderColor),
+        border: Border.all(color: PosTheme.borderColorOf(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: PosTheme.textPrimaryOf(context)),
           ),
           const SizedBox(height: 4),
-          Text(subtitle, style: const TextStyle(color: PosTheme.textSecondary)),
+          Text(subtitle,
+              style: TextStyle(color: PosTheme.textSecondaryOf(context))),
           const SizedBox(height: 16),
           child,
         ],
@@ -905,7 +952,9 @@ class _PendingShiftCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final me = ref.watch(currentUserProvider);
-    final isMine = (shift.openedByName ?? '').isEmpty || shift.openedByName == me?.fullName;
+    final isMine = (shift.openedById != null && me != null)
+        ? shift.openedById == me.id
+        : ((shift.openedByName ?? '').isEmpty || shift.openedByName == me?.fullName);
     return Container(
       key: const ValueKey('pending-shift-card'),
       padding: const EdgeInsets.all(PosTheme.spacingLg),
@@ -1045,15 +1094,19 @@ class _PendingApprovalsSectionState extends ConsumerState<_PendingApprovalsSecti
     final passCtl = TextEditingController();
     final textCtl = TextEditingController();
     final cur = readCurrency(ref);
-    final ok = await showDialog<bool>(
+    bool submitting = false;
+    String? inlineError;
+    final succeeded = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) {
         final l10n = ctx.l10n;
-        return StatefulBuilder(builder: (ctx, setState) {
+        return StatefulBuilder(builder: (ctx, setDialogState) {
           final textMissing = !approve && textCtl.text.trim().isEmpty;
-          final ready = emailCtl.text.trim().isNotEmpty && passCtl.text.isNotEmpty && !textMissing;
+          final ready = !submitting && emailCtl.text.trim().isNotEmpty && passCtl.text.isNotEmpty && !textMissing;
           return HeaderedAlertDialog(
             key: const ValueKey('shift-decision-dialog'),
+            closeEnabled: !submitting,
             title: Text(approve ? l10n.shiftApprovalApproveTitle : l10n.shiftApprovalRejectTitle),
             content: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1067,7 +1120,8 @@ class _PendingApprovalsSectionState extends ConsumerState<_PendingApprovalsSecti
                 TextField(
                   key: const ValueKey('decision-text'),
                   controller: textCtl,
-                  onChanged: (_) => setState(() {}),
+                  enabled: !submitting,
+                  onChanged: (_) => setDialogState(() {}),
                   decoration: InputDecoration(
                     labelText: approve ? l10n.shiftApprovalNoteLabel : l10n.shiftApprovalReasonLabel,
                     border: const OutlineInputBorder(),
@@ -1077,7 +1131,8 @@ class _PendingApprovalsSectionState extends ConsumerState<_PendingApprovalsSecti
                 TextField(
                   key: const ValueKey('decision-email'),
                   controller: emailCtl,
-                  onChanged: (_) => setState(() {}),
+                  enabled: !submitting,
+                  onChanged: (_) => setDialogState(() {}),
                   keyboardType: TextInputType.emailAddress,
                   decoration: InputDecoration(labelText: l10n.shiftApprovalManagerEmail, border: const OutlineInputBorder()),
                 ),
@@ -1085,36 +1140,56 @@ class _PendingApprovalsSectionState extends ConsumerState<_PendingApprovalsSecti
                 TextField(
                   key: const ValueKey('decision-password'),
                   controller: passCtl,
+                  enabled: !submitting,
                   obscureText: true,
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) => setDialogState(() {}),
                   decoration: InputDecoration(labelText: l10n.shiftApprovalManagerPassword, border: const OutlineInputBorder()),
                 ),
+                if (inlineError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(inlineError!, style: const TextStyle(color: PosTheme.errorRed, fontSize: 12)),
+                ],
               ]),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(l10n.commonCancel)),
+              TextButton(onPressed: submitting ? null : () => Navigator.of(ctx).pop(false), child: Text(l10n.commonCancel)),
               FilledButton(
                 key: const ValueKey('decision-confirm'),
-                onPressed: ready ? () => Navigator.of(ctx).pop(true) : null,
-                child: Text(approve ? l10n.shiftApprovalApprove : l10n.shiftApprovalReject),
+                onPressed: ready
+                    ? () async {
+                        setDialogState(() {
+                          submitting = true;
+                          inlineError = null;
+                        });
+                        final notifier = ref.read(pendingApprovalProvider.notifier);
+                        final error = approve
+                            ? await notifier.approve(s.id, managerEmail: emailCtl.text.trim(), password: passCtl.text, note: textCtl.text)
+                            : await notifier.reject(s.id, managerEmail: emailCtl.text.trim(), password: passCtl.text, reason: textCtl.text.trim());
+                        if (!ctx.mounted) return;
+                        if (error == null) {
+                          Navigator.of(ctx).pop(true);
+                        } else {
+                          setDialogState(() {
+                            submitting = false;
+                            inlineError = l10n.shiftApprovalFailed(error);
+                          });
+                        }
+                      }
+                    : null,
+                child: submitting
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : Text(approve ? l10n.shiftApprovalApprove : l10n.shiftApprovalReject),
               ),
             ],
           );
         });
       },
     );
-    if (ok != true || !mounted) return;
-    final notifier = ref.read(pendingApprovalProvider.notifier);
-    final error = approve
-        ? await notifier.approve(s.id, managerEmail: emailCtl.text.trim(), password: passCtl.text, note: textCtl.text)
-        : await notifier.reject(s.id, managerEmail: emailCtl.text.trim(), password: passCtl.text, reason: textCtl.text.trim());
-    if (!mounted) return;
+    if (succeeded != true || !mounted) return;
     final l10n = context.l10n;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(error == null
-          ? (approve ? l10n.shiftApprovalApproved : l10n.shiftApprovalRejected)
-          : l10n.shiftApprovalFailed(error)),
-      backgroundColor: error == null ? PosTheme.successGreen : PosTheme.errorRed,
+      content: Text(approve ? l10n.shiftApprovalApproved : l10n.shiftApprovalRejected),
+      backgroundColor: PosTheme.successGreen,
     ));
   }
 }

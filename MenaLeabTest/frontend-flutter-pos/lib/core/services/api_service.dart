@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 import '../config/app_version.dart';
+import 'auth_token_store.dart';
 import 'device_headers.dart';
 import 'store_scoped_reads.dart';
 import 'terminal_id_service.dart';
@@ -63,17 +64,22 @@ class ApiService {
     }
   }
 
-  ApiService() : _dio = Dio(_createDioOptions()) {
+  ApiService()
+      : _dio = Dio(_createDioOptions()),
+        _useSecureStorage = true {
     _setupInterceptors();
   }
   /// Test-only: the same interceptors over a caller-supplied [Dio] (so a test
   /// can swap its HTTP adapter and inspect what is actually sent).
   @visibleForTesting
-  ApiService.forTesting(final Dio dio) : _dio = dio {
+  ApiService.forTesting(final Dio dio)
+      : _dio = dio,
+        _useSecureStorage = false {
     _setupInterceptors();
   }
 
   final Dio _dio;
+  final bool _useSecureStorage;
 
   static BaseOptions _createDioOptions() => BaseOptions(
         baseUrl: AppConfig.apiBaseUrl,
@@ -117,7 +123,13 @@ class ApiService {
           final DioException error,
           final ErrorInterceptorHandler handler,
         ) async {
-          if (error.response?.statusCode == 401) {
+          final String path = error.requestOptions.path;
+          final bool isCredentialCheck = path.endsWith('/api/auth/login') ||
+              path.endsWith('/auth/login') ||
+              path.endsWith('/api/approvals') ||
+              path.endsWith('/api/auth/change-password') ||
+              path.endsWith('/auth/change-password');
+          if (error.response?.statusCode == 401 && !isCredentialCheck) {
             // Session is no longer valid: clear the stored token and notify
             // the app so it can route back to login. Without this the app
             // keeps a dead token and every request fails silently.
@@ -129,7 +141,7 @@ class ApiService {
             }
             onUnauthorized?.call();
           } else if (error.response?.statusCode == 403 &&
-              _bodyCode(error.response?.data) == 'FORBIDDEN') {
+              _bodyCode(error.response?.data) != 'APPROVAL_REQUIRED') {
             // The server says this user may not do that: the app re-reads its permissions (GET /api/auth/me).
             onForbidden?.call();
           }
@@ -210,11 +222,16 @@ class ApiService {
   static void Function()? onRegisterMismatch;
 
   Future<void> _clearAuthToken() async {
+    if (_useSecureStorage) {
+      await AuthTokenStore.instance.clear();
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(AppConfig.authTokenKey);
   }
 
   Future<String?> _getAuthToken() async {
+    if (_useSecureStorage) return AuthTokenStore.instance.read();
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(AppConfig.authTokenKey);
   }

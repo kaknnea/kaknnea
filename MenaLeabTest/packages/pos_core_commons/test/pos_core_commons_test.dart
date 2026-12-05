@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_core_commons/pos_core_commons.dart';
@@ -16,9 +17,11 @@ void main() {
     final anHourAgo = now.subtract(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000;
 
     test('a token whose exp is still ahead is usable', () => expect(isJwtExpired(_jwt({'exp': inAnHour}), now: now), isFalse));
+    test('a token with a double exp claim is parsed safely', () => expect(isJwtExpired(_jwt({'exp': inAnHour.toDouble()}), now: now), isFalse));
+    test('a token at exact expiry boundary is expired', () => expect(isJwtExpired(_jwt({'exp': now.millisecondsSinceEpoch ~/ 1000}), now: now), isTrue));
     test('a token past its exp is expired', () => expect(isJwtExpired(_jwt({'exp': anHourAgo}), now: now), isTrue));
     test('anything malformed fails safe (expired)', () {
-      for (final bad in ['', 'a.b', 'a.b.c.d', 'x.${base64Url.encode(utf8.encode('not json'))}.y', _jwt({'exp': 'soon'}), _jwt({})]) {
+      for (final bad in ['', 'a.b', 'a.b.c.d', 'x.${base64Url.encode(utf8.encode('not json'))}.y', 'x.${base64Url.encode(utf8.encode('[]'))}.y', _jwt({'exp': 'soon'}), _jwt({})]) {
         expect(isJwtExpired(bad, now: now), isTrue, reason: bad);
       }
     });
@@ -26,12 +29,16 @@ void main() {
 
   group('PermissionNames', () {
     test('matches with or without the PERM_ prefix, on either side', () {
+      expect(PermissionNames.normalize('PERM_POS_REGISTER_VIEW'), 'POS_REGISTER_VIEW');
+      expect(PermissionNames.normalize('POS_REGISTER_VIEW'), 'POS_REGISTER_VIEW');
       expect(PermissionNames.holds(['PERM_POS_REGISTER_VIEW'], 'POS_REGISTER_VIEW'), isTrue);
       expect(PermissionNames.holds(['VOID_SALE'], 'PERM_VOID_SALE'), isTrue);
       expect(PermissionNames.holds(['VOID_SALE'], 'POS_REFUND'), isFalse);
       expect(PermissionNames.holds(null, 'VOID_SALE'), isFalse);
       expect(PermissionNames.holds(const [], 'VOID_SALE'), isFalse);
       expect(PermissionNames.holdsAny(['VOID_SALE'], ['POS_REFUND', 'VOID_SALE']), isTrue);
+      expect(PermissionNames.holdsAny(['PERM_DINING_KITCHEN_OPERATE'], [PermissionNames.diningKitchenOperate]), isTrue);
+      expect(PermissionNames.holdsAny(null, ['VOID_SALE']), isFalse);
       expect(PermissionNames.holdsAny(['VOID_SALE'], const []), isFalse);
     });
   });
@@ -53,6 +60,13 @@ void main() {
       SharedPreferences.setMockInitialValues({'terminal_id': ' POS-legacy '});
       expect(await TerminalIdStore(prefix: 'POS-').getOrCreate(), 'POS-legacy');
     });
+
+    test('regenerates when persisted value is whitespace-only and supports custom storageKey & uuidV4', () async {
+      SharedPreferences.setMockInitialValues({'custom_tid': '   '});
+      final id = await TerminalIdStore(prefix: 'KITCHEN-', storageKey: 'custom_tid').getOrCreate();
+      expect(id, startsWith('KITCHEN-'));
+      expect(TerminalIdStore.uuidV4(Random(1)), matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+    });
   });
 
   group('StoreScopeRules', () {
@@ -66,7 +80,11 @@ void main() {
 
     test('a GET of a store-scoped list or report carries the store', () {
       expect(add('/api/shifts'), 4);
+      expect(add('/api/shifts', method: 'get'), 4);
       expect(add('/api/reports/sales-summary?from=x'), 4);
+      expect(add('/api/shifts?parentStoreId=1'), 4, reason: 'unrelated query param does not suppress storeId');
+      expect(add('/api/shifts', query: {'storeId': null}), 4, reason: 'null storeId does not suppress');
+      expect(add('/api/devices', query: {'allStores': false}), 4, reason: 'allStores=false still scopes to store');
     });
     test('nothing is added to other paths, writes, or when no store is known', () {
       expect(add('/api/products/1'), isNull);
@@ -77,6 +95,7 @@ void main() {
       expect(add('/api/shifts', query: {'storeId': 2}), isNull);
       expect(add('/api/shifts?storeId=2'), isNull);
       expect(add('/api/devices', query: {'allStores': true}), isNull);
+      expect(add('/api/devices?allStores=true'), isNull);
     });
     test('"All stores" leaves the store off the combinable reads only', () {
       expect(add('/api/reports/sales-summary', all: true), isNull);
@@ -84,8 +103,13 @@ void main() {
       expect(add('/api/shifts', all: true), 4, reason: 'a list keeps the selected store');
       expect(rules.isCombinable('/api/expenses/summary'), isTrue);
       expect(rules.isCombinable('/api/finance/ap-summary'), isTrue);
+      expect(rules.isCombinable('/api/shifts/z-report/history'), isTrue);
     });
   });
 
-  test('the device secret header name is the one the backend reads', () => expect(DeviceSecretHeader.name, 'X-Device-Secret'));
+  test('the device secret header name and error codes match backend contracts', () {
+    expect(DeviceSecretHeader.name, 'X-Device-Secret');
+    expect(DeviceSecretHeader.notEnrolled, 'DEVICE_NOT_ENROLLED');
+    expect(DeviceSecretHeader.secretInvalid, 'DEVICE_SECRET_INVALID');
+  });
 }

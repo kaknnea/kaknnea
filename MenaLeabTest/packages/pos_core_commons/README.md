@@ -15,7 +15,8 @@ dependencies:
 | `isJwtExpired` | fail-safe JWT `exp` check | all four apps |
 | `PermissionNames` | `PERM_` prefix normalisation and any-of checks on the permission names the server sent | POS, mobile |
 | `StoreScopeRules` | which read requests carry the active `storeId`, and which may be read for every store together | POS, mobile |
-| `DeviceSecretHeader` | the header an enrolled device sends its device secret in (`X-Device-Secret`) | POS (others when they enroll) |
+| `DeviceSecretHeader` | the header an enrolled device sends its device secret in (`X-Device-Secret`) | POS, mobile, waiter, kitchen |
+| `DialogHeader` / `HeaderedAlertDialog` | shared modal dialog title bar with close affordance | POS, mobile, admin web |
 
 Each app keeps what is really its own: its terminal id prefix, its list of store-scoped endpoints, its `User` model and Riverpod
 providers. Run the package's tests with `flutter test` in this folder.

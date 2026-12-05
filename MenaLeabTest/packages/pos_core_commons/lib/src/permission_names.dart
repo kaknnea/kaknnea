@@ -5,6 +5,17 @@
 class PermissionNames {
   const PermissionNames._();
 
+  // Shared canonical permission names (without PERM_ prefix).
+  static const String diningKitchenView = 'DINING_KITCHEN_VIEW';
+  static const String diningKitchenOperate = 'DINING_KITCHEN_OPERATE';
+  static const String diningKitchenDeliver = 'DINING_KITCHEN_DELIVER';
+  static const String shiftsRegistersView = 'SHIFTS_REGISTERS_VIEW';
+  static const String shiftsRegistersManage = 'SHIFTS_REGISTERS_MANAGE';
+  static const String shiftsRegistersBindDevice = 'SHIFTS_REGISTERS_BIND_DEVICE';
+  static const String deviceTerminate = 'DEVICE_TERMINATE';
+  static const String deviceTerminateAll = 'DEVICE_TERMINATE_ALL';
+  static const String storeManage = 'STORE_MANAGE';
+
   /// `PERM_POS_REGISTER_VIEW` and `POS_REGISTER_VIEW` are the same permission (old rows carry the prefix).
   static String normalize(final String permission) => permission.startsWith('PERM_') ? permission.substring(5) : permission;
 

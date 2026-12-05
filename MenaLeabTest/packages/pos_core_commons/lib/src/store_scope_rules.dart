@@ -34,9 +34,15 @@ class StoreScopeRules {
         alsoCombinable.contains(p);
   }
 
+  static bool _isTruthy(final Object? value) =>
+      value == true || (value is String && value.trim().toLowerCase() == 'true');
+
+  static bool _hasNonNull(final Map<String, dynamic> map, final String key) =>
+      map.containsKey(key) && map[key] != null;
+
   /// The `storeId` to add to a request, or null to add none: when no store is known, the request is not store-scoped, the caller chose
-  /// already (`storeId` in the query or the path, or an explicit `allStores` read - adding a store would make the server refuse both at
-  /// once), or it is an "All stores" read of a combinable path.
+  /// already (`storeId` in the query or the path, or an explicit `allStores=true` read - adding a store would make the server refuse both
+  /// at once), or it is an "All stores" read of a combinable path.
   int? storeIdToAdd({
     required String method,
     required String path,
@@ -45,9 +51,17 @@ class StoreScopeRules {
     bool allStoresView = false,
   }) {
     if (storeId == null || !appliesTo(method, path)) return null;
-    if (queryParameters.containsKey('allStores')) return null;
+    final Map<String, String> pathQuery =
+        Uri.tryParse(path)?.queryParameters ?? const <String, String>{};
+    if (_isTruthy(queryParameters['allStores']) ||
+        _isTruthy(pathQuery['allStores'])) {
+      return null;
+    }
     if (allStoresView && isCombinable(path)) return null;
-    if (queryParameters.containsKey('storeId') || path.contains('storeId=')) return null;
+    if (_hasNonNull(queryParameters, 'storeId') ||
+        (pathQuery['storeId']?.isNotEmpty ?? false)) {
+      return null;
+    }
     return storeId;
   }
 }

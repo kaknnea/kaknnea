@@ -41,8 +41,18 @@ import '../access/users_screen.dart';
 import '../employees/employee_form_screen.dart';
 import '../employees/employees_provider.dart';
 import '../employees/employees_screen.dart';
+import '../operations/devices_screen.dart';
+import '../operations/open_tickets_screen.dart';
+import '../operations/order_audit_log_screen.dart';
+import '../operations/receipts_screen.dart';
+import '../operations/reservations_screen.dart';
+import '../operations/stores_registers_screen.dart';
+import '../operations/tables_screen.dart';
+import '../reports/breakdown_reports_screen.dart';
 import '../reports/detailed_sales_screen.dart';
+import '../reports/owner_eod_screen.dart';
 import '../reports/profit_loss_screen.dart';
+import '../reports/remaining_reports_screen.dart';
 import '../reports/reports_hub_screen.dart';
 import '../reports/sales_summary_screen.dart';
 import '../reports/shift_reports_screen.dart';
@@ -55,13 +65,20 @@ import 'store_switcher.dart';
 
 /// The signed-in panel: the permanent [SideMenu] on the left, and on the right the App Bar (page title, [StoreSwitcher], the user's menu)
 /// over the page. Below [compactBelow] logical pixels of width the menu shrinks to an icon rail; it is never hidden.
-class WebShell extends ConsumerWidget {
+class WebShell extends ConsumerStatefulWidget {
   const WebShell({super.key});
 
   static const double compactBelow = 1100;
 
   @override
-  Widget build(final BuildContext context, final WidgetRef ref) {
+  ConsumerState<WebShell> createState() => _WebShellState();
+}
+
+class _WebShellState extends ConsumerState<WebShell> {
+  bool _collapsed = false;
+
+  @override
+  Widget build(final BuildContext context) {
     final AdminUser? user = ref.watch(currentUserProvider);
     final List<NavSection> sections = NavRegistry.visibleFor(user);
     final String? requested = ref.watch(currentRouteProvider);
@@ -75,37 +92,41 @@ class WebShell extends ConsumerWidget {
         : (route == null ? 'No access' : NavRegistry.entryOf(route)?.label ?? '');
 
     return LayoutBuilder(
-      builder: (context, constraints) => Scaffold(
-        body: Row(
-          children: [
-            SideMenu(
-              sections: sections,
-              current: NavRegistry.menuRouteOf(route),
-              compact: constraints.maxWidth < compactBelow,
-              onSelect: (r) => ref.read(currentRouteProvider.notifier).state = r,
-            ),
-            const VerticalDivider(width: 1),
-            Expanded(
-              child: Column(
-                children: [
-                  AppBar(
-                    automaticallyImplyLeading: false,
-                    title: Text(title, key: const ValueKey('page-title')),
-                    actions: [
-                      const StoreSwitcher(),
-                      const SizedBox(width: 12),
-                      if (user != null) _UserMenu(user: user),
-                      const SizedBox(width: 12),
-                    ],
-                  ),
-                  const Divider(height: 1),
-                  Expanded(child: _page(route, ref.watch(formTargetProvider))),
-                ],
+      builder: (context, constraints) {
+        final bool narrow = constraints.maxWidth < WebShell.compactBelow;
+        return Scaffold(
+          body: Row(
+            children: [
+              SideMenu(
+                sections: sections,
+                current: NavRegistry.menuRouteOf(route),
+                compact: narrow || _collapsed,
+                onToggleCompact: narrow ? null : () => setState(() => _collapsed = !_collapsed),
+                onSelect: (r) => ref.read(currentRouteProvider.notifier).state = r,
               ),
-            ),
-          ],
-        ),
-      ),
+              const VerticalDivider(width: 1),
+              Expanded(
+                child: Column(
+                  children: [
+                    AppBar(
+                      automaticallyImplyLeading: false,
+                      title: Text(title, key: const ValueKey('page-title'), overflow: TextOverflow.ellipsis),
+                      actions: [
+                        const StoreSwitcher(),
+                        const SizedBox(width: 12),
+                        if (user != null) _UserMenu(user: user, compact: constraints.maxWidth < 900),
+                        const SizedBox(width: 12),
+                      ],
+                    ),
+                    const Divider(height: 1),
+                    Expanded(child: _page(route, ref.watch(formTargetProvider))),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -113,11 +134,33 @@ class WebShell extends ConsumerWidget {
         NavRegistry.home => const DashboardScreen(),
         'reports' => const ReportsHubScreen(),
         'report-sales-summary' => const SalesSummaryScreen(),
+        'report-sales-by-item' => const SalesByItemScreen(),
+        'report-sales-by-category' => const SalesByCategoryScreen(),
+        'report-sales-by-employee' => const SalesByCashierScreen(),
+        'report-sales-by-payment-type' => const SalesByPaymentScreen(),
+        'report-sales-by-modifier' => const SalesByModifierScreen(),
+        'report-discounts' => const DiscountsReportScreen(),
+        'report-taxes' => const TaxesReportScreen(),
+        'report-income' => const IncomeReportScreen(),
+        'report-cogs' => const CogsReportScreen(),
+        'report-purchase-cost' => const PurchaseCostReportScreen(),
+        'report-daily' => const DailyReportScreen(),
+        'report-top-products' => const TopProductsReportScreen(),
+        'report-monthly' => const MonthlySalesReportScreen(),
+        'report-stock-movements' => const StockMovementsReportScreen(),
+        'owner-eod' => const OwnerEodScreen(),
         'report-receipts' => const DetailedSalesScreen(),
         'report-profit-loss' => const ProfitLossScreen(),
         'shift-history' => const ShiftHistoryScreen(),
         'report-x' => const XReportScreen(),
         'report-z' => const ZReportScreen(),
+        'stores-registers' => const StoresRegistersScreen(),
+        'devices' => const DevicesScreen(),
+        'receipts' => const ReceiptsScreen(),
+        'order-audit-log' => const OrderAuditLogScreen(),
+        'open-tickets' => const OpenTicketsScreen(),
+        'tables' => const TablesScreen(),
+        'reservations' => const ReservationsScreen(),
         'customers' => const CustomersScreen(),
         // the menu's "Add Customer": the customer form for a new one
         'add-customer' => const CustomerFormScreen(key: ValueKey('customer-form-new')),
@@ -183,45 +226,59 @@ class WebShell extends ConsumerWidget {
 }
 
 class _UserMenu extends ConsumerWidget {
-  const _UserMenu({required this.user});
+  const _UserMenu({required this.user, this.compact = false});
 
   final AdminUser user;
+  final bool compact;
 
   @override
-  Widget build(final BuildContext context, final WidgetRef ref) => PopupMenuButton<String>(
-        key: const ValueKey('user-menu'),
-        tooltip: user.email,
-        position: PopupMenuPosition.under,
-        onSelected: (v) {
-          if (v == 'sign-out') ref.read(sessionProvider.notifier).logout();
-        },
-        itemBuilder: (_) => [
-          PopupMenuItem<String>(
-            enabled: false,
-            child: ListTile(title: Text(user.displayName), subtitle: Text(user.email)),
+  Widget build(final BuildContext context, final WidgetRef ref) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final String trimmed = user.displayName.trim();
+    final String initial = trimmed.isEmpty ? '?' : trimmed.characters.first.toUpperCase();
+    return PopupMenuButton<String>(
+      key: const ValueKey('user-menu'),
+      tooltip: user.email,
+      position: PopupMenuPosition.under,
+      onSelected: (v) {
+        if (v == 'sign-out') ref.read(sessionProvider.notifier).logout();
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem<String>(
+          enabled: false,
+          child: ListTile(
+            title: Text(user.displayName, style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w600)),
+            subtitle: Text(user.email, style: TextStyle(color: scheme.onSurfaceVariant)),
           ),
-          const PopupMenuDivider(),
-          const PopupMenuItem<String>(
-            key: ValueKey('sign-out'),
-            value: 'sign-out',
-            child: ListTile(leading: Icon(Icons.logout), title: Text('Sign out')),
-          ),
-        ],
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: Theme.of(context).colorScheme.surface,
-              foregroundColor: Theme.of(context).colorScheme.primary,
-              child: Text(user.displayName.characters.first.toUpperCase()),
-            ),
-            const SizedBox(width: 8),
-            Text(user.displayName),
-            const Icon(Icons.arrow_drop_down),
-          ],
         ),
-      );
+        const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          key: ValueKey('sign-out'),
+          value: 'sign-out',
+          child: ListTile(leading: Icon(Icons.logout), title: Text('Sign out')),
+        ),
+      ],
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: scheme.surface,
+            foregroundColor: scheme.primary,
+            child: Text(initial),
+          ),
+          if (!compact) ...[
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 160),
+              child: Text(user.displayName, overflow: TextOverflow.ellipsis),
+            ),
+          ],
+          const Icon(Icons.arrow_drop_down),
+        ],
+      ),
+    );
+  }
 }
 
 /// A menu destination whose page has not been ported from the POS yet.

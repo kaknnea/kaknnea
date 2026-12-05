@@ -153,7 +153,7 @@ void main() {
 
     ProviderScope.containerOf(tester.element(find.byType(WebShell))).read(currentRouteProvider.notifier).state = 'report-top-products';
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('not-ported-page')), findsOneWidget);
+    expect(find.byKey(const ValueKey('not-ported-page')), findsNothing);
     expect(tester.widget<Text>(find.byKey(const ValueKey('page-title'))).data, 'Top Products');
 
     await tester.tap(find.byKey(const ValueKey('nav-home')));

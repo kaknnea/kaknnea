@@ -106,7 +106,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('report-card-report-top-products')));
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(find.byKey(const ValueKey('page-title'))).data, 'Top Products');
-      expect(find.byKey(const ValueKey('not-ported-page')), findsOneWidget);
+      expect(find.byKey(const ValueKey('not-ported-page')), findsNothing);
       expect(tester.widget<ListTile>(find.byKey(const ValueKey('nav-reports'))).selected, isTrue);
     });
   });

@@ -1,0 +1,389 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
+
+import '../../core/auth/auth_service.dart';
+import '../../core/auth/session_provider.dart';
+import '../../core/widgets/data_view.dart';
+import '../../core/widgets/period_picker.dart';
+import '../employees/employee_form_screen.dart' show apiErrorText;
+import '../reports/report_widgets.dart' show ReportCard, ReportEmpty, reportScopeLabel;
+import 'operations_api.dart';
+
+String _when(final DateTime? t) => t == null
+    ? '—'
+    : '${isoDate(t)} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+/// Devices (`SHIFTS_REGISTERS_VIEW` / `_MANAGE` / `_BIND_DEVICE`), ported from POS:
+/// generate one-time enrollment codes, rename terminals, assign to stores, bind/unbind registers, and terminate/reinstate devices.
+class DevicesScreen extends ConsumerWidget {
+  const DevicesScreen({super.key});
+
+  @override
+  Widget build(final BuildContext context, final WidgetRef ref) {
+    final AdminUser? me = ref.watch(currentUserProvider);
+    final bool canBind = me?.can(PermissionNames.shiftsRegistersBindDevice) ?? false;
+    final bool canRename = canBind || (me?.can(PermissionNames.shiftsRegistersManage) ?? false);
+    final bool canTerminate = me?.canAny(const [PermissionNames.deviceTerminate, PermissionNames.deviceTerminateAll]) ?? false;
+    final bool canReinstate = me?.can(PermissionNames.deviceTerminateAll) ?? false;
+
+    final AsyncValue<List<AdminDevice>> devices = ref.watch(adminDevicesProvider);
+    final List<AdminStore> stores = ref.watch(adminStoresProvider).valueOrNull ?? const [];
+    final List<AdminRegister> registers = ref.watch(adminRegistersProvider).valueOrNull ?? const [];
+
+    void refreshAll() {
+      ref
+        ..invalidate(adminDevicesProvider)
+        ..invalidate(adminRegistersProvider);
+    }
+
+    Future<void> createEnrollmentCode() async {
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        final EnrollmentCodeResult res = await generateEnrollmentCode(ref.read(authServiceProvider));
+        if (!context.mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (c) => HeaderedAlertDialog(
+            key: const ValueKey('enrollment-code-dialog'),
+            title: const Text('Device enrollment code'),
+            content: SizedBox(
+              width: (MediaQuery.sizeOf(c).width - 64).clamp(300, 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Enter this one-time code on the POS, Waiter, Kitchen, or Mobile device during sign-in:'),
+                  const SizedBox(height: 16),
+                  SelectableText(
+                    res.code,
+                    key: const ValueKey('enrollment-code-value'),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(c).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: 4),
+                  ),
+                  const SizedBox(height: 8),
+                  if (res.expiresInSeconds > 0)
+                    Text(
+                      'Expires in ${(res.expiresInSeconds / 60).ceil()} minutes',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Theme.of(c).colorScheme.onSurfaceVariant),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              OutlinedButton.icon(
+                key: const ValueKey('enrollment-code-copy'),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: res.code));
+                  messenger.showSnackBar(const SnackBar(content: Text('Enrollment code copied')));
+                },
+                icon: const Icon(Icons.copy, size: 18),
+                label: const Text('Copy'),
+              ),
+              FilledButton(onPressed: () => Navigator.of(c).pop(), child: const Text('Done')),
+            ],
+          ),
+        );
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(apiErrorText(e))));
+      }
+    }
+
+    Future<void> openRename(final AdminDevice d) async {
+      final messenger = ScaffoldMessenger.of(context);
+      final String? next = await showDialog<String>(
+        context: context,
+        builder: (_) => _RenameDeviceDialog(terminalId: d.terminalId, initialName: d.name),
+      );
+      if (next == null || next.isEmpty || !context.mounted) return;
+      try {
+        await renameDevice(ref.read(authServiceProvider), d.deviceId, next);
+        if (context.mounted) refreshAll();
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(apiErrorText(e))));
+      }
+    }
+
+    Future<void> openAssignStore(final AdminDevice d) async {
+      if (stores.isEmpty) return;
+      int? picked = stores.any((s) => s.id == d.storeId) ? d.storeId : stores.first.id;
+      final messenger = ScaffoldMessenger.of(context);
+      final int? storeId = await showDialog<int>(
+        context: context,
+        builder: (c) => StatefulBuilder(
+          builder: (c, setSt) => HeaderedAlertDialog(
+            key: const ValueKey('device-store-dialog'),
+            title: Text('Assign store · ${d.name.isEmpty ? d.terminalId : d.name}'),
+            content: SizedBox(
+              width: (MediaQuery.sizeOf(c).width - 64).clamp(300, 400),
+              child: DropdownButtonFormField<int>(
+                key: const ValueKey('device-store-dropdown'),
+                initialValue: picked,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Store *'),
+                items: [for (final s in stores) DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis))],
+                onChanged: (v) => setSt(() => picked = v),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(c).pop(), child: const Text('Cancel')),
+              FilledButton(key: const ValueKey('device-store-save'), onPressed: () => Navigator.of(c).pop(picked), child: const Text('Assign')),
+            ],
+          ),
+        ),
+      );
+      if (storeId == null || !context.mounted) return;
+      try {
+        await assignDeviceStore(ref.read(authServiceProvider), d.deviceId, storeId);
+        if (context.mounted) refreshAll();
+        messenger.showSnackBar(const SnackBar(content: Text('Store assigned')));
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(apiErrorText(e))));
+      }
+    }
+
+    Future<void> openBindRegister(final AdminDevice d) async {
+      final available = registers.where((r) => r.active && (d.storeId == null || r.storeId == d.storeId)).toList();
+      if (available.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No active registers available for this store')));
+        return;
+      }
+      int? picked = available.any((r) => r.id == d.register?.id) ? d.register!.id : available.first.id;
+      final messenger = ScaffoldMessenger.of(context);
+      final int? registerId = await showDialog<int>(
+        context: context,
+        builder: (c) => StatefulBuilder(
+          builder: (c, setSt) => HeaderedAlertDialog(
+            key: const ValueKey('device-register-dialog'),
+            title: Text('Bind register · ${d.name.isEmpty ? d.terminalId : d.name}'),
+            content: SizedBox(
+              width: (MediaQuery.sizeOf(c).width - 64).clamp(300, 420),
+              child: DropdownButtonFormField<int>(
+                key: const ValueKey('device-register-dropdown'),
+                initialValue: picked,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Register *'),
+                items: [for (final r in available) DropdownMenuItem(value: r.id, child: Text('${r.code} — ${r.name}', overflow: TextOverflow.ellipsis))],
+                onChanged: (v) => setSt(() => picked = v),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(c).pop(), child: const Text('Cancel')),
+              FilledButton(key: const ValueKey('device-register-save'), onPressed: () => Navigator.of(c).pop(picked), child: const Text('Bind')),
+            ],
+          ),
+        ),
+      );
+      if (registerId == null || !context.mounted) return;
+      try {
+        await bindDeviceRegister(ref.read(authServiceProvider), d.deviceId, registerId);
+        if (context.mounted) refreshAll();
+        messenger.showSnackBar(const SnackBar(content: Text('Register bound')));
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(apiErrorText(e))));
+      }
+    }
+
+    Future<void> doUnbind(final AdminDevice d) async {
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        await unbindDeviceRegister(ref.read(authServiceProvider), d.deviceId);
+        if (context.mounted) refreshAll();
+        messenger.showSnackBar(const SnackBar(content: Text('Register unbound')));
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(apiErrorText(e))));
+      }
+    }
+
+    Future<void> doTerminate(final AdminDevice d) async {
+      final messenger = ScaffoldMessenger.of(context);
+      final bool? ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => HeaderedAlertDialog(
+          key: const ValueKey('device-terminate-confirm'),
+          title: Text('Terminate ${d.name.isEmpty ? d.terminalId : d.name}?'),
+          content: const Text('This revokes the device secret immediately and signs out any active session on it.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
+            FilledButton(
+              key: const ValueKey('device-terminate-go'),
+              style: FilledButton.styleFrom(backgroundColor: Theme.of(c).colorScheme.error),
+              onPressed: () => Navigator.of(c).pop(true),
+              child: const Text('Terminate'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !context.mounted) return;
+      try {
+        await terminateDevice(ref.read(authServiceProvider), d.deviceId);
+        if (context.mounted) refreshAll();
+        messenger.showSnackBar(const SnackBar(content: Text('Device terminated')));
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(apiErrorText(e))));
+      }
+    }
+
+    Future<void> doReinstate(final AdminDevice d) async {
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        await reinstateDevice(ref.read(authServiceProvider), d.deviceId);
+        if (context.mounted) refreshAll();
+        messenger.showSnackBar(const SnackBar(content: Text('Device reinstated')));
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(apiErrorText(e))));
+      }
+    }
+
+    final filters = <Widget>[
+      Chip(key: const ValueKey('devices-scope'), avatar: const Icon(Icons.store_outlined, size: 18), label: Text(reportScopeLabel(ref))),
+    ];
+    final actions = <Widget>[
+      if (canBind)
+        FilledButton.icon(
+          key: const ValueKey('device-enrollment-code'),
+          onPressed: createEnrollmentCode,
+          icon: const Icon(Icons.key_outlined, size: 18),
+          label: const Text('Enrollment code'),
+        ),
+      IconButton(key: const ValueKey('devices-refresh'), tooltip: 'Refresh', onPressed: refreshAll, icon: const Icon(Icons.refresh)),
+    ];
+
+    return DataView(
+      filters: filters,
+      actions: actions,
+      refreshing: devices.isRefreshing,
+      child: devices.when(
+        skipLoadingOnReload: true,
+        loading: () => const Center(child: Padding(padding: EdgeInsets.all(48), child: CircularProgressIndicator())),
+        error: (e, _) => DataViewMessage(icon: Icons.cloud_off_outlined, title: 'Could not load devices', body: apiErrorText(e), onRetry: refreshAll),
+        data: (list) => ReportCard(
+          title: 'Registered Devices (${list.length})',
+          child: list.isEmpty
+              ? const ReportEmpty('No devices registered yet.')
+              : DataTable(
+                  key: const ValueKey('devices-table'),
+                  columns: [
+                    const DataColumn(label: Text('Device')),
+                    const DataColumn(label: Text('Store')),
+                    const DataColumn(label: Text('Register')),
+                    const DataColumn(label: Text('Status')),
+                    const DataColumn(label: Text('Enrolled')),
+                    const DataColumn(label: Text('Last seen')),
+                    if (canRename || canBind || canTerminate || canReinstate) const DataColumn(label: Text('Actions')),
+                  ],
+                  rows: [
+                    for (final d in list)
+                      DataRow(cells: [
+                        DataCell(Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(d.name.isEmpty ? d.terminalId : d.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                            if (d.name.isNotEmpty) Text(d.terminalId, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                          ],
+                        )),
+                        DataCell(Text(d.storeName ?? 'Unassigned')),
+                        DataCell(Text(d.register == null ? '—' : '${d.register!.code} (${d.register!.name})')),
+                        DataCell(Chip(
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: d.isTerminated
+                              ? Theme.of(context).colorScheme.errorContainer
+                              : Theme.of(context).colorScheme.primaryContainer,
+                          label: Text(
+                            d.isTerminated ? 'Terminated' : (d.inUse ? 'In use' : 'Active'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: d.isTerminated
+                                  ? Theme.of(context).colorScheme.onErrorContainer
+                                  : Theme.of(context).colorScheme.onPrimaryContainer,
+                            ),
+                          ),
+                        )),
+                        DataCell(Icon(d.enrolled ? Icons.verified_user_outlined : Icons.shield_outlined,
+                            size: 18, color: d.enrolled ? Colors.green.shade700 : Theme.of(context).colorScheme.onSurfaceVariant)),
+                        DataCell(Text(
+                          d.lastUserName != null ? '${d.lastUserName} · ${_when(d.lastSeenAt)}' : _when(d.lastSeenAt),
+                          style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+                        )),
+                        if (canRename || canBind || canTerminate || canReinstate)
+                          DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (canRename && !d.isTerminated)
+                              IconButton(key: ValueKey('device-rename-${d.deviceId}'), tooltip: 'Rename', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => openRename(d)),
+                            if (canBind && !d.isTerminated && stores.isNotEmpty)
+                              IconButton(key: ValueKey('device-assign-store-${d.deviceId}'), tooltip: 'Assign store', icon: const Icon(Icons.store_outlined, size: 18), onPressed: () => openAssignStore(d)),
+                            if (canBind && !d.isTerminated)
+                              IconButton(
+                                key: ValueKey('device-bind-reg-${d.deviceId}'),
+                                tooltip: d.register == null ? 'Bind register' : 'Unbind register',
+                                icon: Icon(d.register == null ? Icons.link : Icons.link_off, size: 18),
+                                onPressed: d.register == null ? () => openBindRegister(d) : () => doUnbind(d),
+                              ),
+                            if (canTerminate && !d.isTerminated)
+                              IconButton(
+                                key: ValueKey('device-terminate-${d.deviceId}'),
+                                tooltip: 'Terminate device',
+                                icon: Icon(Icons.block, size: 18, color: Theme.of(context).colorScheme.error),
+                                onPressed: () => doTerminate(d),
+                              ),
+                            if (canReinstate && d.isTerminated)
+                              IconButton(
+                                key: ValueKey('device-reinstate-${d.deviceId}'),
+                                tooltip: 'Reinstate device',
+                                icon: const Icon(Icons.restore, size: 18),
+                                onPressed: () => doReinstate(d),
+                              ),
+                          ])),
+                      ]),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RenameDeviceDialog extends StatefulWidget {
+  const _RenameDeviceDialog({required this.terminalId, required this.initialName});
+
+  final String terminalId;
+  final String initialName;
+
+  @override
+  State<_RenameDeviceDialog> createState() => _RenameDeviceDialogState();
+}
+
+class _RenameDeviceDialogState extends State<_RenameDeviceDialog> {
+  late final TextEditingController _ctl = TextEditingController(text: widget.initialName);
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(final BuildContext context) => HeaderedAlertDialog(
+        key: const ValueKey('device-rename-dialog'),
+        title: Text('Rename ${widget.terminalId}'),
+        content: SizedBox(
+          width: (MediaQuery.sizeOf(context).width - 64).clamp(300, 400),
+          child: TextField(
+            key: const ValueKey('device-name-input'),
+            controller: _ctl,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Device name *'),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+          FilledButton(
+            key: const ValueKey('device-rename-save'),
+            onPressed: () => Navigator.of(context).pop(_ctl.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      );
+}

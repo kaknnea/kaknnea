@@ -391,7 +391,12 @@ final storesForAssignmentProvider = FutureProvider.autoDispose<List<StoreRef>>((
   final response = await _client(ref).get<List<dynamic>>('/api/stores');
   return [
     for (final s in response.data ?? const [])
-      if (s is Map && s['id'] is num) StoreRef((s['id'] as num).toInt(), (s['name'] as String?) ?? '#${s['id']}'),
+      if (s is Map && s['id'] is num)
+        StoreRef(
+          (s['id'] as num).toInt(),
+          (s['name'] as String?) ?? '#${s['id']}',
+          storeType: (s['storeType'] as String?) ?? 'RESTAURANT',
+        ),
   ];
 });
 

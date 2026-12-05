@@ -13,6 +13,8 @@ class FormPage extends StatelessWidget {
     this.onSave,
     this.saving = false,
     this.saveLabel = 'Save',
+    this.cancelLabel = 'Cancel',
+    this.showBackButton = true,
     this.error,
   });
 
@@ -28,6 +30,8 @@ class FormPage extends StatelessWidget {
   final VoidCallback? onSave;
   final bool saving;
   final String saveLabel;
+  final String cancelLabel;
+  final bool showBackButton;
 
   /// The server's refusal, shown above the body.
   final String? error;
@@ -45,10 +49,13 @@ class FormPage extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 12, 20, 8),
           child: Row(
             children: [
-              TextButton.icon(key: const ValueKey('form-back'), onPressed: onBack, icon: const Icon(Icons.arrow_back), label: Text(backLabel)),
-              const SizedBox(width: 12),
+              if (showBackButton) ...[
+                TextButton.icon(key: const ValueKey('form-back'), onPressed: onBack, icon: const Icon(Icons.arrow_back), label: Text(backLabel)),
+                const SizedBox(width: 12),
+              ] else
+                const SizedBox(width: 8),
               Expanded(child: Text(title, key: const ValueKey('form-title'), style: Theme.of(context).textTheme.titleLarge)),
-              OutlinedButton(key: const ValueKey('form-cancel'), onPressed: saving ? null : onBack, child: const Text('Cancel')),
+              OutlinedButton(key: const ValueKey('form-cancel'), onPressed: saving ? null : onBack, child: Text(cancelLabel)),
               if (onSave != null) ...[
                 const SizedBox(width: 8),
                 FilledButton.icon(

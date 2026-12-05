@@ -85,8 +85,10 @@ class NavRegistry {
         NavEntry('shift-history', Icons.history_rounded, 'Shift History', DashboardAccess.shifts),
         NavEntry('report-x', Icons.receipt_long_rounded, 'X Report', ['SHIFTS_XREPORT_VIEW']),
         NavEntry('report-z', Icons.lock_clock_rounded, 'Z Report', ['SHIFTS_ZREPORT_VIEW']),
-        NavEntry('stores-registers', Icons.store_outlined, 'Stores & Registers', ['SHIFTS_REGISTERS_VIEW']),
-        NavEntry('devices', Icons.phonelink_setup_outlined, 'Devices', ['SHIFTS_REGISTERS_VIEW']),
+        NavEntry('stores-registers', Icons.store_outlined, 'Stores & Registers',
+            ['SHIFTS_REGISTERS_VIEW', 'SHIFTS_REGISTERS_MANAGE', 'STORE_MANAGE']),
+        NavEntry('devices', Icons.phonelink_setup_outlined, 'Devices',
+            ['SHIFTS_REGISTERS_VIEW', 'SHIFTS_REGISTERS_MANAGE', 'SHIFTS_REGISTERS_BIND_DEVICE']),
       ]),
     ]),
     NavSection('inventory-catalog', 'Inventory & Catalog', [
@@ -150,8 +152,14 @@ class NavRegistry {
 
   static const List<String> _reportsHub = [
     'REPORTS_SALES_VIEW', 'REPORTS_STAFF_VIEW', 'REPORTS_DAILY_VIEW', 'REPORTS_TAXES_VIEW', //
-    'REPORTS_INVENTORY_VIEW', 'REPORTS_FINANCE_VIEW', 'REPORTS_PROFIT_VIEW', 'REPORTS_AUDIT_VIEW',
+    'REPORTS_INVENTORY_VIEW', 'REPORTS_FINANCE_VIEW', 'REPORTS_PROFIT_VIEW',
   ];
+
+  /// Routes still served only on the POS app (all back-office routes are now ported).
+  static const Set<String> unportedRoutes = {};
+
+  /// Whether [route] has a live web page (false = POS-only placeholder).
+  static bool isPorted(final String route) => !unportedRoutes.contains(route);
 
   /// What the web's Company Settings page shows (POS Settings - printers, layout - are device-local and stay on the POS).
   static const List<String> _settingsViews = [

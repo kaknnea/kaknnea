@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 /// The frame of a desktop data page (the pattern every ported list follows): a toolbar row - search and filters on the left, the page's
 /// actions on the right, wrapping on a narrow window - above the content, which takes the full width of the 1080p screen.
 class DataView extends StatelessWidget {
-  const DataView({super.key, required this.filters, this.actions = const [], required this.child});
+  const DataView({super.key, required this.filters, this.actions = const [], this.refreshing = false, required this.child});
 
   final List<Widget> filters;
   final List<Widget> actions;
+  final bool refreshing;
   final Widget child;
 
   @override
@@ -23,7 +24,8 @@ class DataView extends StatelessWidget {
               if (actions.isNotEmpty) Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: actions),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          if (refreshing) const Padding(padding: EdgeInsets.only(bottom: 4), child: LinearProgressIndicator(minHeight: 2)) else const SizedBox(height: 4),
           child,
         ],
       );

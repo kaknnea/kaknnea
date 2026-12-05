@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -47,6 +48,27 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
   }
 
   Future<void> _setActive(final UserAccount u, final bool active) async {
+    if (!active) {
+      final bool? confirmed = await showDialog<bool>(
+        context: context,
+        builder: (c) => HeaderedAlertDialog(
+          key: const ValueKey('user-deactivate-confirm'),
+          title: Text('Deactivate ${u.fullName}?'),
+          content: Text('${u.fullName} (${u.email}) will no longer be able to sign in until reactivated.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
+            FilledButton(
+              key: const ValueKey('user-deactivate-go'),
+              style: FilledButton.styleFrom(backgroundColor: Theme.of(c).colorScheme.error),
+              onPressed: () => Navigator.of(c).pop(true),
+              child: const Text('Deactivate'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {
       await setUserStatus(ref.read(authServiceProvider), u.id, active);
@@ -84,11 +106,21 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
           key: const ValueKey('users-search'),
           controller: _search,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             isDense: true,
-            border: OutlineInputBorder(),
-            prefixIcon: Icon(Icons.search),
+            border: const OutlineInputBorder(),
+            prefixIcon: const Icon(Icons.search),
             hintText: 'Search by name, email or role...',
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear search',
+                    icon: const Icon(Icons.clear, size: 18),
+                    onPressed: () {
+                      _search.clear();
+                      setState(() {});
+                    },
+                  ),
           ),
         ),
       ),
@@ -145,6 +177,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
         return DataView(
           filters: filters,
           actions: actions,
+          refreshing: users.isRefreshing,
           child: PaginatedDataTable(
             key: const ValueKey('users-table'),
             header: Text('${visible.length} of ${all.length} user accounts', key: const ValueKey('users-count')),
@@ -167,7 +200,10 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
               isMe: (u) => u.email.toLowerCase() == (me?.email ?? '').toLowerCase(),
               canSetStatus: UserAccess.canSetUserStatus(me),
               mayChange: (u) => mayChangeUser(me, u, access, canAssignStores: canAssignStores),
-              canGrant: UserAccess.canManageUserPermissions(me),
+              canGrantFor: (u) =>
+                  UserAccess.canManageUserPermissions(me) &&
+                  (mayChangeUser(me, u, access, canAssignStores: canAssignStores) ||
+                      (u.roles.contains('OWNER') && (me?.roles.contains('SYSTEM_ADMIN') ?? false))),
               onActive: _setActive,
               onChange: (u) => _dialog(ChangeUserAccessDialog(user: u, memberships: memberships?[u.id]), 'Access of ${u.fullName} changed'),
               onPermissions: (u) => _dialog(UserPermissionsDialog(user: u), 'Permissions of ${u.fullName} saved'),
@@ -188,7 +224,7 @@ class _UserSource extends DataTableSource {
     required this.isMe,
     required this.canSetStatus,
     required this.mayChange,
-    required this.canGrant,
+    required this.canGrantFor,
     required this.onActive,
     required this.onChange,
     required this.onPermissions,
@@ -201,7 +237,7 @@ class _UserSource extends DataTableSource {
   final bool Function(UserAccount) isMe;
   final bool canSetStatus;
   final bool Function(UserAccount) mayChange;
-  final bool canGrant;
+  final bool Function(UserAccount) canGrantFor;
   final void Function(UserAccount, bool) onActive;
   final void Function(UserAccount) onChange;
   final void Function(UserAccount) onPermissions;
@@ -231,7 +267,7 @@ class _UserSource extends DataTableSource {
         DataCell(Switch(
           key: ValueKey('user-active-${u.id}'),
           value: u.active,
-          onChanged: canSetStatus && !me ? (v) => onActive(u, v) : null,
+          onChanged: canSetStatus && !me && mayChange(u) ? (v) => onActive(u, v) : null,
         )),
         DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(
@@ -240,7 +276,7 @@ class _UserSource extends DataTableSource {
             icon: const Icon(Icons.manage_accounts_outlined),
             onPressed: mayChange(u) ? () => onChange(u) : null,
           ),
-          if (canGrant && !me)
+          if (canGrantFor(u) && !me)
             IconButton(
               key: ValueKey('user-permissions-${u.id}'),
               tooltip: 'Extra permissions',

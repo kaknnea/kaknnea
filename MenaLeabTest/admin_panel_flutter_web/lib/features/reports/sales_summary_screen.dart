@@ -42,6 +42,7 @@ class _SalesSummaryScreenState extends ConsumerState<SalesSummaryScreen> {
       data: (s) => DataView(
         filters: filters,
         actions: actions,
+        refreshing: summary.isRefreshing,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Wrap(spacing: 12, runSpacing: 12, children: [
             ReportFigure('sales-net', 'Net sales', money(s.totals.net), Icons.point_of_sale),

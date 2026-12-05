@@ -45,7 +45,22 @@ class _RolesScreenState extends ConsumerState<RolesScreen> {
           key: const ValueKey('roles-search'),
           controller: _search,
           onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(isDense: true, border: OutlineInputBorder(), prefixIcon: Icon(Icons.search), hintText: 'Search roles...'),
+          decoration: InputDecoration(
+            isDense: true,
+            border: const OutlineInputBorder(),
+            prefixIcon: const Icon(Icons.search),
+            hintText: 'Search roles...',
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear search',
+                    icon: const Icon(Icons.clear, size: 18),
+                    onPressed: () {
+                      _search.clear();
+                      setState(() {});
+                    },
+                  ),
+          ),
         ),
       ),
     ];
@@ -87,10 +102,13 @@ class _RolesScreenState extends ConsumerState<RolesScreen> {
         return DataView(
           filters: filters,
           actions: actions,
+          refreshing: roles.isRefreshing,
           child: Card(
             margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
-            child: DataTable(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
               key: const ValueKey('roles-table'),
               columns: [
                 const DataColumn(label: Text('Role')),
@@ -126,6 +144,7 @@ class _RolesScreenState extends ConsumerState<RolesScreen> {
                     );
                   }(),
               ],
+            ),
             ),
           ),
         );

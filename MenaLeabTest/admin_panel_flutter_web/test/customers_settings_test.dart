@@ -19,8 +19,8 @@ const List<String> _customers = ['CUSTOMERS_LIST_VIEW', 'CUSTOMERS_LIST_CREATE',
   'CUSTOMERS_CREDIT_LIMIT_MANAGE', 'CUSTOMERS_CREDIT_HOLD_MANAGE', 'CUSTOMERS_LOYALTY_VIEW', 'CUSTOMERS_LOYALTY_ADJUST_POINTS',
   'CUSTOMERS_REWARDS_VIEW', 'CUSTOMERS_REWARDS_MANAGE'];
 const List<String> _settings = ['SETTINGS_COMPANY_VIEW', 'SETTINGS_COMPANY_MANAGE', 'SETTINGS_GENERAL_VIEW', 'SETTINGS_GENERAL_MANAGE',
-  'SETTINGS_TAX_VIEW', 'SETTINGS_TAX_MANAGE', 'SETTINGS_CURRENCIES_VIEW', 'SETTINGS_CURRENCIES_MANAGE', 'SETTINGS_COMPANY_DEFAULTS_MANAGE',
-  'SETTINGS_STORE_VIEW', 'SETTINGS_STORE_MANAGE'];
+  'SETTINGS_TAX_VIEW', 'SETTINGS_TAX_MANAGE', 'SETTINGS_CURRENCIES_VIEW', 'SETTINGS_CURRENCIES_MANAGE', 'SETTINGS_CURRENCIES_RATE_MANAGE',
+  'SETTINGS_COMPANY_DEFAULTS_MANAGE', 'SETTINGS_LIMITS_MANAGE', 'SETTINGS_STORE_VIEW', 'SETTINGS_STORE_MANAGE'];
 const List<String> _all = [...ownerPermissions, ..._customers, ..._settings];
 
 Map<String, Object> _storeSettings(int id, String name) => {
@@ -190,7 +190,7 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('setting-tax-taxRate')), '12.5');
       await tester.tap(find.byKey(const ValueKey('settings-save-tax')));
       await tester.pumpAndSettle();
-      expect(lastBody(b, 'PUT', '/api/settings/tax'), {'taxRate': 12.5});
+      expect(lastBody(b, 'PUT', '/api/settings/tax'), {'taxRate': 0.125});
 
       await tester.enterText(find.byKey(const ValueKey('setting-defaults-discountLimitPercent')), '15');
       await tester.tap(find.byKey(const ValueKey('settings-save-defaults')));

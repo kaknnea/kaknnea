@@ -54,12 +54,24 @@ class PeriodPicker extends StatelessWidget {
     };
   }
 
+  Future<void> _pickCustom(final BuildContext context) async {
+    final DateTimeRange? picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: _today().add(const Duration(days: 1)),
+      initialDateRange: DateTimeRange(start: span.from, end: span.to),
+    );
+    if (picked != null) onChanged(DateSpan(picked.start, picked.end));
+  }
+
   @override
   Widget build(final BuildContext context) {
     final Map<String, DateSpan> p = presets();
     final String selected = p.entries.where((e) => e.value == span).map((e) => e.key).firstOrNull ?? 'custom';
+    final String rangeLabel = span.from == span.to ? isoDate(span.from) : '${isoDate(span.from)} → ${isoDate(span.to)}';
     return Wrap(
       spacing: 12,
+      runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         SegmentedButton<String>(
@@ -74,18 +86,14 @@ class PeriodPicker extends StatelessWidget {
           selected: {selected},
           onSelectionChanged: (s) async {
             if (s.first != 'custom') return onChanged(p[s.first]!);
-            final DateTimeRange? picked = await showDateRangePicker(
-              context: context,
-              firstDate: DateTime(2020),
-              lastDate: _today().add(const Duration(days: 1)),
-              initialDateRange: DateTimeRange(start: span.from, end: span.to),
-            );
-            if (picked != null) onChanged(DateSpan(picked.start, picked.end));
+            await _pickCustom(context);
           },
         ),
-        Text(
-          span.from == span.to ? isoDate(span.from) : '${isoDate(span.from)} → ${isoDate(span.to)}',
-          key: const ValueKey('period-label'),
+        ActionChip(
+          avatar: const Icon(Icons.calendar_today, size: 16),
+          tooltip: 'Pick custom date range',
+          label: Text(rangeLabel, key: const ValueKey('period-label')),
+          onPressed: () => _pickCustom(context),
         ),
       ],
     );

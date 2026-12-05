@@ -168,6 +168,7 @@ class _ReportCard extends StatelessWidget {
   @override
   Widget build(final BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool ported = NavRegistry.isPorted(report.route);
     return Card(
       key: ValueKey('report-card-${report.route}'),
       margin: EdgeInsets.zero,
@@ -183,15 +184,32 @@ class _ReportCard extends StatelessWidget {
               Container(
                 width: 44,
                 height: 44,
-                decoration: BoxDecoration(color: report.color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-                child: Icon(report.icon, color: report.color, size: 22),
+                decoration: BoxDecoration(color: report.color.withValues(alpha: ported ? 0.12 : 0.06), borderRadius: BorderRadius.circular(10)),
+                child: Icon(report.icon, color: ported ? report.color : scheme.onSurfaceVariant, size: 22),
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(report.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(report.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+                        ),
+                        if (!ported) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: scheme.surfaceContainerHighest,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text('POS only', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: scheme.onSurfaceVariant)),
+                          ),
+                        ],
+                      ],
+                    ),
                     const SizedBox(height: 2),
                     Text(report.subtitle,
                         style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant), maxLines: 2, overflow: TextOverflow.ellipsis),

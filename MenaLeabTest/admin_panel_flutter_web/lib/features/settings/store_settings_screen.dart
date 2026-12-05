@@ -47,6 +47,15 @@ class _StoreSettingsForm extends ConsumerStatefulWidget {
 }
 
 class _StoreSettingsFormState extends ConsumerState<_StoreSettingsForm> {
+  static const Set<String> _approvalLimitKeys = {'discountLimitPercent', 'cashOutLimit', 'refundApprovalLimit'};
+  static const List<String> _colorPresets = ['#009688', '#1E88E5', '#E53935', '#FB8C00', '#8E24AA', '#263238'];
+
+  static Color? _parseHex(final String raw) {
+    final String t = raw.trim();
+    if (!RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(t)) return null;
+    return Color(int.parse('FF${t.substring(1)}', radix: 16));
+  }
+
   StoreSettings? _source;
   final Map<String, bool> _inherit = {};
   final Map<String, bool> _flags = {};
@@ -79,9 +88,11 @@ class _StoreSettingsFormState extends ConsumerState<_StoreSettingsForm> {
   }
 
   Future<void> _save() async {
+    final bool canEditLimits = ref.read(currentUserProvider)?.can('SETTINGS_LIMITS_MANAGE') ?? false;
     final Map<String, Object?> values = {};
     final List<String> clear = [];
     for (final d in _defs) {
+      if (_approvalLimitKeys.contains(d.key) && !canEditLimits) continue;
       final StoreSettingValue was = _source!.fields[d.key] ?? const StoreSettingValue();
       if (_inherit[d.key] == true) {
         if (!was.inherited) clear.add(d.key);
@@ -125,26 +136,80 @@ class _StoreSettingsFormState extends ConsumerState<_StoreSettingsForm> {
     }
   }
 
-  Widget _field(final StoreSettingDef d, final StoreSettingValue v, final bool canEdit) {
+  Widget _field(final StoreSettingDef d, final StoreSettingValue v, final bool canEdit, {required final bool canEditLimits}) {
+    final bool limitLocked = _approvalLimitKeys.contains(d.key) && !canEditLimits;
+    final bool editable = canEdit && !limitLocked;
     final bool inherit = _inherit[d.key] ?? true;
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final String? helpText = limitLocked && canEdit ? 'Requires Approval Limits permission' : d.help;
     final Widget input = d.kind == SettingKind.flag
         ? SwitchListTile(
             key: ValueKey('store-setting-${d.key}'),
             contentPadding: EdgeInsets.zero,
             title: Text(d.label),
             value: _flags[d.key] ?? false,
-            onChanged: canEdit && !inherit ? (x) => setState(() => _flags[d.key] = x) : null,
+            onChanged: editable && !inherit ? (x) => setState(() => _flags[d.key] = x) : null,
           )
         : TextField(
             key: ValueKey('store-setting-${d.key}'),
             controller: _text[d.key],
-            enabled: canEdit && !inherit,
+            enabled: editable && !inherit,
+            onChanged: d.kind == SettingKind.color ? (_) => setState(() {}) : null,
             keyboardType: d.kind == SettingKind.number || d.kind == SettingKind.whole ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-            decoration: InputDecoration(labelText: d.label, helperText: d.help, border: const OutlineInputBorder()),
+            decoration: InputDecoration(
+              labelText: d.label,
+              helperText: helpText,
+              border: const OutlineInputBorder(),
+              prefixIcon: d.kind == SettingKind.color
+                  ? Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: _parseHex(_text[d.key]?.text ?? '') ?? scheme.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: scheme.outline),
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
           );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       input,
+      if (d.kind == SettingKind.color && editable) ...[
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final hex in _colorPresets)
+              Tooltip(
+                message: hex,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => setState(() {
+                    _inherit[d.key] = false;
+                    _text[d.key]!.text = hex;
+                  }),
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: _parseHex(hex),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        width: (!inherit && (_text[d.key]?.text.trim().toUpperCase() == hex)) ? 2.5 : 1,
+                        color: (!inherit && (_text[d.key]?.text.trim().toUpperCase() == hex)) ? scheme.onSurface : scheme.outlineVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
       CheckboxListTile(
         key: ValueKey('store-inherit-${d.key}'),
         dense: true,
@@ -154,7 +219,7 @@ class _StoreSettingsFormState extends ConsumerState<_StoreSettingsForm> {
             ? 'Use company value${v.company == null ? '' : ': ${v.company}'}'
             : 'Not set for this store (${d.help ?? 'the default'})'),
         value: inherit,
-        onChanged: canEdit
+        onChanged: editable
             ? (x) => setState(() {
                   _inherit[d.key] = x ?? true;
                   if (x == true) {
@@ -175,6 +240,7 @@ class _StoreSettingsFormState extends ConsumerState<_StoreSettingsForm> {
   @override
   Widget build(final BuildContext context) {
     final bool canEdit = ref.watch(currentUserProvider)?.can('SETTINGS_STORE_MANAGE') ?? false;
+    final bool canEditLimits = ref.watch(currentUserProvider)?.can('SETTINGS_LIMITS_MANAGE') ?? false;
     final AsyncValue<StoreSettings> settings = ref.watch(storeSettingsProvider(widget.storeId));
     return settings.when(
       loading: () => const Center(child: CircularProgressIndicator()),
@@ -184,8 +250,10 @@ class _StoreSettingsFormState extends ConsumerState<_StoreSettingsForm> {
         if (!identical(s, _source)) _take(s);
         return FormPage(
           title: 'Store settings · ${s.storeName ?? 'your store'}',
-          // not a sub-page: "back" and Cancel both put the form back to what is saved
-          backLabel: 'Discard changes',
+          // top-level page: single Reset button instead of duplicate Back + Cancel
+          backLabel: 'Reset',
+          showBackButton: false,
+          cancelLabel: 'Reset',
           onBack: () => setState(() {
             _source = null;
             _error = null;
@@ -199,7 +267,7 @@ class _StoreSettingsFormState extends ConsumerState<_StoreSettingsForm> {
                 key: ValueKey('store-section-$name'),
                 title: name,
                 icon: name == 'Receipt' ? Icons.receipt_long_outlined : Icons.rule,
-                child: FieldGrid(children: [for (final d in storeSettingSections[name]!) _field(d, s.fields[d.key] ?? const StoreSettingValue(), canEdit)]),
+                child: FieldGrid(children: [for (final d in storeSettingSections[name]!) _field(d, s.fields[d.key] ?? const StoreSettingValue(), canEdit, canEditLimits: canEditLimits)]),
               ),
           ],
           side: [
@@ -218,7 +286,7 @@ class _StoreSettingsFormState extends ConsumerState<_StoreSettingsForm> {
               title: 'Branding',
               icon: Icons.palette_outlined,
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final d in storeSettingSections['Branding']!) _field(d, s.fields[d.key] ?? const StoreSettingValue(), canEdit),
+                for (final d in storeSettingSections['Branding']!) _field(d, s.fields[d.key] ?? const StoreSettingValue(), canEdit, canEditLimits: canEditLimits),
               ]),
             ),
           ],

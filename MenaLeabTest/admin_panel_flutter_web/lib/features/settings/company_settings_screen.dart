@@ -61,7 +61,7 @@ class CompanySettingsScreen extends ConsumerWidget {
           canSave: any(const ['SETTINGS_TAX_MANAGE']),
           fields: const [
             _F('taxEnabled', 'Charge tax', SettingKind.flag),
-            _F('taxRate', 'Tax rate (%)', SettingKind.number),
+            _F('taxRate', 'Tax rate (%)', SettingKind.number, isPercentFraction: true),
             _F('showTax', 'Show tax on receipts', SettingKind.flag),
             _F('globalTaxModeEnabled', 'One rate for the whole sale', SettingKind.flag),
             _F('itemTaxModeEnabled', 'A rate per item', SettingKind.flag),
@@ -77,6 +77,7 @@ class CompanySettingsScreen extends ConsumerWidget {
           path: '/api/settings/company',
           wrap: 'values',
           canSave: any(const ['SETTINGS_COMPANY_DEFAULTS_MANAGE']),
+          lockedKeys: any(const ['SETTINGS_LIMITS_MANAGE']) ? const {} : const {'discountLimitPercent', 'cashOutLimit', 'refundApprovalLimit'},
           fields: [for (final d in companyDefaultSettings) _F(d.key, d.label, d.kind)],
         ),
       if (any(const ['SETTINGS_CURRENCIES_VIEW', 'SETTINGS_CURRENCIES_MANAGE'])) _CurrenciesCard(canManage: any(const ['SETTINGS_CURRENCIES_MANAGE'])),
@@ -97,7 +98,7 @@ class CompanySettingsScreen extends ConsumerWidget {
 }
 
 class _F {
-  const _F(this.key, this.label, this.kind, {this.choices});
+  const _F(this.key, this.label, this.kind, {this.choices, this.isPercentFraction = false});
 
   final String key;
   final String label;
@@ -105,11 +106,14 @@ class _F {
 
   /// A fixed set of values (value -> label).
   final Map<String, String>? choices;
+
+  /// Backend stores a fraction (e.g. `0.10` for 10%) while the UI edits a percentage (`0..100`).
+  final bool isPercentFraction;
 }
 
 /// One settings record: its fields in a two-column grid and a Save that sends only what changed (every PUT keeps a field not sent).
 class _RecordCard extends ConsumerStatefulWidget {
-  const _RecordCard({required this.id, required this.title, required this.icon, required this.path, required this.fields, required this.canSave, this.wrap, this.subtitle});
+  const _RecordCard({required this.id, required this.title, required this.icon, required this.path, required this.fields, required this.canSave, this.wrap, this.subtitle, this.lockedKeys = const {}});
 
   final String id;
   final String title;
@@ -118,6 +122,7 @@ class _RecordCard extends ConsumerStatefulWidget {
   final String path;
   final List<_F> fields;
   final bool canSave;
+  final Set<String> lockedKeys;
 
   /// The record sits under this key ({values: {...}}), read and sent so.
   final String? wrap;
@@ -144,13 +149,22 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
     super.dispose();
   }
 
+  static String _formatPercent(num fraction) {
+    final double pct = (fraction * 100).toDouble();
+    return pct == pct.roundToDouble() ? '${pct.round()}' : pct.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+  }
+
   void _take(final Map<String, dynamic> record) {
     final Map<String, dynamic> m = widget.wrap == null ? record : (record[widget.wrap] is Map<String, dynamic> ? record[widget.wrap] as Map<String, dynamic> : const {});
-    _loaded = {for (final f in widget.fields) f.key: m[f.key]};
+    _loaded = {
+      for (final f in widget.fields)
+        f.key: (f.isPercentFraction && m[f.key] is num) ? _formatPercent(m[f.key] as num) : m[f.key],
+    };
     _edits.clear();
     for (final f in widget.fields) {
       if (f.kind != SettingKind.flag && f.choices == null) {
-        (_text[f.key] ??= TextEditingController()).text = m[f.key] == null ? '' : '${m[f.key]}';
+        final Object? display = _loaded![f.key];
+        (_text[f.key] ??= TextEditingController()).text = display == null ? '' : '$display';
       }
     }
   }
@@ -170,7 +184,12 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
         if (f.kind == SettingKind.number || f.kind == SettingKind.whole) {
           final num? n = f.kind == SettingKind.whole ? int.tryParse(t) : double.tryParse(t);
           if (n == null || n < 0) return setState(() => _error = '${f.label}: enter a number of zero or more.');
-          v = n;
+          if (f.isPercentFraction) {
+            if (n > 100) return setState(() => _error = '${f.label}: enter a percentage between 0 and 100.');
+            v = n / 100.0;
+          } else {
+            v = n;
+          }
         } else {
           v = t;
         }
@@ -211,7 +230,17 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
           : const Chip(label: Text('View only')),
       child: record.when(
         loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-        error: (e, _) => Text(apiErrorText(e), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        error: (e, _) => Row(
+          children: [
+            Expanded(child: Text(apiErrorText(e), style: TextStyle(color: Theme.of(context).colorScheme.error))),
+            const SizedBox(width: 12),
+            OutlinedButton.icon(
+              onPressed: () => ref.invalidate(settingsRecordProvider(widget.path)),
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
         data: (r) {
           if (!identical(r, _source)) {
             _source = r;
@@ -227,7 +256,17 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
                     contentPadding: EdgeInsets.zero,
                     title: Text(f.label),
                     value: _current(f) == true,
-                    onChanged: widget.canSave ? (v) => setState(() => _edits[f.key] = v) : null,
+                    onChanged: widget.canSave
+                        ? (v) => setState(() {
+                              _edits[f.key] = v;
+                              // Keep globalTaxModeEnabled and itemTaxModeEnabled mutually exclusive (matches POS).
+                              if (v && f.key == 'globalTaxModeEnabled') {
+                                _edits['itemTaxModeEnabled'] = false;
+                              } else if (v && f.key == 'itemTaxModeEnabled') {
+                                _edits['globalTaxModeEnabled'] = false;
+                              }
+                            })
+                        : null,
                   )
                 else if (f.choices != null)
                   DropdownButtonFormField<String>(
@@ -242,9 +281,13 @@ class _RecordCardState extends ConsumerState<_RecordCard> {
                   TextField(
                     key: ValueKey('setting-${widget.id}-${f.key}'),
                     controller: _text[f.key],
-                    enabled: widget.canSave,
+                    enabled: widget.canSave && !widget.lockedKeys.contains(f.key),
                     keyboardType: f.kind == SettingKind.text ? TextInputType.text : const TextInputType.numberWithOptions(decimal: true),
-                    decoration: InputDecoration(labelText: f.label, border: const OutlineInputBorder()),
+                    decoration: InputDecoration(
+                      labelText: f.label,
+                      helperText: widget.canSave && widget.lockedKeys.contains(f.key) ? 'Requires Approval Limits permission' : null,
+                      border: const OutlineInputBorder(),
+                    ),
                   ),
             ]),
             if (_error != null) ...[
@@ -292,7 +335,17 @@ class _CurrenciesCard extends ConsumerWidget {
           : const Chip(label: Text('View only')),
       child: ref.watch(currenciesProvider).when(
             loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-            error: (e, _) => Text(apiErrorText(e), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            error: (e, _) => Row(
+              children: [
+                Expanded(child: Text(apiErrorText(e), style: TextStyle(color: Theme.of(context).colorScheme.error))),
+                const SizedBox(width: 12),
+                OutlinedButton.icon(
+                  onPressed: () => ref.invalidate(currenciesProvider),
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ),
             data: (all) => SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
@@ -393,25 +446,35 @@ class _CurrencyDialogState extends ConsumerState<_CurrencyDialog> {
 
   @override
   Widget build(final BuildContext context) {
-    InputDecoration deco(final String label) => InputDecoration(labelText: label, border: const OutlineInputBorder());
+    final bool canEditRate = ref.watch(currentUserProvider)?.can('SETTINGS_CURRENCIES_RATE_MANAGE') ?? false;
+    InputDecoration deco(final String label, {final String? helperText}) =>
+        InputDecoration(labelText: label, helperText: helperText, border: const OutlineInputBorder());
     return HeaderedAlertDialog(
       closeEnabled: !_busy,
       key: const ValueKey('currency-dialog'),
       title: Text(widget.currency == null ? 'New currency' : 'Edit ${widget.currency!.code}'),
       content: SizedBox(
-        width: 600,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        width: (MediaQuery.sizeOf(context).width - 64).clamp(320, 600),
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           FieldGrid(children: [
             TextField(key: const ValueKey('currency-code'), controller: _code, decoration: deco('Code * (e.g. USD)')),
             TextField(key: const ValueKey('currency-name'), controller: _name, decoration: deco('Name *')),
             TextField(key: const ValueKey('currency-symbol'), controller: _symbol, decoration: deco('Symbol *')),
-            TextField(key: const ValueKey('currency-rate'), controller: _rate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: deco('Exchange rate *')),
+            TextField(
+              key: const ValueKey('currency-rate'),
+              controller: _rate,
+              enabled: canEditRate,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: deco('Exchange rate *', helperText: canEditRate ? null : 'Requires Exchange Rate permission'),
+            ),
             TextField(key: const ValueKey('currency-order'), controller: _order, keyboardType: TextInputType.number, decoration: deco('Display order')),
             SwitchListTile(key: const ValueKey('currency-default'), title: const Text('Default currency'), value: _default, onChanged: (v) => setState(() => _default = v)),
             SwitchListTile(key: const ValueKey('currency-active'), title: const Text('Active'), value: _active, onChanged: (v) => setState(() => _active = v)),
           ]),
           if (_error != null) ...[const SizedBox(height: 12), Text(_error!, key: const ValueKey('currency-error'), style: TextStyle(color: Theme.of(context).colorScheme.error))],
         ]),
+        ),
       ),
       actions: [
         TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(false), child: const Text('Cancel')),

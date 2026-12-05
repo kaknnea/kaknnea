@@ -5,20 +5,36 @@ import 'core/auth/session_provider.dart';
 import 'core/stores/store_theme.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/login_screen.dart';
+import 'features/shell/admin_router.dart';
 import 'features/shell/web_shell.dart';
 
 void main() => runApp(const ProviderScope(child: AdminPanelApp()));
 
 /// KAKNNEA back-office admin panel (Flutter Web), the successor of the retired Angular panel.
-class AdminPanelApp extends ConsumerWidget {
+class AdminPanelApp extends ConsumerStatefulWidget {
   const AdminPanelApp({super.key});
 
   @override
-  Widget build(final BuildContext context, final WidgetRef ref) => MaterialApp(
+  ConsumerState<AdminPanelApp> createState() => _AdminPanelAppState();
+}
+
+class _AdminPanelAppState extends ConsumerState<AdminPanelApp> {
+  static const AdminRouteInformationParser _parser = AdminRouteInformationParser();
+  late final AdminRouterDelegate _delegate = AdminRouterDelegate(ref: ref, rootChild: const AuthGate());
+
+  @override
+  void dispose() {
+    _delegate.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(final BuildContext context) => MaterialApp.router(
         title: 'KAKNNEA Admin',
         debugShowCheckedModeBanner: false,
         theme: appTheme(ref.watch(themeColorProvider)),
-        home: const AuthGate(),
+        routeInformationParser: _parser,
+        routerDelegate: _delegate,
       );
 }
 

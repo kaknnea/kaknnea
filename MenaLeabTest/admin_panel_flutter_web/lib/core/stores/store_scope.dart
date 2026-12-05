@@ -13,10 +13,17 @@ import '../auth/session_provider.dart';
 
 /// A store the user may work in (`GET /api/users/me/stores`).
 class StoreRef {
-  const StoreRef(this.id, this.name);
+  const StoreRef(this.id, this.name, {this.storeType = 'RESTAURANT'});
 
   final int id;
   final String name;
+  final String storeType;
+
+  String get storeTypeLabel => switch (storeType.toUpperCase()) {
+        'CAFE' => 'Café',
+        'MINIMART' => 'Minimart',
+        _ => 'Restaurant',
+      };
 }
 
 /// The stores the signed-in user may use, in the server's order.
@@ -25,7 +32,12 @@ final myStoresProvider = FutureProvider.autoDispose<List<StoreRef>>((ref) async 
   final response = await ref.watch(authServiceProvider).client.get<List<dynamic>>('/api/users/me/stores');
   return [
     for (final s in response.data ?? const [])
-      if (s is Map && s['id'] is num) StoreRef((s['id'] as num).toInt(), (s['name'] as String?) ?? '#${s['id']}'),
+      if (s is Map && s['id'] is num)
+        StoreRef(
+          (s['id'] as num).toInt(),
+          (s['name'] as String?) ?? '#${s['id']}',
+          storeType: (s['storeType'] as String?) ?? 'RESTAURANT',
+        ),
   ];
 });
 

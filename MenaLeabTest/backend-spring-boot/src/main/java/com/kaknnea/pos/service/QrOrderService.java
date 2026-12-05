@@ -9,6 +9,7 @@ import com.kaknnea.pos.domain.Product;
 import com.kaknnea.pos.domain.RestaurantTable;
 import com.kaknnea.pos.domain.Sale;
 import com.kaknnea.pos.domain.SaleLine;
+import com.kaknnea.pos.domain.StoreType;
 import com.kaknnea.pos.domain.TicketOperationLog;
 import com.kaknnea.pos.dto.HeldTicketDtos;
 import com.kaknnea.pos.dto.ProductDtos;
@@ -29,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -98,8 +100,33 @@ public class QrOrderService {
 
     @Transactional(readOnly = true)
     public List<QrPublicDtos.CategoryResponse> listCategories() {
+        return listCategories(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<QrPublicDtos.CategoryResponse> listCategories(String tableToken) {
+        Long storeId = null;
+        if (tableToken != null && !tableToken.isBlank()) {
+            RestaurantTable table = requireTable(tableToken);
+            StoreType storeType = resolveStoreType(table);
+            if (!StoreFeaturePolicy.forType(storeType).qrMenu()) {
+                throw new ApiException("QR Menu is not enabled for this store.");
+            }
+            storeId = table.getStore() == null ? null : table.getStore().getId();
+        }
+        if (storeId == null) {
+            return categoryRepository.findAll().stream()
+                    .filter(Category::isActive)
+                    .map(this::toCategoryResponse)
+                    .toList();
+        }
+        Set<Long> storeCategoryIds = productService.posCatalog(storeId, null, null, null, null).stream()
+                .map(ProductDtos.ProductResponse::getCategoryId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
         return categoryRepository.findAll().stream()
                 .filter(Category::isActive)
+                .filter(c -> storeCategoryIds.contains(c.getId()))
                 .map(this::toCategoryResponse)
                 .toList();
     }
@@ -136,8 +163,12 @@ public class QrOrderService {
     public List<QrPublicDtos.ProductResponse> listProducts(Integer page, Integer size, String q, Long categoryId, String tableToken) {
         Long storeId = null;
         if (tableToken != null && !tableToken.isBlank()) {
-            RestaurantTable table = tableRepository.findByQrToken(tableToken.trim()).orElse(null);
-            storeId = table == null || table.getStore() == null ? null : table.getStore().getId();
+            RestaurantTable table = requireTable(tableToken);
+            StoreType storeType = resolveStoreType(table);
+            if (!StoreFeaturePolicy.forType(storeType).qrMenu()) {
+                throw new ApiException("QR Menu is not enabled for this store.");
+            }
+            storeId = table.getStore() == null ? null : table.getStore().getId();
         }
         List<ProductDtos.ProductResponse> catalog = productService.posCatalog(storeId, page, size, q, categoryId);
         List<Long> ids = catalog.stream().map(ProductDtos.ProductResponse::getId).toList();
@@ -157,7 +188,12 @@ public class QrOrderService {
                 .findFirstByActionAndIdempotencyKeyOrderByIdDesc(QR_ORDER_ACTION, request.getRoundId())
                 .orElse(null);
         if (replay != null) {
-            return toOrderResponse(replay.getTicket(), false, 0);
+            Sale replayTicket = replay.getTicket();
+            if (replayTicket == null || replayTicket.getTable() == null
+                    || !replayTicket.getTable().getId().equals(table.getId())) {
+                throw new ApiException("Order reference conflict. Please retry.");
+            }
+            return toOrderResponse(replayTicket, false, 0);
         }
 
         try {
@@ -302,6 +338,9 @@ public class QrOrderService {
             line.setProduct(product);
             line.setQuantity(item.getQuantity());
             BigDecimal unitPrice = product.getPrice().add(modifiers.priceDelta());
+            if (unitPrice.compareTo(BigDecimal.ZERO) < 0) {
+                throw new ApiException("Invalid price configuration for " + product.getNameEn());
+            }
             line.setUnitPrice(unitPrice);
             TaxCalculator.stampFromProduct(line, product, taxContext);
             line.setLineDiscount(BigDecimal.ZERO);
@@ -328,9 +367,10 @@ public class QrOrderService {
         BigDecimal priceDelta = BigDecimal.ZERO;
 
         if (selections != null) {
+            Set<String> seenSelections = new java.util.HashSet<>();
             for (QrPublicDtos.ModifierSelectionRequest selection : selections) {
                 ModifierGroup group = product.getModifierGroups().stream()
-                        .filter(g -> g.getId().equals(selection.getGroupId()))
+                        .filter(g -> g.isActive() && g.getId().equals(selection.getGroupId()))
                         .findFirst()
                         .orElseThrow(() -> new ApiException(
                                 "Invalid modifier selection for " + product.getNameEn()));
@@ -339,6 +379,10 @@ public class QrOrderService {
                         .findFirst()
                         .orElseThrow(() -> new ApiException(
                                 "Invalid modifier option for " + product.getNameEn()));
+                String pairKey = group.getId() + ":" + option.getId();
+                if (!seenSelections.add(pairKey)) {
+                    throw new ApiException("Duplicate modifier option for " + product.getNameEn());
+                }
 
                 HeldTicketDtos.SelectedModifierPayload payload = new HeldTicketDtos.SelectedModifierPayload();
                 payload.setGroupId(group.getId());
@@ -399,7 +443,7 @@ public class QrOrderService {
         if (token == null || token.isBlank()) {
             throw new ApiException("Invalid table QR code");
         }
-        RestaurantTable table = tableRepository.findByQrToken(token)
+        RestaurantTable table = tableRepository.findByQrToken(token.trim())
                 .orElseThrow(() -> new ApiException("Table not found. Please rescan the QR code."));
         if (!Boolean.TRUE.equals(table.getIsActive())) {
             throw new ApiException("This table is currently inactive.");
@@ -407,7 +451,17 @@ public class QrOrderService {
         return table;
     }
 
+    private StoreType resolveStoreType(RestaurantTable table) {
+        if (table.getStore() == null || table.getStore().getStoreType() == null) {
+            return StoreType.RESTAURANT;
+        }
+        return table.getStore().getStoreType();
+    }
+
     private void assertTableCanOrder(RestaurantTable table) {
+        if (!StoreFeaturePolicy.forType(resolveStoreType(table)).qrMenu()) {
+            throw new ApiException("QR ordering is not enabled for this store type.");
+        }
         String status = table.getStatus() == null ? "" : table.getStatus().toUpperCase(Locale.ROOT);
         if (TABLE_CANNOT_ORDER_STATUSES.contains(status)) {
             throw new ApiException("This table is not accepting orders right now.");
@@ -416,15 +470,18 @@ public class QrOrderService {
 
     private QrPublicDtos.TableInfoResponse toTableInfoResponse(RestaurantTable table) {
         SettingsDtos.SettingsResponse settings = settingsService.get();
+        StoreType storeType = resolveStoreType(table);
         QrPublicDtos.TableInfoResponse response = new QrPublicDtos.TableInfoResponse();
         response.setTableId(table.getId());
         response.setStoreId(table.getStore() == null ? null : table.getStore().getId());
         response.setStoreName(table.getStore() == null ? null : table.getStore().getName());
+        response.setStoreType(storeType.name());
         response.setTableNumber(table.getTableNumber());
         response.setDisplayName(table.getDisplayName());
         response.setSection(table.getSection());
         response.setStatus(table.getStatus());
         response.setCanOrder(Boolean.TRUE.equals(table.getIsActive())
+                && StoreFeaturePolicy.forType(storeType).qrMenu()
                 && !TABLE_CANNOT_ORDER_STATUSES.contains(
                         table.getStatus() == null ? "" : table.getStatus().toUpperCase(Locale.ROOT)));
         response.setBusinessName(settings.getBusinessName());

@@ -23,7 +23,7 @@ public class MediaController {
     }
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("isAuthenticated()")
+    @PreAuthorize("hasAnyAuthority('PERM_CATALOG_ITEMS_CREATE', 'PERM_CATALOG_ITEMS_EDIT', 'PERM_CATALOG_CATEGORIES_CREATE', 'PERM_CATALOG_CATEGORIES_EDIT', 'PERM_SETTINGS_COMPANY_MANAGE', 'PERM_SETTINGS_COMPANY_DEFAULTS_MANAGE', 'PERM_SETTINGS_STORE_MANAGE', 'PERM_HR_EMPLOYEES_CREATE', 'PERM_HR_EMPLOYEES_EDIT')")
     public Map<String, String> upload(@RequestPart("file") MultipartFile file) throws IOException {
         String relativePath = mediaStorageService.storeImage(file);
         String url = ServletUriComponentsBuilder.fromCurrentContextPath()

@@ -74,4 +74,15 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
             """)
     List<Object[]> dailyShiftRows(@Param("ids") java.util.Collection<Long> ids, @Param("start") Instant start,
             @Param("end") Instant end);
+
+    /** Store-scoped shift list with store/register/users fetched in one query, avoiding unbounded findAll() + N+1 loads. */
+    @Query("select s from Shift s left join fetch s.store st left join fetch s.register r left join fetch r.store rst "
+            + "left join fetch s.openedBy left join fetch s.closedBy "
+            + "where :restrict = false "
+            + "or coalesce(st.id, rst.id) in :storeIds "
+            + "or (:includeUnassigned = true and coalesce(st.id, rst.id) is null)")
+    List<Shift> findScoped(
+            @Param("restrict") boolean restrict,
+            @Param("storeIds") java.util.Collection<Long> storeIds,
+            @Param("includeUnassigned") boolean includeUnassigned);
 }

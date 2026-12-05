@@ -84,7 +84,9 @@ public class ShiftService {
     public List<ShiftDtos.ShiftResponse> list(Long storeFilter) {
         // the caller's stores by default (AUDIT: everything, the excess logged); owner / all-stores may filter or see all
         StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "shift");
-        return storeScope.filterRows(scope, shiftRepository.findAll(), ShiftService::storeIdOfShift)
+        StoreScopeGuard.QueryScope qs = storeScope.queryScope(scope);
+        List<Shift> rows = shiftRepository.findScoped(qs.restrict(), qs.storeIds(), qs.includeUnassigned());
+        return storeScope.filterRows(scope, rows, ShiftService::storeIdOfShift)
                 .stream().map(this::toResponse).collect(Collectors.toList());
     }
 

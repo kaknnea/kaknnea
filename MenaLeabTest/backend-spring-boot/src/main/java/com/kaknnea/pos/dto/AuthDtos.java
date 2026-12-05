@@ -50,6 +50,8 @@ public class AuthDtos {
         private java.math.BigDecimal refundApprovalLimit;
         /** True when the caller may use every store (an OWNER, a member of all of them, or anyone in a one-store shop): they may edit the company settings. */
         private boolean allStoresAccess;
+        /** True when the caller holds BACKOFFICE_ACCESS or SYSTEM_GLOBAL_ACCESS: may use Back Office screens without a bound POS register. */
+        private boolean backofficeAccess;
         /** True for the OWNER: refunds never need a second person. */
         private boolean refundApprovalExempt;
     }

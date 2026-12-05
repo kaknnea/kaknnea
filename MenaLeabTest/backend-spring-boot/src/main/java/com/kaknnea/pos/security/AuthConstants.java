@@ -15,6 +15,10 @@ public final class AuthConstants {
     public static final String SYSTEM_GLOBAL_ACCESS = "SYSTEM_GLOBAL_ACCESS";
     public static final String PERM_SYSTEM_GLOBAL_ACCESS = "PERM_" + SYSTEM_GLOBAL_ACCESS;
 
+    /** Back Office General Staff scope (V210): work in Back Office (reports, finance, purchasing, HR) without a bound POS register. */
+    public static final String BACKOFFICE_ACCESS = "BACKOFFICE_ACCESS";
+    public static final String PERM_BACKOFFICE_ACCESS = "PERM_" + BACKOFFICE_ACCESS;
+
     /**
      * Anyone who works at the register: the shared read of the till's catalogue, tables, stores, shift state and the like. These are the four
      * permissions V191 gave the till users, so a till user who can open the register can load what it needs.

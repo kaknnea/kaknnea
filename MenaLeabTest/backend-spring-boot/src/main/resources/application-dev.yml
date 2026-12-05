@@ -14,3 +14,9 @@ app:
     # Set to true to skip JWT validation entirely (no token required).
     # Only useful when testing with curl/Postman without a login step.
     disable-auth: false
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

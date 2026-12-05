@@ -5,7 +5,7 @@ spring:
       max-request-size: 12MB
       resolve-lazily: true
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/phannyy?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    url: ${DB_URL:jdbc:mysql://localhost:3306/pos_kaknnea?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
 
     username: ${DB_USER:root}
     password: ${DB_PASSWORD:mypassword}
@@ -42,10 +42,9 @@ spring:
 
 server:
   port: 8081
-  forward-headers-strategy: framework
-  # Max size of the request line + all request headers (Tomcat's maxHttpHeaderSize), 64KB so a JWT carrying every
-  # granular permission fits. Spring Boot 3.x name: the old `server.max-http-header-size` is an error-level deprecation
-  # that Boot silently ignores (the default stays 8KB). The ?token=<JWT> of /ws/qr-orders counts against this too.
+  # Only enable 'framework' (via SERVER_FORWARD_HEADERS_STRATEGY=framework) when Tomcat sits behind a trusted reverse proxy.
+  forward-headers-strategy: none
+  # Keep header limit generous for proxy/cookie headers while JWTs remain compact.
   max-http-request-header-size: 64KB
   tomcat:
     max-http-form-post-size: 12MB
@@ -81,8 +80,10 @@ app:
 
 springdoc:
   api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
     path: /api-docs
   swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
     path: /swagger
 
 management:

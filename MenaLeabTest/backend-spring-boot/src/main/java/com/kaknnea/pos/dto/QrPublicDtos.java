@@ -1,9 +1,12 @@
 package com.kaknnea.pos.dto;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
 import lombok.Data;
@@ -23,6 +26,7 @@ public class QrPublicDtos {
         /** The table's store (the QR code belongs to a table, the table to a store); null while the table has none. */
         private Long storeId;
         private String storeName;
+        private String storeType;
         private String tableNumber;
         private String displayName;
         private String section;
@@ -97,24 +101,31 @@ public class QrPublicDtos {
         @NotNull
         private Long productId;
         @NotNull
+        @DecimalMin("0.01")
+        @DecimalMax("100")
         private BigDecimal quantity;
+        @Size(max = 250)
         private String note;
 
         @Valid
+        @Size(max = 20)
         private List<ModifierSelectionRequest> modifierSelections;
     }
 
     @Data
     public static class QrOrderSubmitRequest {
         @NotBlank
+        @Size(max = 128)
         private String tableToken;
 
         /** Idempotency key for this Confirm-Order attempt — same value on any retry. */
         @NotBlank
+        @Size(min = 8, max = 128)
         private String roundId;
 
         @Valid
         @NotEmpty
+        @Size(max = 50)
         private List<OrderItemRequest> items;
     }
 

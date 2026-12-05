@@ -45,6 +45,7 @@ public class TableService {
         this.userRepository = userRepository;
     }
 
+    @Transactional(readOnly = true)
     public TableDtos.TablePageResponse search(TableDtos.TableSearchRequest request) {
         Pageable pageable = PageRequest.of(
                 request.getPage() != null ? request.getPage() : 0,
@@ -89,6 +90,7 @@ public class TableService {
         return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
+    @Transactional(readOnly = true)
     public List<TableDtos.TableResponse> listActive(Long storeFilter) {
         return scoped(tableRepository.findAllActive(), storeFilter).stream()
                 .map(this::toResponse)
@@ -125,6 +127,7 @@ public class TableService {
     public TableDtos.TableResponse create(TableDtos.TableCreateRequest request) {
         // the store sent (authorized), else the caller's own (bound device, single store, the only store), else none
         Store store = storeScope == null ? null : storeScope.storeForNewTicket(request.getStoreId(), "table");
+        StoreFeaturePolicy.requireDiningTables(store);
         if (numberTaken(store, request.getTableNumber(), null)) {
             throw new ApiException("Table number already exists: " + request.getTableNumber());
         }
@@ -151,6 +154,7 @@ public class TableService {
         RestaurantTable table = tableRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Table not found"));
         authorizeTable(table);
+        StoreFeaturePolicy.requireDiningTables(table.getStore());
         String before = table.toString();
 
         if (request.getTableNumber() != null) {
@@ -191,6 +195,7 @@ public class TableService {
         RestaurantTable table = tableRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Table not found"));
         authorizeTable(table);
+        StoreFeaturePolicy.requireDiningTables(table.getStore());
         // Check if table has active sales
         if (table.getStatus().equals("OCCUPIED")) {
             throw new ApiException("Cannot delete table that is currently occupied");
@@ -202,29 +207,44 @@ public class TableService {
         auditService.log(actor, "TABLE_DELETE", "RestaurantTable", String.valueOf(id), before, null);
     }
 
+    private static final java.util.Set<String> ALLOWED_TABLE_STATUSES = java.util.Set.of(
+            "AVAILABLE", "OCCUPIED", "RESERVED", "CLEANING");
+
+    @Transactional
     public List<TableDtos.TableResponse> bulkUpdateStatus(List<Long> tableIds, String status) {
+        String normalizedStatus = status == null ? "" : status.trim().toUpperCase();
+        if (!ALLOWED_TABLE_STATUSES.contains(normalizedStatus)) {
+            throw new ApiException("Invalid table status: " + status);
+        }
         List<RestaurantTable> tables = tableRepository.findAllById(tableIds);
-        tables.forEach(this::authorizeTable);
+        tables.forEach(t -> {
+            authorizeTable(t);
+            StoreFeaturePolicy.requireDiningTables(t.getStore());
+        });
         List<TableDtos.TableResponse> responses = new ArrayList<>();
 
         for (RestaurantTable table : tables) {
             String before = table.getStatus();
-            table.setStatus(status);
+            table.setStatus(normalizedStatus);
             table.setUpdatedAt(java.time.Instant.now());
             RestaurantTable saved = tableRepository.save(table);
             responses.add(toResponse(saved));
 
             var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
             auditService.log(actor, "TABLE_BULK_UPDATE", "RestaurantTable",
-                    table.getId().toString(), "status: " + before, "status: " + status);
+                    table.getId().toString(), "status: " + before, "status: " + normalizedStatus);
         }
 
         return responses;
     }
 
+    @Transactional
     public void bulkDelete(List<Long> tableIds) {
         List<RestaurantTable> tables = tableRepository.findAllById(tableIds);
-        tables.forEach(this::authorizeTable);
+        tables.forEach(t -> {
+            authorizeTable(t);
+            StoreFeaturePolicy.requireDiningTables(t.getStore());
+        });
         for (RestaurantTable table : tables) {
             if (table.getStatus().equals("OCCUPIED")) {
                 throw new ApiException("Cannot delete table " + table.getTableNumber() + " that is currently occupied");
@@ -236,13 +256,16 @@ public class TableService {
         tableRepository.deleteAllById(tableIds);
     }
 
+    @Transactional(readOnly = true)
     public TableDtos.TableResponse getById(Long id) {
         RestaurantTable table = tableRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Table not found"));
         authorizeTable(table);
+        StoreFeaturePolicy.requireDiningTables(table.getStore());
         return toResponse(table);
     }
 
+    @Transactional(readOnly = true)
     public TableDtos.TableStatsResponse getStats(Long storeFilter) {
         List<RestaurantTable> mine = scoped(tableRepository.findAll(), storeFilter);
         long totalTables = mine.size();
@@ -274,8 +297,8 @@ public class TableService {
         }
         authorizeTable(table);
         Long current = table.getStore() == null ? null : table.getStore().getId();
-        // placing a table that has no store only needs the store to exist; moving one to another store needs the caller to use it
-        Store target = current == null ? storeScope.requireExisting(storeId) : storeScope.authorize(storeId, "table " + id);
+        Store target = storeScope.authorize(storeId, "table " + id);
+        StoreFeaturePolicy.requireDiningTables(target);
         if (target.getId().equals(current)) {
             return toResponse(table);
         }
@@ -336,6 +359,7 @@ public class TableService {
         RestaurantTable table = tableRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Table not found"));
         authorizeTable(table);
+        StoreFeaturePolicy.requireDiningTables(table.getStore());
         if (table.getQrToken() == null || table.getQrToken().isBlank()) {
             table.setQrToken(generateUniqueQrToken());
             tableRepository.save(table);
@@ -349,6 +373,7 @@ public class TableService {
         RestaurantTable table = tableRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Table not found"));
         authorizeTable(table);
+        StoreFeaturePolicy.requireDiningTables(table.getStore());
         table.setQrToken(generateUniqueQrToken());
         tableRepository.save(table);
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);

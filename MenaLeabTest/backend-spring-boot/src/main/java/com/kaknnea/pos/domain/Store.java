@@ -21,4 +21,8 @@ public class Store extends BaseEntity {
 
     @Column(length = 50)
     private String phone;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "store_type", nullable = false, length = 20)
+    private StoreType storeType = StoreType.RESTAURANT;
 }

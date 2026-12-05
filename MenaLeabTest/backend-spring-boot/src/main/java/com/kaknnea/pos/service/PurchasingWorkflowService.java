@@ -640,7 +640,12 @@ public class PurchasingWorkflowService {
 
     @Transactional(readOnly = true)
     public List<PurchasingWorkflowDtos.SupplierPaymentResponse> listSupplierPayments() {
-        return supplierPaymentRepository.findAll().stream().map(this::toSupplierPaymentResponse).toList();
+        StoreScopeGuard.ListScope scope = storeScope.listScope(null, "supplier payment");
+        return storeScope.filterRows(scope, supplierPaymentRepository.findAll(),
+                        p -> p.getSupplierInvoice() == null || p.getSupplierInvoice().getStore() == null
+                                ? null
+                                : p.getSupplierInvoice().getStore().getId())
+                .stream().map(this::toSupplierPaymentResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -650,7 +655,17 @@ public class PurchasingWorkflowService {
             LocalDate from,
             LocalDate to,
             Pageable pageable) {
-        return supplierPaymentRepository.findAll(supplierPaymentSpec(query, supplierId, from, to), pageable)
+        StoreScopeGuard.ListScope scope = storeScope.listScope(null, "supplier payment");
+        Specification<SupplierPayment> base = supplierPaymentSpec(query, supplierId, from, to);
+        StoreScopeGuard.QueryScope qs = storeScope.queryScope(scope);
+        if (qs != null) {
+            base = base.and((root, q, cb) -> {
+                var store = root.join("supplierInvoice").join("store", jakarta.persistence.criteria.JoinType.LEFT);
+                var inSet = store.get("id").in(qs.storeIds());
+                return qs.includeUnassigned() ? cb.or(inSet, store.get("id").isNull()) : inSet;
+            });
+        }
+        return supplierPaymentRepository.findAll(base, pageable)
                 .map(this::toSupplierPaymentResponse);
     }
 
@@ -658,6 +673,9 @@ public class PurchasingWorkflowService {
     public PurchasingWorkflowDtos.SupplierPaymentResponse getSupplierPayment(Long id) {
         SupplierPayment payment = supplierPaymentRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Supplier payment not found"));
+        if (payment.getSupplierInvoice() != null) {
+            authorizeInvoiceStore(payment.getSupplierInvoice());
+        }
         return toSupplierPaymentResponse(payment);
     }
 

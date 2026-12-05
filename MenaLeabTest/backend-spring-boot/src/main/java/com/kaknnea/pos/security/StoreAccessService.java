@@ -231,7 +231,7 @@ public class StoreAccessService {
         if (hasSystemGlobalAccess()) {
             return true;
         }
-        Set<Long> permitted = usableStoreIds();
+        Set<Long> permitted = permittedStoreIds();
         if (permitted.isEmpty()) {
             return false;
         }

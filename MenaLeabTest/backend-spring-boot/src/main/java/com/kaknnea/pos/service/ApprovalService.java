@@ -57,6 +57,10 @@ public class ApprovalService {
     private final AuthorityService authorityService;
     private final SecurityPolicyService policy;
 
+    /** Optional (plain unit tests build the service with 5 args): enforces that a branch manager approves only in their own store. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.repository.UserStoreRepository userStoreRepository;
+
     public ApprovalService(JdbcTemplate jdbc, UserRepository userRepository, PasswordEncoder passwordEncoder,
             AuthorityService authorityService, SecurityPolicyService policy) {
         this.jdbc = jdbc;
@@ -83,6 +87,9 @@ public class ApprovalService {
             throw new ApiException("You cannot approve your own action");
         }
         if (!holdsAny(approver, required)) {
+            throw new ApiException(REFUSED);
+        }
+        if (!sharesStoreOrGlobal(requester, approver)) {
             throw new ApiException(REFUSED);
         }
         byte[] raw = new byte[32];
@@ -125,6 +132,22 @@ public class ApprovalService {
     /** Whether a user (loaded from the database, not the request) holds a permission; the OWNER role holds all of them. */
     public boolean holds(User user, String permission) {
         return authorityService.snapshot(user.getEmail()).permissions().contains(permission);
+    }
+
+    /**
+     * A manager with SYSTEM_GLOBAL_ACCESS (Top Management) may approve in any store. Otherwise, when the requester
+     * belongs to specific store(s), the approver must share at least one active store with the requester.
+     */
+    private boolean sharesStoreOrGlobal(User requester, User approver) {
+        if (userStoreRepository == null || holds(approver, "SYSTEM_GLOBAL_ACCESS")) {
+            return true;
+        }
+        List<Long> requesterStores = userStoreRepository.findActiveStoreIdsByUserId(requester.getId());
+        if (requesterStores.isEmpty()) {
+            return true;
+        }
+        List<Long> approverStores = userStoreRepository.findActiveStoreIdsByUserId(approver.getId());
+        return approverStores.stream().anyMatch(requesterStores::contains);
     }
 
     /** Whether a user holds ANY of the permissions (the new granular name or its legacy equivalent). */

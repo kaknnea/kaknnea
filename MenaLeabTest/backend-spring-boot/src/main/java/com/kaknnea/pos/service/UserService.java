@@ -195,6 +195,7 @@ public class UserService {
         }
         Role role = roleRepository.findByName(wanted.get(0)).orElseThrow(() -> new ApiException("Role not found: " + wanted.get(0)));
         requireMayManage(user);
+        requireSharesStore(user);
         requireRoleWithinCaller(role);
         if (PROTECTED_ROLES.contains(role.getName()) && !RoleUtil.hasRole(RoleConstants.OWNER)) {
             throw new AccessDeniedException("Only an owner can give the " + role.getName() + " role");

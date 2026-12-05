@@ -67,7 +67,7 @@ public class SettingsController {
     @PutMapping("/business")
     @PreAuthorize("hasAnyAuthority('PERM_SETTINGS_COMPANY_MANAGE', 'PERM_SETTINGS_COMPANY_DEFAULTS_MANAGE')")
     public SettingsDtos.BusinessSettingsResponse updateBusiness(@Valid @RequestBody SettingsDtos.BusinessSettingsRequest request) {
-        requireTopManagement();
+        requireTopManagement("SETTINGS_COMPANY_MANAGE");
         return settingsService.updateBusiness(request);
     }
 

@@ -1,6 +1,7 @@
 package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.Store;
+import com.kaknnea.pos.domain.StoreType;
 import com.kaknnea.pos.dto.StoreDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.StoreRepository;
@@ -67,14 +68,19 @@ public class StoreService {
         store.setName(request.getName().trim());
         store.setAddress(request.getAddress() == null ? null : request.getAddress().trim());
         store.setPhone(request.getPhone() == null ? null : request.getPhone().trim());
+        StoreType fallback = store.getStoreType() == null ? StoreType.RESTAURANT : store.getStoreType();
+        store.setStoreType(StoreType.fromStringOrDefault(request.getStoreType(), fallback));
     }
 
     private StoreDtos.StoreResponse toResponse(Store store) {
+        StoreType type = store.getStoreType() == null ? StoreType.RESTAURANT : store.getStoreType();
         StoreDtos.StoreResponse response = new StoreDtos.StoreResponse();
         response.setId(store.getId());
         response.setName(store.getName());
         response.setAddress(store.getAddress());
         response.setPhone(store.getPhone());
+        response.setStoreType(type);
+        response.setFeatures(StoreFeaturePolicy.forType(type));
         return response;
     }
 }

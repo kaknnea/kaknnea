@@ -97,7 +97,7 @@ public class SecurityConfig {
         } else {
             // PRODUCTION: full role enforcement
             http.authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/api/auth/me", "/api/auth/change-password").authenticated()
+                    .requestMatchers("/api/auth/me", "/api/auth/change-password", "/auth/change-password").authenticated()
                     // Permit both /auth/... and /api/auth/... since frontend may call either path
                     .requestMatchers("/auth/**", "/api/auth/**", "/swagger/**", "/api-docs/**",
                             "/actuator/health", "/media/**", "/api/settings/public/**", "/api/public/qr/**", "/ws/**").permitAll()
@@ -111,7 +111,8 @@ public class SecurityConfig {
             // The session endpoints answer 401 (not 403) when there is no valid session, so an app knows to sign in again.
             var sessionEndpoints = new org.springframework.security.web.util.matcher.OrRequestMatcher(
                     new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/api/auth/me"),
-                    new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/api/auth/change-password"));
+                    new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/api/auth/change-password"),
+                    new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/auth/change-password"));
             var entryPoints = new java.util.LinkedHashMap<org.springframework.security.web.util.matcher.RequestMatcher,
                     org.springframework.security.web.AuthenticationEntryPoint>();
             entryPoints.put(sessionEndpoints, new org.springframework.security.web.authentication.HttpStatusEntryPoint(org.springframework.http.HttpStatus.UNAUTHORIZED));

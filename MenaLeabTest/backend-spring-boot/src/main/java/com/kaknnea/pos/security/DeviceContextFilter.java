@@ -111,10 +111,40 @@ public class DeviceContextFilter extends OncePerRequestFilter {
         if (read && (path.equals("/api/registers") || path.equals("/api/stores") || path.equals("/api/users/me/stores"))) {
             return true;
         }
-        return com.kaknnea.pos.util.RoleUtil.hasAuthority(AuthConstants.PERM_SYSTEM_GLOBAL_ACCESS);
+        if (com.kaknnea.pos.util.RoleUtil.hasAuthority(AuthConstants.PERM_SYSTEM_GLOBAL_ACCESS)) {
+            return true;
+        }
+        // Back Office General Staff (V210) may use Back Office APIs (including read-only shift/receipt reports)
+        // on an unbound device, while till operations (mutations & active register shift) still require a bound register.
+        if (com.kaknnea.pos.util.RoleUtil.hasAuthority(AuthConstants.PERM_BACKOFFICE_ACCESS)
+                && !isTillOperation(path, read)) {
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean isTillOperation(String path, boolean isGet) {
+        if (path.startsWith("/api/carts/") || path.equals("/api/carts")) {
+            return true;
+        }
+        if (path.equals("/api/shifts/current") || path.equals("/api/shifts/active")) {
+            return true;
+        }
+        if (!isGet && (path.startsWith("/api/pos/") || path.equals("/api/pos")
+                || path.startsWith("/api/sales/") || path.equals("/api/sales")
+                || path.startsWith("/api/shifts/") || path.equals("/api/shifts"))) {
+            return true;
+        }
+        return false;
     }
 
     private static boolean isSignIn(HttpServletRequest request) {
-        return request.getRequestURI() != null && request.getRequestURI().endsWith("/api/auth/login");
+        String uri = request.getRequestURI();
+        if (uri == null) {
+            return false;
+        }
+        return uri.endsWith("/api/auth/login")
+                || uri.endsWith("/auth/login")
+                || uri.endsWith("/api/auth/device-enrollment");
     }
 }

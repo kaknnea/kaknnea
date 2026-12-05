@@ -21,7 +21,7 @@ public class DeviceController {
     // Top management only: the permission here, and all-stores access in the service
     private static final String REINSTATE = "hasAnyAuthority('PERM_DEVICE_TERMINATE_ALL')";
     private static final String ASSIGN_STORE = "hasAnyAuthority('PERM_SHIFTS_REGISTERS_BIND_DEVICE')";
-    private static final String LIST = "hasAnyAuthority('PERM_SHIFTS_REGISTERS_VIEW', 'PERM_SHIFTS_REGISTERS_BIND_DEVICE')";
+    private static final String LIST = "hasAnyAuthority('PERM_SHIFTS_REGISTERS_VIEW', 'PERM_SHIFTS_REGISTERS_MANAGE', 'PERM_SHIFTS_REGISTERS_BIND_DEVICE')";
 
     private final DeviceService deviceService;
 

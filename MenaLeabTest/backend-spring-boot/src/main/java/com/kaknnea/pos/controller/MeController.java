@@ -60,7 +60,9 @@ public class MeController {
         me.setDefaultStoreId(stores.isEmpty() ? null : stores.get(0).getId());
         // Top Management only: the SYSTEM_GLOBAL_ACCESS permission. A one-store database or a membership of every store does not make a
         // branch manager "Top Management" in the app (the store switcher and the store assignment fields follow this flag).
-        me.setAllStoresAccess(storeAccess != null && storeAccess.hasSystemGlobalAccess());
+        boolean globalAccess = storeAccess != null && storeAccess.hasSystemGlobalAccess();
+        me.setAllStoresAccess(globalAccess);
+        me.setBackofficeAccess(globalAccess || snapshot.permissions().contains(com.kaknnea.pos.security.AuthConstants.BACKOFFICE_ACCESS));
         me.setEnforcementMode(policy.mode().name());
         me.setDiscountLimitPercent(policy.discountLimitPercent());
         me.setCashEventLimit(policy.cashEventLimit());

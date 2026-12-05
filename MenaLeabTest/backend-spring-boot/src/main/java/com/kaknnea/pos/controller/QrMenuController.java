@@ -28,8 +28,8 @@ public class QrMenuController {
     }
 
     @GetMapping("/categories")
-    public List<QrPublicDtos.CategoryResponse> listCategories() {
-        return qrOrderService.listCategories();
+    public List<QrPublicDtos.CategoryResponse> listCategories(@RequestParam(required = false) String tableToken) {
+        return qrOrderService.listCategories(tableToken);
     }
 
     @GetMapping("/products")

@@ -61,10 +61,15 @@ public class UserStoreService {
             }
         }
         return mine.stream().map(store -> {
+            com.kaknnea.pos.domain.StoreType type = store.getStoreType() == null
+                    ? com.kaknnea.pos.domain.StoreType.RESTAURANT
+                    : store.getStoreType();
             UserStoreDtos.PermittedStoreResponse r = new UserStoreDtos.PermittedStoreResponse();
             r.setId(store.getId());
             r.setName(store.getName());
             r.setAddress(store.getAddress());
+            r.setStoreType(type);
+            r.setFeatures(StoreFeaturePolicy.forType(type));
             return r;
         }).toList();
     }

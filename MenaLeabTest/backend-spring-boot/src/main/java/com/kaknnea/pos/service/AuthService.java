@@ -36,6 +36,10 @@ public class AuthService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher events;
 
+    /** Optional (plain unit tests build AuthService by hand): provides effective permissions including per-user overrides. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.security.AuthorityService authorityService;
+
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
                        LoginAuditRepository loginAuditRepository, PasswordResetTokenRepository passwordResetTokenRepository,
                        DeviceRepository deviceRepository, PermissionRepository permissionRepository) {
@@ -60,7 +64,8 @@ public class AuthService {
         }
         if (!user.isActive()) {
             logLogin(user, user.getEmail(), false, ip, userAgent);
-            throw new ApiException("User inactive");
+            // Return the same generic message as unknown email / bad password to avoid staff account enumeration.
+            throw new ApiException("Invalid credentials");
         }
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             user.setFailedLoginAttempts(user.getFailedLoginAttempts() + 1);
@@ -86,17 +91,24 @@ public class AuthService {
         }
         userRepository.save(user);
         var roles = user.getRoles().stream().map(r -> r.getName()).collect(Collectors.toList());
-        var permissions = new LinkedHashSet<>(user.getRoles().stream()
-                .flatMap(r -> r.getPermissions().stream())
-                .map(Permission::getName)
-                .collect(Collectors.toSet()));
-        // The OWNER role holds every permission but the infrastructure ones. (ADMIN does not exist; SYSTEM_ADMIN administers but does not sell.)
-        if (roles.stream().anyMatch("OWNER"::equals)) {
-            permissions.addAll(permissionRepository.findAll().stream().map(Permission::getName)
-                    .filter(p -> !com.kaknnea.pos.security.InfrastructurePermissions.contains(p)).toList());
+        List<String> permissionList;
+        if (authorityService != null) {
+            permissionList = List.copyOf(authorityService.snapshot(user.getEmail()).permissions());
+        } else {
+            var permissions = new LinkedHashSet<>(user.getRoles().stream()
+                    .flatMap(r -> r.getPermissions().stream())
+                    .map(Permission::getName)
+                    .collect(Collectors.toSet()));
+            // The OWNER role holds every permission but the infrastructure ones. (ADMIN does not exist; SYSTEM_ADMIN administers but does not sell.)
+            if (roles.stream().anyMatch("OWNER"::equals)) {
+                permissions.addAll(permissionRepository.findAll().stream().map(Permission::getName)
+                        .filter(p -> !com.kaknnea.pos.security.InfrastructurePermissions.contains(p)).toList());
+            }
+            permissionList = List.copyOf(permissions);
         }
-        List<String> permissionList = List.copyOf(permissions);
-        String token = jwtUtil.generateToken(user.getEmail(), roles, permissionList, request.getTerminalId(), user.getTokenVersion());
+        // Keep the JWT compact: JwtAuthFilter loads effective permissions from AuthorityService on each request,
+        // while the login JSON body delivers the full permission list to the client.
+        String token = jwtUtil.generateToken(user.getEmail(), roles, List.of(), request.getTerminalId(), user.getTokenVersion());
         AuthDtos.LoginResponse response = new AuthDtos.LoginResponse();
         response.setToken(token);
         AuthDtos.UserResponse userResponse = new AuthDtos.UserResponse();
@@ -152,6 +164,7 @@ public class AuthService {
         return resp;
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public SecurityDtos.PasswordResetResponse resetPassword(SecurityDtos.PasswordResetConfirm request) {
         var token = passwordResetTokenRepository.findByToken(request.getToken())
                 .orElseThrow(() -> new ApiException("Invalid token"));
@@ -170,6 +183,7 @@ public class AuthService {
         return resp;
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public SecurityDtos.PasswordResetResponse changePassword(String email, SecurityDtos.PasswordChangeRequest request) {
         User user = userRepository.findByEmail(email).orElseThrow(() -> new ApiException("User not found"));
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {

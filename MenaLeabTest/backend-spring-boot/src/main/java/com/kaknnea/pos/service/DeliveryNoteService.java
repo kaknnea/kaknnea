@@ -59,7 +59,9 @@ public class DeliveryNoteService {
             return deliveryNoteRepository.findAll().stream().map(this::toResponse).toList();
         }
         StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "delivery notes");
-        return storeScope.filterRows(scope, deliveryNoteRepository.findAll(), n -> SaleStores.idOf(n.getSale())).stream().map(this::toResponse).toList();
+        StoreScopeGuard.QueryScope qs = storeScope.queryScope(scope);
+        List<DeliveryNote> rows = deliveryNoteRepository.findScoped(qs.restrict(), qs.storeIds(), qs.includeUnassigned());
+        return storeScope.filterRows(scope, rows, n -> SaleStores.idOf(n.getSale())).stream().map(this::toResponse).toList();
     }
 
     @org.springframework.beans.factory.annotation.Autowired

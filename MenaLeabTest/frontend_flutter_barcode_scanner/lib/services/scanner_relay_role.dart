@@ -74,10 +74,12 @@ class ScannerRelayClient {
       _subscription = channel.stream.listen(
         _handleMessage,
         onError: (Object error, StackTrace stackTrace) {
-          _messagesController.add(ScannerRelayMessage(
-            type: 'error',
-            message: error.toString(),
-          ));
+          if (!_messagesController.isClosed) {
+            _messagesController.add(ScannerRelayMessage(
+              type: 'error',
+              message: error.toString(),
+            ));
+          }
           _setState(ScannerRelayConnectionState.disconnected);
         },
         onDone: () {
@@ -152,16 +154,18 @@ class ScannerRelayClient {
 
     try {
       final Object? decoded = jsonDecode(rawMessage);
-      if (decoded is Map<String, dynamic>) {
+      if (decoded is Map<String, dynamic> && !_messagesController.isClosed) {
         _messagesController.add(
           ScannerRelayMessage.fromJson(decoded),
         );
       }
     } catch (_) {
-      _messagesController.add(const ScannerRelayMessage(
-        type: 'error',
-        message: 'Invalid response from scanner relay',
-      ));
+      if (!_messagesController.isClosed) {
+        _messagesController.add(const ScannerRelayMessage(
+          type: 'error',
+          message: 'Invalid response from scanner relay',
+        ));
+      }
     }
   }
 
@@ -181,13 +185,19 @@ Uri buildScannerWebSocketUri({
   required String sessionCode,
   required ScannerRelayRole role,
 }) {
-  final Uri baseUri = Uri.parse(serverBaseUrl.trim());
+  final String trimmed = serverBaseUrl.trim();
+  final String normalized =
+      trimmed.contains('://') ? trimmed : 'http://$trimmed';
+  final Uri baseUri = Uri.parse(normalized);
   if (baseUri.host.isEmpty) {
     throw const FormatException('Enter a valid POS server URL');
   }
 
   final String webSocketScheme =
-      baseUri.scheme.toLowerCase() == 'https' ? 'wss' : 'ws';
+      baseUri.scheme.toLowerCase() == 'https' ||
+          baseUri.scheme.toLowerCase() == 'wss'
+      ? 'wss'
+      : 'ws';
 
   return baseUri.replace(
     scheme: webSocketScheme,

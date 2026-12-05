@@ -17,7 +17,7 @@
   "commonNote": "Note",
 
   "languageEnglish": "English",
-  "languageKhmer": "ខ៉ែរ",
+  "languageKhmer": "ខ្មែរ",
 
   "tableLoadingTitle": "Finding your table...",
   "tableLoadingSubtitle": "Please wait a moment.",
@@ -73,7 +73,6 @@
   "cartConfirmOrder": "Confirm Order",
   "cartSubtotal": "Subtotal",
   "cartTotal": "Total",
-  "cartSubtotal": "Subtotal",
   "cartTax": "Tax",
   "cartRemoveItem": "Remove item",
   "cartClearAll": "Clear cart",

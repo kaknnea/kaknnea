@@ -224,7 +224,9 @@ class CartNotifier extends StateNotifier<CartState> {
       removeItem(lineId);
       return const CartMutationResult.ok();
     }
-    final item = state.items.firstWhere((i) => i.lineId == lineId);
+    final idx = state.items.indexWhere((i) => i.lineId == lineId);
+    if (idx < 0) return const CartMutationResult.ok();
+    final item = state.items[idx];
     final cap = _stockCapIfExceeded(
       item.product,
       _cartQtyForProduct(item.product.id, excludingLineId: lineId) +

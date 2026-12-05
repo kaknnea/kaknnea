@@ -203,20 +203,12 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
                     border: const OutlineInputBorder(),
                   ),
                 ),
-                if (_statusMessage != null) ...[
+                if (_statusMessage != null || displayState.error != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    _statusMessage!,
+                    _statusMessage ?? displayState.error!,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.red),
-                  ),
-                ],
-                if (displayState.error != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    displayState.error!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.red),
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
                   ),
                 ],
                 const SizedBox(height: 16),

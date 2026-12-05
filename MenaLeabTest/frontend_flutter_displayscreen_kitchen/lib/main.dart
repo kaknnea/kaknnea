@@ -22,16 +22,26 @@ class KitchenDisplayApp extends ConsumerWidget {
 
   @override
   Widget build(final BuildContext context, final WidgetRef ref) {
+    final Color seed = ref.watch(mainColorProvider);
     return MaterialApp(
       title: 'Kitchen Display',
       debugShowCheckedModeBanner: false,
+      themeMode: ThemeMode.system,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: ref.watch(mainColorProvider)),
+        colorScheme: ColorScheme.fromSeed(seedColor: seed),
         useMaterial3: true,
         // Khmer script falls back to this bundled font wherever the
         // default font lacks the glyphs — same font used by the printed
         // ticket's rendering path (see kitchen_ticket_pdf_service.dart),
         // so screen and paper stay visually consistent.
+        fontFamilyFallback: const ['NotoSansKhmer'],
+      ),
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: seed,
+          brightness: Brightness.dark,
+        ),
+        useMaterial3: true,
         fontFamilyFallback: const ['NotoSansKhmer'],
       ),
       locale: ref.watch(appLanguageProvider).toLocale(),
@@ -50,18 +60,26 @@ class KitchenDisplayApp extends ConsumerWidget {
 /// Routes to the login screen or the kitchen display based on `authProvider`
 /// — same gate pattern as the POS/mobile apps' root widget, minus routing
 /// (this app has no other screens yet).
-class _AuthGate extends ConsumerWidget {
+class _AuthGate extends ConsumerStatefulWidget {
   const _AuthGate();
 
   @override
-  Widget build(final BuildContext context, final WidgetRef ref) {
-    final authState = ref.watch(authProvider);
+  ConsumerState<_AuthGate> createState() => _AuthGateState();
+}
 
-    // The backend ended this session (401): back to the login screen. When the 401 says a manager terminated this device, the login
-    // screen says "Device Revoked" instead of a bare sign-in form.
+class _AuthGateState extends ConsumerState<_AuthGate> {
+  @override
+  void initState() {
+    super.initState();
     ApiService.onUnauthorized = () => ref.read(authProvider.notifier).logout();
     ApiService.onDeviceTerminated =
         () => ref.read(deviceRevokedProvider.notifier).state = true;
+  }
+
+  @override
+  Widget build(final BuildContext context) {
+    final authState = ref.watch(authProvider);
+
     // A successful sign-in ends the "Device Revoked" notice.
     ref.listen<AsyncValue<User?>>(authProvider, (final previous, final next) {
       if (next.valueOrNull != null) {

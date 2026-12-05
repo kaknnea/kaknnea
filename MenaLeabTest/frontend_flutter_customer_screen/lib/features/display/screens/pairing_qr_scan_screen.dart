@@ -1,8 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/providers/language_provider.dart';
+import '../../../core/providers/main_color_provider.dart';
 import '../../../core/utils/pairing_qr_data.dart';
 
 /// Full-screen QR scanner for pairing this device to a POS register.
@@ -18,20 +22,22 @@ import '../../../core/utils/pairing_qr_data.dart';
 /// Phone Scanner pairing code) is handled here with an inline banner —
 /// the camera keeps running so the user can try again — rather than
 /// popping an error back to [ConnectScreen].
-class PairingQrScanScreen extends StatefulWidget {
+class PairingQrScanScreen extends ConsumerStatefulWidget {
   const PairingQrScanScreen({super.key, required this.expectedType});
 
   final PairingQrType expectedType;
 
   @override
-  State<PairingQrScanScreen> createState() => _PairingQrScanScreenState();
+  ConsumerState<PairingQrScanScreen> createState() => _PairingQrScanScreenState();
 }
 
-class _PairingQrScanScreenState extends State<PairingQrScanScreen> {
+class _PairingQrScanScreenState extends ConsumerState<PairingQrScanScreen> {
   late final MobileScannerController _cameraController;
   String? _error;
   String? _lastRawValue;
   DateTime? _lastDetectedAt;
+  bool _handled = false;
+  bool _torchOn = false;
 
   @override
   void initState() {
@@ -70,9 +76,11 @@ class _PairingQrScanScreenState extends State<PairingQrScanScreen> {
     _lastRawValue = raw;
     _lastDetectedAt = now;
 
+    if (_handled) return;
+    final AppStrings strings = AppStrings(ref.read(appLanguageProvider));
     final PairingQrData? data = PairingQrData.decode(raw);
     if (data == null) {
-      setState(() => _error = 'Invalid pairing QR code.');
+      setState(() => _error = strings.invalidPairingQr);
       return;
     }
     if (data.type != widget.expectedType) {
@@ -83,6 +91,7 @@ class _PairingQrScanScreenState extends State<PairingQrScanScreen> {
       return;
     }
 
+    _handled = true;
     Navigator.of(context).pop(data);
   }
 
@@ -97,26 +106,52 @@ class _PairingQrScanScreenState extends State<PairingQrScanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final AppStrings strings = AppStrings(ref.watch(appLanguageProvider));
+    final double reticleSize =
+        (MediaQuery.sizeOf(context).shortestSide * 0.65).clamp(180.0, 320.0);
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Scan Pairing QR Code'),
+        backgroundColor: ref.watch(mainColorProvider),
+        foregroundColor: Colors.white,
+        title: Text(strings.scanPairingQrTitle),
         actions: [
           IconButton(
-            tooltip: 'Flashlight',
-            icon: const Icon(Icons.flashlight_on_outlined),
-            onPressed: _cameraController.toggleTorch,
+            tooltip: strings.flashlightTooltip,
+            icon: Icon(
+              _torchOn
+                  ? Icons.flashlight_off_outlined
+                  : Icons.flashlight_on_outlined,
+            ),
+            onPressed: () async {
+              await _cameraController.toggleTorch();
+              if (mounted) setState(() => _torchOn = !_torchOn);
+            },
           ),
         ],
       ),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          MobileScanner(controller: _cameraController, onDetect: _onDetect),
+          MobileScanner(
+            controller: _cameraController,
+            onDetect: _onDetect,
+            errorBuilder: (context, error) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  strings.cameraUnavailable,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ),
+            ),
+          ),
           IgnorePointer(
             child: Center(
               child: Container(
-                width: MediaQuery.sizeOf(context).width * 0.7,
-                height: MediaQuery.sizeOf(context).width * 0.7,
+                width: reticleSize,
+                height: reticleSize,
                 decoration: BoxDecoration(
                   border: Border.all(
                     color: _error != null ? Colors.redAccent : Colors.greenAccent,
@@ -131,16 +166,19 @@ class _PairingQrScanScreenState extends State<PairingQrScanScreen> {
             left: 16,
             right: 16,
             bottom: 24,
-            child: Card(
-              color: Colors.black87,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  _error ?? 'Point the camera at the QR code shown on the register',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: _error != null ? Colors.redAccent : Colors.white,
-                    fontWeight: _error != null ? FontWeight.w700 : FontWeight.normal,
+            child: SafeArea(
+              top: false,
+              child: Card(
+                color: Colors.black87,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    _error ?? strings.pointCameraAtQr,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: _error != null ? Colors.redAccent : Colors.white,
+                      fontWeight: _error != null ? FontWeight.w700 : FontWeight.normal,
+                    ),
                   ),
                 ),
               ),

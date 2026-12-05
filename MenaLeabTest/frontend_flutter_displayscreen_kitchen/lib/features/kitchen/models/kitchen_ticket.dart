@@ -35,6 +35,7 @@ class KitchenTicket {
     required this.id,
     required this.saleNumber,
     required this.tableNumber,
+    this.waitingNumber,
     required this.orderSource,
     required this.status,
     required this.createdAt,
@@ -46,6 +47,7 @@ class KitchenTicket {
         id: (json['id'] as num?)?.toInt() ?? 0,
         saleNumber: json['saleNumber'] as String? ?? '',
         tableNumber: json['tableNumber'] as String?,
+        waitingNumber: json['waitingNumber'] as String?,
         orderSource: json['orderSource'] as String?,
         status: json['status'] as String? ?? 'WAITING',
         createdAt: json['createdAt'] as String?,
@@ -60,6 +62,9 @@ class KitchenTicket {
 
   /// Null for a takeaway/counter order with no table (see Sale.table).
   final String? tableNumber;
+
+  /// Café waiting/queue number (e.g. "012") when applicable.
+  final String? waitingNumber;
 
   /// "POS", "CUSTOMER", or "WAITER" — see Sale.orderSource.
   final String? orderSource;
@@ -82,6 +87,7 @@ class KitchenTicket {
         id: id,
         saleNumber: saleNumber,
         tableNumber: tableNumber,
+        waitingNumber: waitingNumber,
         orderSource: orderSource,
         status: status ?? this.status,
         createdAt: createdAt,

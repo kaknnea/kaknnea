@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/providers/language_provider.dart';
 import '../models/display_message.dart';
 
 /// Warning/pending amber — matches frontend-flutter-pos's pre-payment
@@ -16,76 +18,79 @@ const _amber = Color(0xFFB86A00);
 /// clear "not yet paid" banner top and bottom, never anything that could
 /// read as a completed sale.
 class CartView extends StatelessWidget {
-  const CartView({super.key, required this.cart});
+  const CartView({
+    super.key,
+    required this.cart,
+    this.language = AppLanguage.en,
+  });
 
   final CartSnapshot cart;
+  final AppLanguage language;
 
-  String _money(double amount) =>
-      '${cart.currencySymbol}${amount.toStringAsFixed(2)}';
-
-  String _orderModeLabel(String raw) {
-    switch (raw) {
-      case 'dineIn':
-        return 'Dine In';
-      case 'takeaway':
-        return 'Takeaway';
-      case 'delivery':
-        return 'Delivery';
-      default:
-        return raw;
-    }
-  }
+  String _money(double amount) => formatDisplayMoney(cart.currencySymbol, amount);
 
   @override
   Widget build(BuildContext context) {
+    final AppStrings strings = AppStrings(language);
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color amberColor = isDark ? Colors.amber.shade300 : _amber;
+    final String? rewardName = language.isKhmer
+        ? (cart.redeemedRewardNameKm?.isNotEmpty == true
+            ? cart.redeemedRewardNameKm
+            : cart.redeemedRewardNameEn)
+        : cart.redeemedRewardNameEn;
+
     return Container(
-      color: const Color(0xFFF7F7F8),
+      color: isDark ? scheme.surfaceContainerLowest : const Color(0xFFF7F7F8),
       child: Column(
         children: [
           // ── Bill preview banner ──
           Container(
             width: double.infinity,
-            color: Colors.white,
+            color: scheme.surface,
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Text(
-                      'YOUR ORDER',
+                    Text(
+                      strings.yourOrder,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 2,
-                        color: _amber,
+                        color: amberColor,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _amber.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        _orderModeLabel(cart.orderMode).toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: _amber,
+                    if (cart.showOrderMode) ...[
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: amberColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          strings.orderModeLabel(cart.orderMode).toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: amberColor,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Not yet paid — please wait while your order is prepared.',
-                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                  strings.notYetPaid,
+                  style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -95,10 +100,10 @@ class CartView extends StatelessWidget {
             child: cart.isEmpty
                 ? Center(
                     child: Text(
-                      'Waiting for items…',
+                      strings.waitingForItems,
                       style: TextStyle(
                         fontSize: 16,
-                        color: Colors.grey.shade500,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   )
@@ -109,21 +114,32 @@ class CartView extends StatelessWidget {
                         const Divider(height: 24),
                     itemBuilder: (context, index) {
                       final CartItemSnapshot item = cart.items[index];
+                      final String displayName =
+                          language.isKhmer && item.nameKm.isNotEmpty
+                              ? item.nameKm
+                              : item.nameEn;
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            width: 36,
-                            height: 36,
+                            constraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 36,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 6,
+                            ),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: Colors.green.shade100,
+                              color: scheme.primaryContainer,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
                               '${item.qty}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w700,
+                                color: scheme.onPrimaryContainer,
                               ),
                             ),
                           ),
@@ -133,7 +149,7 @@ class CartView extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  item.nameEn,
+                                  displayName,
                                   style: const TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w600,
@@ -147,13 +163,14 @@ class CartView extends StatelessWidget {
                                       item.modifiers!,
                                       style: TextStyle(
                                         fontSize: 13,
-                                        color: Colors.grey.shade600,
+                                        color: scheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ),
                               ],
                             ),
                           ),
+                          const SizedBox(width: 12),
                           Text(
                             _money(item.lineTotal),
                             style: const TextStyle(
@@ -169,10 +186,10 @@ class CartView extends StatelessWidget {
           Container(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: scheme.surface,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
+                  color: Colors.black.withValues(alpha: 0.08),
                   blurRadius: 8,
                   offset: const Offset(0, -2),
                 ),
@@ -180,41 +197,49 @@ class CartView extends StatelessWidget {
             ),
             child: Column(
               children: [
-                _totalsRow('Subtotal', _money(cart.subtotal)),
+                _totalsRow(context, strings.subtotal, _money(cart.subtotal)),
                 if (cart.discountAmount > 0)
-                  _totalsRow('Discount', '-${_money(cart.discountAmount)}'),
+                  _totalsRow(
+                    context,
+                    strings.discount,
+                    '-${_money(cart.discountAmount)}',
+                  ),
                 if (cart.loyaltyAmount > 0)
                   _totalsRow(
-                    cart.redeemedRewardNameEn == null
-                        ? 'Reward Applied'
-                        : 'Reward: ${cart.redeemedRewardNameEn}',
+                    context,
+                    rewardName == null
+                        ? strings.rewardApplied
+                        : strings.rewardWithName(rewardName),
                     '-${_money(cart.loyaltyAmount)}',
                   ),
                 // Only when tax is actually charged — never a useless "Tax 0" row.
-                if (cart.taxAmount > 0) _totalsRow('Tax', _money(cart.taxAmount)),
+                if (cart.taxAmount > 0)
+                  _totalsRow(context, strings.tax, _money(cart.taxAmount)),
                 const Divider(height: 24),
-                _totalsRow('Total', _money(cart.total), emphasize: true),
+                _totalsRow(
+                  context,
+                  strings.total,
+                  _money(cart.total),
+                  emphasize: true,
+                ),
                 const SizedBox(height: 16),
-                // ── UNPAID status — mirrors the printed pre-payment
-                // bill's "PAYMENT STATUS: UNPAID" callout exactly, so
-                // this screen never reads as a completed sale.
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   decoration: BoxDecoration(
-                    color: _amber.withValues(alpha: 0.10),
+                    color: amberColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: _amber.withValues(alpha: 0.35)),
+                    border: Border.all(color: amberColor.withValues(alpha: 0.35)),
                   ),
-                  child: const Column(
+                  child: Column(
                     children: [
                       Text(
-                        'UNPAID',
+                        strings.unpaid,
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 1,
-                          color: _amber,
+                          color: amberColor,
                         ),
                       ),
                     ],
@@ -228,20 +253,23 @@ class CartView extends StatelessWidget {
     );
   }
 
-  Widget _totalsRow(String label, String value, {bool emphasize = false}) {
+  Widget _totalsRow(
+    BuildContext context,
+    String label,
+    String value, {
+    bool emphasize = false,
+  }) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextStyle style = TextStyle(
       fontSize: emphasize ? 26 : 16,
       fontWeight: emphasize ? FontWeight.w800 : FontWeight.w500,
-      color: emphasize ? Colors.black : Colors.grey.shade700,
+      color: emphasize ? scheme.onSurface : scheme.onSurfaceVariant,
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // A reward's own name can run long — Expanded/ellipsis keeps a
-          // long one from pushing the amount off the row (every other
-          // label here is short and fixed, so this is a no-op for them).
           Expanded(
             child: Text(
               label,

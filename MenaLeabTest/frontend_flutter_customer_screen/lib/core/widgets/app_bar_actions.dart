@@ -125,37 +125,49 @@ class _ColorSwatchState extends State<_ColorSwatch> {
     final Color? ringColor = widget.selected
         ? widget.activeRingColor
         : _hovered
-        ? widget.activeRingColor.withValues(alpha: 0.6)
+        ? widget.activeRingColor.withValues(alpha: 0.7)
         : null;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => _setHovered(true),
-      onExit: (_) => _setHovered(false),
-      child: GestureDetector(
-        onTap: widget.onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          width: _hovered ? 44 : 40,
-          height: _hovered ? 44 : 40,
-          decoration: BoxDecoration(
-            color: widget.color,
-            shape: BoxShape.circle,
-            border: ringColor == null
-                ? null
-                : Border.all(color: ringColor, width: 3),
-            boxShadow: _hovered
-                ? [
-                    BoxShadow(
-                      color: widget.activeRingColor.withValues(alpha: 0.35),
-                      blurRadius: 8,
-                    ),
-                  ]
-                : null,
+    return Semantics(
+      button: true,
+      selected: widget.selected,
+      label: 'Theme color option',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => _setHovered(true),
+        onExit: (_) => _setHovered(false),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: widget.onTap,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 120),
+                width: _hovered ? 44 : 40,
+                height: _hovered ? 44 : 40,
+                decoration: BoxDecoration(
+                  color: widget.color,
+                  shape: BoxShape.circle,
+                  border: ringColor == null
+                      ? null
+                      : Border.all(color: ringColor, width: 3),
+                  boxShadow: _hovered
+                      ? [
+                          BoxShadow(
+                            color: widget.activeRingColor.withValues(alpha: 0.35),
+                            blurRadius: 8,
+                          ),
+                        ]
+                      : null,
+                ),
+                child: widget.selected
+                    ? const Icon(Icons.check, color: Colors.white, size: 20)
+                    : null,
+              ),
+            ),
           ),
-          child: widget.selected
-              ? const Icon(Icons.check, color: Colors.white, size: 20)
-              : null,
         ),
       ),
     );

@@ -261,6 +261,13 @@ final menuProductsProvider =
         ..listen<int?>(
           selectedCategoryIdProvider,
           (_, _) => unawaited(notifier.load()),
+        )
+        ..listen<String?>(
+          tableSessionProvider.select((s) => s.token),
+          (_, _) {
+            ref.read(selectedCategoryIdProvider.notifier).state = null;
+            unawaited(notifier.load());
+          },
         );
       return notifier;
     });

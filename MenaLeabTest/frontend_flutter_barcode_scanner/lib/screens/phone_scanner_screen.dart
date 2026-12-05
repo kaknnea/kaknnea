@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/l10n/app_strings.dart';
 import '../core/providers/language_provider.dart';
 import '../core/providers/main_color_provider.dart';
@@ -11,8 +12,12 @@ import '../models/pairing_qr_data.dart';
 import '../services/scanner_relay_role.dart';
 import 'pairing_qr_scan_screen.dart';
 
+const _serverUrlPrefKey = 'scanner_server_url';
+
 class PhoneScannerScreen extends ConsumerStatefulWidget {
-  const PhoneScannerScreen({super.key});
+  const PhoneScannerScreen({super.key, this.relay});
+
+  final ScannerRelayClient? relay;
 
   @override
   ConsumerState<PhoneScannerScreen> createState() => _PhoneScannerScreenState();
@@ -20,13 +25,13 @@ class PhoneScannerScreen extends ConsumerStatefulWidget {
 
 class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
     with WidgetsBindingObserver {
-  final TextEditingController _serverController = TextEditingController(
-    text: 'http://192.168.1.101:8081',
-  );
+  final TextEditingController _serverController = TextEditingController();
   final TextEditingController _sessionController = TextEditingController();
-  final ScannerRelayClient _relay = ScannerRelayClient();
+  late final ScannerRelayClient _relay = widget.relay ?? ScannerRelayClient();
+  late final bool _ownsRelay = widget.relay == null;
 
-  late final MobileScannerController _cameraController;
+  MobileScannerController? _cameraController;
+  bool _torchOn = false;
   StreamSubscription<ScannerRelayMessage>? _messageSubscription;
   StreamSubscription<ScannerRelayConnectionState>? _stateSubscription;
 
@@ -59,8 +64,40 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _loadSavedServerUrl();
 
-    _cameraController = MobileScannerController(
+    _messageSubscription = _relay.messages.listen(_handleRelayMessage);
+    _stateSubscription = _relay.connectionStates.listen((state) {
+      if (state == ScannerRelayConnectionState.connected) {
+        _reconnectAttempt = 0;
+        _reconnectTimer?.cancel();
+        _reconnectTimer = null;
+        _ensureCameraController();
+      } else if (state == ScannerRelayConnectionState.disconnected) {
+        _disposeCameraController();
+        if (!_intentionalDisconnect) {
+          _scheduleReconnect();
+        }
+      }
+      if (mounted) {
+        setState(() {
+          _connectionState = state;
+        });
+      }
+    });
+  }
+
+  Future<void> _loadSavedServerUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_serverUrlPrefKey);
+    if (!mounted || saved == null || saved.isEmpty) return;
+    if (_serverController.text.isEmpty) {
+      _serverController.text = saved;
+    }
+  }
+
+  MobileScannerController _ensureCameraController() {
+    return _cameraController ??= MobileScannerController(
       facing: CameraFacing.back,
       detectionSpeed: DetectionSpeed.normal,
       detectionTimeoutMs: 700,
@@ -72,28 +109,20 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
         BarcodeFormat.codabar,
         BarcodeFormat.ean13,
         BarcodeFormat.ean8,
-        BarcodeFormat.itf,
+        BarcodeFormat.itf14,
         BarcodeFormat.upcA,
         BarcodeFormat.upcE,
       ],
     );
+  }
 
-    _messageSubscription = _relay.messages.listen(_handleRelayMessage);
-    _stateSubscription = _relay.connectionStates.listen((state) {
-      if (mounted) {
-        setState(() {
-          _connectionState = state;
-        });
-      }
-      if (state == ScannerRelayConnectionState.connected) {
-        _reconnectAttempt = 0;
-        _reconnectTimer?.cancel();
-        _reconnectTimer = null;
-      } else if (state == ScannerRelayConnectionState.disconnected &&
-          !_intentionalDisconnect) {
-        _scheduleReconnect();
-      }
-    });
+  void _disposeCameraController() {
+    final ctrl = _cameraController;
+    _cameraController = null;
+    _torchOn = false;
+    if (ctrl != null) {
+      unawaited(ctrl.dispose());
+    }
   }
 
   /// Manual retry for app resume, and the fallback path
@@ -150,8 +179,10 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
     _sessionController.dispose();
     unawaited(_messageSubscription?.cancel());
     unawaited(_stateSubscription?.cancel());
-    unawaited(_cameraController.dispose());
-    unawaited(_relay.dispose());
+    _disposeCameraController();
+    if (_ownsRelay) {
+      unawaited(_relay.dispose());
+    }
     super.dispose();
   }
 
@@ -159,6 +190,13 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
     final AppStrings strings = AppStrings(ref.read(appLanguageProvider));
     final String serverUrl = _serverController.text.trim();
     final String sessionCode = _sessionController.text.trim().toUpperCase();
+
+    if (serverUrl.isEmpty) {
+      setState(() {
+        _statusMessage = strings.enterServerUrl;
+      });
+      return;
+    }
 
     if (!RegExp(r'^[A-Z2-9]{8}$').hasMatch(sessionCode)) {
       setState(() {
@@ -170,7 +208,13 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
     setState(() {
       _statusMessage = null;
     });
-    _intentionalDisconnect = false;
+    _intentionalDisconnect = true;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _reconnectAttempt = 0;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_serverUrlPrefKey, serverUrl);
 
     try {
       await _relay.connect(
@@ -178,7 +222,16 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
         sessionCode: sessionCode,
         role: ScannerRelayRole.scanner,
       );
-    } catch (error) {
+      if (_relay.state == ScannerRelayConnectionState.connected) {
+        _intentionalDisconnect = false;
+      }
+    } on FormatException catch (error) {
+      if (mounted) {
+        setState(() {
+          _statusMessage = error.message;
+        });
+      }
+    } catch (_) {
       if (mounted) {
         setState(() {
           _statusMessage = strings.connectFailed;
@@ -233,6 +286,10 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
           break;
         case 'pos_disconnected':
           _statusMessage = strings.posEndedSession;
+          _intentionalDisconnect = true;
+          _reconnectTimer?.cancel();
+          _reconnectTimer = null;
+          unawaited(_relay.disconnect());
           break;
         case 'error':
           _statusMessage = message.message ?? strings.scannerRelayError;
@@ -272,9 +329,11 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
     _relay.sendBarcode(value);
     HapticFeedback.mediumImpact();
 
+    final String detected = value;
+    final AppStrings strings = AppStrings(ref.read(appLanguageProvider));
     setState(() {
-      _lastBarcode = value;
-      _statusMessage = '$value detected — sending to POS';
+      _lastBarcode = detected;
+      _statusMessage = strings.barcodeDetected(detected);
     });
   }
 
@@ -290,11 +349,18 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
         foregroundColor: Colors.white,
         title: Text(strings.scannerTitle),
         actions: [
-          if (connected)
+          if (connected && _cameraController != null)
             IconButton(
               tooltip: strings.flashlightTooltip,
-              icon: const Icon(Icons.flashlight_on_outlined),
-              onPressed: _cameraController.toggleTorch,
+              icon: Icon(
+                _torchOn
+                    ? Icons.flashlight_off_outlined
+                    : Icons.flashlight_on_outlined,
+              ),
+              onPressed: () async {
+                await _cameraController?.toggleTorch();
+                if (mounted) setState(() => _torchOn = !_torchOn);
+              },
             ),
           ...buildAppBarActions(
             context: context,
@@ -315,10 +381,10 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Icon(
+          Icon(
             Icons.phone_android,
             size: 64,
-            color: Colors.green,
+            color: ref.watch(mainColorProvider),
           ),
           const SizedBox(height: 16),
           Text(
@@ -387,7 +453,7 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
             Text(
               _statusMessage!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.red),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ],
           const SizedBox(height: 16),
@@ -408,17 +474,28 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
   }
 
   Widget _buildScanner(AppStrings strings) {
+    final MobileScannerController controller = _ensureCameraController();
     return Stack(
       fit: StackFit.expand,
       children: [
         MobileScanner(
-          controller: _cameraController,
+          controller: controller,
           onDetect: _onDetect,
+          errorBuilder: (context, error) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                strings.cameraUnavailable,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16),
+              ),
+            ),
+          ),
         ),
         IgnorePointer(
           child: Center(
             child: Container(
-              width: MediaQuery.sizeOf(context).width * 0.82,
+              width: (MediaQuery.sizeOf(context).width * 0.82).clamp(220.0, 420.0),
               height: 150,
               decoration: BoxDecoration(
                 border: Border.all(color: Colors.greenAccent, width: 3),
@@ -431,29 +508,32 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
           left: 16,
           right: 16,
           bottom: 24,
-          child: Card(
-            color: Colors.black87,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _statusMessage ?? strings.readyToScan,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                  if (_lastBarcode != null) ...[
-                    const SizedBox(height: 8),
+          child: SafeArea(
+            top: false,
+            child: Card(
+              color: Colors.black87,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     Text(
-                      '${strings.lastBarcodePrefix}$_lastBarcode',
-                      style: const TextStyle(
-                        color: Colors.greenAccent,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      _statusMessage ?? strings.readyToScan,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white),
                     ),
+                    if (_lastBarcode != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '${strings.lastBarcodePrefix}$_lastBarcode',
+                        style: const TextStyle(
+                          color: Colors.greenAccent,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

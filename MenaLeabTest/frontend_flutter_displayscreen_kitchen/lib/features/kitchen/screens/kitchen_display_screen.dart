@@ -11,6 +11,7 @@ import '../providers/kitchen_tickets_provider.dart';
 import '../services/kitchen_ticket_events_client.dart';
 import '../services/printing/kitchen_ticket_pdf_service.dart';
 import '../services/printing/kitchen_ticket_printer_service.dart';
+import '../services/printing/printer_profile.dart';
 import '../widgets/kitchen_status_column.dart';
 import 'account_settings_screen.dart';
 import 'kitchen_printer_settings_screen.dart';
@@ -40,15 +41,36 @@ class KitchenDisplayScreen extends ConsumerWidget {
     final connectionState = ref.watch(kitchenTicketEventsProvider);
     final language = ref.watch(appLanguageProvider);
     final l10n = AppLocalizations.of(context);
+    final bool isConnected =
+        connectionState == KitchenTicketEventsConnectionState.connected;
+    final List<String> perms = user?.permissions ?? const <String>[];
+    final bool canOperate = perms.any((p) {
+      final normalized = p.startsWith('PERM_') ? p.substring(5) : p;
+      return normalized == 'DINING_KITCHEN_OPERATE' || normalized == 'KITCHEN_OPERATE';
+    });
+
+    ref.listen<KitchenTicket?>(lastCancelledTicketProvider, (prev, next) {
+      if (next != null && next != prev && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Theme.of(context).colorScheme.error,
+            content: Text(
+              'Order #${next.saleNumber} was cancelled',
+              style: TextStyle(color: Theme.of(context).colorScheme.onError),
+            ),
+          ),
+        );
+      }
+    });
 
     Future<void> printTicket(final KitchenTicket ticket) async {
-      // Paper size comes from the same Settings → Kitchen Printer config
-      // the ESC/POS transports use, so a PDF/driver print job matches
-      // whatever small thermal printer (58mm, 80mm, ...) is actually loaded
-      // instead of a single hardcoded page width.
-      final config =
-          await ref.read(kitchenTicketPrinterServiceProvider).loadConfig();
+      final printerService = ref.read(kitchenTicketPrinterServiceProvider);
+      final config = await printerService.loadConfig();
       if (!context.mounted) return;
+      if (config.transportType != PrinterTransportType.pdfDriver) {
+        await printerService.printTicket(ticket, config);
+        return;
+      }
       final pdfBytes = await ref.read(kitchenTicketPdfServiceProvider).buildPdf(
             context,
             ticket,
@@ -59,28 +81,83 @@ class KitchenDisplayScreen extends ConsumerWidget {
       await ref.read(kitchenTicketPdfServiceProvider).printPdf(pdfBytes);
     }
 
+    final waitingColumn = KitchenStatusColumn(
+      title: l10n.statusWaiting,
+      color: Colors.orange.shade800,
+      tickets: waitingTickets,
+      language: language,
+      onPrint: printTicket,
+      action: canOperate
+          ? KitchenTicketAction(
+              label: l10n.actionStartCooking,
+              icon: Icons.local_fire_department,
+              onPressed: (final ticket) => ref
+                  .read(kitchenTicketsProvider.notifier)
+                  .startCooking(ticket.id),
+            )
+          : null,
+    );
+
+    final cookingColumn = KitchenStatusColumn(
+      title: l10n.statusCooking,
+      color: Colors.blue.shade700,
+      tickets: cookingTickets,
+      language: language,
+      onPrint: printTicket,
+      action: canOperate
+          ? KitchenTicketAction(
+              label: l10n.actionFinish,
+              icon: Icons.check_circle,
+              onPressed: (final ticket) =>
+                  ref.read(kitchenTicketsProvider.notifier).finish(ticket.id),
+            )
+          : null,
+    );
+
+    final finishedColumn = KitchenStatusColumn(
+      title: l10n.statusFinished,
+      color: Colors.green.shade700,
+      tickets: finishedTickets,
+      language: language,
+      onPrint: printTicket,
+    );
+
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.appTitle),
         actions: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Center(
-              child: Icon(
-                Icons.circle,
-                size: 12,
-                color: connectionState ==
-                        KitchenTicketEventsConnectionState.connected
-                    ? Colors.green
-                    : Colors.red,
+          Tooltip(
+            message: isConnected ? 'Live updates connected' : 'Offline — reconnecting',
+            child: Semantics(
+              label: isConnected ? 'Connected' : 'Disconnected',
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Center(
+                  child: Icon(
+                    Icons.circle,
+                    size: 12,
+                    color: isConnected ? Colors.green : Colors.red,
+                  ),
+                ),
               ),
             ),
           ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
+            onPressed: () =>
+                ref.read(kitchenTicketsProvider.notifier).refresh(),
+          ),
           const LanguageSwitch(),
           if (user != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Center(child: Text(user.fullName)),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 140),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Center(
+                  child: Text(user.fullName, overflow: TextOverflow.ellipsis),
+                ),
+              ),
             ),
           IconButton(
             icon: const Icon(Icons.print_outlined),
@@ -107,56 +184,67 @@ class KitchenDisplayScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: KitchenStatusColumn(
-                title: l10n.statusWaiting,
-                color: Colors.orange,
-                tickets: waitingTickets,
-                language: language,
-                onPrint: printTicket,
-                action: KitchenTicketAction(
-                  label: l10n.actionStartCooking,
-                  icon: Icons.local_fire_department,
-                  onPressed: (final ticket) => ref
-                      .read(kitchenTicketsProvider.notifier)
-                      .startCooking(ticket.id),
-                ),
+      body: Column(
+        children: [
+          if (!isConnected)
+            Container(
+              width: double.infinity,
+              color: Colors.orange.shade800,
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
+              child: const Text(
+                'Live updates disconnected — reconnecting automatically…',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
               ),
             ),
-            const SizedBox(width: 20),
-            Expanded(
-              child: KitchenStatusColumn(
-                title: l10n.statusCooking,
-                color: Colors.blue,
-                tickets: cookingTickets,
-                language: language,
-                onPrint: printTicket,
-                action: KitchenTicketAction(
-                  label: l10n.actionFinish,
-                  icon: Icons.check_circle,
-                  onPressed: (final ticket) => ref
-                      .read(kitchenTicketsProvider.notifier)
-                      .finish(ticket.id),
-                ),
-              ),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 680) {
+                  return DefaultTabController(
+                    length: 3,
+                    child: Column(
+                      children: [
+                        TabBar(
+                          tabs: [
+                            Tab(text: '${l10n.statusWaiting} (${waitingTickets.length})'),
+                            Tab(text: '${l10n.statusCooking} (${cookingTickets.length})'),
+                            Tab(text: '${l10n.statusFinished} (${finishedTickets.length})'),
+                          ],
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: TabBarView(
+                              children: [
+                                waitingColumn,
+                                cookingColumn,
+                                finishedColumn,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: waitingColumn),
+                      const SizedBox(width: 20),
+                      Expanded(child: cookingColumn),
+                      const SizedBox(width: 20),
+                      Expanded(child: finishedColumn),
+                    ],
+                  ),
+                );
+              },
             ),
-            const SizedBox(width: 20),
-            Expanded(
-              child: KitchenStatusColumn(
-                title: l10n.statusFinished,
-                color: Colors.green,
-                tickets: finishedTickets,
-                language: language,
-                onPrint: printTicket,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

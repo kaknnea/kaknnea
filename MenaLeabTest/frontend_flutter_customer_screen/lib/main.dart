@@ -13,11 +13,20 @@ class CustomerDisplayApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final Color seed = ref.watch(mainColorProvider);
     return MaterialApp(
       title: 'K.Order Display',
       debugShowCheckedModeBanner: false,
+      themeMode: ThemeMode.system,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: ref.watch(mainColorProvider)),
+        colorScheme: ColorScheme.fromSeed(seedColor: seed),
+        useMaterial3: true,
+      ),
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: seed,
+          brightness: Brightness.dark,
+        ),
         useMaterial3: true,
       ),
       home: const ConnectScreen(),

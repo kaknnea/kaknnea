@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
@@ -81,10 +82,14 @@ class DisplayState {
 /// DisplayScreen's existing navigate-back logic doesn't need to change at
 /// all: it only ever sees `disconnected` when there's really nothing left
 /// to retry.
-class DisplayNotifier extends StateNotifier<DisplayState> {
-  DisplayNotifier() : super(const DisplayState()) {
+class DisplayNotifier extends StateNotifier<DisplayState>
+    with WidgetsBindingObserver {
+  DisplayNotifier({CustomerDisplayRelayClient? relay})
+      : _relay = relay ?? CustomerDisplayRelayClient(),
+        super(const DisplayState()) {
     _messageSubscription = _relay.messages.listen(_handleMessage);
     _stateSubscription = _relay.connectionStates.listen(_handleConnectionState);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   static const Duration _thankYouDuration = Duration(seconds: 8);
@@ -99,15 +104,29 @@ class DisplayNotifier extends StateNotifier<DisplayState> {
     Duration(seconds: 30),
   ];
 
-  final CustomerDisplayRelayClient _relay = CustomerDisplayRelayClient();
+  final CustomerDisplayRelayClient _relay;
   StreamSubscription<CustomerDisplayMessage>? _messageSubscription;
   StreamSubscription<CustomerDisplayConnectionState>? _stateSubscription;
   Timer? _revertTimer;
   Timer? _reconnectTimer;
   int _reconnectAttempt = 0;
-  bool _intentionalDisconnect = false;
+  bool _intentionalDisconnect = true;
   String? _lastServerUrl;
   String? _lastSessionCode;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        !_intentionalDisconnect &&
+        _relay.state == CustomerDisplayConnectionState.disconnected &&
+        _lastServerUrl != null &&
+        _lastSessionCode != null) {
+      _reconnectAttempt = 0;
+      _reconnectTimer?.cancel();
+      _reconnectTimer = null;
+      unawaited(_attemptReconnect());
+    }
+  }
 
   void _handleConnectionState(CustomerDisplayConnectionState connectionState) {
     if (connectionState == CustomerDisplayConnectionState.connected) {
@@ -150,14 +169,25 @@ class DisplayNotifier extends StateNotifier<DisplayState> {
     _reconnectAttempt++;
     _reconnectTimer = Timer(delay, () {
       if (!mounted) return;
-      final serverUrl = _lastServerUrl;
-      final sessionCode = _lastSessionCode;
-      if (serverUrl == null || sessionCode == null) return;
-      unawaited(_relay.connect(
+      unawaited(_attemptReconnect());
+    });
+  }
+
+  Future<void> _attemptReconnect() async {
+    if (!mounted || _intentionalDisconnect) return;
+    final serverUrl = _lastServerUrl;
+    final sessionCode = _lastSessionCode;
+    if (serverUrl == null || sessionCode == null) return;
+    try {
+      await _relay.connect(
         serverBaseUrl: serverUrl,
         sessionCode: sessionCode,
-      ));
-    });
+      );
+    } catch (_) {
+      if (mounted && !_intentionalDisconnect) {
+        _scheduleReconnect();
+      }
+    }
   }
 
   /// Returns whether the socket ended up connected. Reads the relay's own
@@ -169,7 +199,10 @@ class DisplayNotifier extends StateNotifier<DisplayState> {
     required String serverUrl,
     required String sessionCode,
   }) async {
-    _intentionalDisconnect = false;
+    _intentionalDisconnect = true;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _reconnectAttempt = 0;
     _lastServerUrl = serverUrl;
     _lastSessionCode = sessionCode;
     state = state.copyWith(clearError: true);
@@ -177,7 +210,11 @@ class DisplayNotifier extends StateNotifier<DisplayState> {
     await AppConfig.saveSessionCode(sessionCode);
 
     await _relay.connect(serverBaseUrl: serverUrl, sessionCode: sessionCode);
-    return _relay.state == CustomerDisplayConnectionState.connected;
+    final bool connected = _relay.state == CustomerDisplayConnectionState.connected;
+    if (connected) {
+      _intentionalDisconnect = false;
+    }
+    return connected;
   }
 
   Future<void> disconnect() async {
@@ -218,43 +255,60 @@ class DisplayNotifier extends StateNotifier<DisplayState> {
         break;
       case 'cart_update':
         _revertTimer?.cancel();
-        final CartSnapshot cart = CartSnapshot.fromJson(message.data);
-        state = state.copyWith(
-          posConnected: true,
-          cart: cart,
-          view: cart.isEmpty ? DisplayView.idle : DisplayView.cart,
-          clearSplitUpdate: true,
-          clearError: true,
-        );
+        try {
+          final CartSnapshot cart = CartSnapshot.fromJson(message.data);
+          state = state.copyWith(
+            posConnected: true,
+            cart: cart,
+            view: cart.isEmpty ? DisplayView.idle : DisplayView.cart,
+            clearSplitUpdate: true,
+            clearError: true,
+          );
+        } catch (_) {
+          state = state.copyWith(error: 'Invalid cart update from register');
+        }
         break;
       case 'payment_pending':
         _revertTimer?.cancel();
-        state = state.copyWith(
-          posConnected: true,
-          paymentPending: PaymentPendingSnapshot.fromJson(message.data),
-          view: DisplayView.paymentPending,
-          clearSplitUpdate: true,
-          clearError: true,
-        );
+        try {
+          state = state.copyWith(
+            posConnected: true,
+            paymentPending: PaymentPendingSnapshot.fromJson(message.data),
+            view: DisplayView.paymentPending,
+            clearSplitUpdate: true,
+            clearError: true,
+          );
+        } catch (_) {
+          state = state.copyWith(error: 'Invalid payment update from register');
+        }
         break;
       case 'payment_split_update':
-        state = state.copyWith(
-          posConnected: true,
-          splitUpdate: PaymentSplitUpdateSnapshot.fromJson(message.data),
-          view: DisplayView.paymentPending,
-        );
+        try {
+          state = state.copyWith(
+            posConnected: true,
+            splitUpdate: PaymentSplitUpdateSnapshot.fromJson(message.data),
+            view: DisplayView.paymentPending,
+          );
+        } catch (_) {
+          state = state.copyWith(error: 'Invalid split payment update');
+        }
         break;
       case 'payment_completed':
-        state = state.copyWith(
-          posConnected: true,
-          paymentCompleted: PaymentCompletedSnapshot.fromJson(message.data),
-          view: DisplayView.paymentCompleted,
-          clearError: true,
-        );
-        _revertTimer?.cancel();
-        _revertTimer = Timer(_thankYouDuration, () {
-          state = state.copyWith(view: DisplayView.idle);
-        });
+        try {
+          state = state.copyWith(
+            posConnected: true,
+            paymentCompleted: PaymentCompletedSnapshot.fromJson(message.data),
+            view: DisplayView.paymentCompleted,
+            clearError: true,
+          );
+          _revertTimer?.cancel();
+          _revertTimer = Timer(_thankYouDuration, () {
+            if (!mounted) return;
+            state = state.copyWith(view: DisplayView.idle);
+          });
+        } catch (_) {
+          state = state.copyWith(error: 'Invalid receipt update from register');
+        }
         break;
       case 'idle':
         _revertTimer?.cancel();
@@ -270,6 +324,7 @@ class DisplayNotifier extends StateNotifier<DisplayState> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _revertTimer?.cancel();
     _reconnectTimer?.cancel();
     unawaited(_messageSubscription?.cancel());

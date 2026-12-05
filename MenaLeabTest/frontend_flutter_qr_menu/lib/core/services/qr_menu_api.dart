@@ -18,7 +18,7 @@ class QrMenuApi {
   static const String _base = AppConfig.qrApiBasePath;
 
   Future<TableInfo> getTable(String token) => _api.get<TableInfo>(
-    '$_base/tables/$token',
+    '$_base/tables/${Uri.encodeComponent(token)}',
     fromJson: (data) => TableInfo.fromJson(data as Map<String, dynamic>),
   );
 

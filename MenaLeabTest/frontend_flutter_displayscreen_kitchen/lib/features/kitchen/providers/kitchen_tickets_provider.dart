@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/auth_provider.dart';
 import '../models/kitchen_ticket.dart';
 import '../models/kitchen_ticket_event.dart';
 import '../services/kitchen_ticket_service.dart';
@@ -41,6 +42,12 @@ class KitchenTicketsNotifier extends StateNotifier<List<KitchenTicket>> {
         (final previous, final next) {
       if (next == KitchenTicketEventsConnectionState.connected) {
         unawaited(_fetchMissedTickets());
+      }
+    });
+    _ref.listen<bool>(isAuthenticatedProvider, (final previous, final isAuth) {
+      if (!isAuth) {
+        _seenKeys.clear();
+        state = const [];
       }
     });
   }
@@ -87,23 +94,30 @@ class KitchenTicketsNotifier extends StateNotifier<List<KitchenTicket>> {
     }
   }
 
-  /// See the class doc comment. Runs once per (re)connect; fetches
-  /// WAITING/COOKING tickets and adds any this display doesn't already have
-  /// — same dedup-by-id as the live path, so a ticket that arrived live
-  /// moments before this happens to also come back here (or a genuine
-  /// reconnect replay) is a harmless no-op, not a duplicate.
+  /// Manual or reconnect catch-up fetch: adds missing WAITING/COOKING tickets
+  /// and reconciles status changes for already-tracked tickets.
+  Future<void> refresh() => _fetchMissedTickets();
+
   Future<void> _fetchMissedTickets() async {
     try {
       final tickets = await _ref
           .read(kitchenTicketServiceProvider)
           .list(status: const ['WAITING', 'COOKING']);
       if (!mounted) return;
-      final missing = tickets
-          .where((final ticket) =>
-              !state.any((final existing) => existing.id == ticket.id))
-          .toList();
-      if (missing.isEmpty) return;
-      state = [...state, ...missing];
+      final byId = <int, KitchenTicket>{
+        for (final t in tickets) t.id: t,
+      };
+      final List<KitchenTicket> updated = [];
+      for (final existing in state) {
+        final serverVersion = byId.remove(existing.id);
+        if (serverVersion != null) {
+          updated.add(serverVersion);
+        } else if (existing.status == 'FINISHED') {
+          updated.add(existing);
+        }
+      }
+      updated.addAll(byId.values);
+      state = updated;
     } catch (error) {
       debugPrint('Failed to fetch missed kitchen tickets: $error');
     }
@@ -128,6 +142,12 @@ class KitchenTicketsNotifier extends StateNotifier<List<KitchenTicket>> {
       // Not tracked this session (e.g. created before this display
       // connected) — nothing local to update.
       return;
+    }
+    if (status == 'CANCELLED') {
+      final cancelled = state.where((t) => t.id == kitchenTicketId).firstOrNull;
+      if (cancelled != null) {
+        _ref.read(lastCancelledTicketProvider.notifier).state = cancelled;
+      }
     }
     state = [
       for (final ticket in state)
@@ -176,6 +196,10 @@ final StateNotifierProvider<KitchenTicketsNotifier, List<KitchenTicket>>
     kitchenTicketsProvider =
     StateNotifierProvider<KitchenTicketsNotifier, List<KitchenTicket>>(
         (final Ref ref) => KitchenTicketsNotifier(ref));
+
+/// Emits the most recently cancelled ticket so the board can alert kitchen staff.
+final StateProvider<KitchenTicket?> lastCancelledTicketProvider =
+    StateProvider<KitchenTicket?>((final Ref ref) => null);
 
 /// Tickets currently in WAITING, oldest-received first.
 final Provider<List<KitchenTicket>> waitingTicketsProvider =

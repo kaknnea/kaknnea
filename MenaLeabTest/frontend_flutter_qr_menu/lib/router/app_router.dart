@@ -38,15 +38,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       final session = ref.read(tableSessionProvider);
       final isResolvedForThisTable =
           session.status == TableSessionStatus.ready && session.token == token;
-      final isKnownButBlocked =
-          session.token == token &&
-          (session.status == TableSessionStatus.invalidToken ||
-              session.status == TableSessionStatus.inactiveTable ||
-              session.status == TableSessionStatus.networkError);
-      if (isResolvedForThisTable || isKnownButBlocked) {
+      if (isResolvedForThisTable) {
         return null;
       }
-      return '/table/$token';
+      return '/table/${Uri.encodeComponent(token)}';
     },
     routes: [
       GoRoute(path: '/', builder: (context, state) => const RootScreen()),
@@ -72,17 +67,33 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/table/:token/order-sent/:saleId',
+        redirect: (context, state) {
+          final parsed = int.tryParse(state.pathParameters['saleId'] ?? '');
+          if (parsed == null) {
+            final t = Uri.encodeComponent(state.pathParameters['token'] ?? '');
+            return '/table/$t/menu';
+          }
+          return null;
+        },
         builder: (context, state) => OrderSentScreen(
           token: state.pathParameters['token']!,
-          saleId: int.parse(state.pathParameters['saleId']!),
+          saleId: int.tryParse(state.pathParameters['saleId'] ?? '') ?? 0,
           confirmation: state.extra as OrderConfirmation?,
         ),
       ),
       GoRoute(
         path: '/table/:token/order/:saleId',
+        redirect: (context, state) {
+          final parsed = int.tryParse(state.pathParameters['saleId'] ?? '');
+          if (parsed == null) {
+            final t = Uri.encodeComponent(state.pathParameters['token'] ?? '');
+            return '/table/$t/menu';
+          }
+          return null;
+        },
         builder: (context, state) => OrderStatusScreen(
           token: state.pathParameters['token']!,
-          saleId: int.parse(state.pathParameters['saleId']!),
+          saleId: int.tryParse(state.pathParameters['saleId'] ?? '') ?? 0,
         ),
       ),
     ],

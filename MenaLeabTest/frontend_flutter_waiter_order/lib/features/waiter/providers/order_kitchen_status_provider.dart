@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/auth_provider.dart';
 import '../models/kitchen_status_event.dart';
 import '../services/waiter_order_service.dart';
 import 'kitchen_status_events_provider.dart';
@@ -35,6 +36,12 @@ class OrderKitchenStatusNotifier extends StateNotifier<Map<int, String>> {
         .read(kitchenStatusEventsProvider.notifier)
         .events
         .listen(_handleEvent);
+    _ref.listen<bool>(isAuthenticatedProvider, (final prev, final isAuth) {
+      if (!isAuth) {
+        _checkedSaleIds.clear();
+        state = const {};
+      }
+    });
   }
 
   final Ref _ref;
@@ -72,6 +79,7 @@ class OrderKitchenStatusNotifier extends StateNotifier<Map<int, String>> {
       if (status == null || !mounted) return;
       state = {...state, saleId: status};
     } catch (e) {
+      _checkedSaleIds.remove(saleId);
       debugPrint('Kitchen status lookup failed for sale $saleId: $e');
     }
   }

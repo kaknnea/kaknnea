@@ -391,28 +391,10 @@ class _TicketCard extends ConsumerWidget {
             if (ticket.status == WaiterTicketStatus.finished &&
                 ticket.kitchenTicketId != null) ...[
               const SizedBox(height: WaiterTheme.spacingSm),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.delivery_dining),
-                  label: Text(l10n.customerReceivedButton),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: WaiterTheme.statusCustomerReceived,
-                  ),
-                  onPressed: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    try {
-                      await ref
-                          .read(waiterTicketsProvider.notifier)
-                          .markCustomerReceived(ticket.kitchenTicketId!);
-                      messenger.showSnackBar(
-                        SnackBar(content: Text(l10n.customerReceivedConfirmed)),
-                      );
-                    } catch (error) {
-                      messenger.showSnackBar(SnackBar(content: Text('$error')));
-                    }
-                  },
-                ),
+              _CustomerReceivedButton(
+                kitchenTicketId: ticket.kitchenTicketId!,
+                label: l10n.customerReceivedButton,
+                confirmedMessage: l10n.customerReceivedConfirmed,
               ),
             ],
           ],
@@ -431,4 +413,63 @@ class _TicketCard extends ConsumerWidget {
     String two(final int v) => v.toString().padLeft(2, '0');
     return '${two(local.hour)}:${two(local.minute)}';
   }
+}
+
+class _CustomerReceivedButton extends ConsumerStatefulWidget {
+  const _CustomerReceivedButton({
+    required this.kitchenTicketId,
+    required this.label,
+    required this.confirmedMessage,
+  });
+
+  final int kitchenTicketId;
+  final String label;
+  final String confirmedMessage;
+
+  @override
+  ConsumerState<_CustomerReceivedButton> createState() =>
+      _CustomerReceivedButtonState();
+}
+
+class _CustomerReceivedButtonState
+    extends ConsumerState<_CustomerReceivedButton> {
+  bool _submitting = false;
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref
+          .read(waiterTicketsProvider.notifier)
+          .markCustomerReceived(widget.kitchenTicketId);
+      messenger.showSnackBar(SnackBar(content: Text(widget.confirmedMessage)));
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('$error')));
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(final BuildContext context) => SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          icon: _submitting
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Icon(Icons.delivery_dining),
+          label: Text(widget.label),
+          style: FilledButton.styleFrom(
+            backgroundColor: WaiterTheme.statusCustomerReceived,
+          ),
+          onPressed: _submitting ? null : _submit,
+        ),
+      );
 }

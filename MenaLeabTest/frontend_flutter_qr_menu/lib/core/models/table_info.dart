@@ -15,6 +15,7 @@ class TableInfo {
     required this.currencySymbol,
     this.storeId,
     this.storeName,
+    this.storeType,
   });
 
   factory TableInfo.fromJson(Map<String, dynamic> json) => TableInfo(
@@ -30,6 +31,7 @@ class TableInfo {
     currencySymbol: json['currencySymbol'] as String? ?? r'$',
     storeId: (json['storeId'] as num?)?.toInt(),
     storeName: json['storeName'] as String?,
+    storeType: (json['storeType'] as String?)?.trim().toUpperCase(),
   );
 
   final int tableId;
@@ -48,6 +50,7 @@ class TableInfo {
   /// backend that does not send them.
   final int? storeId;
   final String? storeName;
+  final String? storeType;
 
   /// Friendly label for the persistent table header, e.g. "Table T05".
   String get label =>

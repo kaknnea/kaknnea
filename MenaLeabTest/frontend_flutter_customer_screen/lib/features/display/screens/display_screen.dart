@@ -18,25 +18,50 @@ import 'connect_screen.dart';
 class DisplayScreen extends ConsumerWidget {
   const DisplayScreen({super.key});
 
+  Future<void> _confirmDisconnect(
+    BuildContext context,
+    WidgetRef ref,
+    AppStrings strings,
+  ) async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(strings.disconnectConfirmTitle),
+        content: Text(strings.disconnectConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(strings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(strings.disconnect),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(displayProvider.notifier).disconnect();
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final DisplayState displayState = ref.watch(displayProvider);
-
-    if (displayState.connectionState ==
-        CustomerDisplayConnectionState.disconnected) {
-      // The socket dropped (POS closed the session, network hiccup, etc.) —
-      // send the staff back to the pairing form rather than showing a dead
-      // screen to the customer.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+    ref.listen<DisplayState>(displayProvider, (previous, next) {
+      if (next.connectionState == CustomerDisplayConnectionState.disconnected &&
+          previous?.connectionState !=
+              CustomerDisplayConnectionState.disconnected) {
         if (context.mounted) {
           Navigator.of(context).pushReplacement(
             MaterialPageRoute<void>(builder: (_) => const ConnectScreen()),
           );
         }
-      });
-    }
+      }
+    });
 
-    final AppStrings strings = AppStrings(ref.watch(appLanguageProvider));
+    final DisplayState displayState = ref.watch(displayProvider);
+    final AppLanguage language = ref.watch(appLanguageProvider);
+    final AppStrings strings = AppStrings(language);
 
     return Scaffold(
       appBar: AppBar(
@@ -46,12 +71,26 @@ class DisplayScreen extends ConsumerWidget {
         actions: buildAppBarActions(
           context: context,
           ref: ref,
-          onDisconnect: () => ref.read(displayProvider.notifier).disconnect(),
+          onDisconnect: () => _confirmDisconnect(context, ref, strings),
         ),
       ),
-      body: Stack(
+      body: Column(
         children: [
-          Positioned.fill(
+          if (!displayState.posConnected)
+            Container(
+              width: double.infinity,
+              color: Colors.orange.shade800,
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+              child: Text(
+                strings.waitingForRegister,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          Expanded(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 350),
               switchInCurve: Curves.easeOut,
@@ -70,28 +109,10 @@ class DisplayScreen extends ConsumerWidget {
               },
               child: KeyedSubtree(
                 key: ValueKey<DisplayView>(_effectiveView(displayState)),
-                child: _buildView(displayState),
+                child: _buildView(displayState, language),
               ),
             ),
           ),
-          if (!displayState.posConnected)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                color: Colors.orange.shade700,
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  strings.waitingForRegister,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );
@@ -118,28 +139,29 @@ class DisplayScreen extends ConsumerWidget {
     }
   }
 
-  Widget _buildView(DisplayState state) {
+  Widget _buildView(DisplayState state, AppLanguage language) {
     switch (state.view) {
       case DisplayView.cart:
         if (state.cart != null) {
-          return CartView(cart: state.cart!);
+          return CartView(cart: state.cart!, language: language);
         }
-        return const IdleView();
+        return IdleView(language: language);
       case DisplayView.paymentPending:
         if (state.paymentPending != null) {
           return PaymentPendingView(
             pending: state.paymentPending!,
             splitUpdate: state.splitUpdate,
+            language: language,
           );
         }
-        return const IdleView();
+        return IdleView(language: language);
       case DisplayView.paymentCompleted:
         if (state.paymentCompleted != null) {
-          return ThankYouView(receipt: state.paymentCompleted!);
+          return ThankYouView(receipt: state.paymentCompleted!, language: language);
         }
-        return const IdleView();
+        return IdleView(language: language);
       case DisplayView.idle:
-        return const IdleView();
+        return IdleView(language: language);
     }
   }
 }

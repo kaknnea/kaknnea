@@ -65,24 +65,39 @@ Future<void> _showColorPicker(
           runSpacing: 12,
           children: kMainColorOptions.map((final Color color) {
             final bool selected = color.toARGB32() == current.toARGB32();
-            return GestureDetector(
-              onTap: () {
-                ref.read(mainColorProvider.notifier).setMainColor(color);
-                Navigator.of(dialogContext).pop();
-              },
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
-                  border: selected
-                      ? Border.all(color: Colors.black87, width: 3)
-                      : null,
+            return Semantics(
+              button: true,
+              selected: selected,
+              label: 'Theme color option',
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () {
+                  ref.read(mainColorProvider.notifier).setMainColor(color);
+                  Navigator.of(dialogContext).pop();
+                },
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                        border: selected
+                            ? Border.all(
+                                color: Theme.of(dialogContext).colorScheme.onSurface,
+                                width: 3,
+                              )
+                            : null,
+                      ),
+                      child: selected
+                          ? const Icon(Icons.check, color: Colors.white, size: 20)
+                          : null,
+                    ),
+                  ),
                 ),
-                child: selected
-                    ? const Icon(Icons.check, color: Colors.white, size: 20)
-                    : null,
               ),
             );
           }).toList(),

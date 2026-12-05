@@ -22,8 +22,9 @@ import 'table_session_provider.dart';
 /// one reason to connect at all, so connect/listen/invalidate all live in
 /// one notifier rather than two.
 class CatalogEventsNotifier extends StateNotifier<CatalogEventsConnectionState> {
-  CatalogEventsNotifier(this._ref)
-      : super(CatalogEventsConnectionState.disconnected) {
+  CatalogEventsNotifier(this._ref, {CatalogEventsClient? client})
+      : _client = client ?? CatalogEventsClient(),
+        super(CatalogEventsConnectionState.disconnected) {
     _stateSubscription = _client.connectionStates.listen((next) {
       state = next;
       // Catch-up: the live feed has no queue/replay of its own, so a
@@ -31,17 +32,34 @@ class CatalogEventsNotifier extends StateNotifier<CatalogEventsConnectionState> 
       // otherwise never trigger a refresh — covers both the initial
       // connect and any later reconnect after a dropped connection.
       if (next == CatalogEventsConnectionState.connected) {
+        _reconnectAttempt = 0;
+        _reconnectTimer?.cancel();
+        _reconnectTimer = null;
         _refreshCatalog();
+      } else if (next == CatalogEventsConnectionState.disconnected &&
+          !_intentionalDisconnect) {
+        _scheduleReconnect();
       }
     });
     _eventsSubscription = _client.events.listen((_) => _refreshCatalog());
   }
 
+  static const List<Duration> _reconnectBackoff = [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+    Duration(seconds: 20),
+    Duration(seconds: 30),
+  ];
+
   final Ref _ref;
-  final CatalogEventsClient _client = CatalogEventsClient();
+  final CatalogEventsClient _client;
 
   StreamSubscription<CatalogEventsConnectionState>? _stateSubscription;
   StreamSubscription<void>? _eventsSubscription;
+  Timer? _reconnectTimer;
+  int _reconnectAttempt = 0;
+  bool _intentionalDisconnect = true;
 
   void _refreshCatalog() {
     _ref.invalidate(categoriesProvider);
@@ -49,18 +67,39 @@ class CatalogEventsNotifier extends StateNotifier<CatalogEventsConnectionState> 
     unawaited(_ref.read(menuProductsProvider.notifier).refresh());
   }
 
+  void _scheduleReconnect() {
+    _reconnectTimer?.cancel();
+    final delay = _reconnectBackoff[
+        _reconnectAttempt.clamp(0, _reconnectBackoff.length - 1)];
+    _reconnectAttempt++;
+    _reconnectTimer = Timer(delay, () {
+      if (!mounted || _intentionalDisconnect) return;
+      unawaited(connect());
+    });
+  }
+
   Future<void> connect() async {
+    _intentionalDisconnect = false;
     try {
       await _client.connect(serverBaseUrl: AppConfig.apiBaseUrl);
     } catch (e) {
       debugPrint('Catalog events connect failed: $e');
+      if (mounted && !_intentionalDisconnect && _reconnectTimer == null) {
+        _scheduleReconnect();
+      }
     }
   }
 
-  Future<void> disconnect() => _client.disconnect();
+  Future<void> disconnect() {
+    _intentionalDisconnect = true;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    return _client.disconnect();
+  }
 
   @override
   void dispose() {
+    _reconnectTimer?.cancel();
     unawaited(_stateSubscription?.cancel());
     unawaited(_eventsSubscription?.cancel());
     unawaited(_client.dispose());

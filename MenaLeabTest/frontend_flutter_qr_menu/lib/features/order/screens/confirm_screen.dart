@@ -182,9 +182,10 @@ class _ConfirmScreenState extends ConsumerState<ConfirmScreen> {
               ],
               const SizedBox(height: 16),
               SizedBox(
+                width: double.infinity,
                 height: 52,
                 child: FilledButton(
-                  onPressed: (_submitting || cart.isEmpty) ? null : _submit,
+                  onPressed: (_submitting || cart.isEmpty || !info.canOrder) ? null : _submit,
                   child: _submitting
                       ? SizedBox(
                           height: 22,

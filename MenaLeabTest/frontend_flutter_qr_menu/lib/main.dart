@@ -29,8 +29,14 @@ class QrMenuApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'QR Menu',
       debugShowCheckedModeBanner: false,
+      themeMode: ThemeMode.system,
       theme: ThemeData(
         colorSchemeSeed: const Color(0xFF009CBD),
+        useMaterial3: true,
+      ),
+      darkTheme: ThemeData(
+        colorSchemeSeed: const Color(0xFF009CBD),
+        brightness: Brightness.dark,
         useMaterial3: true,
       ),
       locale: language.toLocale(),

@@ -25,13 +25,17 @@ class AppLanguageNotifier extends StateNotifier<AppLanguage> {
     _loadPreference();
   }
 
+  bool _userChanged = false;
+
   Future<void> _loadPreference() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!mounted || _userChanged) return;
     final String? saved = prefs.getString(_languagePreferenceKey);
     state = saved == AppLanguage.km.name ? AppLanguage.km : AppLanguage.en;
   }
 
   Future<void> setLanguage(final AppLanguage language) async {
+    _userChanged = true;
     state = language;
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setString(_languagePreferenceKey, language.name);

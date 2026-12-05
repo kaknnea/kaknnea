@@ -42,13 +42,12 @@ class WaiterTheme {
   static const Color dividerColor = Color(0xFFE0E0E0);
   static const Color borderColor = Color(0xFFEEEEEE);
 
-  static const Color errorRed = Color(0xFFE53935);
-  static const Color warningAmber = Color(0xFFFFA000);
-  static const Color successGreen = Color(0xFF43A047);
+  static const Color errorRed = Color(0xFFD32F2F);
+  static const Color warningAmber = Color(0xFFB86A00);
+  static const Color successGreen = Color(0xFF2E7D32);
 
-  // ── Status colors — used by the order-ticket list/status screens for
-  // the submitted/accepted/waiting/cooking/finished/received pipeline. ──
-  static const Color statusSubmitted = Color(0xFF9E9E9E);
+  // ── Status colors — WCAG AA accessible with white text & on light cards. ──
+  static const Color statusSubmitted = Color(0xFF616161);
   static const Color statusAccepted = Color(0xFF7E57C2);
   static const Color statusWaiting = warningAmber;
   static const Color statusCooking = accentBlue;

@@ -27,13 +27,18 @@ import '../../../core/services/ws_ticket.dart';
 /// short-circuits the retry loop — see [_intentionalDisconnect].
 class KitchenTicketEventsNotifier
     extends StateNotifier<KitchenTicketEventsConnectionState> {
-  KitchenTicketEventsNotifier()
-      : super(KitchenTicketEventsConnectionState.disconnected) {
+  KitchenTicketEventsNotifier({
+    KitchenTicketEventsClient? client,
+    Future<String> Function()? wsTicketProvider,
+  })  : _client = client ?? KitchenTicketEventsClient(),
+        _wsTicketProvider = wsTicketProvider ?? requestWsTicket,
+        super(KitchenTicketEventsConnectionState.disconnected) {
     _stateSubscription =
         _client.connectionStates.listen(_handleConnectionState);
   }
 
-  final KitchenTicketEventsClient _client = KitchenTicketEventsClient();
+  final KitchenTicketEventsClient _client;
+  final Future<String> Function() _wsTicketProvider;
   late final StreamSubscription<KitchenTicketEventsConnectionState>
       _stateSubscription;
 
@@ -92,13 +97,19 @@ class KitchenTicketEventsNotifier
     if (token == null || token.isEmpty) return;
 
     try {
+      final ticket = await _wsTicketProvider();
       await _client.connect(
         serverBaseUrl: AppConfig.apiBaseUrl,
         // the stored token stays the "signed in?" check; the socket gets a short-lived ticket
-        ticket: await requestWsTicket(),
+        ticket: ticket,
       );
     } catch (e) {
       debugPrint('Kitchen ticket events connect failed: $e');
+      if (mounted &&
+          !_intentionalDisconnect &&
+          _reconnectTimer == null) {
+        _scheduleReconnect();
+      }
     }
   }
 

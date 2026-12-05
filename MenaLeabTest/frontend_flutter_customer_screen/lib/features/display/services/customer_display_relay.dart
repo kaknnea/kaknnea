@@ -74,10 +74,12 @@ class CustomerDisplayRelayClient {
       _subscription = channel.stream.listen(
         _handleMessage,
         onError: (Object error, StackTrace stackTrace) {
-          _messagesController.add(CustomerDisplayMessage(
-            type: 'error',
-            data: <String, dynamic>{'message': error.toString()},
-          ));
+          if (!_messagesController.isClosed) {
+            _messagesController.add(CustomerDisplayMessage(
+              type: 'error',
+              data: <String, dynamic>{'message': error.toString()},
+            ));
+          }
           _setState(CustomerDisplayConnectionState.disconnected);
         },
         onDone: () {
@@ -139,18 +141,20 @@ class CustomerDisplayRelayClient {
 
     try {
       final Object? decoded = jsonDecode(rawMessage);
-      if (decoded is Map<String, dynamic>) {
+      if (decoded is Map<String, dynamic> && !_messagesController.isClosed) {
         _messagesController.add(
           CustomerDisplayMessage.fromJson(decoded),
         );
       }
     } catch (_) {
-      _messagesController.add(const CustomerDisplayMessage(
-        type: 'error',
-        data: <String, dynamic>{
-          'message': 'Invalid message from customer display relay',
-        },
-      ));
+      if (!_messagesController.isClosed) {
+        _messagesController.add(const CustomerDisplayMessage(
+          type: 'error',
+          data: <String, dynamic>{
+            'message': 'Invalid message from customer display relay',
+          },
+        ));
+      }
     }
   }
 
@@ -169,13 +173,19 @@ Uri buildCustomerDisplayWebSocketUri({
   required String serverBaseUrl,
   required String sessionCode,
 }) {
-  final Uri baseUri = Uri.parse(serverBaseUrl.trim());
+  final String trimmed = serverBaseUrl.trim();
+  final String normalized =
+      trimmed.contains('://') ? trimmed : 'http://$trimmed';
+  final Uri baseUri = Uri.parse(normalized);
   if (baseUri.host.isEmpty) {
     throw const FormatException('Enter a valid POS server URL');
   }
 
   final String webSocketScheme =
-      baseUri.scheme.toLowerCase() == 'https' ? 'wss' : 'ws';
+      baseUri.scheme.toLowerCase() == 'https' ||
+          baseUri.scheme.toLowerCase() == 'wss'
+      ? 'wss'
+      : 'ws';
 
   return baseUri.replace(
     scheme: webSocketScheme,

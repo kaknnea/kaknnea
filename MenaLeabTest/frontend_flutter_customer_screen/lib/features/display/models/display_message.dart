@@ -43,6 +43,7 @@ class CartSnapshot {
     required this.total,
     required this.currencySymbol,
     this.tableId,
+    this.storeType,
     this.loyaltyAmount = 0,
     this.redeemedRewardNameEn,
     this.redeemedRewardNameKm,
@@ -50,6 +51,7 @@ class CartSnapshot {
 
   final String orderMode;
   final int? tableId;
+  final String? storeType;
   final List<CartItemSnapshot> items;
   final double subtotal;
   final double taxAmount;
@@ -73,6 +75,7 @@ class CartSnapshot {
     return CartSnapshot(
       orderMode: json['orderMode'] as String? ?? 'dineIn',
       tableId: (json['tableId'] as num?)?.toInt(),
+      storeType: (json['storeType'] as String?)?.trim().toUpperCase(),
       items: (json['items'] as List<dynamic>? ?? const <dynamic>[])
           .map(
             (dynamic e) => CartItemSnapshot.fromJson(e as Map<String, dynamic>),
@@ -90,6 +93,7 @@ class CartSnapshot {
   }
 
   bool get isEmpty => items.isEmpty;
+  bool get showOrderMode => storeType != 'MINIMART';
 }
 
 class PaymentPendingSnapshot {

@@ -27,8 +27,11 @@ class MainColorNotifier extends StateNotifier<Color> {
     _loadPreference();
   }
 
+  bool _userChanged = false;
+
   Future<void> _loadPreference() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (!mounted || _userChanged) return;
     final int? saved = prefs.getInt(_mainColorPreferenceKey);
     if (saved != null) {
       for (final color in kMainColorOptions) {
@@ -42,6 +45,7 @@ class MainColorNotifier extends StateNotifier<Color> {
   }
 
   Future<void> setMainColor(final Color color) async {
+    _userChanged = true;
     state = color;
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_mainColorPreferenceKey, color.toARGB32());

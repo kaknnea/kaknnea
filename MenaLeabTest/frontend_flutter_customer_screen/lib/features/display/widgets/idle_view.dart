@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/providers/language_provider.dart';
+
 /// Shown while there is no active order — a calm branded empty state that
 /// fades/slides in (staggered: icon, then title, then subtitle, then the
 /// marquee) so the transition away from a cart doesn't feel abrupt, plus a
 /// slow, low-amplitude float on the icon and a continuously scrolling
 /// advertisement-style ticker while it waits.
 class IdleView extends StatefulWidget {
-  const IdleView({super.key});
+  const IdleView({super.key, this.language = AppLanguage.en});
+
+  final AppLanguage language;
 
   @override
   State<IdleView> createState() => _IdleViewState();
@@ -59,6 +64,13 @@ class _IdleViewState extends State<IdleView> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final AppStrings strings = AppStrings(widget.language);
+    final bool reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (reduceMotion && _float.isAnimating) {
+      _float.stop();
+    } else if (!reduceMotion && !_float.isAnimating) {
+      _float.repeat(reverse: true);
+    }
     final Animation<double> iconAnim = _stagger(0.0, 0.55);
     final Animation<double> titleAnim = _stagger(0.2, 0.7);
     final Animation<double> subtitleAnim = _stagger(0.35, 0.85);
@@ -112,10 +124,10 @@ class _IdleViewState extends State<IdleView> with TickerProviderStateMixin {
                         const SizedBox(height: 28),
                         _fadeSlideIn(
                           titleAnim,
-                          const Text(
-                            'No Order Yet',
+                          Text(
+                            strings.idleTitle,
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 32,
                               fontWeight: FontWeight.w700,
@@ -126,7 +138,7 @@ class _IdleViewState extends State<IdleView> with TickerProviderStateMixin {
                         _fadeSlideIn(
                           subtitleAnim,
                           Text(
-                            'Your order will appear here\nwhen items are added.',
+                            strings.idleSubtitle,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.6),
@@ -138,10 +150,10 @@ class _IdleViewState extends State<IdleView> with TickerProviderStateMixin {
                         const SizedBox(height: 32),
                         _fadeSlideIn(
                           waitingAnim,
-                          const _Marquee(
-                            text: 'Welcome to our store!   •   '
-                                'Your order will appear here once items are added.   •   ',
-                            style: TextStyle(
+                          _Marquee(
+                            text: strings.idleMarquee,
+                            reduceMotion: reduceMotion,
+                            style: const TextStyle(
                               color: Colors.white38,
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -170,10 +182,15 @@ class _IdleViewState extends State<IdleView> with TickerProviderStateMixin {
 /// `RenderFlex overflowed` regardless of how long [text] is or how narrow
 /// the screen is.
 class _Marquee extends StatefulWidget {
-  const _Marquee({required this.text, required this.style});
+  const _Marquee({
+    required this.text,
+    required this.style,
+    this.reduceMotion = false,
+  });
 
   final String text;
   final TextStyle style;
+  final bool reduceMotion;
 
   @override
   State<_Marquee> createState() => _MarqueeState();
@@ -196,35 +213,53 @@ class _MarqueeState extends State<_Marquee> with SingleTickerProviderStateMixin 
   }
 
   void _syncSpeed(double cycleDistance) {
-    if (_lastCycleDistance == cycleDistance) {
+    if (widget.reduceMotion) {
+      if (_controller.isAnimating) _controller.stop();
+      return;
+    }
+    if (_lastCycleDistance == cycleDistance && _controller.isAnimating) {
       return;
     }
     _lastCycleDistance = cycleDistance;
     final int seconds = (cycleDistance / _pixelsPerSecond).clamp(6, 60).round();
-    _controller
-      ..duration = Duration(seconds: seconds)
-      ..repeat();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.reduceMotion) return;
+      _controller
+        ..duration = Duration(seconds: seconds)
+        ..repeat();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.reduceMotion) {
+      return Text(
+        widget.text,
+        textAlign: TextAlign.center,
+        style: widget.style,
+      );
+    }
+
     final TextPainter painter = TextPainter(
       text: TextSpan(text: widget.text, style: widget.style),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
     )..layout();
+    final double textWidth = painter.width;
+    final double textHeight = painter.height;
+    painter.dispose();
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final double containerWidth = constraints.maxWidth;
-        final double cycleDistance = painter.width + containerWidth;
+        final double cycleDistance = textWidth + containerWidth;
         _syncSpeed(cycleDistance);
 
         return ClipRect(
           child: SizedBox(
             width: containerWidth,
-            height: painter.height,
+            height: textHeight,
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, child) {

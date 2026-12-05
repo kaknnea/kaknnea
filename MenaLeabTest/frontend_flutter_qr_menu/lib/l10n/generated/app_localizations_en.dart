@@ -54,7 +54,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageEnglish => 'English';
 
   @override
-  String get languageKhmer => 'ខ៉ែរ';
+  String get languageKhmer => 'ខ្មែរ';
 
   @override
   String get tableLoadingTitle => 'Finding your table...';

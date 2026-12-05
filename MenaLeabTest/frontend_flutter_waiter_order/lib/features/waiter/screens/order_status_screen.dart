@@ -45,6 +45,7 @@ class OrderStatusScreen extends ConsumerStatefulWidget {
 
 class _OrderStatusScreenState extends ConsumerState<OrderStatusScreen> {
   int? _kitchenTicketId;
+  bool _fetchingTicketId = false;
   bool _marking = false;
 
   @override
@@ -53,17 +54,31 @@ class _OrderStatusScreenState extends ConsumerState<OrderStatusScreen> {
     // Covers the (unlikely but possible) case where POS already accepted
     // the order and a kitchen ticket already exists by the time this
     // screen opens, so the live WAITING event was missed.
-    Future.microtask(() => ref
-        .read(orderKitchenStatusProvider.notifier)
-        .ensureLoaded(widget.result.saleId));
+    Future.microtask(() async {
+      await ref
+          .read(orderKitchenStatusProvider.notifier)
+          .ensureLoaded(widget.result.saleId);
+      if (mounted &&
+          ref.read(orderKitchenStatusProvider)[widget.result.saleId] ==
+              'FINISHED') {
+        await _ensureTicketId();
+      }
+    });
   }
 
   Future<void> _ensureTicketId() async {
-    if (_kitchenTicketId != null) return;
-    final id = await ref
-        .read(waiterOrderServiceProvider)
-        .getKitchenTicketId(widget.result.saleId);
-    if (mounted && id != null) setState(() => _kitchenTicketId = id);
+    if (_kitchenTicketId != null || _fetchingTicketId) return;
+    _fetchingTicketId = true;
+    try {
+      final id = await ref
+          .read(waiterOrderServiceProvider)
+          .getKitchenTicketId(widget.result.saleId);
+      if (mounted && id != null) setState(() => _kitchenTicketId = id);
+    } catch (_) {
+      // Best-effort prefetch; _markCustomerReceived retries on tap.
+    } finally {
+      _fetchingTicketId = false;
+    }
   }
 
   Future<void> _markCustomerReceived() async {
@@ -128,15 +143,16 @@ class _OrderStatusScreenState extends ConsumerState<OrderStatusScreen> {
 
   @override
   Widget build(final BuildContext context) {
+    ref.listen<Map<int, String>>(orderKitchenStatusProvider, (prev, next) {
+      if (next[widget.result.saleId] == 'FINISHED' &&
+          prev?[widget.result.saleId] != 'FINISHED') {
+        _ensureTicketId();
+      }
+    });
+
     final kitchenStatuses = ref.watch(orderKitchenStatusProvider);
     final kitchenStatus = kitchenStatuses[widget.result.saleId];
     final l10n = AppLocalizations.of(context);
-
-    if (kitchenStatus == 'FINISHED') {
-      // Fire-and-forget: resolves the ticket id ahead of the button press
-      // so the tap itself feels instant.
-      _ensureTicketId();
-    }
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.orderStatusTitle)),

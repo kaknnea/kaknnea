@@ -49,4 +49,18 @@ class AppStrings {
   String get posEndedSession =>
       _t('The POS ended this scanner session', 'ម៉ាស៊ីនគិតលុយបានបញ្ចប់សម័យស្កេននេះ');
   String get scannerRelayError => _t('Scanner relay error', 'កំហុសក្នុងការភ្ជាប់ម៉ាស៊ីនស្កេន');
+  String get enterServerUrl =>
+      _t('Enter the POS server URL', 'សូមបញ្ចូលអាសយដ្ឋាន URL ម៉ាស៊ីនមេ');
+  String barcodeDetected(String value) =>
+      _t('$value detected — sending to POS', 'បានស្កេន $value — កំពុងផ្ញើទៅម៉ាស៊ីនគិតលុយ');
+  String get scanPairingQrTitle => _t('Scan Pairing QR Code', 'ស្កេនកូដ QR ភ្ជាប់');
+  String get invalidPairingQr => _t('Invalid pairing QR code.', 'កូដ QR ភ្ជាប់មិនត្រឹមត្រូវទេ។');
+  String get pointCameraAtQr => _t(
+        'Point the camera at the QR code shown on the POS screen',
+        'តម្រង់កាមេរ៉ាទៅកាន់កូដ QR ដែលបង្ហាញលើអេក្រង់ម៉ាស៊ីនគិតលុយ',
+      );
+  String get cameraUnavailable => _t(
+        'Camera unavailable — check camera permissions.',
+        'មិនអាចប្រើកាមេរ៉ាបានទេ — សូមពិនិត្យសិទ្ធិកាមេរ៉ា។',
+      );
 }

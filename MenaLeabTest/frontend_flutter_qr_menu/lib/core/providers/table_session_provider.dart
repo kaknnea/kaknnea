@@ -92,12 +92,24 @@ class TableSessionNotifier extends StateNotifier<TableSessionState> {
       // this endpoint is safely bucketed as "invalid QR, please rescan"
       // either way, matching the backend contract.
       final isInactive = e.message.toLowerCase().contains('inactive');
+      if (!isInactive) {
+        final prefs = await SharedPreferences.getInstance();
+        if (prefs.getString(AppConfig.tableTokenKey) == token) {
+          await prefs.remove(AppConfig.tableTokenKey);
+        }
+      }
       state = TableSessionState(
         status: isInactive
             ? TableSessionStatus.inactiveTable
             : TableSessionStatus.invalidToken,
         token: token,
         errorMessage: e.message,
+      );
+    } catch (e) {
+      state = TableSessionState(
+        status: TableSessionStatus.networkError,
+        token: token,
+        errorMessage: e.toString(),
       );
     }
   }

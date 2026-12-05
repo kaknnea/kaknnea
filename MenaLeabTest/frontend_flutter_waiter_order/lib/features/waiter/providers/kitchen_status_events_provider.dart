@@ -16,39 +16,90 @@ import '../../../core/services/ws_ticket.dart';
 /// `kitchen_ticket_events_provider.dart`.
 class KitchenStatusEventsNotifier
     extends StateNotifier<KitchenStatusEventsConnectionState> {
-  KitchenStatusEventsNotifier()
-      : super(KitchenStatusEventsConnectionState.disconnected) {
-    _stateSubscription = _client.connectionStates.listen((final next) {
-      state = next;
-    });
+  KitchenStatusEventsNotifier({
+    KitchenStatusEventsClient? client,
+    Future<String> Function()? wsTicketProvider,
+  })  : _client = client ?? KitchenStatusEventsClient(),
+        _wsTicketProvider = wsTicketProvider ?? requestWsTicket,
+        super(KitchenStatusEventsConnectionState.disconnected) {
+    _stateSubscription =
+        _client.connectionStates.listen(_handleConnectionState);
   }
 
-  final KitchenStatusEventsClient _client = KitchenStatusEventsClient();
+  static const List<Duration> _reconnectBackoff = [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+    Duration(seconds: 20),
+    Duration(seconds: 30),
+  ];
+
+  final KitchenStatusEventsClient _client;
+  final Future<String> Function() _wsTicketProvider;
   late final StreamSubscription<KitchenStatusEventsConnectionState>
       _stateSubscription;
+  Timer? _reconnectTimer;
+  int _reconnectAttempt = 0;
+  bool _intentionalDisconnect = false;
 
   Stream<KitchenStatusEvent> get events => _client.events;
 
+  void _handleConnectionState(final KitchenStatusEventsConnectionState next) {
+    state = next;
+    if (next == KitchenStatusEventsConnectionState.connected) {
+      _reconnectAttempt = 0;
+      _reconnectTimer?.cancel();
+      _reconnectTimer = null;
+      return;
+    }
+    if (next == KitchenStatusEventsConnectionState.disconnected &&
+        !_intentionalDisconnect) {
+      _scheduleReconnect();
+    }
+  }
+
+  void _scheduleReconnect() {
+    _reconnectTimer?.cancel();
+    final delay = _reconnectBackoff[
+        _reconnectAttempt.clamp(0, _reconnectBackoff.length - 1)];
+    _reconnectAttempt++;
+    _reconnectTimer = Timer(delay, () {
+      if (!mounted) return;
+      connect();
+    });
+  }
+
   Future<void> connect() async {
+    _intentionalDisconnect = false;
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString(AppConfig.authTokenKey);
     if (token == null || token.isEmpty) return;
 
     try {
+      final ticket = await _wsTicketProvider();
       await _client.connect(
         serverBaseUrl: AppConfig.apiBaseUrl,
         // the stored token stays the "signed in?" check; the socket gets a short-lived ticket
-        ticket: await requestWsTicket(),
+        ticket: ticket,
       );
     } catch (e) {
       debugPrint('Kitchen status events connect failed: $e');
+      if (mounted && !_intentionalDisconnect && _reconnectTimer == null) {
+        _scheduleReconnect();
+      }
     }
   }
 
-  Future<void> disconnect() => _client.disconnect();
+  Future<void> disconnect() {
+    _intentionalDisconnect = true;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    return _client.disconnect();
+  }
 
   @override
   void dispose() {
+    _reconnectTimer?.cancel();
     unawaited(_stateSubscription.cancel());
     unawaited(_client.dispose());
     super.dispose();

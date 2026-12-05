@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/providers/language_provider.dart';
@@ -133,6 +135,32 @@ class _KitchenTicketCard extends StatefulWidget {
 class _KitchenTicketCardState extends State<_KitchenTicketCard> {
   bool _isRunningAction = false;
   bool _isPrinting = false;
+  Timer? _ageTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.ticket.status == 'WAITING' ||
+        widget.ticket.status == 'COOKING') {
+      _ageTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _ageTimer?.cancel();
+    super.dispose();
+  }
+
+  int? _elapsedMinutes(final String? iso) {
+    if (iso == null) return null;
+    final parsed = DateTime.tryParse(iso);
+    if (parsed == null) return null;
+    final mins = DateTime.now().difference(parsed.toLocal()).inMinutes;
+    return mins < 0 ? 0 : mins;
+  }
 
   Future<void> _handleAction() async {
     final action = widget.action;
@@ -189,6 +217,17 @@ class _KitchenTicketCardState extends State<_KitchenTicketCard> {
     final action = widget.action;
     final l10n = AppLocalizations.of(context);
     final time = _formatTime(ticket.createdAt);
+    final elapsedMins = (ticket.status == 'WAITING' ||
+            ticket.status == 'COOKING')
+        ? _elapsedMinutes(ticket.createdAt)
+        : null;
+    final Color? urgencyColor = elapsedMins == null
+        ? null
+        : elapsedMins >= 20
+            ? Theme.of(context).colorScheme.error
+            : elapsedMins >= 10
+                ? Colors.orange.shade800
+                : null;
 
     return LayoutBuilder(
       builder: (final context, final constraints) {
@@ -216,7 +255,10 @@ class _KitchenTicketCardState extends State<_KitchenTicketCard> {
                   Text(
                     ticket.tableNumber != null
                         ? l10n.ticketTable(ticket.tableNumber!)
-                        : l10n.ticketTakeaway,
+                        : (ticket.waitingNumber != null &&
+                                ticket.waitingNumber!.isNotEmpty
+                            ? 'Queue #${ticket.waitingNumber}'
+                            : l10n.ticketTakeaway),
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 20,
@@ -237,16 +279,21 @@ class _KitchenTicketCardState extends State<_KitchenTicketCard> {
                 Row(
                   children: [
                     Icon(Icons.access_time,
-                        size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        size: 16,
+                        color: urgencyColor ??
+                            Theme.of(context).colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4),
                     // Flexible so the time can shrink instead of overflowing.
                     Flexible(
                       child: Text(
-                        time,
+                        elapsedMins != null ? '$time (${elapsedMins}m)' : time,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 14,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontWeight:
+                              urgencyColor != null ? FontWeight.w700 : null,
+                          color: urgencyColor ??
+                              Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),

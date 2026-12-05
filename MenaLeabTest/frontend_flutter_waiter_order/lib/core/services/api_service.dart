@@ -48,7 +48,9 @@ class ApiService {
           final DioException error,
           final ErrorInterceptorHandler handler,
         ) async {
-          if (error.response?.statusCode == 401) {
+          final bool isLoginRequest =
+              error.requestOptions.path.contains('/api/auth/login');
+          if (error.response?.statusCode == 401 && !isLoginRequest) {
             // Session is no longer valid: clear the stored token and notify
             // the app so it can route back to login.
             await _clearAuthToken();

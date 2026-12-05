@@ -165,7 +165,8 @@ class WaiterTicketsNotifier extends StateNotifier<WaiterTicketsState> {
 
   void _handleEvent(final KitchenStatusEvent event) {
     if (event.type == KitchenStatusEventType.created ||
-        event.type == KitchenStatusEventType.statusChanged) {
+        event.type == KitchenStatusEventType.statusChanged ||
+        event.type == KitchenStatusEventType.orderRejected) {
       unawaited(refresh());
     }
   }

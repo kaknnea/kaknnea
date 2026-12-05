@@ -41,13 +41,16 @@ class _OrderStatusScreenState extends ConsumerState<OrderStatusScreen> {
   /// completion, light enough not to hammer the public API.
   static const _pollInterval = Duration(seconds: 5);
 
-  Future<OrderStatusInfo>? _future;
+  OrderStatusInfo? _status;
+  Object? _error;
+  bool _initialLoading = true;
+  bool _inFlight = false;
   Timer? _pollTimer;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
     _startPolling();
   }
 
@@ -59,27 +62,46 @@ class _OrderStatusScreenState extends ConsumerState<OrderStatusScreen> {
 
   void _startPolling() {
     _pollTimer?.cancel();
-    _pollTimer = Timer.periodic(_pollInterval, (_) => _load());
+    _pollTimer = Timer.periodic(_pollInterval, (_) => unawaited(_load(silent: true)));
   }
 
-  void _load() {
-    final api = ref.read(qrMenuApiProvider);
-    final future = api.getOrderStatus(
-      saleId: widget.saleId,
-      token: widget.token,
-    );
-    // Stop polling once the order reaches a terminal state — no point
-    // re-hitting the API for a frozen status. (On error the `.then` is
-    // skipped, so polling keeps retrying until it clears.)
-    future.then((info) {
+  Future<void> _load({bool silent = false}) async {
+    if (_inFlight) return;
+    _inFlight = true;
+    if (!silent && _status == null && mounted) {
+      setState(() {
+        _initialLoading = true;
+        _error = null;
+      });
+    }
+    try {
+      final api = ref.read(qrMenuApiProvider);
+      final info = await api.getOrderStatus(
+        saleId: widget.saleId,
+        token: widget.token,
+      );
+      if (!mounted) return;
       if (info.status != OrderStatus.sent) {
         _pollTimer?.cancel();
         _pollTimer = null;
       }
-    });
-    setState(() {
-      _future = future;
-    });
+      setState(() {
+        _status = info;
+        _error = null;
+        _initialLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      // On silent background poll, keep the last known status visible instead of flashing an error screen.
+      if (!silent || _status == null) {
+        setState(() {
+          _error = e;
+          _initialLoading = false;
+        });
+      }
+    } finally {
+      _inFlight = false;
+    }
   }
 
   @override
@@ -96,15 +118,14 @@ class _OrderStatusScreenState extends ConsumerState<OrderStatusScreen> {
       appBar: TableHeader(info: info, showBack: true),
       body: SafeArea(
         top: false,
-        child: FutureBuilder<OrderStatusInfo>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
+        child: Builder(
+          builder: (context) {
+            if (_initialLoading && _status == null) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (snapshot.hasError) {
-              final message = snapshot.error is ApiException
-                  ? (snapshot.error! as ApiException).message
+            if (_error != null && _status == null) {
+              final message = _error is ApiException
+                  ? (_error! as ApiException).message
                   : l10n.errorGeneric;
               return StatusMessageView(
                 icon: Icons.error_outline,
@@ -114,7 +135,7 @@ class _OrderStatusScreenState extends ConsumerState<OrderStatusScreen> {
                 retryLabel: l10n.commonRetry,
               );
             }
-            final status = snapshot.data!;
+            final status = _status!;
             final formatter = MoneyFormatter(
               currencyCode: status.currency,
               currencySymbol: info.currencySymbol,

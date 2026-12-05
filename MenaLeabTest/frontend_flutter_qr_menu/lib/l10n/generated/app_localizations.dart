@@ -191,7 +191,7 @@ abstract class AppLocalizations {
   /// No description provided for @languageKhmer.
   ///
   /// In en, this message translates to:
-  /// **'ខ៉ែរ'**
+  /// **'ខ្មែរ'**
   String get languageKhmer;
 
   /// No description provided for @tableLoadingTitle.

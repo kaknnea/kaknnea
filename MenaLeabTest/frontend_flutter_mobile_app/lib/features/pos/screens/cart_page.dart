@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -52,6 +53,7 @@ class CartPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final cart = ref.watch(cartProvider);
+    final features = ref.watch(selectedStoreFeaturesProvider);
     final currency = watchCurrency(ref);
     String money(double v) => formatAmount(v, currency);
 
@@ -59,7 +61,7 @@ class CartPage extends ConsumerWidget {
       appBar: AppBar(
         title: Text(l10n.posCart),
         actions: [
-          _TableButton(),
+          if (features.diningTables) _TableButton(),
           if (cart.items.isNotEmpty)
             IconButton(
               tooltip: l10n.cartClear,
@@ -129,16 +131,18 @@ class CartPage extends ConsumerWidget {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(50),
+                        if (features.openTickets) ...[
+                          Expanded(
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size.fromHeight(50),
+                              ),
+                              onPressed: () => _hold(context, ref),
+                              child: Text(l10n.cartTotalsHold),
                             ),
-                            onPressed: () => _hold(context, ref),
-                            child: Text(l10n.cartTotalsHold),
                           ),
-                        ),
-                        const SizedBox(width: 8),
+                          const SizedBox(width: 8),
+                        ],
                         Expanded(
                           flex: 2,
                           child: FilledButton(
@@ -146,7 +150,7 @@ class CartPage extends ConsumerWidget {
                               minimumSize: const Size.fromHeight(50),
                               backgroundColor: PosTheme.primaryGreen,
                             ),
-                            onPressed: cart.finalTotal > 0
+                            onPressed: cart.items.isNotEmpty && cart.finalTotal >= 0
                                 ? () => _charge(context, ref)
                                 : null,
                             child: Text(
@@ -168,9 +172,10 @@ class CartPage extends ConsumerWidget {
   /// zero-priced item is not rejected for "no price configured".
   Future<void> _charge(BuildContext context, WidgetRef ref) async {
     final cart = ref.read(cartProvider);
-    final waitingNumber = await ref
-        .read(cartProvider.notifier)
-        .ensureWaitingNumber();
+    final features = ref.read(selectedStoreFeaturesProvider);
+    final waitingNumber = features.waitingNumber
+        ? await ref.read(cartProvider.notifier).ensureWaitingNumber()
+        : 0;
     final lines = cart.items
         .map(
           (item) => <String, dynamic>{
@@ -214,8 +219,11 @@ class CartPage extends ConsumerWidget {
     final items = List<CartItem>.from(cart.items);
     final orderMode = cart.orderMode;
     final total = cart.finalTotal;
+    final features = ref.read(selectedStoreFeaturesProvider);
     try {
-      final waitingNumber = await notifier.ensureWaitingNumber();
+      final waitingNumber = features.waitingNumber
+          ? await notifier.ensureWaitingNumber()
+          : 0;
       final heldId = await ref
           .read(heldTicketProvider.notifier)
           .holdCurrentCart(items, ticketId: cart.heldTicketId);
@@ -226,22 +234,26 @@ class CartPage extends ConsumerWidget {
           ref.read(heldTicketProvider).error ?? 'Failed to hold ticket',
         );
       }
-      await ref
-          .read(waitingNumberServiceProvider)
-          .saveWaitingTicket(
-            waitingNumber: waitingNumber,
-            items: items,
-            orderMode: orderMode,
-            status: WaitingTicketStatus.held,
-            total: total,
-            orderId: heldId,
-          );
-      ref.invalidate(waitingTicketsProvider);
+      if (features.waitingNumber && waitingNumber > 0) {
+        await ref
+            .read(waitingNumberServiceProvider)
+            .saveWaitingTicket(
+              waitingNumber: waitingNumber,
+              items: items,
+              orderMode: orderMode,
+              status: WaitingTicketStatus.held,
+              total: total,
+              orderId: heldId,
+            );
+        ref.invalidate(waitingTicketsProvider);
+      }
       await notifier.clear(releaseWaitingNumber: false);
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            l10n.cartTotalsTicketHeld(waitingNumber.toString().padLeft(3, '0')),
+            features.waitingNumber && waitingNumber > 0
+                ? l10n.cartTotalsTicketHeld(waitingNumber.toString().padLeft(3, '0'))
+                : l10n.cartTotalsHold,
           ),
         ),
       );

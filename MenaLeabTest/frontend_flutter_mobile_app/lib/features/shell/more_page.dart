@@ -5,6 +5,7 @@ import '../../core/config/pos_theme.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/providers/company_provider.dart';
 import '../../core/providers/language_provider.dart';
+import '../../core/providers/store_context_provider.dart';
 import '../../core/providers/theme_provider.dart';
 import '../../core/utils/l10n_extensions.dart';
 import '../../core/widgets/store_switcher.dart';
@@ -61,7 +62,10 @@ class MorePage extends ConsumerWidget {
     final profile = ref.watch(companyProfileProvider).valueOrNull;
     final company = watchCompanyName(ref, fallback: l10n.appName);
     final roles = user?.roles ?? const <String>[];
-    bool shows(String route) => DrawerPermissions.canOpen(user, route);
+    final storeFeatures = ref.watch(selectedStoreFeaturesProvider);
+    bool shows(String route) =>
+        DrawerPermissions.canOpen(user, route) &&
+        storeFeatures.allowsRoute(route);
 
     final lastRoute = ref.watch(moreLastRouteProvider);
 
@@ -147,8 +151,7 @@ class MorePage extends ConsumerWidget {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          // the store switcher (several stores only): the current store for every screen
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: Align(alignment: Alignment.centerLeft, child: StoreSwitcher())),
+          // StoreSwitcher already lives in the AppBar above — avoid rendering a duplicate.
           const Divider(),
           ListTile(
             leading: const Icon(Icons.language),

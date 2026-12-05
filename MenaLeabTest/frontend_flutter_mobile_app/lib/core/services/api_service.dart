@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 import '../config/app_version.dart';
+import 'auth_token_store.dart';
 import 'store_scoped_reads.dart';
 
 /// ONLINE: thin wrapper around Dio that every Api***Service in the app calls
@@ -221,15 +222,9 @@ class ApiService {
     return null;
   }
 
-  Future<void> _clearAuthToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(AppConfig.authTokenKey);
-  }
+  Future<void> _clearAuthToken() => AuthTokenStore.clear();
 
-  Future<String?> _getAuthToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(AppConfig.authTokenKey);
-  }
+  Future<String?> _getAuthToken() => AuthTokenStore.read();
 
   // Generic HTTP methods
   Future<T> get<T>(

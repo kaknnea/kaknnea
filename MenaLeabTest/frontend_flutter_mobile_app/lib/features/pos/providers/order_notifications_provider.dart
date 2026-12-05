@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/auth_provider.dart';
 import '../models/qr_order_event.dart';
 import '../services/qr_order_events_client.dart';
 import '../services/sale_service.dart';
@@ -75,6 +76,14 @@ class OrderNotificationsNotifier
           unawaited(_fetchMissedNotifications());
         }
       });
+      _ref.listen<int?>(
+        currentUserProvider.select((u) => u?.id),
+        (previous, next) {
+          if (previous != next) {
+            state = const OrderNotificationsState();
+          }
+        },
+      );
     }
   }
 

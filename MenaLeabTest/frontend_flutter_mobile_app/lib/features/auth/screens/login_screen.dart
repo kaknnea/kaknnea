@@ -45,7 +45,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       await ref
           .read(authProvider.notifier)
-          .login(_email.text.trim(), _password.text.trim());
+          .login(_email.text.trim(), _password.text);
       ref.read(sessionEndedNoticeProvider.notifier).state = false;
       ref.read(deviceRevokedProvider.notifier).state = false;
     } catch (error) {
@@ -140,7 +140,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         key: const ValueKey('session-ended-notice'),
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFF4E5),
+                          color: PosTheme.warningAmber.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: PosTheme.warningAmber),
                         ),
@@ -148,7 +148,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           children: [
                             const Icon(Icons.info_outline, color: PosTheme.warningAmber),
                             const SizedBox(width: 8),
-                            Expanded(child: Text(l10n.sessionEndedNotice)),
+                            Expanded(
+                              child: Text(
+                                l10n.sessionEndedNotice,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),

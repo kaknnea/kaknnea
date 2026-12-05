@@ -263,29 +263,31 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
           .read(heldTicketProvider.notifier)
           .markTicketPaid(widget.heldTicketId!);
     }
-    try {
-      await ref
-          .read(waitingNumberServiceProvider)
-          .saveWaitingTicket(
-            waitingNumber: widget.waitingNumber,
-            items: saleItems,
-            orderMode: orderMode,
-            status: WaitingTicketStatus.paid,
-            total: _total,
-            orderId: created.id,
-          );
-      ref.invalidate(waitingTicketsProvider);
-    } catch (e) {
-      // Payment already succeeded; the waiting ticket is a convenience.
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              context.l10n.paymentScreenWaitingTicketSaveFailed('$e'),
+    if (widget.waitingNumber > 0) {
+      try {
+        await ref
+            .read(waitingNumberServiceProvider)
+            .saveWaitingTicket(
+              waitingNumber: widget.waitingNumber,
+              items: saleItems,
+              orderMode: orderMode,
+              status: WaitingTicketStatus.paid,
+              total: _total,
+              orderId: created.id,
+            );
+        ref.invalidate(waitingTicketsProvider);
+      } catch (e) {
+        // Payment already succeeded; the waiting ticket is a convenience.
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                context.l10n.paymentScreenWaitingTicketSaveFailed('$e'),
+              ),
+              backgroundColor: PosTheme.warningAmber,
             ),
-            backgroundColor: PosTheme.warningAmber,
-          ),
-        );
+          );
+        }
       }
     }
     await ref.read(cartProvider.notifier).clear(releaseWaitingNumber: false);

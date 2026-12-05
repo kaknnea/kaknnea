@@ -4,10 +4,10 @@ import 'dart:collection';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/services/auth_token_store.dart';
 import '../models/qr_order_event.dart';
 import '../services/qr_order_events_client.dart';
 import 'held_ticket_provider.dart';
@@ -51,7 +51,15 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
       // later reconnect after a dropped connection — same trigger as the
       // bell's catch-up, just for this list instead.
       if (next == QrOrderEventsConnectionState.connected) {
+        _hasConnectedOnce = true;
+        _reconnectAttempt = 0;
+        _reconnectTimer?.cancel();
+        _reconnectTimer = null;
         _ref.read(heldTicketProvider.notifier).loadHeldTickets();
+      } else if (next == QrOrderEventsConnectionState.disconnected &&
+          !_intentionalDisconnect &&
+          _hasConnectedOnce) {
+        _scheduleReconnect();
       }
     });
     _eventsSubscription = _client.events.listen(_handleEvent);
@@ -86,9 +94,32 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
   static const int _maxSeenKeys = 50;
   final Queue<String> _seenKeys = Queue<String>();
 
+  static const List<Duration> _reconnectBackoff = [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+    Duration(seconds: 20),
+    Duration(seconds: 30),
+  ];
+  Timer? _reconnectTimer;
+  int _reconnectAttempt = 0;
+  bool _intentionalDisconnect = true;
+  bool _hasConnectedOnce = false;
+
+  void _scheduleReconnect() {
+    _reconnectTimer?.cancel();
+    final delay = _reconnectBackoff[
+        _reconnectAttempt.clamp(0, _reconnectBackoff.length - 1)];
+    _reconnectAttempt++;
+    _reconnectTimer = Timer(delay, () {
+      if (!mounted || _intentionalDisconnect) return;
+      unawaited(connect());
+    });
+  }
+
   Future<void> connect() async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString(AppConfig.authTokenKey);
+    _intentionalDisconnect = false;
+    final token = await AuthTokenStore.read();
     if (token == null || token.isEmpty) return;
 
     try {
@@ -99,10 +130,21 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
       );
     } catch (e) {
       debugPrint('QR order events connect failed: $e');
+      if (mounted &&
+          !_intentionalDisconnect &&
+          _hasConnectedOnce &&
+          _reconnectTimer == null) {
+        _scheduleReconnect();
+      }
     }
   }
 
-  Future<void> disconnect() => _client.disconnect();
+  Future<void> disconnect() {
+    _intentionalDisconnect = true;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    return _client.disconnect();
+  }
 
   /// Manual retry for the notification bell's refresh button, and also
   /// reused on app resume below — reconnects only if not already connected/
@@ -122,6 +164,12 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
   }
 
   void _handleEvent(QrOrderEvent event) {
+    // Only chime & reload held tickets for genuine QR order create/update events
+    // — never on CATALOG_UPDATED, KITCHEN_*, or paired NEW_ORDER notifications.
+    if (event.type != QrOrderEventType.newOrder &&
+        event.type != QrOrderEventType.orderUpdated) {
+      return;
+    }
     if (_seenKeys.contains(event.dedupeKey)) return;
     _seenKeys.addLast(event.dedupeKey);
     if (_seenKeys.length > _maxSeenKeys) _seenKeys.removeFirst();
@@ -147,6 +195,7 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _reconnectTimer?.cancel();
     unawaited(_stateSubscription?.cancel());
     unawaited(_eventsSubscription?.cancel());
     unawaited(_client.dispose());

@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/permitted_store.dart';
+import '../models/store_type.dart';
 import '../services/api_service.dart';
 import '../services/store_context_service.dart';
 import '../services/store_scoped_reads.dart';
@@ -310,3 +311,12 @@ final Provider<PermittedStore?> selectedStoreProvider =
 final Provider<int?> selectedStoreIdProvider = Provider<int?>(
   (final Ref<int?> ref) => ref.watch(selectedStoreProvider)?.id,
 );
+
+/// Feature flags for the currently selected store (defaults to Restaurant when
+/// no store is selected yet so existing flows keep working).
+final Provider<StoreFeatures> selectedStoreFeaturesProvider =
+    Provider<StoreFeatures>(
+      (final Ref<StoreFeatures> ref) =>
+          ref.watch(selectedStoreProvider)?.effectiveFeatures ??
+          StoreFeatures.forType(StoreType.restaurant),
+    );

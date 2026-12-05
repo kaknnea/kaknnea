@@ -48,6 +48,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   }
 
   void _onSearchChanged(String query) {
+    setState(() {});
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 350), () {
       if (!mounted) return;

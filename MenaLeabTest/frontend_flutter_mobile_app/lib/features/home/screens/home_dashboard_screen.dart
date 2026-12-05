@@ -127,12 +127,19 @@ class HomeDashboardScreen extends ConsumerWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          ref
-            ..invalidate(dashboardSalesProvider)
-            ..invalidate(dashboardShiftsProvider)
-            ..invalidate(dashboardHeldTicketsProvider)
-            ..invalidate(dashboardPurchasesProvider)
-            ..invalidate(dashboardFinanceProvider);
+          final futures = <Future<Object?>>[
+            if (ref.exists(dashboardSalesProvider))
+              ref.refresh(dashboardSalesProvider.future),
+            if (ref.exists(dashboardShiftsProvider))
+              ref.refresh(dashboardShiftsProvider.future),
+            if (ref.exists(dashboardHeldTicketsProvider))
+              ref.refresh(dashboardHeldTicketsProvider.future),
+            if (ref.exists(dashboardPurchasesProvider))
+              ref.refresh(dashboardPurchasesProvider.future),
+            if (ref.exists(dashboardFinanceProvider))
+              ref.refresh(dashboardFinanceProvider.future),
+          ];
+          await Future.wait(futures.map((f) => f.then<Object?>((v) => v, onError: (_) => null)));
         },
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),

@@ -1,9 +1,12 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../pos/providers/qr_order_events_provider.dart';
 
 /// Bottom sheet where the user types the backend address (a phone cannot reach
 /// `localhost`), tests it, and saves it. Used from the login screen and from
@@ -43,14 +46,14 @@ Future<bool> canReachServer(String url) async {
   }
 }
 
-class _ServerAddressSheet extends StatefulWidget {
+class _ServerAddressSheet extends ConsumerStatefulWidget {
   const _ServerAddressSheet();
 
   @override
-  State<_ServerAddressSheet> createState() => _ServerAddressSheetState();
+  ConsumerState<_ServerAddressSheet> createState() => _ServerAddressSheetState();
 }
 
-class _ServerAddressSheetState extends State<_ServerAddressSheet> {
+class _ServerAddressSheetState extends ConsumerState<_ServerAddressSheet> {
   late final TextEditingController _ctl = TextEditingController(
     text: AppConfig.baseUrl,
   );
@@ -95,8 +98,13 @@ class _ServerAddressSheetState extends State<_ServerAddressSheet> {
       });
       return;
     }
+    final String previousUrl = AppConfig.baseUrl;
     await AppConfig.setServerUrl(_ctl.text);
     apiService.refreshBaseUrl();
+    if (AppConfig.baseUrl != previousUrl && ref.read(isAuthenticatedProvider)) {
+      await ref.read(qrOrderEventsProvider.notifier).disconnect();
+      await ref.read(authProvider.notifier).logout();
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,

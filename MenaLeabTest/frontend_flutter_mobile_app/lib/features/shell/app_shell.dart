@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers/auth_provider.dart';
+import '../../core/providers/store_context_provider.dart';
 import '../../core/utils/l10n_extensions.dart';
 import '../pos/providers/dining_session_provider.dart';
 import '../pos/providers/held_ticket_provider.dart';
@@ -65,7 +66,10 @@ class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final user = ref.watch(currentUserProvider);
-    bool shows(String route) => DrawerPermissions.canOpen(user, route);
+    final storeFeatures = ref.watch(selectedStoreFeaturesProvider);
+    bool shows(String route) =>
+        DrawerPermissions.canOpen(user, route) &&
+        storeFeatures.allowsRoute(route);
     final tabs = <_Tab>[
       if (shows('home')) _Tab.home,
       if (shows('pos')) _Tab.register,

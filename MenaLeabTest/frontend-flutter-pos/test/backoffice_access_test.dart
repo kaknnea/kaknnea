@@ -71,5 +71,40 @@ void main() {
       expect(find.text('PROTECTED_CONTENT'), findsNothing);
       expect(find.byKey(const ValueKey('device-gate-unbound-cashier')), findsOneWidget);
     });
+
+    testWidgets(
+      'permissionSyncLifecycleProvider transitions user state without ConcurrentModificationError',
+      (tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final userState = StateProvider<User?>((_) => null);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              currentUserProvider.overrideWith((ref) => ref.watch(userState)),
+            ],
+            child: Consumer(
+              builder: (context, ref, _) {
+                ref.watch(permissionSyncLifecycleProvider);
+                ref.watch(storePolicyProvider);
+                return const MaterialApp(home: Scaffold(body: Text('OK')));
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+        final container = ProviderScope.containerOf(tester.element(find.text('OK')));
+        container.read(userState.notifier).state = const User(
+          id: 1,
+          email: 'owner@kaknnea.local',
+          fullName: 'Owner',
+          roles: <String>['OWNER'],
+          permissions: <String>['SYSTEM_GLOBAL_ACCESS'],
+        );
+        await tester.pump();
+        container.read(userState.notifier).state = null;
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

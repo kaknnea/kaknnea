@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:frontend_flutter_pos/core/models/auth_models.dart';
+import 'package:frontend_flutter_pos/core/models/device_register_context.dart';
+import 'package:frontend_flutter_pos/core/models/register_option.dart';
 import 'package:frontend_flutter_pos/core/providers/auth_provider.dart';
 import 'package:frontend_flutter_pos/core/providers/device_register_provider.dart';
 import 'package:frontend_flutter_pos/core/providers/me_provider.dart';
+import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/core/services/device_register_service.dart';
 import 'package:frontend_flutter_pos/features/pos/widgets/device_binding_gate.dart';
 import 'package:frontend_flutter_pos/l10n/generated/app_localizations.dart';
@@ -139,4 +142,98 @@ void main() {
       expect(find.text(cart), findsNothing);
     });
   });
+
+  group('Owner Open Register UX (Back navigation & 1-tap Quick Bind)', () {
+    testWidgets('pushed over Dashboard: shows Back button that returns to Dashboard', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWith((ref) => _manager),
+          deviceRegisterServiceProvider.overrideWithValue(FakeDeviceService((_) => unboundDeviceJson)),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: const [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate],
+          supportedLocales: const [Locale('en')],
+          routes: {
+            '/pos': (_) => const DeviceBindingGate(child: Scaffold(body: Text(cart))),
+          },
+          home: Builder(
+            builder: (ctx) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => Navigator.of(ctx).pushNamed('/pos'),
+                child: const Text('GO_POS'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('GO_POS'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('device-gate-unbound-manager')), findsOneWidget);
+      expect(find.byKey(const ValueKey('device-gate-appbar')), findsOneWidget);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('GO_POS'), findsOneWidget);
+    });
+
+    testWidgets('Bind Register & Open binds selected register inline and unlocks POS screen', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final bindService = _BindableFakeDeviceService();
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWith((ref) => _manager),
+          deviceRegisterServiceProvider.overrideWithValue(bindService),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate],
+          supportedLocales: [Locale('en')],
+          home: DeviceBindingGate(child: Scaffold(body: Text(cart))),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.text(cart), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('device-gate-quick-bind')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('device-gate-quick-bind-dialog')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('quick-bind-register-10')));
+      await tester.pumpAndSettle();
+
+      expect(bindService.boundRegisterId, 10);
+      expect(find.text(cart), findsOneWidget);
+    });
+  });
+}
+
+class _BindableFakeDeviceService extends DeviceRegisterService {
+  _BindableFakeDeviceService() : super(ApiService());
+
+  int? boundRegisterId;
+
+  @override
+  Future<DeviceRegisterContext> fetchCurrent() async {
+    if (boundRegisterId != null) {
+      return DeviceRegisterContext.fromJson(boundDeviceJson());
+    }
+    return DeviceRegisterContext.fromJson(<String, dynamic>{
+      'terminalId': 'term-owner-1',
+      'knownDevice': true,
+      'bound': false,
+      'device': <String, dynamic>{'deviceId': 42, 'terminalId': 'term-owner-1'},
+    });
+  }
+
+  @override
+  Future<List<RegisterOption>> listRegisters() async => const <RegisterOption>[
+        RegisterOption(id: 10, code: 'REG-1', name: 'Front Counter', storeId: 1, storeName: 'Main Store', active: true, inUse: false),
+      ];
+
+  @override
+  Future<void> bind(final int deviceId, final int registerId) async {
+    boundRegisterId = registerId;
+  }
 }

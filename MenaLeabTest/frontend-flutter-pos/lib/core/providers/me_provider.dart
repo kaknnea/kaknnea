@@ -122,14 +122,24 @@ final Provider<PermissionSync> permissionSyncProvider =
 /// and resets [storePolicyProvider] whenever the signed-in user signs out or changes account.
 final Provider<void> permissionSyncLifecycleProvider = Provider<void>((final Ref ref) {
   final PermissionSync sync = ref.read(permissionSyncProvider);
+  bool disposed = false;
+  ref.onDispose(() => disposed = true);
   ref.listen<int?>(
     currentUserProvider.select((final User? u) => u?.id),
     (final int? prev, final int? next) {
       if (prev != next) {
-        ref.read(storePolicyProvider.notifier).state = const StorePolicy();
+        // Defer provider mutation out of the listener callback so Riverpod never
+        // modifies its dirty-elements LinkedMap while iterating it on startup.
+        Future<void>.microtask(() {
+          if (disposed) return;
+          if (ref.read(currentUserProvider)?.id != next) return;
+          ref.read(storePolicyProvider.notifier).state = const StorePolicy();
+        });
       }
       if (next != null) {
-        sync.start();
+        Future<void>.microtask(() {
+          if (!disposed) sync.start();
+        });
       } else {
         sync.stop();
       }

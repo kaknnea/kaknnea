@@ -51,34 +51,51 @@ public class FeatureModuleInterceptor implements HandlerInterceptor {
         }
         // Purchasing (checked before generic inventory)
         if (uri.startsWith("/api/purchase-orders")
+                || uri.startsWith("/api/purchase-returns")
+                || uri.startsWith("/api/purchase-rfqs")
+                || uri.startsWith("/api/purchasing")
                 || uri.startsWith("/api/suppliers")
+                || uri.startsWith("/api/supplier-catalog")
                 || uri.startsWith("/api/supplier-invoices")
                 || uri.startsWith("/api/supplier-payments")
                 || uri.startsWith("/api/goods-receipts")
                 || uri.startsWith("/api/daily-purchases")
-                || uri.startsWith("/api/purchases")) {
+                || uri.startsWith("/api/purchases")
+                || uri.startsWith("/api/reports/purchase-cost")) {
             return FeatureModuleService.PURCHASING;
         }
         // Inventory
-        if (uri.startsWith("/api/inventory")) {
+        if (uri.startsWith("/api/inventory")
+                || uri.startsWith("/api/reports/stock-movements")
+                || uri.startsWith("/api/reports/inventory")) {
             return FeatureModuleService.INVENTORY;
         }
         // Finance
         if (uri.startsWith("/api/expenses")
+                || uri.startsWith("/api/expense-categories")
                 || uri.startsWith("/api/other-income")
-                || uri.startsWith("/api/finance")) {
+                || uri.startsWith("/api/income-categories")
+                || uri.startsWith("/api/finance")
+                || uri.startsWith("/api/owner/eod")
+                || uri.startsWith("/api/reports/profit-loss")
+                || uri.startsWith("/api/reports/income")
+                || uri.startsWith("/api/reports/cogs")
+                || uri.startsWith("/api/reports/finance")) {
             return FeatureModuleService.FINANCE;
         }
         // Customers & Loyalty
         if (uri.startsWith("/api/customers")
-                || uri.startsWith("/api/loyalty")) {
+                || uri.startsWith("/api/loyalty")
+                || uri.startsWith("/api/recurring-invoices")) {
             return FeatureModuleService.CUSTOMERS_LOYALTY;
         }
         // HR & Employees (decoupled from /api/users & /api/roles)
         if (uri.startsWith("/api/employees")
                 || uri.startsWith("/api/employee-expenses")
                 || uri.startsWith("/api/employee-advances")
-                || uri.startsWith("/api/payroll-runs")) {
+                || uri.startsWith("/api/payroll-runs")
+                || uri.startsWith("/api/departments")
+                || uri.startsWith("/api/positions")) {
             return FeatureModuleService.HR_EMPLOYEES;
         }
         // Kitchen Display
@@ -88,8 +105,11 @@ public class FeatureModuleInterceptor implements HandlerInterceptor {
         // Dining Tables, Reservations, Held Tickets & Waiter
         if (uri.startsWith("/api/tables")
                 || uri.startsWith("/api/pos/reservations")
+                || uri.startsWith("/api/pos/dining-sessions")
                 || uri.startsWith("/api/pos/open-tickets")
                 || uri.startsWith("/api/pos/held-tickets")
+                || uri.startsWith("/api/pos/waiter-orders")
+                || uri.startsWith("/api/predefined-tickets")
                 || uri.startsWith("/api/waiter")) {
             return FeatureModuleService.DINING_WAITER;
         }
@@ -98,7 +118,8 @@ public class FeatureModuleInterceptor implements HandlerInterceptor {
             return FeatureModuleService.QR_MENU;
         }
         // Client Activity Audit Logs (vendor-controlled; /api/platform/audit-logs stays SUPER_ADMIN always-ON)
-        if (uri.startsWith("/api/audit-logs") && !uri.equals("/api/audit-logs/client-event")) {
+        if ((uri.startsWith("/api/audit-logs") && !uri.equals("/api/audit-logs/client-event"))
+                || uri.startsWith("/api/reports/audit")) {
             return FeatureModuleService.AUDIT_LOGS;
         }
         return null;

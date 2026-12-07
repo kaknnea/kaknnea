@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 import '../../inventory/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/pos_theme.dart';
@@ -42,13 +43,14 @@ class ReportsHubScreen extends ConsumerWidget {
     final canStaff = ReportsAccess.canViewStaff(user);
     final canDaily = ReportsAccess.canViewDaily(user);
     final canTaxes = ReportsAccess.canViewTaxes(user);
-    final canInventory = ReportsAccess.canViewInventory(user);
-    final canFinance = ReportsAccess.canViewFinance(user);
-    // profit & loss, COGS, purchase cost: REPORTS_PROFIT_VIEW
-    final canProfit = ReportsAccess.canViewProfit(user);
+    final canInventory = (user?.hasModule(ModuleKeys.inventory) ?? true) && ReportsAccess.canViewInventory(user);
+    final canFinance = (user?.hasModule(ModuleKeys.finance) ?? true) && ReportsAccess.canViewFinance(user);
+    // profit & loss, COGS: REPORTS_PROFIT_VIEW + FINANCE module; purchase cost: + PURCHASING module
+    final canProfit = (user?.hasModule(ModuleKeys.finance) ?? true) && ReportsAccess.canViewProfit(user);
+    final canPurchaseCost = (user?.hasModule(ModuleKeys.purchasing) ?? true) && ReportsAccess.canViewProfit(user);
     // expenses and other income are not reports of a category: each keeps its own Finance view (FINANCE_*_VIEW, or the legacy permissions)
-    final canViewExpenses = FinancialAccess.canViewExpenses(user);
-    final canViewOtherIncome = FinancialAccess.canViewOtherIncome(user);
+    final canViewExpenses = (user?.hasModule(ModuleKeys.finance) ?? true) && FinancialAccess.canViewExpenses(user);
+    final canViewOtherIncome = (user?.hasModule(ModuleKeys.finance) ?? true) && FinancialAccess.canViewOtherIncome(user);
     // the X and Z reports belong to Shifts & Cash (step 5)
     final canXReport = Permissions.hasAny(user, ShiftAccess.xReport);
     final canZReport = Permissions.hasAny(user, ShiftAccess.zReport);
@@ -239,7 +241,7 @@ class ReportsHubScreen extends ConsumerWidget {
               ),
             const SizedBox(height: 20),
           ],
-          if (canProfit || canFinance || canViewExpenses || canViewOtherIncome) ...[
+          if (canProfit || canFinance || canViewExpenses || canViewOtherIncome || canPurchaseCost) ...[
             _sectionHeader(context, context.l10n.reportsHubProfitCostSection,
                 Icons.account_balance_wallet_outlined),
             const SizedBox(height: 8),
@@ -293,7 +295,7 @@ class ReportsHubScreen extends ConsumerWidget {
                 onTap: () => _pushInShell(context, '/other-income',
                     const FinanceEntriesScreen(kind: FinanceKind.income)),
               ),
-            if (canProfit)
+            if (canPurchaseCost)
               _reportCard(
                 context,
                 icon: Icons.local_shipping_outlined,

@@ -134,24 +134,30 @@ public class FeatureModuleService {
         }
         String p = rawPermission.startsWith("PERM_") ? rawPermission.substring(5) : rawPermission;
         // Purchasing (subset of INV_* — checked BEFORE generic INV_)
-        if (p.startsWith("INV_PURCHASES_") || p.startsWith("INV_SUPPLIERS_") || p.startsWith("INV_DAILY_PURCHASE_")) {
+        if (p.startsWith("INV_PURCHASES_") || p.startsWith("INV_SUPPLIERS_")
+                || p.startsWith("INV_DAILY_PURCHASE_") || p.equals("PURCHASE_MANAGE")) {
             return PURCHASING;
         }
         // Inventory
-        if (p.startsWith("INV_") || p.equals("REPORTS_INVENTORY_VIEW")) {
+        if (p.startsWith("INV_") || p.equals("INVENTORY_MANAGE")
+                || p.equals("REPORTS_INVENTORY_VIEW") || p.equals("REPORTS_INVENTORY_EXPORT")) {
             return INVENTORY;
         }
         // Finance & Profit Reports
-        if (p.startsWith("FINANCE_") || p.equals("REPORTS_FINANCE_VIEW")
-                || p.equals("REPORTS_PROFIT_VIEW") || p.equals("OWNER_REPORT_VIEW")) {
+        if (p.startsWith("FINANCE_") || p.startsWith("EXPENSE_")
+                || p.equals("REPORTS_FINANCE_VIEW") || p.equals("REPORTS_PROFIT_VIEW")
+                || p.equals("REPORTS_PROFIT_EXPORT") || p.equals("OWNER_REPORT_VIEW")) {
             return FINANCE;
         }
         // Customers, Credit & Loyalty (Pay Later requires a customer!)
-        if (p.startsWith("CUSTOMERS_") || p.equals("POS_REGISTER_PAY_LATER")) {
+        if (p.startsWith("CUSTOMERS_") || p.startsWith("CUSTOMER_")
+                || p.equals("LOYALTY_MANAGE") || p.equals("POS_REGISTER_PAY_LATER")
+                || p.equals("POS_RECURRING_INVOICE_MANAGE")) {
             return CUSTOMERS_LOYALTY;
         }
         // HR & Employees (decoupled from USERS_* / ROLES_*)
-        if (p.startsWith("HR_") || p.startsWith("PAYROLL_") || p.equals("EMPLOYEE_VIEW")) {
+        if (p.startsWith("HR_") || p.startsWith("PAYROLL_")
+                || p.equals("EMPLOYEE_VIEW") || p.equals("EMPLOYEE_MANAGE")) {
             return HR_EMPLOYEES;
         }
         // Kitchen Display (keep DINING_KITCHEN_SEND under DINING_WAITER so QR/Waiter acceptance still works)
@@ -163,11 +169,13 @@ public class FeatureModuleService {
             return QR_MENU;
         }
         // Dining Tables, Reservations, Held Tickets & Waiter
-        if (p.startsWith("DINING_") || p.startsWith("RESERVATION_") || p.equals("HELD_TICKET_RELEASE")) {
+        if (p.startsWith("DINING_") || p.startsWith("RESERVATION_")
+                || p.equals("TABLE_MANAGE") || p.equals("HELD_TICKET_RELEASE")
+                || p.equals("POS_PREDEFINED_TICKETS_MANAGE")) {
             return DINING_WAITER;
         }
         // Activity & Security Audit Logs (vendor-controlled)
-        if (p.equals("AUDIT_LOGS_VIEW") || p.startsWith("AUDIT_LOGS_")) {
+        if (p.equals("AUDIT_LOGS_VIEW") || p.startsWith("AUDIT_LOGS_") || p.equals("REPORTS_AUDIT_VIEW")) {
             return AUDIT_LOGS;
         }
         return null;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -94,10 +95,14 @@ class ReportsHubScreen extends ConsumerWidget {
     ]),
   ];
 
-  /// The sections as [user] sees them: reports they may not open are dropped, and so is a section left empty.
+  /// The sections as [user] sees them: reports they may not open (or whose module is disabled) are dropped, and so is a section left empty.
   static List<HubSection> visibleFor(final AdminUser? user) => [
         for (final HubSection s in sections)
-          if (s.reports.where((r) => user?.canAny(r.permissions) ?? false).toList() case final reports when reports.isNotEmpty)
+          if (s.reports
+              .where((r) =>
+                  (user?.hasModule(FeatureGate.moduleForRoute(r.route)) ?? false) &&
+                  (user?.canAny(r.permissions) ?? false))
+              .toList() case final reports when reports.isNotEmpty)
             HubSection(s.id, s.title, s.icon, reports),
       ];
 

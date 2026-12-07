@@ -14,10 +14,17 @@ class SessionNotifier extends StateNotifier<AsyncValue<AdminUser?>> {
     _auth.onUnauthorized = () {
       if (mounted) logout();
     };
+    _auth.onForbidden = () {
+      if (mounted && !_refreshing) {
+        _refreshing = true;
+        refresh().whenComplete(() => _refreshing = false);
+      }
+    };
     _restore();
   }
 
   final AuthService _auth;
+  bool _refreshing = false;
 
   Future<void> _restore() async {
     final AdminUser? saved = await _auth.restore();

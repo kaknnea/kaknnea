@@ -128,6 +128,8 @@ class AuthService {
             path == '/api/auth/change-username';
         if (e.response?.statusCode == 401 && _token != null && !isCredentialCheck) {
           onUnauthorized?.call();
+        } else if (e.response?.statusCode == 403 && _token != null && path != '/api/auth/me') {
+          onForbidden?.call();
         }
         handler.next(e);
       }));
@@ -142,6 +144,9 @@ class AuthService {
 
   /// Called when the server answers 401 to a signed-in request (the session provider signs out).
   void Function()? onUnauthorized;
+
+  /// Called when the server answers 403 (e.g. MODULE_DISABLED or revoked permission) so the panel refreshes `/api/auth/me`.
+  void Function()? onForbidden;
 
   /// The client every admin API call goes through (it carries the web client header and the bearer token).
   Dio get client => _dio;

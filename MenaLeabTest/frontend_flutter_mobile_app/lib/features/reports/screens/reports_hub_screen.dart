@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 import '../../../core/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/currency_utils.dart';
@@ -44,11 +45,15 @@ class ReportsHubScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Income follows REPORTS_FINANCE_VIEW, expenses and other income their own FINANCE_*_VIEW; profit, COGS and purchase cost need REPORTS_PROFIT_VIEW.
     final user = ref.watch(currentUserProvider);
-    final canViewIncome = FinancialAccess.canViewFinancialReports(user);
-    final canViewCost = ReportsAccess.canViewProfit(user);
-    final canViewExpenses = FinancialAccess.canViewExpenses(user);
-    final canViewOtherIncome = FinancialAccess.canViewOtherIncome(user);
-    final canViewFinancial = canViewIncome || canViewCost || canViewExpenses || canViewOtherIncome;
+    final canInventoryModule = user?.hasModule(ModuleKeys.inventory) ?? true;
+    final canFinanceModule = user?.hasModule(ModuleKeys.finance) ?? true;
+    final canPurchasingModule = user?.hasModule(ModuleKeys.purchasing) ?? true;
+    final canViewIncome = canFinanceModule && FinancialAccess.canViewFinancialReports(user);
+    final canViewCost = canFinanceModule && ReportsAccess.canViewProfit(user);
+    final canViewPurchaseCost = canPurchasingModule && ReportsAccess.canViewProfit(user);
+    final canViewExpenses = canFinanceModule && FinancialAccess.canViewExpenses(user);
+    final canViewOtherIncome = canFinanceModule && FinancialAccess.canViewOtherIncome(user);
+    final canViewFinancial = canViewIncome || canViewCost || canViewPurchaseCost || canViewExpenses || canViewOtherIncome;
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.reportsTitle),
@@ -187,21 +192,23 @@ class ReportsHubScreen extends ConsumerWidget {
           const SizedBox(height: 20),
 
           // ── Inventory section ──
-          _sectionHeader(
-            context,
-            context.l10n.navInventory,
-            Icons.inventory_2_rounded,
-          ),
-          const SizedBox(height: 8),
-          _reportCard(
-            context,
-            icon: Icons.swap_vert_rounded,
-            title: context.l10n.reportsHubStockMovementsTitle,
-            subtitle: context.l10n.reportsHubStockMovementsSubtitle,
-            color: const Color(0xFF6A1B9A),
-            onTap: () => _push(context, const StockMovementScreen()),
-          ),
-          const SizedBox(height: 20),
+          if (canInventoryModule) ...[
+            _sectionHeader(
+              context,
+              context.l10n.navInventory,
+              Icons.inventory_2_rounded,
+            ),
+            const SizedBox(height: 8),
+            _reportCard(
+              context,
+              icon: Icons.swap_vert_rounded,
+              title: context.l10n.reportsHubStockMovementsTitle,
+              subtitle: context.l10n.reportsHubStockMovementsSubtitle,
+              color: const Color(0xFF6A1B9A),
+              onTap: () => _push(context, const StockMovementScreen()),
+            ),
+            const SizedBox(height: 20),
+          ],
 
           // ── Profit & Costs section (REPORTS_VIEW: Owner / Manager / Accountant) ──
           if (canViewFinancial) ...[
@@ -262,7 +269,7 @@ class ReportsHubScreen extends ConsumerWidget {
                 const FinanceEntriesScreen(kind: FinanceKind.income),
               ),
             ),
-            if (canViewCost)
+            if (canViewPurchaseCost)
             _reportCard(
               context,
               icon: Icons.local_shipping_outlined,

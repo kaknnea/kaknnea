@@ -29,13 +29,26 @@ public class UserController {
     private static final String ROLE_ASSIGN = "hasAuthority('PERM_USERS_ROLE_ASSIGN')";
     private static final String PERMISSIONS = "hasAnyAuthority('PERM_USERS_PERMISSIONS_MANAGE')";
     private static final String STORES = "hasAnyAuthority('PERM_USERS_STORES_MANAGE')";
+    private static final String UNLOCK = "hasAuthority('PERM_USERS_UNLOCK')";
+    private static final String CREDENTIALS = "hasAuthority('PERM_USERS_CREDENTIALS_MANAGE')";
     /** The role picker of the account form and of the change-role dialog. */
     private static final String ASSIGNABLE_ROLES = "hasAnyAuthority('PERM_USERS_CREATE', 'PERM_USERS_ROLE_ASSIGN')";
 
     @GetMapping
     @PreAuthorize(READ)
-    public List<UserDtos.UserResponse> list() {
-        return userService.list();
+    public Object list(@RequestParam(required = false) String q,
+                       @RequestParam(required = false) Integer page,
+                       @RequestParam(defaultValue = "25") int size) {
+        List<UserDtos.UserResponse> all = userService.list();
+        if (q != null && !q.isBlank()) {
+            String needle = q.trim().toLowerCase(java.util.Locale.ROOT);
+            all = all.stream().filter(u ->
+                    (u.getEmail() != null && u.getEmail().toLowerCase(java.util.Locale.ROOT).contains(needle))
+                            || (u.getUsername() != null && u.getUsername().toLowerCase(java.util.Locale.ROOT).contains(needle))
+                            || (u.getFullName() != null && u.getFullName().toLowerCase(java.util.Locale.ROOT).contains(needle))
+            ).toList();
+        }
+        return page != null ? com.kaknnea.pos.dto.PageResponse.slice(all, page, size) : all;
     }
 
     /** The role names the caller may give to a user (see UserService#listAssignableRoleNames); needs only user management. */
@@ -68,6 +81,25 @@ public class UserController {
     @PreAuthorize(STATUS)
     public UserDtos.UserResponse setStatus(@PathVariable Long id, @RequestBody UserDtos.UserStatusRequest request) {
         return userService.setStatus(id, request.isActive());
+    }
+
+    /** Unlocks a locked staff account and clears the AUTH rate-limit bucket for their IP & caller IP. */
+    @PostMapping("/{id}/unlock")
+    @PreAuthorize(UNLOCK)
+    public UserDtos.UserResponse unlock(@PathVariable Long id, jakarta.servlet.http.HttpServletRequest request) {
+        String callerIp = request == null ? null : request.getRemoteAddr();
+        return userService.unlock(id, callerIp);
+    }
+
+    /** Changes another user's username and/or password (requires USERS_CREDENTIALS_MANAGE + role hierarchy & store scope). */
+    @PutMapping("/{id}/credentials")
+    @PreAuthorize(CREDENTIALS)
+    public UserDtos.UserResponse updateCredentials(
+            @PathVariable Long id,
+            @RequestBody UserDtos.UserCredentialsUpdateRequest request,
+            jakarta.servlet.http.HttpServletRequest http) {
+        String callerIp = http == null ? null : http.getRemoteAddr();
+        return userService.updateCredentials(id, request, callerIp);
     }
 
     /** One role per user. Needs both rights: managing users and managing roles. Audited; see UserService#setRoles. */

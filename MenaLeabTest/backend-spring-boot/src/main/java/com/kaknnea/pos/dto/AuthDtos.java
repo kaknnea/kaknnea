@@ -9,7 +9,7 @@ import java.util.List;
 public class AuthDtos {
     @Data
     public static class LoginRequest {
-        @Email
+        /** Accepts either a user's email OR their short username (e.g. "owner", "manager"). */
         @NotBlank
         private String email;
         @NotBlank
@@ -35,6 +35,7 @@ public class AuthDtos {
     public static class MeResponse {
         private Long id;
         private String email;
+        private String username;
         private String fullName;
         private List<String> roles;
         private List<String> permissions;
@@ -54,14 +55,19 @@ public class AuthDtos {
         private boolean backofficeAccess;
         /** True for the OWNER: refunds never need a second person. */
         private boolean refundApprovalExempt;
+        /** Vendor-enabled licensed feature module keys (zero-execution client gating). */
+        private List<String> enabledModules;
     }
 
     @Data
     public static class UserResponse {
         private Long id;
         private String email;
+        private String username;
         private String fullName;
         private List<String> roles;
         private List<String> permissions;
+        /** Vendor-enabled licensed feature module keys (zero-execution client gating). */
+        private List<String> enabledModules;
     }
 }

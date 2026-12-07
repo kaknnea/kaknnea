@@ -13,6 +13,8 @@ import java.util.List;
 @RequestMapping("/api/suppliers")
 public class SupplierController {
     private final SupplierService supplierService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.service.FeatureModuleService featureModuleService;
 
     public SupplierController(SupplierService supplierService) {
         this.supplierService = supplierService;
@@ -22,8 +24,21 @@ public class SupplierController {
     @PreAuthorize("hasAnyAuthority('PERM_INV_SUPPLIERS_VIEW', 'PERM_INV_PURCHASES_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
-    public List<SupplierDtos.SupplierResponse> list() {
-        return supplierService.list();
+    public Object list(@RequestParam(required = false) String q,
+                       @RequestParam(required = false) Integer page,
+                       @RequestParam(defaultValue = "25") int size) {
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(com.kaknnea.pos.service.FeatureModuleService.PURCHASING);
+        }
+        List<SupplierDtos.SupplierResponse> all = supplierService.list();
+        if (q != null && !q.isBlank()) {
+            String needle = q.trim().toLowerCase(java.util.Locale.ROOT);
+            all = all.stream().filter(s ->
+                    (s.getName() != null && s.getName().toLowerCase(java.util.Locale.ROOT).contains(needle))
+                            || (s.getPhone() != null && s.getPhone().toLowerCase(java.util.Locale.ROOT).contains(needle))
+            ).toList();
+        }
+        return page != null ? com.kaknnea.pos.dto.PageResponse.slice(all, page, size) : all;
     }
 
     @GetMapping("/{id}")
@@ -31,6 +46,9 @@ public class SupplierController {
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
     public SupplierDtos.SupplierResponse get(@PathVariable Long id) {
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(com.kaknnea.pos.service.FeatureModuleService.PURCHASING);
+        }
         return supplierService.get(id);
     }
 

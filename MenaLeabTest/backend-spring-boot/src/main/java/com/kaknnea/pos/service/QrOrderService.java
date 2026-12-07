@@ -58,6 +58,8 @@ public class QrOrderService {
     private DocumentNumberService documentNumbers;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private PolicyGate policyGate;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private FeatureModuleService featureModuleService;
     private final SaleRepository saleRepository;
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
@@ -105,6 +107,9 @@ public class QrOrderService {
 
     @Transactional(readOnly = true)
     public List<QrPublicDtos.CategoryResponse> listCategories(String tableToken) {
+        if (featureModuleService != null && !featureModuleService.isEnabled(FeatureModuleService.QR_MENU)) {
+            throw new org.springframework.security.access.AccessDeniedException("QR Menu module is not enabled");
+        }
         Long storeId = null;
         if (tableToken != null && !tableToken.isBlank()) {
             RestaurantTable table = requireTable(tableToken);
@@ -161,6 +166,9 @@ public class QrOrderService {
      */
     @Transactional(readOnly = true)
     public List<QrPublicDtos.ProductResponse> listProducts(Integer page, Integer size, String q, Long categoryId, String tableToken) {
+        if (featureModuleService != null && !featureModuleService.isEnabled(FeatureModuleService.QR_MENU)) {
+            throw new org.springframework.security.access.AccessDeniedException("QR Menu module is not enabled");
+        }
         Long storeId = null;
         if (tableToken != null && !tableToken.isBlank()) {
             RestaurantTable table = requireTable(tableToken);
@@ -440,6 +448,9 @@ public class QrOrderService {
     }
 
     private RestaurantTable requireTable(String token) {
+        if (featureModuleService != null && !featureModuleService.isEnabled(FeatureModuleService.QR_MENU)) {
+            throw new com.kaknnea.pos.exception.FeatureDisabledException("QR Menu module is not enabled.");
+        }
         if (token == null || token.isBlank()) {
             throw new ApiException("Invalid table QR code");
         }

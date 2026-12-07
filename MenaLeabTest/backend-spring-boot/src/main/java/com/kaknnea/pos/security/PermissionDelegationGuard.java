@@ -17,23 +17,26 @@ import org.springframework.stereotype.Component;
 @Component
 public class PermissionDelegationGuard {
     public static final String MESSAGE = "You cannot grant permissions you do not possess";
-    public static final String INFRASTRUCTURE_MESSAGE = "Only a system administrator can grant store, register and device permissions";
+    public static final String INFRASTRUCTURE_MESSAGE = "Only a super administrator can grant store, register and device permissions";
 
     private final AuthorityService authorityService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private com.kaknnea.pos.service.FeatureModuleService featureModuleService;
 
     public PermissionDelegationGuard(AuthorityService authorityService) {
         this.authorityService = authorityService;
     }
 
     public boolean callerIsKing() {
-        return RoleConstants.PROTECTED_ROLES.stream().anyMatch(RoleUtil::hasRole);
+        return RoleUtil.hasRole(RoleConstants.SUPER_ADMIN) || RoleUtil.hasRole(RoleConstants.OWNER);
     }
 
     public boolean mayGrantInfrastructure() {
-        return RoleUtil.hasRole(RoleConstants.SYSTEM_ADMIN);
+        return RoleUtil.hasRole(RoleConstants.SUPER_ADMIN);
     }
 
-    /** What the caller may hand out: every permission for a king, otherwise exactly the permissions they hold (names without PERM_). */
+    /** What the caller may hand out: every allowed permission for SUPER_ADMIN/OWNER, otherwise exactly what they hold (names without PERM_). */
     public Set<String> grantable() {
         String me = SecurityUtil.currentUsername();
         Set<String> held = callerIsKing() ? authorityService.allPermissionNames()
@@ -43,6 +46,9 @@ public class PermissionDelegationGuard {
         }
         Set<String> grantable = new TreeSet<>(held);
         grantable.removeIf(InfrastructurePermissions::contains);
+        if (featureModuleService != null) {
+            grantable.removeIf(p -> !featureModuleService.isPermissionAllowed(p));
+        }
         return grantable;
     }
 
@@ -51,8 +57,13 @@ public class PermissionDelegationGuard {
         if (requested == null || requested.isEmpty()) {
             return;
         }
-        if (!mayGrantInfrastructure() && requested.stream().anyMatch(InfrastructurePermissions::contains)) {
-            throw new ActionForbiddenException(INFRASTRUCTURE_MESSAGE);
+        if (!mayGrantInfrastructure()) {
+            if (requested.stream().anyMatch(InfrastructurePermissions::contains)) {
+                throw new ActionForbiddenException(INFRASTRUCTURE_MESSAGE);
+            }
+            if (featureModuleService != null && requested.stream().anyMatch(p -> !featureModuleService.isPermissionAllowed(p))) {
+                throw new ActionForbiddenException("Cannot grant permissions for a disabled feature module");
+            }
         }
         if (!callerIsKing()) {
             requireSubset(grantable(), requested);

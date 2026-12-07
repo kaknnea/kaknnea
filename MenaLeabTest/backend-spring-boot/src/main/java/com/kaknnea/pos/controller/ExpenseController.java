@@ -34,13 +34,25 @@ public class ExpenseController {
 
     @GetMapping
     @PreAuthorize(READ_ACCESS)
-    public List<ExpenseDtos.ExpenseResponse> list(
+    public Object list(
             @RequestParam(required = false) String from,
             @RequestParam(required = false) String to,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) String status,
-            @RequestParam(required = false) Long storeId) {
-        return expenseService.list(from, to, categoryId, status, storeId);
+            @RequestParam(required = false) Long storeId,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(defaultValue = "25") int size) {
+        List<ExpenseDtos.ExpenseResponse> all = expenseService.list(from, to, categoryId, status, storeId);
+        if (q != null && !q.isBlank()) {
+            String needle = q.trim().toLowerCase(java.util.Locale.ROOT);
+            all = all.stream().filter(e ->
+                    (e.getDescription() != null && e.getDescription().toLowerCase(java.util.Locale.ROOT).contains(needle))
+                            || (e.getExpenseNumber() != null && e.getExpenseNumber().toLowerCase(java.util.Locale.ROOT).contains(needle))
+                            || (e.getCategoryNameEn() != null && e.getCategoryNameEn().toLowerCase(java.util.Locale.ROOT).contains(needle))
+            ).toList();
+        }
+        return page != null ? com.kaknnea.pos.dto.PageResponse.slice(all, page, size) : all;
     }
 
     @GetMapping("/summary")

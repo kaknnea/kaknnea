@@ -1,5 +1,6 @@
 package com.kaknnea.pos.service;
 
+import com.kaknnea.pos.config.CacheConfig;
 import com.kaknnea.pos.domain.Store;
 import com.kaknnea.pos.domain.StoreType;
 import com.kaknnea.pos.dto.StoreDtos;
@@ -17,11 +18,13 @@ public class StoreService {
         this.storeRepository = storeRepository;
     }
 
+    @org.springframework.cache.annotation.Cacheable(cacheNames = CacheConfig.STORES, key = "'list'")
     public List<StoreDtos.StoreResponse> list() {
         return storeRepository.findAll().stream().map(this::toResponse).toList();
     }
 
     /** Every store, as id + name only, ordered by name - the choices for where a transfer can send stock. */
+    @org.springframework.cache.annotation.Cacheable(cacheNames = CacheConfig.STORES, key = "'destinations'")
     public List<StoreDtos.StoreDestinationResponse> destinations() {
         return storeRepository.findAll().stream()
                 .sorted(java.util.Comparator.comparing(Store::getName, String.CASE_INSENSITIVE_ORDER)
@@ -40,6 +43,7 @@ public class StoreService {
     private com.kaknnea.pos.repository.StoreSettingsRepository storeSettingsRepository;
 
     /** A new store gets its settings row at once - every value empty, so it inherits all the company values. */
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = CacheConfig.STORES, allEntries = true)
     @org.springframework.transaction.annotation.Transactional
     public StoreDtos.StoreResponse create(StoreDtos.StoreRequest request) {
         Store store = new Store();
@@ -58,6 +62,7 @@ public class StoreService {
         return toResponse(saved);
     }
 
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = CacheConfig.STORES, allEntries = true)
     public StoreDtos.StoreResponse update(Long id, StoreDtos.StoreRequest request) {
         Store store = storeRepository.findById(id).orElseThrow(() -> new ApiException("Store not found"));
         apply(store, request);

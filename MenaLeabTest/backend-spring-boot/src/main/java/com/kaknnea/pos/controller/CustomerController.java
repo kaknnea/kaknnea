@@ -18,6 +18,8 @@ public class CustomerController {
     private final CustomerService customerService;
     private final PaymentService paymentService;
     private final CreditCollectionService creditCollectionService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.service.FeatureModuleService featureModuleService;
 
     public CustomerController(CustomerService customerService, PaymentService paymentService, CreditCollectionService creditCollectionService) {
         this.customerService = customerService;
@@ -28,10 +30,18 @@ public class CustomerController {
     @GetMapping
     @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_LIST_VIEW', 'PERM_POS_REGISTER_VIEW', 'PERM_POS_REGISTER_SELL', "
             + "'PERM_POS_REGISTER_PAY', 'PERM_POS_REGISTER_PAY_LATER', 'PERM_POS_RECEIPTS_VIEW')")
-    public List<CustomerDtos.CustomerResponse> list(
+    public Object list(
             @RequestParam(defaultValue = "") String q,
             @RequestParam(required = false) String type,
-            @RequestParam(required = false) String status) {
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(defaultValue = "25") int size) {
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(com.kaknnea.pos.service.FeatureModuleService.CUSTOMERS_LOYALTY);
+        }
+        if (page != null) {
+            return com.kaknnea.pos.dto.PageResponse.from(customerService.search(q, type, status, Math.max(0, page), Math.min(Math.max(1, size), 200)));
+        }
         return customerService.list(q, type, status);
     }
 
@@ -44,6 +54,9 @@ public class CustomerController {
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(com.kaknnea.pos.service.FeatureModuleService.CUSTOMERS_LOYALTY);
+        }
         return CustomerDtos.CustomerSearchResponse.from(customerService.search(q, type, status, page, size));
     }
 
@@ -51,12 +64,18 @@ public class CustomerController {
     @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_LIST_VIEW', 'PERM_POS_REGISTER_VIEW', 'PERM_POS_REGISTER_SELL', "
             + "'PERM_POS_REGISTER_PAY', 'PERM_POS_REGISTER_PAY_LATER', 'PERM_POS_RECEIPTS_VIEW')")
     public CustomerDtos.CustomerResponse getById(@PathVariable Long id) {
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(com.kaknnea.pos.service.FeatureModuleService.CUSTOMERS_LOYALTY);
+        }
         return customerService.getById(id);
     }
 
     @PostMapping
     @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_LIST_CREATE', 'PERM_POS_REGISTER_SELL', 'PERM_POS_REGISTER_PAY_LATER')")
     public CustomerDtos.CustomerResponse create(@Valid @RequestBody CustomerDtos.CustomerRequest request) {
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(com.kaknnea.pos.service.FeatureModuleService.CUSTOMERS_LOYALTY);
+        }
         return customerService.create(request);
     }
 

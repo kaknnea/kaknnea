@@ -124,7 +124,15 @@ public class QrOrderBroadcastService {
      * button, which needs to label an order CUSTOMER/WAITER/POS) — additive
      * field, no existing consumer reads or is affected by it.
      */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private FeatureModuleService featureModuleService;
+
     public void broadcast(String type, Sale sale, int deltaItemCount) {
+        if (featureModuleService != null
+                && !featureModuleService.isEnabled(FeatureModuleService.DINING_WAITER)
+                && !featureModuleService.isEnabled(FeatureModuleService.QR_MENU)) {
+            return;
+        }
         Map<String, Object> payload = orderPayload(type, sale, deltaItemCount, Instant.now());
         send(payload, sale.getId(), SaleStores.idOf(sale), true);
     }
@@ -168,6 +176,11 @@ public class QrOrderBroadcastService {
      * accepted" without polling.
      */
     public void broadcastOrderAccepted(Sale sale) {
+        if (featureModuleService != null
+                && !featureModuleService.isEnabled(FeatureModuleService.DINING_WAITER)
+                && !featureModuleService.isEnabled(FeatureModuleService.QR_MENU)) {
+            return;
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", "ORDER_ACCEPTED");
         payload.put("saleId", sale.getId());
@@ -192,6 +205,11 @@ public class QrOrderBroadcastService {
      * this same acceptanceStatus via QrOrderService#mapCustomerStatus.
      */
     public void broadcastOrderRejected(Sale sale) {
+        if (featureModuleService != null
+                && !featureModuleService.isEnabled(FeatureModuleService.DINING_WAITER)
+                && !featureModuleService.isEnabled(FeatureModuleService.QR_MENU)) {
+            return;
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", "ORDER_REJECTED");
         payload.put("saleId", sale.getId());
@@ -217,6 +235,9 @@ public class QrOrderBroadcastService {
      * placed) would connect to this same feed.
      */
     public void broadcastKitchenEvent(String type, KitchenTicket ticket) {
+        if (featureModuleService != null && !featureModuleService.isEnabled(FeatureModuleService.KITCHEN_DISPLAY)) {
+            return;
+        }
         Sale sale = ticket.getSale();
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", type);

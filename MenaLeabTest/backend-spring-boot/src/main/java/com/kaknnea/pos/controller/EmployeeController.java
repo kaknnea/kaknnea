@@ -35,10 +35,13 @@ public class EmployeeController {
 
     @GetMapping("/api/employees")
     @PreAuthorize(HR_VIEW)
-    public List<EmployeeDtos.EmployeeResponse> employees(@RequestParam(required = false) String q,
-                                                         @RequestParam(required = false) String status,
-                                                         @RequestParam(required = false) String department) {
-        return employeeService.listEmployees(q, status, department);
+    public Object employees(@RequestParam(required = false) String q,
+                            @RequestParam(required = false) String status,
+                            @RequestParam(required = false) String department,
+                            @RequestParam(required = false) Integer page,
+                            @RequestParam(defaultValue = "25") int size) {
+        List<EmployeeDtos.EmployeeResponse> all = employeeService.listEmployees(q, status, department);
+        return page != null ? com.kaknnea.pos.dto.PageResponse.slice(all, page, size) : all;
     }
 
     @GetMapping("/api/employees/{id}")

@@ -1,5 +1,6 @@
 package com.kaknnea.pos.service;
 
+import com.kaknnea.pos.config.CacheConfig;
 import com.kaknnea.pos.domain.Unit;
 import com.kaknnea.pos.dto.UnitDtos;
 import com.kaknnea.pos.exception.ApiException;
@@ -37,6 +38,7 @@ public class UnitService {
                 .map(this::toResponse);
     }
 
+    @org.springframework.cache.annotation.Cacheable(cacheNames = CacheConfig.UNITS)
     public java.util.List<UnitDtos.UnitResponse> listAll() {
         return unitRepository.findAll().stream().map(this::toResponse).toList();
     }
@@ -45,6 +47,7 @@ public class UnitService {
         return toResponse(findUnit(id));
     }
 
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = CacheConfig.UNITS, allEntries = true)
     @Transactional
     public UnitDtos.UnitResponse create(UnitDtos.UnitRequest request) {
         Unit unit = new Unit();
@@ -52,6 +55,7 @@ public class UnitService {
         return toResponse(unitRepository.save(unit));
     }
 
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = CacheConfig.UNITS, allEntries = true)
     @Transactional
     public UnitDtos.UnitResponse update(Long id, UnitDtos.UnitRequest request) {
         Unit unit = findUnit(id);
@@ -66,6 +70,7 @@ public class UnitService {
         return toResponse(unitRepository.save(unit));
     }
 
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = CacheConfig.UNITS, allEntries = true)
     @Transactional
     public UnitDtos.UnitResponse updateStatus(Long id, boolean active) {
         Unit unit = findUnit(id);

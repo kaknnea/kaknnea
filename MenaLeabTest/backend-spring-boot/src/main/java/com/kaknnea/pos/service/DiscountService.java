@@ -1,5 +1,6 @@
 package com.kaknnea.pos.service;
 
+import com.kaknnea.pos.config.CacheConfig;
 import com.kaknnea.pos.domain.Discount;
 import com.kaknnea.pos.dto.DiscountDtos;
 import com.kaknnea.pos.exception.ApiException;
@@ -23,11 +24,13 @@ import java.util.List;
 public class DiscountService {
     private final DiscountRepository discountRepository;
 
+    @org.springframework.cache.annotation.Cacheable(cacheNames = CacheConfig.DISCOUNTS)
     @Transactional(readOnly = true)
     public List<DiscountDtos.DiscountResponse> list() {
         return discountRepository.findAllByOrderByNameEnAsc().stream().map(this::toResponse).toList();
     }
 
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = CacheConfig.DISCOUNTS, allEntries = true)
     @Transactional
     public DiscountDtos.DiscountResponse create(DiscountDtos.DiscountRequest request) {
         Discount discount = new Discount();
@@ -35,6 +38,7 @@ public class DiscountService {
         return toResponse(discountRepository.save(discount));
     }
 
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = CacheConfig.DISCOUNTS, allEntries = true)
     @Transactional
     public DiscountDtos.DiscountResponse update(Long id, DiscountDtos.DiscountRequest request) {
         Discount discount = discountRepository.findById(id).orElseThrow(() -> new ApiException("Discount not found"));
@@ -42,6 +46,7 @@ public class DiscountService {
         return toResponse(discountRepository.save(discount));
     }
 
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = CacheConfig.DISCOUNTS, allEntries = true)
     @Transactional
     public void delete(Long id) {
         Discount discount = discountRepository.findById(id).orElseThrow(() -> new ApiException("Discount not found"));

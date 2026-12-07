@@ -66,8 +66,14 @@ public class KitchenTicketService {
      * request while kitchen sending is off gets a clear refusal rather than
      * quietly doing nothing.
      */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private FeatureModuleService featureModuleService;
+
     @Transactional
     public KitchenTicketDtos.KitchenTicketResponse createForManualSend(Long saleId) {
+        if (featureModuleService != null && !featureModuleService.isEnabled(FeatureModuleService.KITCHEN_DISPLAY)) {
+            throw new org.springframework.security.access.AccessDeniedException("Kitchen Display module is not enabled");
+        }
         if (!settingsService.isKitchenSendEnabled()) {
             throw new ApiException("Kitchen sending is currently off");
         }

@@ -18,6 +18,8 @@ import java.util.List;
 @RequestMapping("/api/purchase-orders")
 public class PurchaseOrderController {
     private final PurchasingWorkflowService purchasingWorkflowService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.service.FeatureModuleService featureModuleService;
 
     public PurchaseOrderController(PurchasingWorkflowService purchasingWorkflowService) {
         this.purchasingWorkflowService = purchasingWorkflowService;
@@ -36,6 +38,9 @@ public class PurchaseOrderController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) Long storeId) {
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(com.kaknnea.pos.service.FeatureModuleService.PURCHASING);
+        }
         if (page != null) {
             Pageable pageable = PageRequest.of(Math.max(0, page), Math.min(Math.max(1, size), 200),
                     Sort.by(Sort.Direction.DESC, "orderedAt", "id"));
@@ -49,6 +54,9 @@ public class PurchaseOrderController {
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
     public PurchasingWorkflowDtos.PurchaseOrderResponse get(@PathVariable Long id) {
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(com.kaknnea.pos.service.FeatureModuleService.PURCHASING);
+        }
         return purchasingWorkflowService.getPurchaseOrder(id);
     }
 

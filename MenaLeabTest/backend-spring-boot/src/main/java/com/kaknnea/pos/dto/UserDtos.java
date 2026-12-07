@@ -12,6 +12,8 @@ public class UserDtos {
         @Email
         @NotBlank
         private String email;
+        /** Optional short login username (e.g. "cashier1"); auto-derived from email if blank. */
+        private String username;
         @NotBlank
         private String fullName;
         @NotBlank
@@ -25,11 +27,15 @@ public class UserDtos {
     public static class UserResponse {
         private Long id;
         private String email;
+        private String username;
         private String fullName;
         private boolean active;
         private List<String> roles;
         /** True when THIS account holds SYSTEM_GLOBAL_ACCESS (a permission, not a role name): it may use every store. */
         private boolean allStoresAccess;
+        /** True when the account is currently locked out due to repeated failed sign-in attempts. */
+        private boolean locked;
+        private java.time.Instant lockoutUntil;
     }
 
     /** One role per user; {@code roles} is a list only so the API can say clearly that more than one is refused. */
@@ -69,5 +75,13 @@ public class UserDtos {
     @Data
     public static class UserStatusRequest {
         private boolean active;
+    }
+
+    /** Admin/org request to change another user's username and/or password (requires USERS_CREDENTIALS_MANAGE). */
+    @Data
+    public static class UserCredentialsUpdateRequest {
+        private String username;
+        private String newPassword;
+        private String reason;
     }
 }

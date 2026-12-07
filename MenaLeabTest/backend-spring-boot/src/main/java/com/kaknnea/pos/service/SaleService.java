@@ -346,7 +346,8 @@ public class SaleService {
         // an error: acceptance itself must still succeed). The order simply
         // has no kitchen ticket yet, which is already the queue; staff catch
         // it up with the existing Send to Kitchen action once it's back on.
-        if (businessSettingsRepository.findFirstByOrderByIdAsc().map(BusinessSettings::isKitchenSendEnabled).orElse(false)) {
+        if (isModuleEnabled(FeatureModuleService.KITCHEN_DISPLAY)
+                && businessSettingsRepository.findFirstByOrderByIdAsc().map(BusinessSettings::isKitchenSendEnabled).orElse(false)) {
             kitchenTicketService.create(saved.getId());
         }
         broadcastService.broadcastOrderAccepted(saved);
@@ -1027,7 +1028,7 @@ public class SaleService {
             }
             // Same idempotency convention as stockApplied above — settlePoints
             // is a no-op (returns 0) if this sale already settled its points.
-            if (settleLoyalty) {
+            if (settleLoyalty && isModuleEnabled(FeatureModuleService.CUSTOMERS_LOYALTY)) {
                 pointsEarnedThisPayment = loyaltyService.settlePoints(sale);
             }
         }
@@ -2579,7 +2580,17 @@ public class SaleService {
         return toResponse(saved);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private FeatureModuleService featureModuleService;
+
+    private boolean isModuleEnabled(String moduleKey) {
+        return featureModuleService == null || featureModuleService.isEnabled(moduleKey);
+    }
+
     private void applyStockForSale(Sale sale) {
+        if (!isModuleEnabled(FeatureModuleService.INVENTORY)) {
+            return;
+        }
         // The lines are walked in sale order (the order of the receipt), but the rows they move are locked up front in
         // ascending product id - the order every other stock writer uses - so the lock order does not depend on it.
         // Locks are reentrant; a sale with nothing to deduct locks (and resolves a store) for nothing.
@@ -2678,6 +2689,9 @@ public class SaleService {
      * own current claim is never counted against itself.
      */
     public void validateStockAvailableConsideringOpenOrders(Sale sale) {
+        if (!isModuleEnabled(FeatureModuleService.INVENTORY)) {
+            return;
+        }
         // Read-only availability check (nothing is written here); the strict store rule applies where stock is locked and moved.
         // An order that carries a store (a QR / waiter order takes its table's) is checked against THAT store's stock.
         Store store = storeOfOrderForAvailabilityCheck(sale);
@@ -2726,6 +2740,9 @@ public class SaleService {
      *     known yet - nothing is written there, and the strict check runs again before any stock moves.
      */
     private void validateSaleStockAvailable(Sale sale, boolean strictStore, Shift pendingShift) {
+        if (!isModuleEnabled(FeatureModuleService.INVENTORY)) {
+            return;
+        }
         Store store = strictStore ? resolveSaleInventoryStore(sale, pendingShift) : resolveSaleStoreForAvailabilityCheck(sale);
         if (store == null) {
             return; // draft whose store is not known yet: the strict check runs again before any stock moves
@@ -2923,6 +2940,9 @@ public class SaleService {
     }
 
     private void applyReturnStock(Sale sale, List<SaleDtos.RefundLineRequest> refundLines) {
+        if (!isModuleEnabled(FeatureModuleService.INVENTORY)) {
+            return;
+        }
         if (refundLines == null || refundLines.isEmpty()) {
             return;
         }
@@ -2973,6 +2993,9 @@ public class SaleService {
      * markers so the same stock can't be returned twice. A no-op for a ticket that never deducted any.
      */
     private void restoreDeductedStock(Sale sale) {
+        if (!isModuleEnabled(FeatureModuleService.INVENTORY)) {
+            return;
+        }
         if (!sale.isStockApplied()
                 && sale.getLines().stream().noneMatch(l -> safeLineQuantity(l.getStockDeductedQuantity()).signum() > 0)) {
             return;

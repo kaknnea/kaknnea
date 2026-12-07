@@ -20,6 +20,9 @@ public class User extends BaseEntity {
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
+    @Column(unique = true, length = 60)
+    private String username;
+
     @Column(nullable = false, length = 255)
     private String passwordHash;
 

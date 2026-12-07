@@ -31,6 +31,9 @@ public class MeController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.kaknnea.pos.security.StoreAccessService storeAccess;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.service.FeatureModuleService featureModuleService;
+
     public MeController(UserRepository userRepository, AuthorityService authorityService, SecurityPolicyService policy,
             UserStoreService userStoreService) {
         this.userRepository = userRepository;
@@ -51,6 +54,7 @@ public class MeController {
         AuthDtos.MeResponse me = new AuthDtos.MeResponse();
         me.setId(user.getId());
         me.setEmail(user.getEmail());
+        me.setUsername(user.getUsername());
         me.setFullName(user.getFullName());
         me.setRoles(snapshot.roles());
         me.setPermissions(permissions);
@@ -68,6 +72,9 @@ public class MeController {
         me.setCashEventLimit(policy.cashEventLimit());
         me.setRefundApprovalLimit(policy.refundApprovalLimit());
         me.setRefundApprovalExempt(com.kaknnea.pos.util.RoleUtil.hasRole("OWNER") || snapshot.roles().contains("OWNER"));
+        if (featureModuleService != null) {
+            me.setEnabledModules(featureModuleService.enabledModuleKeys());
+        }
         return me;
     }
 }

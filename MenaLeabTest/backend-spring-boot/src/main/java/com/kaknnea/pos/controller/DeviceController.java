@@ -32,8 +32,19 @@ public class DeviceController {
     /** Top management: every device, or one store's with {@code storeId}. Anyone else: only the devices of their own store(s). */
     @GetMapping
     @PreAuthorize(LIST)
-    public List<DeviceDtos.DeviceResponse> list(@RequestParam(required = false) Long storeId) {
-        return deviceService.list(storeId);
+    public Object list(@RequestParam(required = false) Long storeId,
+                       @RequestParam(required = false) String q,
+                       @RequestParam(required = false) Integer page,
+                       @RequestParam(defaultValue = "25") int size) {
+        List<DeviceDtos.DeviceResponse> all = deviceService.list(storeId);
+        if (q != null && !q.isBlank()) {
+            String needle = q.trim().toLowerCase(java.util.Locale.ROOT);
+            all = all.stream().filter(d ->
+                    (d.getTerminalId() != null && d.getTerminalId().toLowerCase(java.util.Locale.ROOT).contains(needle))
+                            || (d.getName() != null && d.getName().toLowerCase(java.util.Locale.ROOT).contains(needle))
+            ).toList();
+        }
+        return page != null ? com.kaknnea.pos.dto.PageResponse.slice(all, page, size) : all;
     }
 
     @PutMapping("/{id}/name")

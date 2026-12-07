@@ -35,6 +35,8 @@ import org.springframework.web.socket.WebSocketSession;
 public class CatalogBroadcastService {
     private final ObjectMapper objectMapper;
     private final Set<WebSocketSession> sessions = ConcurrentHashMap.newKeySet();
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private FeatureModuleService featureModuleService;
 
     public CatalogBroadcastService(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
@@ -55,6 +57,9 @@ public class CatalogBroadcastService {
      * just fanned out to the public channel instead of the staff one.
      */
     public void broadcastCatalogUpdated() {
+        if (featureModuleService != null && !featureModuleService.isEnabled(FeatureModuleService.QR_MENU)) {
+            return;
+        }
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", "CATALOG_UPDATED");
         payload.put("timestamp", Instant.now().toString());

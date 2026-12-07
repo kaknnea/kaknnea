@@ -3,19 +3,25 @@ package com.kaknnea.pos.security;
 import java.util.Set;
 
 /**
- * The role names the SAFETY rules around accounts and roles are written for (nobody but an owner touches an owner or a system administrator,
- * the OWNER role cannot be edited, the last active owner stays). They protect people and roles; they are not how a screen or an endpoint is
- * opened - that is always a permission.
+ * Safety-rule role names for the Vendor (SUPER_ADMIN) > Client Owner (OWNER) > Client Admin (SYSTEM_ADMIN) > Staff
+ * hierarchy.
+ *
+ * <ul>
+ *   <li>{@link #SUPER_ADMIN} — Vendor / System Maintainer (completely outside the client's 5 default roles).</li>
+ *   <li>{@link #OWNER} — Client Business Owner (manages their business and client SYSTEM_ADMIN/staff).</li>
+ *   <li>{@link #SYSTEM_ADMIN} — Client's own internal admin role (under OWNER).</li>
+ * </ul>
  */
 public final class RoleConstants {
     private RoleConstants() {}
 
+    public static final String SUPER_ADMIN = "SUPER_ADMIN";
     public static final String OWNER = "OWNER";
     public static final String SYSTEM_ADMIN = "SYSTEM_ADMIN";
 
-    /** Accounts and roles only an OWNER may create, assign, change or edit. */
-    public static final Set<String> PROTECTED_ROLES = Set.of(OWNER, SYSTEM_ADMIN);
+    /** Protected roles that cannot be created via custom-role endpoint or touched by branch staff. */
+    public static final Set<String> PROTECTED_ROLES = Set.of(SUPER_ADMIN, OWNER, SYSTEM_ADMIN);
 
-    /** Roles nobody may edit (the OWNER holds every permission structurally). */
-    public static final Set<String> LOCKED_ROLES = Set.of(OWNER);
+    /** Structural roles whose permission templates are permanently locked (never editable). */
+    public static final Set<String> LOCKED_ROLES = Set.of(SUPER_ADMIN, OWNER);
 }

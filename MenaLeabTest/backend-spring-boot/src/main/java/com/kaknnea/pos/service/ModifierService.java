@@ -57,6 +57,7 @@ public class ModifierService {
         catalogBroadcastService.broadcastCatalogUpdated();
     }
 
+    @org.springframework.cache.annotation.Cacheable(cacheNames = com.kaknnea.pos.config.CacheConfig.MODIFIERS)
     public List<ModifierDtos.ModifierGroupResponse> listGroups() {
         List<ModifierGroup> groups = groupRepository.findAllByOrderByDisplayOrderAsc();
         groups.forEach(group -> group.getOptions().sort(Comparator.comparingInt(ModifierOption::getDisplayOrder)));
@@ -66,6 +67,9 @@ public class ModifierService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.MODIFIERS, com.kaknnea.pos.config.CacheConfig.QR_PUBLIC_MENU},
+            allEntries = true)
     public ModifierDtos.ModifierGroupResponse createGroup(ModifierDtos.ModifierGroupRequest request) {
         ModifierGroup group = new ModifierGroup();
         applyGroup(group, request);
@@ -77,6 +81,9 @@ public class ModifierService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.MODIFIERS, com.kaknnea.pos.config.CacheConfig.QR_PUBLIC_MENU},
+            allEntries = true)
     public ModifierDtos.ModifierGroupResponse updateGroup(Long id, ModifierDtos.ModifierGroupRequest request) {
         ModifierGroup group = groupRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Modifier group not found"));
@@ -97,6 +104,9 @@ public class ModifierService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.MODIFIERS, com.kaknnea.pos.config.CacheConfig.QR_PUBLIC_MENU},
+            allEntries = true)
     public void deleteGroup(Long id) {
         ModifierGroup group = groupRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Modifier group not found"));
@@ -107,6 +117,9 @@ public class ModifierService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.MODIFIERS, com.kaknnea.pos.config.CacheConfig.QR_PUBLIC_MENU},
+            allEntries = true)
     public ModifierDtos.ModifierOptionResponse addOption(Long groupId, ModifierDtos.ModifierOptionRequest request) {
         ModifierGroup group = groupRepository.findById(groupId)
                 .orElseThrow(() -> new ApiException("Modifier group not found"));
@@ -121,6 +134,9 @@ public class ModifierService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.MODIFIERS, com.kaknnea.pos.config.CacheConfig.QR_PUBLIC_MENU},
+            allEntries = true)
     public ModifierDtos.ModifierOptionResponse updateOption(Long id, ModifierDtos.ModifierOptionRequest request) {
         ModifierOption option = optionRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Modifier option not found"));
@@ -141,6 +157,9 @@ public class ModifierService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.MODIFIERS, com.kaknnea.pos.config.CacheConfig.QR_PUBLIC_MENU},
+            allEntries = true)
     public void deleteOption(Long id) {
         ModifierOption option = optionRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Modifier option not found"));
@@ -159,6 +178,9 @@ public class ModifierService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.MODIFIERS, com.kaknnea.pos.config.CacheConfig.QR_PUBLIC_MENU},
+            allEntries = true)
     public void updateGroupProducts(Long groupId, List<Long> productIds) {
         ModifierGroup group = groupRepository.findById(groupId)
                 .orElseThrow(() -> new ApiException("Modifier group not found"));

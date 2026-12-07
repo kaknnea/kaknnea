@@ -38,9 +38,13 @@ public class UserService {
      */
     @Transactional(readOnly = true)
     public List<UserDtos.UserResponse> list() {
+        boolean superAdmin = RoleUtil.hasRole(RoleConstants.SUPER_ADMIN);
         List<User> users = userRepository.findAll();
         if (storeAccess.hasAllStoresAccess()) {
-            return users.stream().map(this::toResponse).collect(Collectors.toList());
+            return users.stream()
+                    .filter(u -> superAdmin || !holds(u, RoleConstants.SUPER_ADMIN))
+                    .map(this::toResponse)
+                    .collect(Collectors.toList());
         }
         java.util.Set<Long> myStores = storeAccess.usableStoreIds();
         java.util.Set<Long> sharing = myStores.isEmpty()
@@ -53,17 +57,15 @@ public class UserService {
                 .collect(Collectors.toList());
     }
 
-    /**
-     * The names of the roles the caller may give to a user - the same rule {@link #create} and {@link #setRoles} enforce: an OWNER may
-     * give any role, anyone else every role except OWNER and SYSTEM_ADMIN. Names only, so a user manager who cannot read the role
-     * catalogue (PERM_ROLES_VIEW) can still fill the role picker of the account form.
-     */
     @Transactional(readOnly = true)
     public List<String> listAssignableRoleNames() {
+        boolean superAdmin = RoleUtil.hasRole(RoleConstants.SUPER_ADMIN);
         boolean owner = RoleUtil.hasRole(RoleConstants.OWNER);
         return roleRepository.findAll().stream()
                 .map(Role::getName)
-                .filter(name -> owner || !PROTECTED_ROLES.contains(name))
+                .filter(name -> superAdmin
+                        || (owner && !RoleConstants.SUPER_ADMIN.equals(name))
+                        || !PROTECTED_ROLES.contains(name))
                 .sorted()
                 .collect(Collectors.toList());
     }
@@ -73,14 +75,21 @@ public class UserService {
         if (userRepository.findByEmail(request.getEmail()).isPresent()) {
             throw new ApiException("Email already exists");
         }
-        // Only an OWNER creates an OWNER or SYSTEM_ADMIN account; anyone else with USERS_CREATE is refused before anything is saved.
-        if (request.getRoles() != null && !RoleUtil.hasRole(RoleConstants.OWNER)
-                && request.getRoles().stream().anyMatch(PROTECTED_ROLES::contains)) {
-            throw new AccessDeniedException("Only an owner can create an owner or system administrator account");
-        }
+        boolean superAdmin = RoleUtil.hasRole(RoleConstants.SUPER_ADMIN);
+        boolean owner = RoleUtil.hasRole(RoleConstants.OWNER);
+        java.util.List<Role> resolvedRoles = new java.util.ArrayList<>();
         if (request.getRoles() != null) {
             for (String r : request.getRoles()) {
-                requireRoleWithinCaller(roleRepository.findByName(r).orElseThrow(() -> new ApiException("Role not found: " + r)));
+                Role role = roleRepository.findByName(r).orElseThrow(() -> new ApiException("Role not found: " + r));
+                String canonical = role.getName().toUpperCase(java.util.Locale.ROOT);
+                if (!superAdmin && RoleConstants.SUPER_ADMIN.equals(canonical)) {
+                    throw new AccessDeniedException("Only a super administrator can create a SUPER_ADMIN account");
+                }
+                if (!(superAdmin || owner) && PROTECTED_ROLES.contains(canonical)) {
+                    throw new AccessDeniedException("Only an owner or super administrator can create an owner or system administrator account");
+                }
+                requireRoleWithinCaller(role);
+                resolvedRoles.add(role);
             }
         }
         // A general (not Top Management) hires into their own store(s): the account is bound to them below, so the manager keeps seeing it.
@@ -105,14 +114,10 @@ public class UserService {
         }
         User user = new User();
         user.setEmail(request.getEmail());
+        user.setUsername(resolveNewUsername(request.getUsername(), request.getEmail()));
         user.setFullName(request.getFullName());
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        if (request.getRoles() != null) {
-            for (String r : request.getRoles()) {
-                Role role = roleRepository.findByName(r).orElseThrow(() -> new ApiException("Role not found: " + r));
-                user.getRoles().add(role);
-            }
-        }
+        user.getRoles().addAll(resolvedRoles);
         User saved = userRepository.save(user);
         if (!bindTo.isEmpty()) {
             Long actor = jdbc.queryForList("select id from users where email = ?", Long.class, SecurityUtil.currentUsername()).stream().findFirst().orElse(null);
@@ -136,6 +141,7 @@ public class UserService {
 
     @Autowired private com.kaknnea.pos.security.PermissionDelegationGuard delegationGuard;
     @Autowired private com.kaknnea.pos.repository.PermissionRepository permissionRepository;
+    @Autowired(required = false) private com.kaknnea.pos.security.RateLimitFilter rateLimitFilter;
 
     private static final java.util.Set<String> PROTECTED_ROLES = RoleConstants.PROTECTED_ROLES;
 
@@ -143,20 +149,28 @@ public class UserService {
         return u.getRoles().stream().anyMatch(r -> role.equals(r.getName()));
     }
 
-    /** Active users holding the OWNER role, not counting {@code exceptUserId}. */
-    private int otherActiveOwners(Long exceptUserId) {
+    /** Active users holding a given role, not counting {@code exceptUserId}. */
+    private int otherActiveRoleHolders(String roleName, Long exceptUserId) {
         return jdbc.queryForObject("select count(*) from users u join user_roles ur on ur.user_id = u.id join roles r on r.id = ur.role_id "
-                + "where r.name = ? and u.active = 1 and u.id <> ?", Integer.class, RoleConstants.OWNER, exceptUserId);
+                + "where r.name = ? and u.active = 1 and u.id <> ?", Integer.class, roleName, exceptUserId);
     }
 
-    /** Only an OWNER may touch an OWNER or SYSTEM_ADMIN account; nobody may change their own roles or status. */
+    /**
+     * Vendor (SUPER_ADMIN) > Client Owner (OWNER) > Client Admin (SYSTEM_ADMIN) & Staff.
+     * Nobody may change their own roles or status.
+     */
     private void requireMayManage(User target) {
         String me = SecurityUtil.currentUsername();
         if (me != null && me.equalsIgnoreCase(target.getEmail())) {
             throw new AccessDeniedException("You cannot change your own roles or status");
         }
-        if (PROTECTED_ROLES.stream().anyMatch(r -> holds(target, r)) && !RoleUtil.hasRole(RoleConstants.OWNER)) {
-            throw new AccessDeniedException("Only an owner can change an owner or system administrator account");
+        boolean superAdmin = RoleUtil.hasRole(RoleConstants.SUPER_ADMIN);
+        boolean owner = RoleUtil.hasRole(RoleConstants.OWNER);
+        if (holds(target, RoleConstants.SUPER_ADMIN) && !superAdmin) {
+            throw new AccessDeniedException("Only a super administrator can manage a SUPER_ADMIN account");
+        }
+        if (PROTECTED_ROLES.stream().anyMatch(r -> holds(target, r)) && !(superAdmin || owner)) {
+            throw new AccessDeniedException("Only an owner or super administrator can change an owner or system administrator account");
         }
     }
 
@@ -165,7 +179,12 @@ public class UserService {
         User user = userRepository.findById(id).orElseThrow(() -> new ApiException("User not found"));
         requireMayManage(user);
         requireSharesStore(user); // a branch manager switches accounts on and off only in their own store
-        if (!active && user.isActive() && holds(user, RoleConstants.OWNER) && otherActiveOwners(user.getId()) == 0) {
+        if (!active && user.isActive() && holds(user, RoleConstants.SUPER_ADMIN)
+                && otherActiveRoleHolders(RoleConstants.SUPER_ADMIN, user.getId()) == 0) {
+            throw new ApiException("The last active super administrator cannot be disabled");
+        }
+        if (!active && user.isActive() && holds(user, RoleConstants.OWNER)
+                && otherActiveRoleHolders(RoleConstants.OWNER, user.getId()) == 0) {
             throw new ApiException("The last active owner cannot be disabled");
         }
         if (user.isActive() != active) {
@@ -197,10 +216,20 @@ public class UserService {
         requireMayManage(user);
         requireSharesStore(user);
         requireRoleWithinCaller(role);
-        if (PROTECTED_ROLES.contains(role.getName()) && !RoleUtil.hasRole(RoleConstants.OWNER)) {
-            throw new AccessDeniedException("Only an owner can give the " + role.getName() + " role");
+        boolean superAdmin = RoleUtil.hasRole(RoleConstants.SUPER_ADMIN);
+        boolean owner = RoleUtil.hasRole(RoleConstants.OWNER);
+        if (RoleConstants.SUPER_ADMIN.equals(role.getName()) && !superAdmin) {
+            throw new AccessDeniedException("Only a super administrator can give the SUPER_ADMIN role");
         }
-        if (holds(user, RoleConstants.OWNER) && !RoleConstants.OWNER.equals(role.getName()) && user.isActive() && otherActiveOwners(user.getId()) == 0) {
+        if (PROTECTED_ROLES.contains(role.getName()) && !(superAdmin || owner)) {
+            throw new AccessDeniedException("Only an owner or super administrator can give the " + role.getName() + " role");
+        }
+        if (holds(user, RoleConstants.SUPER_ADMIN) && !RoleConstants.SUPER_ADMIN.equals(role.getName())
+                && user.isActive() && otherActiveRoleHolders(RoleConstants.SUPER_ADMIN, user.getId()) == 0) {
+            throw new ApiException("The last active super administrator cannot be demoted");
+        }
+        if (holds(user, RoleConstants.OWNER) && !RoleConstants.OWNER.equals(role.getName())
+                && user.isActive() && otherActiveRoleHolders(RoleConstants.OWNER, user.getId()) == 0) {
             throw new ApiException("The last active owner cannot be demoted");
         }
         List<String> before = user.getRoles().stream().map(Role::getName).sorted().toList();
@@ -224,7 +253,7 @@ public class UserService {
      * SYSTEM_ADMIN is the exception: it is the only way to get a new administrator, so a shop that loses its own is never locked out.
      */
     private void requireRoleWithinCaller(Role role) {
-        if (RoleConstants.SYSTEM_ADMIN.equals(role.getName()) && RoleUtil.hasRole(RoleConstants.OWNER)) {
+        if (RoleUtil.hasRole(RoleConstants.SUPER_ADMIN)) {
             return;
         }
         delegationGuard.requireMayGrant(role.getPermissions().stream().map(com.kaknnea.pos.domain.Permission::getName).toList());
@@ -254,6 +283,9 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserDtos.UserPermissionsResponse getPermissions(Long id) {
         User user = userRepository.findById(id).orElseThrow(() -> new ApiException("User not found"));
+        if (holds(user, RoleConstants.SUPER_ADMIN) && !RoleUtil.hasRole(RoleConstants.SUPER_ADMIN)) {
+            throw new AccessDeniedException("Only a super administrator can view a SUPER_ADMIN account");
+        }
         requireSharesStore(user);
         return permissionsResponse(user);
     }
@@ -287,10 +319,7 @@ public class UserService {
     @Transactional
     public UserDtos.UserPermissionsResponse setPermissions(Long id, UserDtos.UserPermissionsRequest request) {
         User user = userRepository.findById(id).orElseThrow(() -> new ApiException("User not found"));
-        // a SYSTEM_ADMIN may reach an OWNER here, and only here: it is how an owner is given an infrastructure permission
-        if (!(holds(user, RoleConstants.OWNER) && RoleUtil.hasRole(RoleConstants.SYSTEM_ADMIN))) {
-            requireMayManage(user);
-        }
+        requireMayManage(user);
         requireSharesStore(user);
         java.util.Map<String, Long> catalogue = new java.util.HashMap<>();
         permissionRepository.findAll().forEach(p -> catalogue.put(p.getName(), p.getId()));
@@ -328,15 +357,149 @@ public class UserService {
         return permissionsResponse(user);
     }
 
+    /**
+     * Unlocks a staff account locked after failed sign-in attempts (clears failed_login_attempts & lockout_until)
+     * and clears ONLY the AUTH rate-limit bucket for the user's last login IP and the caller's IP so they can sign in immediately.
+     */
+    @Transactional
+    public UserDtos.UserResponse unlock(Long id, String callerIp) {
+        User user = userRepository.findById(id).orElseThrow(() -> new ApiException("User not found"));
+        requireMayManage(user);
+        requireSharesStore(user);
+        user.setFailedLoginAttempts(0);
+        user.setLockoutUntil(null);
+        User saved = userRepository.save(user);
+        if (rateLimitFilter != null) {
+            if (callerIp != null && !callerIp.isBlank()) {
+                rateLimitFilter.resetBuckets(callerIp, "AUTH");
+            }
+            try {
+                List<String> recentIps = jdbc.queryForList(
+                        "select ip_address from login_audit where email = ? and ip_address is not null order by created_at desc limit 3",
+                        String.class, user.getEmail());
+                for (String ip : recentIps) {
+                    if (ip != null && !ip.isBlank()) {
+                        rateLimitFilter.resetBuckets(ip, "AUTH");
+                    }
+                }
+            } catch (Exception ignored) {
+                // login_audit lookup is best-effort
+            }
+        }
+        String primaryRole = user.getRoles().stream().map(Role::getName).findFirst().orElse(null);
+        roleAudit.log(null, primaryRole, user.getId(), "USERS_UNLOCK", "UNLOCK_USER", "account unlocked");
+        return toResponse(saved);
+    }
+
+    private static final java.util.regex.Pattern USERNAME_PATTERN =
+            java.util.regex.Pattern.compile("^[a-z0-9._-]{3,50}$");
+
+    private String resolveNewUsername(String requested, String email) {
+        if (requested != null && !requested.isBlank()) {
+            String normalized = requested.trim().toLowerCase(java.util.Locale.ROOT);
+            if (!USERNAME_PATTERN.matcher(normalized).matches()) {
+                throw new ApiException("Username must be 3-50 characters and contain only lowercase letters, numbers, dots, underscores, or hyphens");
+            }
+            if (userRepository.findByUsernameIgnoreCase(normalized).isPresent()) {
+                throw new ApiException("Username is already taken");
+            }
+            return normalized;
+        }
+        String local = email == null ? "user" : email.trim().toLowerCase(java.util.Locale.ROOT);
+        int at = local.indexOf('@');
+        if (at > 0) {
+            local = local.substring(0, at);
+        }
+        local = local.replaceAll("[^a-z0-9._-]", "");
+        if (local.length() < 3) {
+            local = (local + "usr").substring(0, 3);
+        }
+        if (local.length() > 44) {
+            local = local.substring(0, 44);
+        }
+        String candidate = local;
+        int suffix = 1;
+        while (userRepository.findByUsernameIgnoreCase(candidate).isPresent()) {
+            candidate = local + "_" + suffix++;
+        }
+        return candidate;
+    }
+
+    /**
+     * Allows SUPER_ADMIN (any user), OWNER (SYSTEM_ADMIN & org staff, never SUPER_ADMIN), or authorized
+     * organization staff holding USERS_CREDENTIALS_MANAGE (within role hierarchy & store scope) to change
+     * another user's username and/or password.
+     */
+    @Transactional
+    public UserDtos.UserResponse updateCredentials(Long id, UserDtos.UserCredentialsUpdateRequest request, String callerIp) {
+        User user = userRepository.findById(id).orElseThrow(() -> new ApiException("User not found"));
+        requireMayManage(user);
+        requireSharesStore(user);
+
+        boolean hasUsername = request.getUsername() != null && !request.getUsername().isBlank();
+        boolean hasPassword = request.getNewPassword() != null && !request.getNewPassword().isBlank();
+        if (!hasUsername && !hasPassword) {
+            throw new ApiException("Provide a new username, a new password, or both");
+        }
+
+        StringBuilder summary = new StringBuilder();
+        if (hasUsername) {
+            String normalized = request.getUsername().trim().toLowerCase(java.util.Locale.ROOT);
+            if (!USERNAME_PATTERN.matcher(normalized).matches()) {
+                throw new ApiException("Username must be 3-50 characters and contain only lowercase letters, numbers, dots, underscores, or hyphens");
+            }
+            if (userRepository.existsByUsernameIgnoreCaseAndIdNot(normalized, user.getId())) {
+                throw new ApiException("Username is already taken");
+            }
+            user.setUsername(normalized);
+            summary.append("username");
+        }
+
+        if (hasPassword) {
+            if (request.getNewPassword().length() < 6) {
+                throw new ApiException("Password must be at least 6 characters");
+            }
+            user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+            user.setTokenVersion(user.getTokenVersion() + 1);
+            user.setFailedLoginAttempts(0);
+            user.setLockoutUntil(null);
+            if (!summary.isEmpty()) summary.append("+");
+            summary.append("password");
+        }
+
+        User saved = userRepository.save(user);
+        authorityService.invalidate(saved.getEmail());
+
+        if (hasPassword) {
+            if (rateLimitFilter != null && callerIp != null && !callerIp.isBlank()) {
+                rateLimitFilter.resetBuckets(callerIp, "AUTH");
+            }
+            com.kaknnea.pos.websocket.LiveSessionRevocationEvent.publish(events,
+                    com.kaknnea.pos.websocket.LiveSessionRevocationEvent.forUserSessionsBefore(
+                            saved.getId(), saved.getTokenVersion(), "Password updated by administrator, sign in again"));
+        }
+
+        String primaryRole = saved.getRoles().stream().map(Role::getName).findFirst().orElse(null);
+        String reason = (request.getReason() != null && !request.getReason().isBlank())
+                ? summary + ": " + request.getReason().trim()
+                : "updated " + summary;
+        roleAudit.log(null, primaryRole, saved.getId(), "USERS_CREDENTIALS_MANAGE", "CHANGE_CREDENTIALS", reason);
+        return toResponse(saved);
+    }
+
     private UserDtos.UserResponse toResponse(User user) {
         UserDtos.UserResponse resp = new UserDtos.UserResponse();
         resp.setId(user.getId());
         resp.setEmail(user.getEmail());
+        resp.setUsername(user.getUsername());
         resp.setFullName(user.getFullName());
         resp.setActive(user.isActive());
         resp.setRoles(user.getRoles().stream().map(Role::getName).collect(Collectors.toList()));
         resp.setAllStoresAccess(authorityService.snapshot(user.getEmail()).permissions()
                 .contains(com.kaknnea.pos.security.AuthConstants.SYSTEM_GLOBAL_ACCESS));
+        boolean locked = user.getLockoutUntil() != null && user.getLockoutUntil().isAfter(java.time.Instant.now());
+        resp.setLocked(locked);
+        resp.setLockoutUntil(locked ? user.getLockoutUntil() : null);
         return resp;
     }
 }

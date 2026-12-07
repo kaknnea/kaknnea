@@ -231,14 +231,22 @@ public class SaleController {
 
     @GetMapping
     @PreAuthorize("hasAnyAuthority('PERM_POS_RECEIPTS_VIEW', 'PERM_POS_RECEIPTS_VIEW_ALL')")
-    public java.util.List<SaleDtos.SaleResponse> listSales(
+    public Object listSales(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long shiftId,
             @RequestParam(required = false) Instant dateFrom,
             @RequestParam(required = false) Instant dateTo,
             @RequestParam(required = false) String query,
-            @RequestParam(required = false) Long storeId) {
-        return saleService.listFiltered(shiftId, status, dateFrom, dateTo, query, storeId);
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Long storeId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(defaultValue = "25") int size) {
+        String search = (query != null && !query.isBlank()) ? query : q;
+        java.util.List<SaleDtos.SaleResponse> all = saleService.listFiltered(shiftId, status, dateFrom, dateTo, search, storeId);
+        if (page != null) {
+            return com.kaknnea.pos.dto.PageResponse.slice(all, page, size);
+        }
+        return all;
     }
 
     @PostMapping("/maintenance/migrate-legacy-confirmed-holds")

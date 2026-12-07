@@ -43,6 +43,8 @@ public class SecurityConfig {
 
     private final JwtAuthFilter jwtAuthFilter;
     private final OwnerAuthorityFilter ownerAuthorityFilter;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private RateLimitFilter rateLimitFilter;
 
     @Value("${app.cors.allowed-origins:http://localhost:4200,http://localhost,http://localhost:3000,http://127.0.0.1:3000}")
     private String allowedOriginsRaw;
@@ -65,6 +67,9 @@ public class SecurityConfig {
         http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        if (rateLimitFilter != null) {
+            http.addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class);
+        }
 
         if (devDisableAuth) {
             // DEV ONLY: no token required — permit every request and bypass @PreAuthorize
@@ -97,7 +102,11 @@ public class SecurityConfig {
         } else {
             // PRODUCTION: full role enforcement
             http.authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/api/auth/me", "/api/auth/change-password", "/auth/change-password").authenticated()
+                    .requestMatchers("/api/platform/**").hasRole("SUPER_ADMIN")
+                    .requestMatchers(
+                            "/api/auth/me",
+                            "/api/auth/change-password", "/auth/change-password",
+                            "/api/auth/change-username", "/auth/change-username").authenticated()
                     // Permit both /auth/... and /api/auth/... since frontend may call either path
                     .requestMatchers("/auth/**", "/api/auth/**", "/swagger/**", "/api-docs/**",
                             "/actuator/health", "/media/**", "/api/settings/public/**", "/api/public/qr/**", "/ws/**").permitAll()
@@ -112,7 +121,9 @@ public class SecurityConfig {
             var sessionEndpoints = new org.springframework.security.web.util.matcher.OrRequestMatcher(
                     new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/api/auth/me"),
                     new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/api/auth/change-password"),
-                    new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/auth/change-password"));
+                    new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/auth/change-password"),
+                    new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/api/auth/change-username"),
+                    new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/auth/change-username"));
             var entryPoints = new java.util.LinkedHashMap<org.springframework.security.web.util.matcher.RequestMatcher,
                     org.springframework.security.web.AuthenticationEntryPoint>();
             entryPoints.put(sessionEndpoints, new org.springframework.security.web.authentication.HttpStatusEntryPoint(org.springframework.http.HttpStatus.UNAUTHORIZED));

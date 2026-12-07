@@ -31,6 +31,8 @@ public class HeldTicketStaleReleaseScheduler {
     private static final Logger log = LoggerFactory.getLogger(HeldTicketStaleReleaseScheduler.class);
 
     private final HeldTicketService heldTicketService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private FeatureModuleService featureModuleService;
 
     public HeldTicketStaleReleaseScheduler(HeldTicketService heldTicketService) {
         this.heldTicketService = heldTicketService;
@@ -45,6 +47,9 @@ public class HeldTicketStaleReleaseScheduler {
      */
     @Scheduled(cron = "0 */5 * * * ?")
     public void releaseStaleInProgressTickets() {
+        if (featureModuleService != null && !featureModuleService.isEnabled(FeatureModuleService.DINING_WAITER)) {
+            return;
+        }
         int timeoutMinutes = heldTicketService.shortestStaleTimeoutMinutes();
         Instant cutoff = Instant.now().minus(Duration.ofMinutes(timeoutMinutes));
 
@@ -77,6 +82,9 @@ public class HeldTicketStaleReleaseScheduler {
     /** Voids unpaid DRAFT sales left behind by a cancelled/abandoned Charge so they stop showing as ghost tickets. */
     @Scheduled(cron = "0 */5 * * * ?")
     public void voidAbandonedDrafts() {
+        if (featureModuleService != null && !featureModuleService.isEnabled(FeatureModuleService.DINING_WAITER)) {
+            return;
+        }
         Instant cutoff = Instant.now().minus(ABANDONED_DRAFT_TIMEOUT);
         List<Long> candidates = heldTicketService.findAbandonedDraftIds(cutoff);
         if (candidates.isEmpty()) {

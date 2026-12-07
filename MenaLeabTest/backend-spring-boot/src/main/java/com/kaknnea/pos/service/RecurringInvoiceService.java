@@ -260,9 +260,15 @@ public class RecurringInvoiceService {
     //  Scheduling (runs daily at 2:00 AM)
     // ──────────────────────────────────────────────
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private FeatureModuleService featureModuleService;
+
     @Scheduled(cron = "0 0 2 * * ?")
     @Transactional
     public void scheduledGeneration() {
+        if (featureModuleService != null && !featureModuleService.isEnabled(FeatureModuleService.CUSTOMERS_LOYALTY)) {
+            return;
+        }
         log.info("Recurring invoice scheduler running...");
         int count = generateDueInvoices();
         if (count > 0) {

@@ -184,7 +184,16 @@ public class ProductService {
                 taxContextCheckedAt = 0;
         }
 
+        @org.springframework.beans.factory.annotation.Autowired(required = false)
+        private org.springframework.cache.CacheManager cacheManager;
+
         private void broadcastCatalogUpdated() {
+                if (cacheManager != null) {
+                        var cats = cacheManager.getCache(com.kaknnea.pos.config.CacheConfig.QR_PUBLIC_CATEGORIES);
+                        if (cats != null) cats.clear();
+                        var menu = cacheManager.getCache(com.kaknnea.pos.config.CacheConfig.QR_PUBLIC_MENU);
+                        if (menu != null) menu.clear();
+                }
                 staffBroadcastService.broadcastCatalogUpdated();
                 catalogBroadcastService.broadcastCatalogUpdated();
         }

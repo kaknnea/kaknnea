@@ -33,4 +33,18 @@ public class SecurityDtos {
         private String token;
         private String message;
     }
+
+    @Data
+    public static class UsernameChangeRequest {
+        @NotBlank
+        private String currentPassword;
+        @NotBlank
+        private String newUsername;
+    }
+
+    @Data
+    public static class UsernameChangeResponse {
+        private String username;
+        private String message;
+    }
 }

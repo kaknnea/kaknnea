@@ -37,6 +37,9 @@ public class AuthorityService {
     private final long ttlSeconds;
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
     private volatile Cached allPermissions;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    @org.springframework.context.annotation.Lazy
+    private com.kaknnea.pos.service.FeatureModuleService featureModuleService;
 
     public AuthorityService(JdbcTemplate jdbc, @Value("${app.security.authority-cache-seconds:60}") long ttlSeconds) {
         this.jdbc = jdbc;
@@ -65,8 +68,22 @@ public class AuthorityService {
         // permissions granted to this one user on top of the role (user_permissions, V185)
         perms.addAll(jdbc.queryForList("select distinct p.name from users u join user_permissions up on up.user_id = u.id "
                 + "join permissions p on p.id = up.permission_id where u.email = ?", String.class, email));
-        if (roles.contains("OWNER")) {
-            perms.addAll(ownerPermissionNames());
+        boolean isSuperAdmin = roles.contains(RoleConstants.SUPER_ADMIN);
+        if (isSuperAdmin) {
+            perms.addAll(allPermissionNames());
+        } else {
+            if (roles.contains(RoleConstants.OWNER)) {
+                perms.addAll(ownerPermissionNames());
+            }
+            if (featureModuleService != null) {
+                if (roles.contains(RoleConstants.OWNER) || roles.contains(RoleConstants.SYSTEM_ADMIN)) {
+                    perms.addAll(featureModuleService.selfServicePermissions());
+                }
+                perms.removeIf(p -> !featureModuleService.isPermissionAllowed(p));
+                // Strip vendor-only infrastructure permissions unless explicitly unlocked by self-service toggles
+                Set<String> unlocked = featureModuleService.selfServicePermissions();
+                perms.removeIf(p -> InfrastructurePermissions.contains(p) && !unlocked.contains(p));
+            }
         }
         Snapshot s = new Snapshot(roles, perms);
         cache.put(email, new Cached(s, Instant.now().plusSeconds(ttlSeconds)));
@@ -83,10 +100,13 @@ public class AuthorityService {
         return all;
     }
 
-    /** What the OWNER role holds structurally: every permission except the infrastructure ones. */
+    /** What the OWNER role holds structurally: every allowed permission except the infrastructure ones. */
     public Set<String> ownerPermissionNames() {
         Set<String> owner = new LinkedHashSet<>(allPermissionNames());
         owner.removeIf(InfrastructurePermissions::contains);
+        if (featureModuleService != null) {
+            owner.removeIf(p -> !featureModuleService.isPermissionAllowed(p));
+        }
         return owner;
     }
 

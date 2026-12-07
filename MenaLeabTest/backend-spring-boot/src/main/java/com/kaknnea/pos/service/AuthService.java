@@ -40,6 +40,9 @@ public class AuthService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.kaknnea.pos.security.AuthorityService authorityService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private FeatureModuleService featureModuleService;
+
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
                        LoginAuditRepository loginAuditRepository, PasswordResetTokenRepository passwordResetTokenRepository,
                        DeviceRepository deviceRepository, PermissionRepository permissionRepository) {
@@ -52,10 +55,24 @@ public class AuthService {
         this.permissionRepository = permissionRepository;
     }
 
+    private static final java.util.regex.Pattern USERNAME_PATTERN =
+            java.util.regex.Pattern.compile("^[a-z0-9._-]{3,50}$");
+
     public AuthDtos.LoginResponse login(AuthDtos.LoginRequest request, String ip, String userAgent) {
-        User user = userRepository.findByEmail(request.getEmail()).orElse(null);
+        String identifier = request.getEmail() == null ? "" : request.getEmail().trim();
+        User user;
+        if (identifier.contains("@")) {
+            user = userRepository.findByEmail(identifier)
+                    .or(() -> userRepository.findByEmailIgnoreCase(identifier))
+                    .orElse(null);
+        } else {
+            user = userRepository.findByUsernameIgnoreCase(identifier)
+                    .or(() -> userRepository.findByEmail(identifier))
+                    .or(() -> userRepository.findByEmailIgnoreCase(identifier))
+                    .orElse(null);
+        }
         if (user == null) {
-            logLogin(null, request.getEmail(), false, ip, userAgent);
+            logLogin(null, identifier, false, ip, userAgent);
             throw new ApiException("Invalid credentials");
         }
         if (user.getLockoutUntil() != null && user.getLockoutUntil().isAfter(Instant.now())) {
@@ -114,9 +131,13 @@ public class AuthService {
         AuthDtos.UserResponse userResponse = new AuthDtos.UserResponse();
         userResponse.setId(user.getId());
         userResponse.setEmail(user.getEmail());
+        userResponse.setUsername(user.getUsername());
         userResponse.setFullName(user.getFullName());
         userResponse.setRoles(roles);
         userResponse.setPermissions(permissionList);
+        if (featureModuleService != null) {
+            userResponse.setEnabledModules(featureModuleService.enabledModuleKeys());
+        }
         response.setUser(userResponse);
         logLogin(user, user.getEmail(), true, ip, userAgent);
         return response;
@@ -202,6 +223,33 @@ public class AuthService {
 
         SecurityDtos.PasswordResetResponse resp = new SecurityDtos.PasswordResetResponse();
         resp.setMessage("Password changed successfully");
+        return resp;
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public SecurityDtos.UsernameChangeResponse changeUsername(String email, SecurityDtos.UsernameChangeRequest request) {
+        User user = userRepository.findByEmail(email)
+                .or(() -> userRepository.findByEmailIgnoreCase(email))
+                .orElseThrow(() -> new ApiException("User not found"));
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
+            throw new ApiException("Current password is incorrect");
+        }
+        String normalized = request.getNewUsername() == null ? "" : request.getNewUsername().trim().toLowerCase(java.util.Locale.ROOT);
+        if (!USERNAME_PATTERN.matcher(normalized).matches()) {
+            throw new ApiException("Username must be 3-50 characters and contain only lowercase letters, numbers, dots, underscores, or hyphens");
+        }
+        if (user.getUsername() != null && user.getUsername().equalsIgnoreCase(normalized)) {
+            throw new ApiException("New username must be different from the current username");
+        }
+        if (userRepository.existsByUsernameIgnoreCaseAndIdNot(normalized, user.getId())) {
+            throw new ApiException("Username is already taken");
+        }
+        user.setUsername(normalized);
+        userRepository.save(user);
+
+        SecurityDtos.UsernameChangeResponse resp = new SecurityDtos.UsernameChangeResponse();
+        resp.setUsername(normalized);
+        resp.setMessage("Username changed successfully");
         return resp;
     }
 }

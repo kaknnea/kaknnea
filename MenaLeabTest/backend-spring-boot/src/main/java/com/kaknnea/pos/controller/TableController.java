@@ -26,6 +26,8 @@ public class TableController {
     private static final String ASSIGN_STORE = "hasAnyAuthority('PERM_DINING_TABLES_ASSIGN_STORE')";
 
     private final TableService tableService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.service.FeatureModuleService featureModuleService;
 
     public TableController(TableService tableService) {
         this.tableService = tableService;
@@ -34,18 +36,27 @@ public class TableController {
     @GetMapping
     @PreAuthorize(READ)
     public TableDtos.TablePageResponse search(TableDtos.TableSearchRequest request) {
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(com.kaknnea.pos.service.FeatureModuleService.DINING_WAITER);
+        }
         return tableService.search(request);
     }
 
     @GetMapping("/active")
     @PreAuthorize(READ)
     public List<TableDtos.TableResponse> listActive(@RequestParam(required = false) Long storeId) {
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(com.kaknnea.pos.service.FeatureModuleService.DINING_WAITER);
+        }
         return tableService.listActive(storeId);
     }
 
     @GetMapping("/stats")
     @PreAuthorize(READ)
     public TableDtos.TableStatsResponse getStats(@RequestParam(required = false) Long storeId) {
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(com.kaknnea.pos.service.FeatureModuleService.DINING_WAITER);
+        }
         return tableService.getStats(storeId);
     }
 

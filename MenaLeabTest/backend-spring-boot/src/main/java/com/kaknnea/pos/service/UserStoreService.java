@@ -86,11 +86,29 @@ public class UserStoreService {
         }
     }
 
+    private void requireMayManageTarget(User target, boolean mutating) {
+        boolean superAdmin = com.kaknnea.pos.util.RoleUtil.hasRole(com.kaknnea.pos.security.RoleConstants.SUPER_ADMIN);
+        boolean owner = com.kaknnea.pos.util.RoleUtil.hasRole(com.kaknnea.pos.security.RoleConstants.OWNER);
+        boolean targetIsSuperAdmin = target.getRoles().stream()
+                .anyMatch(r -> com.kaknnea.pos.security.RoleConstants.SUPER_ADMIN.equals(r.getName()));
+        if (targetIsSuperAdmin && !superAdmin) {
+            throw new AccessDeniedException("Only a super administrator can access a SUPER_ADMIN account");
+        }
+        if (mutating) {
+            boolean targetIsProtected = target.getRoles().stream()
+                    .anyMatch(r -> com.kaknnea.pos.security.RoleConstants.PROTECTED_ROLES.contains(r.getName()));
+            if (targetIsProtected && !(superAdmin || owner)) {
+                throw new AccessDeniedException("Only an owner or super administrator can modify store access for a protected account");
+            }
+        }
+    }
+
     /** Administrator view of a user's memberships, revoked ones included. */
     @Transactional(readOnly = true)
     public List<UserStoreDtos.MembershipResponse> listFor(Long userId) {
         requireTopManagement();
-        requireUser(userId);
+        User target = requireUser(userId);
+        requireMayManageTarget(target, false);
         return userStoreRepository.findAllByUserIdWithStore(userId).stream().map(this::toResponse).toList();
     }
 
@@ -103,6 +121,7 @@ public class UserStoreService {
             throw new AccessDeniedException("Not authorized");
         }
         User target = requireUser(userId);
+        requireMayManageTarget(target, true);
         Store store = storeRepository.findById(storeId).orElseThrow(() -> new ApiException("Store not found"));
         UserStore membership = userStoreRepository.findByUserIdAndStoreId(userId, storeId).orElse(null);
         if (membership == null) {
@@ -122,7 +141,8 @@ public class UserStoreService {
     @Transactional
     public void revoke(Long userId, Long storeId) {
         requireTopManagement();
-        requireUser(userId);
+        User target = requireUser(userId);
+        requireMayManageTarget(target, true);
         storeRepository.findById(storeId).orElseThrow(() -> new ApiException("Store not found"));
         userStoreRepository.findByUserIdAndStoreId(userId, storeId).ifPresent(membership -> {
             if (membership.isActive()) {

@@ -46,8 +46,11 @@ public class ShiftController {
 
     @GetMapping
     @PreAuthorize(HISTORY)
-    public List<ShiftDtos.ShiftResponse> list(@RequestParam(required = false) Long storeId) {
-        return shiftService.list(storeId);
+    public Object list(@RequestParam(required = false) Long storeId,
+                       @RequestParam(required = false) Integer page,
+                       @RequestParam(defaultValue = "25") int size) {
+        List<ShiftDtos.ShiftResponse> all = shiftService.list(storeId);
+        return page != null ? com.kaknnea.pos.dto.PageResponse.slice(all, page, size) : all;
     }
 
     @GetMapping("/current")
@@ -58,8 +61,11 @@ public class ShiftController {
 
     @GetMapping("/history")
     @PreAuthorize(HISTORY)
-    public List<ShiftDtos.ShiftResponse> history(@RequestParam(required = false) Long storeId) {
-        return shiftService.list(storeId);
+    public Object history(@RequestParam(required = false) Long storeId,
+                          @RequestParam(required = false) Integer page,
+                          @RequestParam(defaultValue = "25") int size) {
+        List<ShiftDtos.ShiftResponse> all = shiftService.list(storeId);
+        return page != null ? com.kaknnea.pos.dto.PageResponse.slice(all, page, size) : all;
     }
 
     @PostMapping("/open")

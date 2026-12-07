@@ -47,12 +47,16 @@ public class StoreSettingsService {
     // ── store ───────────────────────────────────────────────────────────
 
     @Transactional
+    @org.springframework.cache.annotation.Cacheable(cacheNames = com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS, key = "'store-' + #storeId")
     public StoreSettingsDtos.StoreSettingsResponse getStore(Long storeId) {
         Store store = storeScope.authorize(storeId, "store settings");
         return toResponse(store);
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS, com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS},
+            allEntries = true)
     public StoreSettingsDtos.StoreSettingsResponse updateStore(Long storeId, StoreSettingsDtos.StoreSettingsRequest request) {
         Store store = storeScope.authorize(storeId, "store settings");
         requireLimitsPermissionWhenTouched(request.getValues() == null ? null : request.getValues().keySet(), request.getClear());
@@ -135,6 +139,9 @@ public class StoreSettingsService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS, com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS},
+            allEntries = true)
     public StoreSettingsDtos.StoreSettingsResponse updateCurrentStore(Long sentStoreId, StoreSettingsDtos.StoreSettingsRequest request) {
         return updateStore(currentStoreOrAsk(sentStoreId), request);
     }
@@ -142,12 +149,16 @@ public class StoreSettingsService {
     // ── company ─────────────────────────────────────────────────────────
 
     @Transactional
+    @org.springframework.cache.annotation.Cacheable(cacheNames = com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS, key = "'company'")
     public StoreSettingsDtos.CompanySettingsResponse getCompany() {
         storeScope.requireAllStores("company settings");
         return toCompanyResponse();
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS, com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS},
+            allEntries = true)
     public StoreSettingsDtos.CompanySettingsResponse updateCompany(StoreSettingsDtos.CompanySettingsRequest request) {
         storeScope.requireAllStores("company settings");
         requireLimitsPermissionWhenTouched(request.getValues() == null ? null : request.getValues().keySet(), null);

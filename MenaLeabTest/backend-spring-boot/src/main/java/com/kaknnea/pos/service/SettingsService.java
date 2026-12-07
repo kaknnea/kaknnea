@@ -61,6 +61,7 @@ public class SettingsService {
         this.events = events;
     }
 
+    @org.springframework.cache.annotation.Cacheable(cacheNames = com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS, key = "'default'")
     public SettingsDtos.SettingsResponse get() {
         BusinessSettings settings = findSettingsRecord().orElse(null);
         if (settings == null) {
@@ -105,6 +106,9 @@ public class SettingsService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS, com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS},
+            allEntries = true)
     public SettingsDtos.SettingsResponse update(SettingsDtos.SettingsRequest request) {
         guardRequireShift(request.getRequireShiftForSales(), findSettingsRecord().orElse(null));
         BusinessSettings before = findSettingsRecord().orElse(null);
@@ -165,6 +169,9 @@ public class SettingsService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS, com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS},
+            allEntries = true)
     public SettingsDtos.BusinessSettingsResponse updateBusiness(SettingsDtos.BusinessSettingsRequest request) {
         guardRequireShift(request.getRequireShiftForSales(), findSettingsRecord().orElse(null));
         BusinessSettings before = findSettingsRecord().orElse(null);
@@ -200,6 +207,9 @@ public class SettingsService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS, com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS},
+            allEntries = true)
     public SettingsDtos.InvoiceSettingsResponse updateInvoice(SettingsDtos.InvoiceSettingsRequest request) {
         InvoiceSettings before = invoiceSettingsRepository.findAll().stream().findFirst().orElse(null);
         InvoiceSettings settings = before != null ? before : new InvoiceSettings();
@@ -282,6 +292,7 @@ public class SettingsService {
         return resp;
     }
 
+    @org.springframework.cache.annotation.Cacheable(cacheNames = com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS, key = "'public'")
     public SettingsDtos.PublicSettingsResponse getPublic() {
         BusinessSettings businessSettings = getOrCreateBusinessSettings();
         SettingsDtos.PublicSettingsResponse response = new SettingsDtos.PublicSettingsResponse();
@@ -311,6 +322,9 @@ public class SettingsService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS, com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS},
+            allEntries = true)
     public SettingsDtos.GeneralSettingsResponse updateGeneral(SettingsDtos.GeneralSettingsRequest request) {
         guardRequireShift(request.getRequireShiftForSales(), findSettingsRecord().orElse(null));
         BusinessSettings businessSettings = getOrCreateBusinessSettings();
@@ -363,6 +377,9 @@ public class SettingsService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS, com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS},
+            allEntries = true)
     public SettingsDtos.CompanyProfileSettingsResponse updateCompanyProfile(SettingsDtos.CompanyProfileSettingsRequest request) {
         BusinessSettings settings = getOrCreateBusinessSettings();
         settings.setBusinessName(request.getBusinessName());
@@ -416,6 +433,9 @@ public class SettingsService {
      * "tax enabled" always meant before GLOBAL mode existed), false to NONE.
      */
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS, com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS},
+            allEntries = true)
     public SettingsDtos.TaxSettingsResponse updateTax(SettingsDtos.TaxSettingsRequest request) {
         BusinessSettings business = getOrCreateBusinessSettings();
         if (request.getTaxRate() != null) {
@@ -493,6 +513,9 @@ public class SettingsService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS, com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS},
+            allEntries = true)
     public SettingsDtos.PrinterSettingsResponse updatePrinters(SettingsDtos.PrinterSettingsRequest request) {
         InvoiceSettings settings = getOrCreateInvoiceSettings();
         settings.setPrinterName(request.getPrinterName());
@@ -599,6 +622,9 @@ public class SettingsService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS, com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS},
+            allEntries = true)
     public SettingsDtos.PosLayoutSettingsResponse updatePosLayout(SettingsDtos.PosLayoutSettingsRequest request) {
         BusinessSettings settings = getOrCreateBusinessSettings();
         SettingsDtos.PosLayoutSettingsResponse normalized = normalizePosLayout(copyPosLayout(request));
@@ -617,6 +643,9 @@ public class SettingsService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS, com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS},
+            allEntries = true)
     public SettingsDtos.OpenTicketSettingsResponse updateOpenTicketSettings(SettingsDtos.OpenTicketSettingsRequest request) {
         BusinessSettings settings = getOrCreateBusinessSettings();
         SettingsDtos.OpenTicketSettingsResponse normalized = normalizeOpenTicketSettings(copyOpenTicketSettings(request));
@@ -1002,6 +1031,9 @@ public class SettingsService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS, com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS},
+            allEntries = true)
     public SettingsDtos.PosSettingsResponse updatePosSettings(SettingsDtos.PosSettingsRequest request) {
         BusinessSettings s = getOrCreateBusinessSettings();
         // Field-level rules on top of the endpoint's SETTINGS_POS_MANAGE: sending the value a field already has is not a change.
@@ -1087,6 +1119,9 @@ public class SettingsService {
     }
 
     @Transactional
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {com.kaknnea.pos.config.CacheConfig.BUSINESS_SETTINGS, com.kaknnea.pos.config.CacheConfig.STORE_SETTINGS},
+            allEntries = true)
     public SettingsDtos.DiscountPresetsResponse updateDiscountPresets(SettingsDtos.DiscountPresetsRequest request) {
         BusinessSettings s = getOrCreateBusinessSettings();
         if (request.getPresets() != null) {

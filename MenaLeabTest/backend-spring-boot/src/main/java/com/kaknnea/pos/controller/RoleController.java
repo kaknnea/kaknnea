@@ -69,16 +69,22 @@ public class RoleController {
     @GetMapping("/access")
     @PreAuthorize(VIEW)
     public java.util.Map<String, List<String>> access() {
+        boolean superAdmin = RoleUtil.hasRole(RoleConstants.SUPER_ADMIN);
         boolean owner = RoleUtil.hasRole(RoleConstants.OWNER);
         boolean topManagement = mayEditTemplates(); // role templates are shared by every store: a branch manager edits none
         List<String> editable = new java.util.ArrayList<>();
         List<String> assignable = new java.util.ArrayList<>();
         for (Role r : roleRepository.findAll()) {
             String n = r.getName();
-            if (topManagement && !LOCKED_ROLES.contains(n) && (owner || !RoleConstants.SYSTEM_ADMIN.equals(n))) {
+            if (!superAdmin && RoleConstants.SUPER_ADMIN.equals(n)) {
+                continue;
+            }
+            if (topManagement && !LOCKED_ROLES.contains(n) && (superAdmin || owner || !RoleConstants.SYSTEM_ADMIN.equals(n))) {
                 editable.add(n);
             }
-            if (owner || !(LOCKED_ROLES.contains(n) || RoleConstants.SYSTEM_ADMIN.equals(n))) {
+            if (superAdmin
+                    || (owner && !RoleConstants.SUPER_ADMIN.equals(n))
+                    || !RoleConstants.PROTECTED_ROLES.contains(n)) {
                 assignable.add(n);
             }
         }
@@ -92,9 +98,18 @@ public class RoleController {
     @PreAuthorize(AUDIT)
     public List<java.util.Map<String, Object>> audit(@RequestParam(defaultValue = "200") int limit) {
         int n = Math.max(1, Math.min(limit, 1000));
+        boolean superAdmin = RoleUtil.hasRole(RoleConstants.SUPER_ADMIN);
+        if (superAdmin) {
+            return jdbc.queryForList("select a.id, a.created_at as createdAt, a.action, a.role_name as roleName, a.permission_name as permission, "
+                    + "a.user_id as userId, target.email as userEmail, actor.email as changedBy, a.reason "
+                    + "from role_permission_audit a left join users actor on actor.id = a.actor_id left join users target on target.id = a.user_id "
+                    + "order by a.created_at desc, a.id desc limit ?", n);
+        }
         return jdbc.queryForList("select a.id, a.created_at as createdAt, a.action, a.role_name as roleName, a.permission_name as permission, "
                 + "a.user_id as userId, target.email as userEmail, actor.email as changedBy, a.reason "
                 + "from role_permission_audit a left join users actor on actor.id = a.actor_id left join users target on target.id = a.user_id "
+                + "where (a.role_name is null or a.role_name <> 'SUPER_ADMIN') "
+                + "and (a.user_id is null or not exists (select 1 from user_roles ur join roles r on r.id = ur.role_id where ur.user_id = a.user_id and r.name = 'SUPER_ADMIN')) "
                 + "order by a.created_at desc, a.id desc limit ?", n);
     }
 
@@ -103,13 +118,19 @@ public class RoleController {
     @GetMapping
     @PreAuthorize(VIEW)
     public List<Role> list() {
-        return roleRepository.findAll();
+        boolean superAdmin = RoleUtil.hasRole(RoleConstants.SUPER_ADMIN);
+        return roleRepository.findAll().stream()
+                .filter(r -> superAdmin || !RoleConstants.SUPER_ADMIN.equals(r.getName()))
+                .toList();
     }
 
     @GetMapping("/{id}/permissions")
     @PreAuthorize(VIEW_PERMISSIONS)
     public Set<Permission> rolePermissions(@PathVariable Long id) {
         Role role = roleRepository.findById(id).orElseThrow();
+        if (RoleConstants.SUPER_ADMIN.equals(role.getName()) && !RoleUtil.hasRole(RoleConstants.SUPER_ADMIN)) {
+            throw new AccessDeniedException("Only a super administrator can view SUPER_ADMIN permissions");
+        }
         return role.getPermissions();
     }
 
@@ -135,10 +156,11 @@ public class RoleController {
         requireTopManagement(permissions);
         Role role = roleRepository.findById(id).orElseThrow(() -> new ApiException("Role not found"));
         if (LOCKED_ROLES.contains(role.getName())) {
-            throw new AccessDeniedException("The OWNER role cannot be edited");
+            throw new AccessDeniedException("The " + role.getName() + " role cannot be edited");
         }
-        if (RoleConstants.SYSTEM_ADMIN.equals(role.getName()) && !RoleUtil.hasRole(RoleConstants.OWNER)) {
-            throw new AccessDeniedException("Only an owner can edit the SYSTEM_ADMIN role");
+        if (RoleConstants.SYSTEM_ADMIN.equals(role.getName())
+                && !(RoleUtil.hasRole(RoleConstants.SUPER_ADMIN) || RoleUtil.hasRole(RoleConstants.OWNER))) {
+            throw new AccessDeniedException("Only an owner or super administrator can edit the SYSTEM_ADMIN role");
         }
         return role;
     }

@@ -16,10 +16,18 @@ import java.time.LocalDate;
 public class InventoryController {
     private final InventoryService inventoryService;
     private final StoreAccessService storeAccess;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.service.FeatureModuleService featureModuleService;
 
     public InventoryController(InventoryService inventoryService, StoreAccessService storeAccess) {
         this.inventoryService = inventoryService;
         this.storeAccess = storeAccess;
+    }
+
+    private void requireInventoryModule() {
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(com.kaknnea.pos.service.FeatureModuleService.INVENTORY);
+        }
     }
 
     /**
@@ -45,9 +53,21 @@ public class InventoryController {
     @PreAuthorize("hasAnyAuthority('PERM_INV_STOCK_LEVELS_VIEW', 'PERM_INV_SUMMARY_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
-    public List<InventoryDtos.StockResponse> list(@RequestParam(required = false) Long storeId,
-            @RequestParam(defaultValue = "false") boolean allStores) {
-        return inventoryService.listStocks(readStore(storeId, allStores));
+    public Object list(@RequestParam(required = false) Long storeId,
+            @RequestParam(defaultValue = "false") boolean allStores,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(defaultValue = "25") int size) {
+        requireInventoryModule();
+        List<InventoryDtos.StockResponse> all = inventoryService.listStocks(readStore(storeId, allStores));
+        if (q != null && !q.isBlank()) {
+            String needle = q.trim().toLowerCase(java.util.Locale.ROOT);
+            all = all.stream().filter(s ->
+                    (s.getProductNameEn() != null && s.getProductNameEn().toLowerCase(java.util.Locale.ROOT).contains(needle))
+                            || (s.getProductCode() != null && s.getProductCode().toLowerCase(java.util.Locale.ROOT).contains(needle))
+            ).toList();
+        }
+        return page != null ? com.kaknnea.pos.dto.PageResponse.slice(all, page, size) : all;
     }
 
     @PostMapping("/stocks/in")
@@ -83,6 +103,7 @@ public class InventoryController {
             + "or (hasAuthority('PERM_REPORTS_INVENTORY_VIEW') and hasAuthority('PERM_COST_VIEW'))")
     public InventoryDtos.StockValuationResponse valuation(@RequestParam(required = false) Long storeId,
             @RequestParam(defaultValue = "false") boolean allStores) {
+        requireInventoryModule();
         return inventoryService.valuation(readStore(storeId, allStores));
     }
 
@@ -90,9 +111,22 @@ public class InventoryController {
     @PreAuthorize("hasAnyAuthority('PERM_INV_HISTORY_VIEW', 'PERM_INV_ADJUSTMENTS_VIEW', "
             + AuthConstants.ANY_REPORT_VIEW_AUTHORITIES
             + ")")
-    public java.util.List<InventoryDtos.StockMovementResponse> movements(@RequestParam(required = false) Long storeId,
-            @RequestParam(defaultValue = "false") boolean allStores) {
-        return inventoryService.movements(readStore(storeId, allStores));
+    public Object movements(@RequestParam(required = false) Long storeId,
+            @RequestParam(defaultValue = "false") boolean allStores,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(defaultValue = "25") int size) {
+        requireInventoryModule();
+        java.util.List<InventoryDtos.StockMovementResponse> all = inventoryService.movements(readStore(storeId, allStores));
+        if (q != null && !q.isBlank()) {
+            String needle = q.trim().toLowerCase(java.util.Locale.ROOT);
+            all = all.stream().filter(m ->
+                    (m.getProductNameEn() != null && m.getProductNameEn().toLowerCase(java.util.Locale.ROOT).contains(needle))
+                            || (m.getReason() != null && m.getReason().toLowerCase(java.util.Locale.ROOT).contains(needle))
+                            || (m.getMovementType() != null && m.getMovementType().toLowerCase(java.util.Locale.ROOT).contains(needle))
+            ).toList();
+        }
+        return page != null ? com.kaknnea.pos.dto.PageResponse.slice(all, page, size) : all;
     }
 
     @GetMapping("/counts")
@@ -101,6 +135,7 @@ public class InventoryController {
             + ")")
     public List<InventoryDtos.InventoryCountEntryResponse> counts(@RequestParam LocalDate date,
             @RequestParam(required = false) Long storeId) {
+        requireInventoryModule();
         // A missing store falls back to the caller's single permitted store (else 400); a store the caller may not use is a 403 - except for
         // top management (all-stores access), who may read any store's count sheet.
         storeId = storeAccess.requireReadableStore(storeId).getId();

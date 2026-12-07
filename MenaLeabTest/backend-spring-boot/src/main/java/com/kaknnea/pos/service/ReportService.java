@@ -118,6 +118,8 @@ public class ReportService {
         private StoreScopeGuard storeScope;
         @org.springframework.beans.factory.annotation.Autowired
         private com.kaknnea.pos.security.StoreAccessService storeAccess;
+        @org.springframework.beans.factory.annotation.Autowired(required = false)
+        private FeatureModuleService featureModuleService;
 
         public ReportService(SaleRepository saleRepository, PurchaseRepository purchaseRepository,
                         PurchaseOrderRepository purchaseOrderRepository,
@@ -1718,7 +1720,13 @@ public class ReportService {
         }
 
         private List<ReportDtos.ShiftSummary> shiftSummariesByRange(java.time.Instant start, java.time.Instant end) {
-                var shifts = shiftRepository.findByOpenedAtGreaterThanEqualAndOpenedAtLessThanOrderByOpenedAtAsc(start, end);
+                var shifts = shiftRepository.findByOpenedAtGreaterThanEqualAndOpenedAtLessThanOrderByOpenedAtAsc(start, end)
+                                .stream()
+                                .filter(shift -> reportStoreScope == null || reportStoreScope.admits(
+                                                shift.getStore() != null ? shift.getStore().getId()
+                                                                : shift.getRegister() != null && shift.getRegister().getStore() != null
+                                                                                ? shift.getRegister().getStore().getId() : null))
+                                .toList();
 
                 return shifts.stream().map(shift -> {
                         ReportDtos.ShiftSummary summary = new ReportDtos.ShiftSummary();
@@ -1821,7 +1829,22 @@ public class ReportService {
         private List<AuditLog> auditLogsInRange(LocalDate from, LocalDate to) {
                 var start = reportStart(from);
                 var end = reportEnd(to);
-                return auditLogRepository.findTop500ByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtDesc(start, end);
+                boolean isSuperAdmin = com.kaknnea.pos.util.RoleUtil.hasRole(com.kaknnea.pos.security.RoleConstants.SUPER_ADMIN);
+                Instant enabledSince = (!isSuperAdmin && featureModuleService != null)
+                                ? featureModuleService.enabledSince(FeatureModuleService.AUDIT_LOGS)
+                                : null;
+                if (enabledSince != null && enabledSince.isAfter(start)) {
+                        start = enabledSince;
+                }
+                List<AuditLog> rows = auditLogRepository.findTop500ByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtDesc(start, end);
+                if (isSuperAdmin) {
+                        return rows;
+                }
+                return rows.stream()
+                                .filter(a -> !AuditService.SCOPE_PLATFORM.equalsIgnoreCase(a.getScope()))
+                                .filter(a -> !com.kaknnea.pos.security.RoleConstants.SUPER_ADMIN.equalsIgnoreCase(a.getActorRole()))
+                                .filter(a -> reportStoreScope == null || a.getStoreId() == null || reportStoreScope.admits(a.getStoreId()))
+                                .collect(Collectors.toList());
         }
 
         private ReportDtos.AuditTrailRow toAuditTrailRow(AuditLog log) {

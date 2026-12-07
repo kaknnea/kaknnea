@@ -1,5 +1,6 @@
 package com.kaknnea.pos.service;
 
+import com.kaknnea.pos.config.CacheConfig;
 import com.kaknnea.pos.domain.Category;
 import com.kaknnea.pos.dto.CategoryDtos;
 import com.kaknnea.pos.exception.ApiException;
@@ -28,11 +29,15 @@ public class CategoryService {
         this.userRepository = userRepository;
     }
 
+    @org.springframework.cache.annotation.Cacheable(cacheNames = CacheConfig.CATEGORIES)
     @Transactional(readOnly = true)
     public List<CategoryDtos.CategoryResponse> list() {
         return categoryRepository.findAll().stream().map(categoryMapper::toResponse).collect(Collectors.toList());
     }
 
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {CacheConfig.CATEGORIES, CacheConfig.QR_PUBLIC_CATEGORIES, CacheConfig.QR_PUBLIC_MENU},
+            allEntries = true)
     @Transactional
     public CategoryDtos.CategoryResponse create(CategoryDtos.CategoryRequest request) {
         Category category = new Category();
@@ -50,6 +55,9 @@ public class CategoryService {
         return categoryMapper.toResponse(saved);
     }
 
+    @org.springframework.cache.annotation.CacheEvict(
+            cacheNames = {CacheConfig.CATEGORIES, CacheConfig.QR_PUBLIC_CATEGORIES, CacheConfig.QR_PUBLIC_MENU},
+            allEntries = true)
     @Transactional
     public CategoryDtos.CategoryResponse update(Long id, CategoryDtos.CategoryRequest request) {
         Category category = categoryRepository.findById(id)

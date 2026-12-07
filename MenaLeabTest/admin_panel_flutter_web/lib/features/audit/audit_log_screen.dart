@@ -242,15 +242,16 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
       ),
       if (widget.platformMode)
         SizedBox(
-          width: 140,
+          width: 150,
           child: DropdownButtonFormField<String>(
             initialValue: _scope,
             isDense: true,
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'Scope', border: OutlineInputBorder()),
             items: const [
-              DropdownMenuItem(value: 'ALL', child: Text('All Scopes')),
-              DropdownMenuItem(value: 'PLATFORM', child: Text('PLATFORM')),
-              DropdownMenuItem(value: 'CLIENT', child: Text('CLIENT')),
+              DropdownMenuItem(value: 'ALL', child: Text('All Scopes', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(value: 'PLATFORM', child: Text('PLATFORM', overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(value: 'CLIENT', child: Text('CLIENT', overflow: TextOverflow.ellipsis)),
             ],
             onChanged: (v) => setState(() {
               _scope = v ?? 'ALL';
@@ -259,12 +260,16 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
           ),
         ),
       SizedBox(
-        width: 140,
+        width: 150,
         child: DropdownButtonFormField<String>(
           initialValue: _method,
           isDense: true,
+          isExpanded: true,
           decoration: const InputDecoration(labelText: 'Trigger', border: OutlineInputBorder()),
-          items: [for (final m in _methods) DropdownMenuItem(value: m, child: Text(m == 'ALL' ? 'All Triggers' : m))],
+          items: [
+            for (final m in _methods)
+              DropdownMenuItem(value: m, child: Text(m == 'ALL' ? 'All Triggers' : m, overflow: TextOverflow.ellipsis)),
+          ],
           onChanged: (v) => setState(() {
             _method = v ?? 'ALL';
             _page = 0;
@@ -272,12 +277,16 @@ class _AuditLogScreenState extends ConsumerState<AuditLogScreen> {
         ),
       ),
       SizedBox(
-        width: 190,
+        width: 210,
         child: DropdownButtonFormField<String>(
           initialValue: _app,
           isDense: true,
+          isExpanded: true,
           decoration: const InputDecoration(labelText: 'Source App', border: OutlineInputBorder()),
-          items: [for (final a in _apps) DropdownMenuItem(value: a, child: Text(a == 'ALL' ? 'All Apps' : a))],
+          items: [
+            for (final a in _apps)
+              DropdownMenuItem(value: a, child: Text(a == 'ALL' ? 'All Apps' : a, overflow: TextOverflow.ellipsis)),
+          ],
           onChanged: (v) => setState(() {
             _app = v ?? 'ALL';
             _page = 0;

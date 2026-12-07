@@ -5,6 +5,7 @@ import 'package:pos_core_commons/pos_core_commons.dart';
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
 import '../../core/widgets/data_view.dart';
+import '../../core/widgets/pagination_bar.dart';
 import '../employees/employee_form_screen.dart' show apiErrorText;
 import 'access_api.dart';
 import 'permission_tree.dart';
@@ -87,6 +88,8 @@ class _PermissionCatalogScreenState extends ConsumerState<PermissionCatalogScree
   final TextEditingController _search = TextEditingController();
   String? _group;
   bool _showLegacy = false;
+  int _page = 0;
+  int _pageSize = 25;
 
   @override
   void dispose() {
@@ -112,7 +115,7 @@ class _PermissionCatalogScreenState extends ConsumerState<PermissionCatalogScree
         child: TextField(
           key: const ValueKey('catalog-search'),
           controller: _search,
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() => _page = 0),
           decoration: const InputDecoration(
             isDense: true,
             border: OutlineInputBorder(),
@@ -140,7 +143,10 @@ class _PermissionCatalogScreenState extends ConsumerState<PermissionCatalogScree
                 const DropdownMenuItem(value: '', child: Text('Every menu')),
                 for (final (String id, String title) in groups) DropdownMenuItem(value: id, child: Text(title)),
               ],
-              onChanged: (v) => setState(() => _group = (v == null || v.isEmpty) ? null : v),
+              onChanged: (v) => setState(() {
+                _group = (v == null || v.isEmpty) ? null : v;
+                _page = 0;
+              }),
             ),
           ),
         ),
@@ -149,11 +155,22 @@ class _PermissionCatalogScreenState extends ConsumerState<PermissionCatalogScree
         key: const ValueKey('catalog-legacy'),
         label: const Text('Show legacy'),
         selected: _showLegacy,
-        onSelected: (v) => setState(() => _showLegacy = v),
+        onSelected: (v) => setState(() {
+          _showLegacy = v;
+          _page = 0;
+        }),
       ),
     ];
     final actions = [
-      IconButton(key: const ValueKey('catalog-refresh'), tooltip: 'Refresh', onPressed: () => ref.invalidate(permissionCatalogProvider), icon: const Icon(Icons.refresh)),
+      IconButton(
+        key: const ValueKey('catalog-refresh'),
+        tooltip: 'Refresh',
+        onPressed: () {
+          ref.invalidate(permissionCatalogProvider);
+          ref.invalidate(rolesProvider);
+        },
+        icon: const Icon(Icons.refresh),
+      ),
     ];
 
     if (catalogue.isLoading) {
@@ -184,111 +201,147 @@ class _PermissionCatalogScreenState extends ConsumerState<PermissionCatalogScree
       }
     }
 
+    final int totalAll = all.where((e) => _showLegacy || !e.legacy).length;
+    final int totalPages = visible.isEmpty ? 1 : (visible.length / _pageSize).ceil();
+    final int safePage = _page.clamp(0, totalPages - 1);
+    final int startIdx = safePage * _pageSize;
+    final List<CatalogEntry> pageRows = visible.skip(startIdx).take(_pageSize).toList();
+
     return DataView(
       filters: filters,
       actions: actions,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('${visible.length} of ${all.where((e) => _showLegacy || !e.legacy).length} permissions', key: const ValueKey('catalog-count')),
-          const SizedBox(height: 12),
-          if (visible.isEmpty) const DataViewMessage(icon: Icons.search_off, title: 'No permission matches'),
-          for (final (String id, String title) in groups)
-            if (visible.where((e) => e.groupId == id).toList() case final rows when rows.isNotEmpty) ...[
-              _GroupTable(id: id, title: title, rows: rows, heldBy: roles == null ? null : heldBy),
-              const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                key: const ValueKey('catalog-index-all'),
+                label: Text('All ($totalAll)'),
+                selected: _group == null,
+                onSelected: (_) => setState(() {
+                  _group = null;
+                  _page = 0;
+                }),
+              ),
+              for (final (String id, String title) in groups)
+                ChoiceChip(
+                  key: ValueKey('catalog-index-$id'),
+                  label: Text('$title (${all.where((e) => (_showLegacy || !e.legacy) && e.groupId == id).length})'),
+                  selected: _group == id,
+                  onSelected: (_) => setState(() {
+                    _group = id;
+                    _page = 0;
+                  }),
+                ),
             ],
+          ),
+          const SizedBox(height: 12),
+          Text('${visible.length} of $totalAll permissions', key: const ValueKey('catalog-count')),
+          const SizedBox(height: 12),
+          if (visible.isEmpty)
+            const DataViewMessage(icon: Icons.search_off, title: 'No permission matches')
+          else
+            Card(
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _CatalogPagedTable(
+                    startIndex: startIdx,
+                    rows: pageRows,
+                    heldBy: roles == null ? null : heldBy,
+                  ),
+                  const Divider(height: 1),
+                  PaginationBar(
+                    page: safePage,
+                    pageSize: _pageSize,
+                    totalElements: visible.length,
+                    onPageChanged: (p) => setState(() => _page = p),
+                    onPageSizeChanged: (s) => setState(() {
+                      _pageSize = s;
+                      _page = 0;
+                    }),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-class _GroupTable extends StatelessWidget {
-  const _GroupTable({required this.id, required this.title, required this.rows, required this.heldBy});
+class _CatalogPagedTable extends StatelessWidget {
+  const _CatalogPagedTable({required this.startIndex, required this.rows, required this.heldBy});
 
-  final String id;
-  final String title;
+  final int startIndex;
   final List<CatalogEntry> rows;
-
-  /// Permission -> the roles that hold it; null when the caller may not read roles.
   final Map<String, List<String>>? heldBy;
 
   @override
   Widget build(final BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final IconData icon = PermissionTree.groups.where((g) => g.id == id).map((g) => g.icon).firstOrNull ??
-        (id == 'legacy' ? Icons.history_toggle_off : Icons.more_horiz);
-    return Card(
-      key: ValueKey('catalog-group-$id'),
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(children: [
-              Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(width: 8),
-              Text('${rows.length}', style: TextStyle(color: scheme.onSurfaceVariant)),
-            ]),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: constraints.maxWidth),
+          child: DataTable(
+            dataRowMinHeight: 44,
+            dataRowMaxHeight: 72,
+            columns: [
+              const DataColumn(label: Text('#'), numeric: true),
+              const DataColumn(label: Text('Module / Menu')),
+              const DataColumn(label: Text('Permission')),
+              const DataColumn(label: Text('Title')),
+              const DataColumn(label: Text('Kind')),
+              const DataColumn(label: Text('What it does')),
+              if (heldBy != null) const DataColumn(label: Text('Held by')),
+            ],
+            rows: [
+              for (int i = 0; i < rows.length; i++)
+                () {
+                  final e = rows[i];
+                  return DataRow(
+                    cells: [
+                      DataCell(Text('${startIndex + i + 1}', style: TextStyle(color: scheme.onSurfaceVariant))),
+                      DataCell(Text(e.groupTitle, style: const TextStyle(fontWeight: FontWeight.w500))),
+                      DataCell(SelectableText(
+                        e.name,
+                        key: ValueKey('catalog-row-${e.name}'),
+                        style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                      )),
+                      DataCell(Text(e.title)),
+                      DataCell(Tooltip(
+                        message: switch (e.kind) {
+                          'Screen' => 'Opens a screen (and its menu entry)',
+                          'Action' => 'An action on ${e.screen}: useless without that screen',
+                          'Legacy' => 'Nothing checks it any more; never offered in the editors',
+                          _ => 'Not placed on a menu',
+                        },
+                        child: Text(e.screen == null ? e.kind : 'Action · ${e.screen}',
+                            style: TextStyle(color: e.legacy ? scheme.error : null)),
+                      )),
+                      DataCell(ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: Text((e.description ?? '').isEmpty ? '—' : e.description!, maxLines: 3, overflow: TextOverflow.ellipsis),
+                      )),
+                      if (heldBy != null)
+                        DataCell(ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 280),
+                          child: Text((heldBy![e.name] ?? const []).isEmpty ? 'No role' : heldBy![e.name]!.join(', '),
+                              maxLines: 2, overflow: TextOverflow.ellipsis),
+                        )),
+                    ],
+                  );
+                }(),
+            ],
           ),
-          LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                child: DataTable(
-                  dataRowMinHeight: 44,
-                  dataRowMaxHeight: 72,
-                  columns: [
-                    const DataColumn(label: Text('Permission')),
-                    const DataColumn(label: Text('Title')),
-                    const DataColumn(label: Text('Kind')),
-                    const DataColumn(label: Text('What it does')),
-                    if (heldBy != null) const DataColumn(label: Text('Held by')),
-                  ],
-                  rows: [
-                    for (final e in rows)
-                      DataRow(
-                        cells: [
-                          DataCell(SelectableText(
-                            e.name,
-                            key: ValueKey('catalog-row-${e.name}'),
-                            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                          )),
-                          DataCell(Text(e.title)),
-                          DataCell(Tooltip(
-                            message: switch (e.kind) {
-                              'Screen' => 'Opens a screen (and its menu entry)',
-                              'Action' => 'An action on ${e.screen}: useless without that screen',
-                              'Legacy' => 'Nothing checks it any more; never offered in the editors',
-                              _ => 'Not placed on a menu',
-                            },
-                            child: Text(e.screen == null ? e.kind : 'Action · ${e.screen}',
-                                style: TextStyle(color: e.legacy ? scheme.error : null)),
-                          )),
-                          DataCell(ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 480),
-                            child: Text((e.description ?? '').isEmpty ? '—' : e.description!, maxLines: 3, overflow: TextOverflow.ellipsis),
-                          )),
-                          if (heldBy != null)
-                            DataCell(ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 320),
-                              child: Text((heldBy![e.name] ?? const []).isEmpty ? 'No role' : heldBy![e.name]!.join(', '),
-                                  maxLines: 2, overflow: TextOverflow.ellipsis),
-                            )),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

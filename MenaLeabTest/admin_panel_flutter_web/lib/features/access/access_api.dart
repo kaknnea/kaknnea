@@ -30,24 +30,28 @@ class UserAccess {
 
   static bool canAddUser(final AdminUser? u) => u?.can('USERS_CREATE') ?? false;
   static bool canSetUserStatus(final AdminUser? u) => u?.can('USERS_STATUS_MANAGE') ?? false;
+  static bool canUnlockUser(final AdminUser? u) => u?.can('USERS_UNLOCK') ?? false;
+  static bool canManageCredentials(final AdminUser? u) => u?.can('USERS_CREDENTIALS_MANAGE') ?? false;
   static bool canManageUserPermissions(final AdminUser? u) => u?.can('USERS_PERMISSIONS_MANAGE') ?? false;
   static bool canAssignRoles(final AdminUser? u) => u?.can('USERS_ROLE_ASSIGN') ?? false;
   static bool canEditRolePermissions(final AdminUser? u) => u?.can('ROLES_PERMISSIONS_EDIT') ?? false;
   static bool canViewRoleAudit(final AdminUser? u) => u?.can('ROLES_AUDIT_VIEW') ?? false;
   static bool canViewCatalog(final AdminUser? u) => u?.can('ROLES_CATALOG_VIEW') ?? false;
+  static bool isSuperAdmin(final AdminUser? u) => u?.roles.contains('SUPER_ADMIN') ?? false;
   static bool isOwner(final AdminUser? u) => u?.roles.contains('OWNER') ?? false;
 
   /// Creating a role (V204): ROLES_CREATE AND the all-stores scope - role templates are shared by every store (the server's rule).
   static bool canCreateRoles(final AdminUser? u) => (u?.can('ROLES_CREATE') ?? false) && (u?.allStoresAccess ?? false);
 
-  /// "Grant all" on [role]: only for a holder of ROLES_GRANT_ALL or an OWNER, with the all-stores scope; never on OWNER (it holds every
-  /// permission by design) and on SYSTEM_ADMIN for an OWNER only - the server's `requireEditable` for the grant-all endpoint.
+  /// "Grant all" on [role]: only for a holder of ROLES_GRANT_ALL or an OWNER/SUPER_ADMIN, with the all-stores scope; never on OWNER or
+  /// SUPER_ADMIN (locked structural roles) and on SYSTEM_ADMIN for an OWNER or SUPER_ADMIN only.
   static bool canGrantAll(final AdminUser? u, final String role) =>
       u != null &&
-      (u.can('ROLES_GRANT_ALL') || isOwner(u)) &&
+      (u.can('ROLES_GRANT_ALL') || isOwner(u) || isSuperAdmin(u)) &&
       u.allStoresAccess &&
       role != 'OWNER' &&
-      (role != 'SYSTEM_ADMIN' || isOwner(u));
+      role != 'SUPER_ADMIN' &&
+      (role != 'SYSTEM_ADMIN' || isOwner(u) || isSuperAdmin(u));
 }
 
 /// Top management may hand out store access: the server's all-stores scope AND USERS_STORES_MANAGE (`UserStoreService` on the server).
@@ -107,8 +111,8 @@ class RoleAccess {
   final Set<String> lockedPermissions;
   final bool known;
 
-  bool canEdit(final String role) => known ? editable.contains(role) : role != 'OWNER';
-  bool canAssign(final String role) => known ? assignable.contains(role) : role != 'OWNER';
+  bool canEdit(final String role) => known ? editable.contains(role) : (role != 'OWNER' && role != 'SUPER_ADMIN');
+  bool canAssign(final String role) => known ? assignable.contains(role) : (role != 'OWNER' && role != 'SUPER_ADMIN');
 }
 
 final rolesProvider = FutureProvider.autoDispose<List<RoleModel>>((ref) async {
@@ -224,27 +228,32 @@ final roleAuditProvider = FutureProvider.autoDispose.family<List<RoleAuditEntry>
 
 /// Why [role] cannot be edited by [user], or null when it can (the POS's rule). OWNER is always locked: it holds every permission by design.
 String? roleLockReason(final RoleModel role, final AdminUser? user, final RoleAccess access) {
-  if (role.name == 'OWNER') return 'The OWNER role always has every permission and cannot be edited.';
+  if (role.name == 'SUPER_ADMIN') return 'The SUPER_ADMIN vendor role is permanently locked and cannot be edited.';
+  if (role.name == 'OWNER') return 'The OWNER role always has every business permission and cannot be edited.';
   if (!UserAccess.canEditRolePermissions(user)) return 'Editing role permissions needs the "Edit role permissions" right.';
   if (!access.canEdit(role.name)) {
     return access.known && access.editable.isEmpty
         ? 'Only top management edits role templates. Give staff individual permissions from User Accounts instead.'
-        : 'Only an owner can edit this role.';
+        : 'Only an owner or super administrator can edit this role.';
   }
   return null;
 }
 
 // ── Roles a caller may hand out ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/// Roles only an OWNER / SYSTEM_ADMIN may give. The server enforces it; the pickers just do not offer them to anyone else.
-const Set<String> kProtectedRoles = {'OWNER', 'SYSTEM_ADMIN'};
+/// Protected roles: SUPER_ADMIN is vendor-only; OWNER and SYSTEM_ADMIN require OWNER or SUPER_ADMIN.
+const Set<String> kProtectedRoles = {'SUPER_ADMIN', 'OWNER', 'SYSTEM_ADMIN'};
 
 /// Offered when the server cannot be asked which roles the caller may assign; the server still validates the pick.
 const List<String> kFallbackAssignableRoles = ['ACCOUNTANT', 'CASHIER', 'MANAGER'];
 
 List<String> selectableRoleNames(final AdminUser? caller, final Iterable<String> names) {
-  final bool mayGrantProtected = caller != null && caller.roles.any(kProtectedRoles.contains);
-  return [for (final n in names) if (mayGrantProtected || !kProtectedRoles.contains(n)) n];
+  final bool superAdmin = UserAccess.isSuperAdmin(caller);
+  final bool owner = UserAccess.isOwner(caller);
+  return [
+    for (final n in names)
+      if (superAdmin || (owner && n != 'SUPER_ADMIN') || !kProtectedRoles.contains(n)) n,
+  ];
 }
 
 /// The role names a "new account" / "change role" picker offers (the POS's `assignableRoleNames`): from the role catalogue when it could be
@@ -278,29 +287,38 @@ class UserAccount {
   const UserAccount({
     required this.id,
     required this.email,
+    this.username,
     required this.fullName,
     this.active = true,
     this.roles = const [],
     this.allStoresAccess = false,
+    this.locked = false,
+    this.lockoutUntil,
   });
 
   factory UserAccount.fromJson(final Map<String, dynamic> json) => UserAccount(
         id: (json['id'] as num?)?.toInt() ?? 0,
         email: json['email'] as String? ?? '',
+        username: json['username'] as String?,
         fullName: json['fullName'] as String? ?? '',
         active: json['active'] as bool? ?? true,
         roles: [for (final r in (json['roles'] as List<dynamic>?) ?? const []) '$r'],
         allStoresAccess: json['allStoresAccess'] == true,
+        locked: json['locked'] == true,
+        lockoutUntil: json['lockoutUntil'] as String?,
       );
 
   final int id;
   final String email;
+  final String? username;
   final String fullName;
   final bool active;
   final List<String> roles;
 
   /// The server's flag for THIS account: it may use every store (the "All stores" badge).
   final bool allStoresAccess;
+  final bool locked;
+  final String? lockoutUntil;
 }
 
 final usersProvider = FutureProvider.autoDispose<List<UserAccount>>((ref) async {
@@ -311,6 +329,7 @@ final usersProvider = FutureProvider.autoDispose<List<UserAccount>>((ref) async 
 Future<UserAccount> createUser(
   final AuthService auth, {
   required String email,
+  String? username,
   required String fullName,
   required String password,
   required String role,
@@ -318,10 +337,29 @@ Future<UserAccount> createUser(
 }) async {
   final response = await auth.client.post<Map<String, dynamic>>('/api/users', data: {
     'email': email,
+    if (username != null && username.trim().isNotEmpty) 'username': username.trim(),
     'fullName': fullName,
     'password': password,
     'roles': [role],
     'storeId': ?storeId,
+  });
+  return UserAccount.fromJson(response.data ?? const {});
+}
+
+Future<void> unlockUser(final AuthService auth, final int userId) =>
+    auth.client.post<Map<String, dynamic>>('/api/users/$userId/unlock');
+
+Future<UserAccount> updateUserCredentials(
+  final AuthService auth,
+  final int userId, {
+  String? username,
+  String? newPassword,
+  String? reason,
+}) async {
+  final response = await auth.client.put<Map<String, dynamic>>('/api/users/$userId/credentials', data: {
+    if (username != null && username.trim().isNotEmpty) 'username': username.trim(),
+    if (newPassword != null && newPassword.isNotEmpty) 'newPassword': newPassword,
+    if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
   });
   return UserAccount.fromJson(response.data ?? const {});
 }

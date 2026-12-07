@@ -47,8 +47,10 @@ Future<FakeBackend> _pump(WidgetTester tester, {List<String> permissions = _hrAn
 }
 
 Future<void> _open(WidgetTester tester, String group, String route) async {
-  await tester.tap(find.byKey(ValueKey('nav-group-$group')));
-  await tester.pumpAndSettle();
+  if (find.byKey(ValueKey('nav-$route')).evaluate().isEmpty) {
+    await tester.tap(find.byKey(ValueKey('nav-group-$group')));
+    await tester.pumpAndSettle();
+  }
   await tester.tap(find.byKey(ValueKey('nav-$route')));
   await tester.pumpAndSettle();
 }

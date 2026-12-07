@@ -10,23 +10,28 @@ class AdminUser {
   const AdminUser({
     required this.id,
     required this.email,
+    this.username,
     required this.fullName,
     required this.roles,
     required this.permissions,
     this.allStoresAccess = false,
+    this.enabledModules,
   });
 
   factory AdminUser.fromJson(final Map<String, dynamic> json) => AdminUser(
         id: (json['id'] as num).toInt(),
         email: json['email'] as String,
+        username: json['username'] as String?,
         fullName: (json['fullName'] as String?) ?? '',
         roles: ((json['roles'] as List<dynamic>?) ?? const []).cast<String>(),
         permissions: ((json['permissions'] as List<dynamic>?) ?? const []).cast<String>(),
         allStoresAccess: json['allStoresAccess'] == true,
+        enabledModules: json['enabledModules'] is List ? (json['enabledModules'] as List<dynamic>).cast<String>() : null,
       );
 
   final int id;
   final String email;
+  final String? username;
   final String fullName;
   final List<String> roles;
   final List<String> permissions;
@@ -34,6 +39,14 @@ class AdminUser {
   /// Top management: the server lets this user use every store (`allStoresAccess` of `GET /api/auth/me`, SYSTEM_GLOBAL_ACCESS). Only they
   /// get the store switcher and the Global Dashboard; everyone else reads their own store.
   final bool allStoresAccess;
+
+  /// Vendor-enabled licensed feature modules (zero-execution client gating).
+  final List<String>? enabledModules;
+
+  bool get isSuperAdmin => roles.contains('SUPER_ADMIN');
+
+  /// Zero-execution module check: `false` when SUPER_ADMIN switched [moduleKey] OFF.
+  bool hasModule(final String? moduleKey) => FeatureGate.isEnabled(enabledModules, moduleKey, isSuperAdmin: isSuperAdmin);
 
   String get displayName => fullName.isEmpty ? email : fullName;
 
@@ -46,10 +59,12 @@ class AdminUser {
   Map<String, dynamic> toJson() => {
         'id': id,
         'email': email,
+        if (username != null) 'username': username,
         'fullName': fullName,
         'roles': roles,
         'permissions': permissions,
         'allStoresAccess': allStoresAccess,
+        if (enabledModules != null) 'enabledModules': enabledModules,
       };
 }
 
@@ -60,6 +75,14 @@ class AuthException implements Exception {
   factory AuthException.from(final DioException e, final String fallback) {
     final Object? data = e.response?.data;
     final Map<dynamic, dynamic>? json = data is Map ? data : null;
+    if (e.response?.statusCode == 429) {
+      final int? retry = (json?['retryAfterSeconds'] as num?)?.toInt();
+      final String msg = (json?['message'] as String?) ??
+          (retry != null
+              ? 'Too many requests. Please wait $retry seconds and try again.'
+              : 'Too many requests. Please wait a few seconds and try again.');
+      return AuthException(msg, statusCode: 429, code: json?['code']?.toString() ?? 'RATE_LIMIT_EXCEEDED');
+    }
     return AuthException(
       (json?['message'] as String?) ?? e.message ?? fallback,
       statusCode: e.response?.statusCode,
@@ -85,14 +108,25 @@ class AuthException implements Exception {
 /// reload keeps the user signed in until the token expires or the server answers 401.
 class AuthService {
   AuthService({Dio? dio, SessionStore? store})
-      : _dio = dio ?? Dio(BaseOptions(baseUrl: AppConfig.apiBaseUrl)),
+      : _dio = dio ??
+            Dio(BaseOptions(
+              baseUrl: AppConfig.apiBaseUrl,
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 30),
+              sendTimeout: const Duration(seconds: 30),
+            )),
         _store = store ?? SharedPrefsSessionStore() {
     _dio.interceptors
       ..add(WebClientInterceptor())
       ..add(BearerTokenInterceptor(() => _token))
       ..add(InterceptorsWrapper(onError: (e, handler) {
-        // the session was revoked or has expired on the server: sign out (a wrong password at login is not a session ending)
-        if (e.response?.statusCode == 401 && _token != null && e.requestOptions.path != loginPath) {
+        // the session was revoked or has expired on the server: sign out
+        // (a wrong password at login or self-service credential change is not a session ending)
+        final path = e.requestOptions.path;
+        final isCredentialCheck = path == loginPath ||
+            path == '/api/auth/change-password' ||
+            path == '/api/auth/change-username';
+        if (e.response?.statusCode == 401 && _token != null && !isCredentialCheck) {
           onUnauthorized?.call();
         }
         handler.next(e);
@@ -170,6 +204,40 @@ class AuthService {
       return _user!;
     } on DioException catch (e) {
       throw AuthException.from(e, 'Could not refresh the session');
+    }
+  }
+
+  Future<String> changeUsername({
+    required final String currentPassword,
+    required final String newUsername,
+  }) async {
+    try {
+      final Response<Map<String, dynamic>> response = await _dio.post<Map<String, dynamic>>(
+        '/api/auth/change-username',
+        data: {'currentPassword': currentPassword, 'newUsername': newUsername.trim()},
+      );
+      final String updated = (response.data?['username'] as String?) ?? newUsername.trim().toLowerCase();
+      if (_user != null) {
+        _user = AdminUser.fromJson({..._user!.toJson(), 'username': updated});
+        await _save();
+      }
+      return updated;
+    } on DioException catch (e) {
+      throw AuthException.from(e, 'Could not change username');
+    }
+  }
+
+  Future<void> changePassword({
+    required final String currentPassword,
+    required final String newPassword,
+  }) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '/api/auth/change-password',
+        data: {'currentPassword': currentPassword, 'newPassword': newPassword},
+      );
+    } on DioException catch (e) {
+      throw AuthException.from(e, 'Could not change password');
     }
   }
 

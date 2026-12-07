@@ -324,7 +324,7 @@ class _EmployeeFormScreenState extends ConsumerState<EmployeeFormScreen> {
             firstDate: DateTime(2000),
             lastDate: DateTime(now.year + 1),
           );
-          if (picked != null) setState(() => _hireDate = picked);
+          if (picked != null && mounted) setState(() => _hireDate = picked);
         },
         child: InputDecorator(
           decoration: InputDecoration(

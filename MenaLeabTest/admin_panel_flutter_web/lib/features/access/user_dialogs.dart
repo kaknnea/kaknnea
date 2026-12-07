@@ -102,6 +102,7 @@ class CreateUserDialog extends ConsumerStatefulWidget {
 class _CreateUserDialogState extends ConsumerState<CreateUserDialog> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _email = TextEditingController();
+  final TextEditingController _username = TextEditingController();
   final TextEditingController _password = TextEditingController();
   String? _role;
   int? _store;
@@ -112,6 +113,7 @@ class _CreateUserDialogState extends ConsumerState<CreateUserDialog> {
   void dispose() {
     _name.dispose();
     _email.dispose();
+    _username.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -138,6 +140,7 @@ class _CreateUserDialogState extends ConsumerState<CreateUserDialog> {
       final UserAccount created = await createUser(
         auth,
         email: _email.text.trim(),
+        username: _username.text.trim().isEmpty ? null : _username.text.trim(),
         fullName: _name.text.trim(),
         password: _password.text.trim(),
         role: role,
@@ -187,6 +190,15 @@ class _CreateUserDialogState extends ConsumerState<CreateUserDialog> {
               controller: _email,
               keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+            ),
+            TextField(
+              key: const ValueKey('user-username'),
+              controller: _username,
+              decoration: const InputDecoration(
+                labelText: 'Username (optional)',
+                hintText: 'e.g. cashier1',
+                border: OutlineInputBorder(),
+              ),
             ),
             TextField(
               key: const ValueKey('user-password'),
@@ -449,6 +461,144 @@ class _UserPermissionsDialogState extends ConsumerState<UserPermissionsDialog> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+// ── Change another user's username & password (USERS_CREDENTIALS_MANAGE) ───────────────────────────────────────────────────────────
+
+class ChangeUserCredentialsDialog extends ConsumerStatefulWidget {
+  const ChangeUserCredentialsDialog({super.key, required this.user});
+
+  final UserAccount user;
+
+  @override
+  ConsumerState<ChangeUserCredentialsDialog> createState() => _ChangeUserCredentialsDialogState();
+}
+
+class _ChangeUserCredentialsDialogState extends ConsumerState<ChangeUserCredentialsDialog> {
+  late final TextEditingController _username = TextEditingController(text: widget.user.username ?? '');
+  final TextEditingController _password = TextEditingController();
+  final TextEditingController _confirm = TextEditingController();
+  final TextEditingController _reason = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _username.dispose();
+    _password.dispose();
+    _confirm.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final String u = _username.text.trim();
+    final String pw = _password.text;
+    final String confirm = _confirm.text;
+    final bool usernameChanged = u.isNotEmpty && u.toLowerCase() != (widget.user.username ?? '').toLowerCase();
+    final bool hasPassword = pw.isNotEmpty;
+
+    if (!usernameChanged && !hasPassword) {
+      setState(() => _error = 'Enter a new username, a new password, or both.');
+      return;
+    }
+    if (hasPassword && pw.length < 6) {
+      setState(() => _error = 'New password must be at least 6 characters.');
+      return;
+    }
+    if (hasPassword && pw != confirm) {
+      setState(() => _error = 'Passwords do not match.');
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await updateUserCredentials(
+        ref.read(authServiceProvider),
+        widget.user.id,
+        username: usernameChanged ? u : null,
+        newPassword: hasPassword ? pw : null,
+        reason: _reason.text,
+      );
+      ref.invalidate(usersProvider);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = apiErrorText(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(final BuildContext context) {
+    return _WideDialog(
+      key: const ValueKey('change-user-credentials-dialog'),
+      title: 'Credentials · ${widget.user.fullName}',
+      width: 520,
+      actionLabel: 'Save',
+      busy: _busy,
+      error: _error,
+      onAction: _save,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Account: ${widget.user.email} (${widget.user.roles.join(', ')})',
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            key: const ValueKey('cred-username'),
+            controller: _username,
+            enabled: !_busy,
+            decoration: const InputDecoration(
+              labelText: 'Username',
+              helperText: '3-50 chars: lowercase letters, numbers, . _ -',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('cred-password'),
+            controller: _password,
+            enabled: !_busy,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'New Password (leave blank to keep current)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('cred-confirm-password'),
+            controller: _confirm,
+            enabled: !_busy,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'Confirm New Password',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            key: const ValueKey('cred-reason'),
+            controller: _reason,
+            enabled: !_busy,
+            decoration: const InputDecoration(
+              labelText: 'Reason (optional)',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

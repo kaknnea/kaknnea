@@ -11,6 +11,7 @@
 // The server checks every right again; the panel only decides what it offers.
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -162,23 +163,55 @@ class ProductQuery {
 final productsProvider = FutureProvider.autoDispose.family<List<Product>, ProductQuery>((ref, query) async {
   final InventoryReadScope scope = ref.watch(inventoryReadScopeProvider);
   final Dio client = _client(ref);
-  final List<Product> out = [];
-  for (var page = 0; page < 50; page++) {
-    final response = await client.get<Map<String, dynamic>>('/api/products', queryParameters: {
-      if (query.search.isNotEmpty) 'q': query.search,
-      'categoryId': ?query.categoryId,
-      // the item list has no all-stores flag: no store = every store added up for top management
-      ...scope.query(allStoresFlag: false),
-      'page': page,
-      'size': 200,
-    });
-    final Map<String, dynamic> body = response.data ?? const {};
-    for (final p in (body['content'] as List<dynamic>?) ?? const []) {
-      out.add(Product.fromJson(p as Map<String, dynamic>));
-    }
-    if (body['last'] != false) break;
-  }
-  return out;
+  final response = await client.get<Map<String, dynamic>>('/api/products', queryParameters: {
+    if (query.search.isNotEmpty) 'q': query.search,
+    'categoryId': ?query.categoryId,
+    ...scope.query(allStoresFlag: false),
+    'page': 0,
+    'size': 200,
+  });
+  final Map<String, dynamic> body = response.data ?? const {};
+  return [
+    for (final p in (body['content'] as List<dynamic>?) ?? const [])
+      Product.fromJson(p as Map<String, dynamic>),
+  ];
+});
+
+/// Query for true server-side paginated item fetches (`GET /api/products?page=&size=&q=...`).
+class PagedProductQuery {
+  const PagedProductQuery({this.search = '', this.categoryId, this.active, this.page = 0, this.size = 25});
+
+  final String search;
+  final int? categoryId;
+  final bool? active;
+  final int page;
+  final int size;
+
+  @override
+  bool operator ==(final Object other) =>
+      other is PagedProductQuery &&
+      other.search == search &&
+      other.categoryId == categoryId &&
+      other.active == active &&
+      other.page == page &&
+      other.size == size;
+
+  @override
+  int get hashCode => Object.hash(search, categoryId, active, page, size);
+}
+
+final pagedProductsProvider = FutureProvider.autoDispose.family<PagedResult<Product>, PagedProductQuery>((ref, query) async {
+  final InventoryReadScope scope = ref.watch(inventoryReadScopeProvider);
+  final Dio client = _client(ref);
+  final response = await client.get<dynamic>('/api/products', queryParameters: {
+    if (query.search.isNotEmpty) 'q': query.search,
+    if (query.categoryId != null) 'categoryId': query.categoryId,
+    if (query.active != null) 'active': query.active,
+    ...scope.query(allStoresFlag: false),
+    'page': query.page,
+    'size': query.size,
+  });
+  return PagedResult.fromDynamic<Product>(response.data, Product.fromJson, fallbackPage: query.page, fallbackSize: query.size);
 });
 
 /// The fields a product save sends (the POS's `Product.toJson`). [initialStock] / [openingStoreId] matter for a NEW tracked item only.

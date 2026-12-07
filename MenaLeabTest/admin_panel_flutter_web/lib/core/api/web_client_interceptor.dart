@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 /// How the admin panel identifies itself to the backend (`ClientIdentityPolicy`).
 ///
@@ -21,6 +22,7 @@ class WebClientInterceptor extends Interceptor {
   @override
   void onRequest(final RequestOptions options, final RequestInterceptorHandler handler) {
     options.headers[WebClientIdentity.header] = WebClientIdentity.web;
+    options.headers[ClientAppIdentity.headerName] = ClientAppIdentity.adminWeb;
     handler.next(options);
   }
 }

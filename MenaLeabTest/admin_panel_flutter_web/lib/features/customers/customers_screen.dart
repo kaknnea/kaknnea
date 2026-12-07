@@ -111,6 +111,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
             showFirstLastButtons: true,
             showCheckboxColumn: false,
             columns: [
+              const DataColumn(label: Text('#'), numeric: true),
               const DataColumn(label: Text('Name')),
               const DataColumn(label: Text('Code')),
               const DataColumn(label: Text('Phone')),
@@ -148,6 +149,7 @@ class _Source extends DataTableSource {
       index: index,
       onSelectChanged: (_) => onOpen(c),
       cells: [
+        DataCell(Text('${index + 1}', style: TextStyle(color: scheme.onSurfaceVariant))),
         DataCell(Text(c.name, key: ValueKey('customer-name-${c.id}'), style: const TextStyle(fontWeight: FontWeight.w600))),
         DataCell(Text(c.code ?? '—')),
         DataCell(Text(c.phone ?? '—')),

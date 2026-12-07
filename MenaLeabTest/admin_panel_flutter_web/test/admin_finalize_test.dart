@@ -186,9 +186,9 @@ void main() {
     testWidgets('grouped tables with what each permission does and who holds it; legacy on request; searchable', (tester) async {
       await pumpAdmin(tester);
       await openAdminPage(tester, 'permission');
-      expect(find.byKey(const ValueKey('catalog-group-pos')), findsOneWidget);
-      expect(find.byKey(const ValueKey('catalog-group-other')), findsOneWidget);
-      expect(find.byKey(const ValueKey('catalog-group-legacy')), findsNothing);
+      expect(find.byKey(const ValueKey('catalog-index-pos')), findsOneWidget);
+      expect(find.byKey(const ValueKey('catalog-index-other')), findsOneWidget);
+      expect(find.byKey(const ValueKey('catalog-index-legacy')), findsNothing);
       expect(find.text('A custom permission'), findsOneWidget);
       expect(find.text('OWNER, CASHIER'), findsOneWidget, reason: 'who holds POS_REGISTER_VIEW');
       expect(find.text('Action · Register'), findsOneWidget);
@@ -199,7 +199,7 @@ void main() {
 
       await tester.enterText(find.byKey(const ValueKey('catalog-search')), 'custom');
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('catalog-group-pos')), findsNothing);
+      expect(find.byKey(const ValueKey('catalog-row-POS_REGISTER_VIEW')), findsNothing);
       expect(find.byKey(const ValueKey('catalog-row-CUSTOM_THING')), findsOneWidget);
       expect(find.text('1 of 6 permissions'), findsOneWidget);
     });

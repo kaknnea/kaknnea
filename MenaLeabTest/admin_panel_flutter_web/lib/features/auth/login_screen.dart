@@ -38,6 +38,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await ref.read(sessionProvider.notifier).login(_email.text, _password.text);
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Unable to sign in. Please check your connection and try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -76,7 +78,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
                           autofillHints: const [AutofillHints.username],
-                          decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+                          decoration: const InputDecoration(
+                            labelText: 'Username or Email',
+                            hintText: 'e.g. owner or owner@store.com',
+                            border: OutlineInputBorder(),
+                          ),
                           validator: required,
                         ),
                         const SizedBox(height: 16),

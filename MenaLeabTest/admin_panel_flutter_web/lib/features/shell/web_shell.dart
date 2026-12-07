@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
 import '../../core/stores/store_scope.dart';
+import '../audit/audit_log_screen.dart';
+import '../auth/account_credentials_dialog.dart';
 import '../catalog/catalog_api.dart' show Product;
 import '../catalog/categories_screen.dart';
 import '../catalog/discounts_screen.dart';
@@ -34,6 +36,7 @@ import '../inventory/transfer_form_screen.dart';
 import '../inventory/transfers_screen.dart';
 import '../access/access_api.dart';
 import '../access/permission_catalog_screen.dart';
+import '../access/platform_modules_screen.dart';
 import '../access/role_audit_screen.dart';
 import '../access/role_form_screen.dart';
 import '../access/roles_screen.dart';
@@ -171,6 +174,7 @@ class _WebShellState extends ConsumerState<WebShell> {
         'rewards' => const RewardsScreen(),
         'settings' => const CompanySettingsScreen(),
         'store-settings' => const StoreSettingsScreen(),
+        'platform-modules' => const PlatformModulesScreen(),
         'expenses' => const FinanceListScreen(key: ValueKey('finance-expenses'), kind: FinanceKind.expense),
         'other-income' => const FinanceListScreen(key: ValueKey('finance-income'), kind: FinanceKind.income),
         // a finance form needs what it edits: without it (a reload lost it) it is a new one of its kind
@@ -184,6 +188,8 @@ class _WebShellState extends ConsumerState<WebShell> {
         'useraccount' => const UsersScreen(),
         'accessRole' => const RolesScreen(),
         'permission' => const PermissionCatalogScreen(),
+        'audit-logs' => const AuditLogScreen(platformMode: false),
+        'platform-audit-logs' => const AuditLogScreen(platformMode: true),
         'items' => const ItemsScreen(),
         // the menu's "Add Item": the item form for a new one
         'add-item' => const ProductFormScreen(key: ValueKey('product-form-new')),
@@ -240,18 +246,40 @@ class _UserMenu extends ConsumerWidget {
       key: const ValueKey('user-menu'),
       tooltip: user.email,
       position: PopupMenuPosition.under,
-      onSelected: (v) {
-        if (v == 'sign-out') ref.read(sessionProvider.notifier).logout();
+      onSelected: (v) async {
+        if (v == 'my-account') {
+          await showDialog<bool>(context: context, builder: (_) => const AccountCredentialsDialog());
+        } else if (v == 'refresh-permissions') {
+          await ref.read(sessionProvider.notifier).refresh();
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Permissions and modules refreshed.')));
+          }
+        } else if (v == 'sign-out') {
+          await ref.read(sessionProvider.notifier).logout();
+        }
       },
       itemBuilder: (_) => [
         PopupMenuItem<String>(
           enabled: false,
           child: ListTile(
             title: Text(user.displayName, style: TextStyle(color: scheme.onSurface, fontWeight: FontWeight.w600)),
-            subtitle: Text(user.email, style: TextStyle(color: scheme.onSurfaceVariant)),
+            subtitle: Text(
+              user.username != null && user.username!.isNotEmpty ? '@${user.username} · ${user.email}' : user.email,
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
           ),
         ),
         const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          key: ValueKey('my-account-credentials'),
+          value: 'my-account',
+          child: ListTile(leading: Icon(Icons.manage_accounts_outlined), title: Text('Username & Password')),
+        ),
+        const PopupMenuItem<String>(
+          key: ValueKey('refresh-permissions'),
+          value: 'refresh-permissions',
+          child: ListTile(leading: Icon(Icons.refresh), title: Text('Refresh permissions')),
+        ),
         const PopupMenuItem<String>(
           key: ValueKey('sign-out'),
           value: 'sign-out',

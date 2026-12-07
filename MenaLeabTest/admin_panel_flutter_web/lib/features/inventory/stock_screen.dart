@@ -104,6 +104,7 @@ class _StockScreenState extends ConsumerState<StockScreen> {
             onRowsPerPageChanged: visible.length <= _pageSizes.first ? null : (v) => setState(() => _rowsPerPage = v ?? _rowsPerPage),
             showFirstLastButtons: true,
             columns: [
+              const DataColumn(label: Text('#'), numeric: true),
               const DataColumn(label: Text('Product')),
               const DataColumn(label: Text('SKU')),
               if (storeColumn) const DataColumn(label: Text('Store')),
@@ -138,6 +139,7 @@ class _StockSource extends DataTableSource {
     final StockRow r = rows[index];
     final (String level, Color color) = r.isOut ? ('Out', scheme.error) : (r.isLow ? ('Low', Colors.orange.shade800) : ('OK', Colors.green.shade700));
     return DataRow.byIndex(index: index, cells: [
+      DataCell(Text('${index + 1}', style: TextStyle(color: scheme.onSurfaceVariant))),
       DataCell(Text(r.productName, style: const TextStyle(fontWeight: FontWeight.w600))),
       DataCell(Text(r.sku)),
       if (storeColumn) DataCell(Text(r.storeName ?? '—')),

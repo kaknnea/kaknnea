@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/access/dashboard_access.dart';
 import '../../core/auth/auth_service.dart';
@@ -14,14 +15,20 @@ sealed class NavItem {
 /// One destination. [route] is the POS route name (so a page keeps one name across the apps); [permissions] is the any-of rule of the
 /// page's endpoint, copied from the POS (`DrawerPermissions.route`).
 class NavEntry extends NavItem {
-  const NavEntry(this.route, this.icon, this.label, this.permissions);
+  const NavEntry(this.route, this.icon, this.label, this.permissions, {this.superAdminOnly = false});
 
   final String route;
   final IconData icon;
   final String label;
   final List<String> permissions;
+  final bool superAdminOnly;
 
-  bool visibleTo(final AdminUser? user) => user?.canAny(permissions) ?? false;
+  bool visibleTo(final AdminUser? user) {
+    if (superAdminOnly) return user?.isSuperAdmin ?? false;
+    final String? module = FeatureGate.moduleForRoute(route);
+    if (module != null && !(user?.hasModule(module) ?? false)) return false;
+    return user?.canAny(permissions) ?? false;
+  }
 
   @override
   Iterable<String> get routes => [route];
@@ -139,14 +146,17 @@ class NavRegistry {
       ]),
     ]),
     NavSection('administration', 'Administration', [
-      NavGroup('employees', Icons.assignment_ind, 'Employees', [
-        NavEntry('employeelist', Icons.toc_rounded, 'Employees List', ['HR_EMPLOYEES_VIEW']),
+      NavEntry('employeelist', Icons.badge_outlined, 'Employees', ['HR_EMPLOYEES_VIEW']),
+      NavGroup('access-control', Icons.admin_panel_settings_outlined, 'Access Control', [
         NavEntry('useraccount', Icons.account_box, 'User Account', ['USERS_VIEW']),
         NavEntry('accessRole', Icons.accessibility_new, 'Role', ['ROLES_VIEW']),
         NavEntry('permission', Icons.paste_rounded, 'Permission', ['ROLES_CATALOG_VIEW']),
+        NavEntry('audit-logs', Icons.fact_check_outlined, 'Activity Audit Log', ['AUDIT_LOGS_VIEW']),
       ]),
       NavEntry('settings', Icons.settings_outlined, 'Company Settings', _settingsViews),
       NavEntry('store-settings', Icons.storefront_outlined, 'Store Settings', ['SETTINGS_STORE_VIEW', 'SETTINGS_STORE_MANAGE']),
+      NavEntry('platform-modules', Icons.extension_outlined, 'Platform Modules', const [], superAdminOnly: true),
+      NavEntry('platform-audit-logs', Icons.security_outlined, 'Platform Audit Log', const [], superAdminOnly: true),
     ]),
   ];
 

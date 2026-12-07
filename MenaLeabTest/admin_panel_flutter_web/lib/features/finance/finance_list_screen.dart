@@ -144,6 +144,7 @@ class _FinanceListScreenState extends ConsumerState<FinanceListScreen> {
             showFirstLastButtons: true,
             // the row's actions come first: the table is wide, and Edit / Delete must not hide past the right edge
             columns: [
+              const DataColumn(label: Text('#'), numeric: true),
               if (canEdit || canDelete) const DataColumn(label: Text('')),
               const DataColumn(label: Text('Date')),
               const DataColumn(label: Text('Number')),
@@ -191,6 +192,7 @@ class _Source extends DataTableSource {
     final FinanceEntry e = rows[index];
     final String what = [if (e.payerName != null && e.payerName!.isNotEmpty) e.payerName!, e.description].where((s) => s.isNotEmpty).join(' · ');
     return DataRow.byIndex(index: index, cells: [
+      DataCell(Text('${index + 1}')),
       if (canEdit || canDelete)
         DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
           if (canEdit) IconButton(key: ValueKey('finance-edit-${e.id}'), tooltip: 'Edit', icon: const Icon(Icons.edit_outlined, size: 20), onPressed: () => onEdit(e)),

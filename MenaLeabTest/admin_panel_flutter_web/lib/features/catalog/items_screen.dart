@@ -26,7 +26,7 @@ class ItemsScreen extends ConsumerStatefulWidget {
   ConsumerState<ItemsScreen> createState() => _ItemsScreenState();
 }
 
-enum ItemColumn { sku, name, category, price, cost, stock, status, edit }
+enum ItemColumn { rowNum, sku, name, category, price, cost, stock, status, edit }
 
 class _ItemsScreenState extends ConsumerState<ItemsScreen> {
   final TextEditingController _search = TextEditingController();
@@ -57,7 +57,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
     int text(String? a, String? b) => (a ?? '').toLowerCase().compareTo((b ?? '').toLowerCase());
     final int Function(Product, Product) compare = switch (_sortBy) {
       ItemColumn.sku => (a, b) => text(a.sku, b.sku),
-      ItemColumn.name || ItemColumn.edit => (a, b) => text(a.nameEn, b.nameEn),
+      ItemColumn.rowNum || ItemColumn.name || ItemColumn.edit => (a, b) => text(a.nameEn, b.nameEn),
       ItemColumn.category => (a, b) => text(a.categoryName, b.categoryName),
       ItemColumn.price => (a, b) => a.price.compareTo(b.price),
       ItemColumn.cost => (a, b) => a.cost.compareTo(b.cost),
@@ -159,13 +159,15 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
       data: (loaded) {
         final List<Product> visible = _sorted(loaded.where((p) => _active == null || p.active == _active));
         _selected.retainAll(visible.map((p) => p.id));
+        final bool showStock = me?.hasModule(ModuleKeys.inventory) ?? true;
         final columns = [
+          ItemColumn.rowNum,
           ItemColumn.sku,
           ItemColumn.name,
           ItemColumn.category,
           ItemColumn.price,
           if (showCost) ItemColumn.cost,
-          ItemColumn.stock,
+          if (showStock) ItemColumn.stock,
           ItemColumn.status,
           if (canEdit) ItemColumn.edit,
         ];
@@ -214,8 +216,8 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
               for (final c in columns)
                 DataColumn(
                   label: Text(_label(c)),
-                  numeric: c == ItemColumn.price || c == ItemColumn.cost || c == ItemColumn.stock,
-                  onSort: c == ItemColumn.edit
+                  numeric: c == ItemColumn.rowNum || c == ItemColumn.price || c == ItemColumn.cost || c == ItemColumn.stock,
+                  onSort: (c == ItemColumn.edit || c == ItemColumn.rowNum)
                       ? null
                       : (_, asc) => setState(() {
                             _sortBy = c;
@@ -248,6 +250,7 @@ class _ItemsScreenState extends ConsumerState<ItemsScreen> {
       );
 
   static String _label(final ItemColumn c) => switch (c) {
+        ItemColumn.rowNum => '#',
         ItemColumn.sku => 'SKU',
         ItemColumn.name => 'Name',
         ItemColumn.category => 'Category',
@@ -288,14 +291,15 @@ class _ItemSource extends DataTableSource {
       index: index,
       selected: selected.contains(p.id),
       onSelectChanged: selectable ? (v) => onSelect(p.id, v ?? false) : null,
-      cells: [for (final c in columns) DataCell(_cell(p, c))],
+      cells: [for (final c in columns) DataCell(_cell(p, c, index))],
     );
   }
 
-  Widget _cell(final Product p, final ItemColumn c) {
+  Widget _cell(final Product p, final ItemColumn c, final int index) {
     final Color hint = theme.colorScheme.onSurfaceVariant;
     String qty(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
     return switch (c) {
+      ItemColumn.rowNum => Text('${index + 1}', style: TextStyle(color: hint)),
       ItemColumn.sku => SelectableText(p.sku, style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
       ItemColumn.name => Column(
           mainAxisAlignment: MainAxisAlignment.center,

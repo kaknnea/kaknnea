@@ -96,8 +96,11 @@ Future<FakeBackend> pumpAdmin(WidgetTester tester,
 
 Future<void> openAdminPage(WidgetTester tester, String route) async {
   if (find.byKey(ValueKey('nav-$route')).evaluate().isEmpty) {
-    await tester.tap(find.byKey(const ValueKey('nav-group-employees')));
-    await tester.pumpAndSettle();
+    final accessGroup = find.byKey(const ValueKey('nav-group-access-control'));
+    if (accessGroup.evaluate().isNotEmpty) {
+      await tester.tap(accessGroup);
+      await tester.pumpAndSettle();
+    }
   }
   await tester.tap(find.byKey(ValueKey('nav-$route')));
   await tester.pumpAndSettle();

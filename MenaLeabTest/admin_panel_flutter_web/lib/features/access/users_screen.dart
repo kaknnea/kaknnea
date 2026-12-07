@@ -78,6 +78,17 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     }
   }
 
+  Future<void> _unlock(final UserAccount u) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await unlockUser(ref.read(authServiceProvider), u.id);
+      ref.invalidate(usersProvider);
+      messenger.showSnackBar(SnackBar(content: Text('${u.fullName} unlocked and ready to sign in')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(apiErrorText(e))));
+    }
+  }
+
   Future<void> _dialog(final Widget dialog, final String done) async {
     final messenger = ScaffoldMessenger.of(context);
     final bool? ok = await showDialog<bool>(context: context, builder: (_) => dialog);
@@ -164,6 +175,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                 (needle.isEmpty ||
                     u.fullName.toLowerCase().contains(needle) ||
                     u.email.toLowerCase().contains(needle) ||
+                    (u.username?.toLowerCase().contains(needle) ?? false) ||
                     u.roles.any((r) => r.toLowerCase().contains(needle))))
               u,
         ];
@@ -186,6 +198,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
             onRowsPerPageChanged: visible.length <= _pageSizes.first ? null : (v) => setState(() => _rowsPerPage = v ?? _rowsPerPage),
             showFirstLastButtons: true,
             columns: [
+              const DataColumn(label: Text('#'), numeric: true),
               const DataColumn(label: Text('Name')),
               const DataColumn(label: Text('Roles')),
               if (crossStore) const DataColumn(label: Text('Store')),
@@ -199,12 +212,16 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
               storeLabel: (u) => u.allStoresAccess ? 'All stores' : StoreMemberships.label(memberships?[u.id] ?? const {}, stores),
               isMe: (u) => u.email.toLowerCase() == (me?.email ?? '').toLowerCase(),
               canSetStatus: UserAccess.canSetUserStatus(me),
+              canUnlock: UserAccess.canUnlockUser(me),
+              canManageCredentials: UserAccess.canManageCredentials(me),
               mayChange: (u) => mayChangeUser(me, u, access, canAssignStores: canAssignStores),
               canGrantFor: (u) =>
                   UserAccess.canManageUserPermissions(me) &&
                   (mayChangeUser(me, u, access, canAssignStores: canAssignStores) ||
                       (u.roles.contains('OWNER') && (me?.roles.contains('SYSTEM_ADMIN') ?? false))),
               onActive: _setActive,
+              onUnlock: _unlock,
+              onCredentials: (u) => _dialog(ChangeUserCredentialsDialog(user: u), 'Credentials of ${u.fullName} updated'),
               onChange: (u) => _dialog(ChangeUserAccessDialog(user: u, memberships: memberships?[u.id]), 'Access of ${u.fullName} changed'),
               onPermissions: (u) => _dialog(UserPermissionsDialog(user: u), 'Permissions of ${u.fullName} saved'),
             ),
@@ -223,9 +240,13 @@ class _UserSource extends DataTableSource {
     required this.storeLabel,
     required this.isMe,
     required this.canSetStatus,
+    required this.canUnlock,
+    required this.canManageCredentials,
     required this.mayChange,
     required this.canGrantFor,
     required this.onActive,
+    required this.onUnlock,
+    required this.onCredentials,
     required this.onChange,
     required this.onPermissions,
   });
@@ -236,9 +257,13 @@ class _UserSource extends DataTableSource {
   final String? Function(UserAccount) storeLabel;
   final bool Function(UserAccount) isMe;
   final bool canSetStatus;
+  final bool canUnlock;
+  final bool canManageCredentials;
   final bool Function(UserAccount) mayChange;
   final bool Function(UserAccount) canGrantFor;
   final void Function(UserAccount, bool) onActive;
+  final void Function(UserAccount) onUnlock;
+  final void Function(UserAccount) onCredentials;
   final void Function(UserAccount) onChange;
   final void Function(UserAccount) onPermissions;
 
@@ -252,12 +277,29 @@ class _UserSource extends DataTableSource {
     return DataRow.byIndex(
       index: index,
       cells: [
+        DataCell(Text('${index + 1}', style: TextStyle(color: hint))),
         DataCell(Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(me ? '${u.fullName} (you)' : u.fullName, style: const TextStyle(fontWeight: FontWeight.w600)),
-            Text(u.email, style: TextStyle(fontSize: 12, color: hint)),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(me ? '${u.fullName} (you)' : u.fullName, style: const TextStyle(fontWeight: FontWeight.w600)),
+              if (u.locked) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.error.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text('Locked', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: theme.colorScheme.error)),
+                ),
+              ],
+            ]),
+            Text(
+              u.username != null && u.username!.isNotEmpty ? '@${u.username} · ${u.email}' : u.email,
+              style: TextStyle(fontSize: 12, color: hint),
+            ),
           ],
         )),
         DataCell(Wrap(spacing: 4, children: [
@@ -270,6 +312,20 @@ class _UserSource extends DataTableSource {
           onChanged: canSetStatus && !me && mayChange(u) ? (v) => onActive(u, v) : null,
         )),
         DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
+          if (u.locked && canUnlock && !me && mayChange(u))
+            IconButton(
+              key: ValueKey('user-unlock-${u.id}'),
+              tooltip: 'Unlock account & reset login limit',
+              icon: Icon(Icons.lock_open_outlined, color: theme.colorScheme.error),
+              onPressed: () => onUnlock(u),
+            ),
+          if (canManageCredentials && !me && mayChange(u))
+            IconButton(
+              key: ValueKey('user-credentials-${u.id}'),
+              tooltip: 'Change username / password',
+              icon: const Icon(Icons.password_outlined),
+              onPressed: () => onCredentials(u),
+            ),
           IconButton(
             key: ValueKey('user-change-${u.id}'),
             tooltip: mayChange(u) ? 'Change role / store' : 'You cannot change this account',

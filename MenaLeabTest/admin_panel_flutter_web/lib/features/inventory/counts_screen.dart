@@ -73,7 +73,7 @@ class _CountsScreenState extends ConsumerState<CountsScreen> {
         key: const ValueKey('count-day'),
         onPressed: () async {
           final DateTime? picked = await showDatePicker(context: context, initialDate: _day, firstDate: DateTime(2020), lastDate: DateTime.now());
-          if (picked != null) setState(() => _day = picked);
+          if (picked != null && mounted) setState(() => _day = picked);
         },
         icon: const Icon(Icons.calendar_today_outlined, size: 18),
         label: Text('Day: $_date'),

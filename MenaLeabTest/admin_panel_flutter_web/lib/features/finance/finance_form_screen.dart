@@ -58,7 +58,7 @@ class _FinanceFormScreenState extends ConsumerState<FinanceFormScreen> {
   Future<void> _pickDate() async {
     final DateTime initial = DateTime.tryParse(_date.text) ?? DateTime.now();
     final DateTime? d = await showDatePicker(context: context, initialDate: initial, firstDate: DateTime(2020), lastDate: DateTime.now().add(const Duration(days: 366)));
-    if (d != null) setState(() => _date.text = isoDate(d));
+    if (d != null && mounted) setState(() => _date.text = isoDate(d));
   }
 
   int? _chosenStore() => ref.read(canSwitchStoreProvider) ? (_store ?? ref.read(inventoryStoreIdProvider)) : ref.read(inventoryStoreIdProvider);

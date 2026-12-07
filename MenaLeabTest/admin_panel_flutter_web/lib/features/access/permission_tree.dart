@@ -397,6 +397,9 @@ class PermissionTree {
           actions: [
             PermissionNode('USERS_CREATE', 'Add User'),
             PermissionNode('USERS_STATUS_MANAGE', 'Enable / Disable User'),
+            PermissionNode('USERS_UNLOCK', 'Unlock Locked Accounts'),
+            PermissionNode('USERS_CREDENTIALS_MANAGE', 'Change User Username & Password'),
+            PermissionNode('AUDIT_LOGS_VIEW', 'View Activity Audit Log'),
             PermissionNode('USERS_ROLE_ASSIGN', 'Assign Roles'),
             PermissionNode('USERS_PERMISSIONS_MANAGE', 'Edit User Permissions'),
             PermissionNode('USERS_STORES_MANAGE', 'Assign Stores'),

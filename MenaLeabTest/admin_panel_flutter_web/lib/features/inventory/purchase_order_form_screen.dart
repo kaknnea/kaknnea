@@ -120,7 +120,7 @@ class _PurchaseOrderFormScreenState extends ConsumerState<PurchaseOrderFormScree
                   onTap: () async {
                     final DateTime now = DateTime.now();
                     final DateTime? picked = await showDatePicker(context: context, initialDate: _expected ?? now, firstDate: now, lastDate: DateTime(now.year + 2));
-                    if (picked != null) setState(() => _expected = picked);
+                    if (picked != null && mounted) setState(() => _expected = picked);
                   },
                   child: InputDecorator(
                     decoration: const InputDecoration(labelText: 'Expected arrival', border: OutlineInputBorder(), suffixIcon: Icon(Icons.calendar_today_outlined, size: 18)),

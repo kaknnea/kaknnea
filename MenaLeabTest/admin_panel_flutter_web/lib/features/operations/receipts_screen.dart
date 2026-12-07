@@ -152,6 +152,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             onRowsPerPageChanged: rows.length <= _pageSizes.first ? null : (n) => setState(() => _rowsPerPage = n ?? _rowsPerPage),
             showFirstLastButtons: true,
             columns: const [
+              DataColumn(label: Text('#'), numeric: true),
               DataColumn(label: Text('')),
               DataColumn(label: Text('Invoice')),
               DataColumn(label: Text('Date')),
@@ -183,6 +184,7 @@ class _ReceiptSource extends DataTableSource {
     final ReceiptSummaryRow r = rows[index];
     final String cur = r.currency ?? fallbackCurrency;
     return DataRow.byIndex(index: index, cells: [
+      DataCell(Text('${index + 1}', style: TextStyle(color: scheme.onSurfaceVariant))),
       DataCell(TextButton(key: ValueKey('receipt-view-${r.id}'), onPressed: () => onOpen(r), child: const Text('View'))),
       DataCell(Text(r.invoiceNumber ?? '#${r.id}', style: const TextStyle(fontWeight: FontWeight.w600)), onTap: () => onOpen(r)),
       DataCell(Text(_when(r.createdAt), style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]))),

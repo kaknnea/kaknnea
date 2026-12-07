@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/access/dashboard_access.dart';
 import '../../core/auth/session_provider.dart';
@@ -59,7 +60,7 @@ class DashboardScreen extends ConsumerWidget {
             final int n => '$n awaiting approval',
           },
         ),
-      if (!global && DashboardAccess.canViewHeldTickets(user))
+      if (!global && (user?.hasModule(ModuleKeys.diningWaiter) ?? true) && DashboardAccess.canViewHeldTickets(user))
         _DashboardTile<int>(
           key: const ValueKey('dashboard-tile-held'),
           icon: Icons.pause_circle_outline_rounded,
@@ -70,7 +71,9 @@ class DashboardScreen extends ConsumerWidget {
           route: 'open-tickets',
           primary: (n) => '$n',
         ),
-      if (DashboardAccess.canViewInventory(user))
+      if ((user?.hasModule(ModuleKeys.purchasing) ?? true) &&
+          (user?.hasModule(ModuleKeys.inventory) ?? true) &&
+          DashboardAccess.canViewInventory(user))
         _DashboardTile<DashboardPurchases>(
           key: const ValueKey('dashboard-tile-purchases'),
           icon: Icons.inventory_2_rounded,
@@ -82,7 +85,8 @@ class DashboardScreen extends ConsumerWidget {
           primary: (p) => money(p.receivedValue),
           secondary: (p) => '${p.purchaseOrders} purchase orders',
         ),
-      if (DashboardAccess.canViewExpenses(user) || DashboardAccess.canViewIncome(user))
+      if ((user?.hasModule(ModuleKeys.finance) ?? true) &&
+          (DashboardAccess.canViewExpenses(user) || DashboardAccess.canViewIncome(user)))
         _DashboardTile<DashboardFinance>(
           key: const ValueKey('dashboard-tile-finance'),
           icon: Icons.account_balance_wallet_outlined,

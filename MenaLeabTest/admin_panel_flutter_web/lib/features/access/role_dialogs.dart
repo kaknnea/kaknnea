@@ -138,7 +138,8 @@ class _NewRoleDialogState extends ConsumerState<NewRoleDialog> {
                 items: [
                   const DropdownMenuItem<int?>(value: null, child: Text('No permissions (set them next)')),
                   for (final r in roles)
-                    if (r.name != 'OWNER') DropdownMenuItem<int?>(value: r.id, child: Text('A copy of ${r.name} (${r.permissions.length})')),
+                    if (r.name != 'OWNER' && r.name != 'SUPER_ADMIN')
+                      DropdownMenuItem<int?>(value: r.id, child: Text('A copy of ${r.name} (${r.permissions.length})')),
                 ],
                 onChanged: (v) => setState(() => _copyFrom = v),
               ),

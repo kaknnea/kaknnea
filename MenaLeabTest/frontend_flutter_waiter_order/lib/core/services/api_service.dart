@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 
@@ -28,6 +29,7 @@ class ApiService {
         headers: <String, dynamic>{
           'Content-Type': 'application/json',
           'Accept': 'application/json',
+          ClientAppIdentity.headerName: ClientAppIdentity.waiterApp,
         },
       );
 
@@ -200,6 +202,8 @@ class ApiService {
           message = extracted ?? 'Conflict';
         case 422:
           message = extracted ?? 'Validation error';
+        case 429:
+          message = extracted ?? 'Too many requests. Please wait a few seconds and try again.';
         case 500:
           message = extracted ?? 'Internal server error';
         default:

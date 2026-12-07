@@ -83,6 +83,7 @@ class _OrderStatusScreenState extends ConsumerState<OrderStatusScreen> {
 
   Future<void> _markCustomerReceived() async {
     await _ensureTicketId();
+    if (!mounted) return;
     final id = _kitchenTicketId;
     if (id == null) return;
     setState(() => _marking = true);

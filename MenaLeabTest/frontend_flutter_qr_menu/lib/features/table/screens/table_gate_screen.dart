@@ -74,6 +74,15 @@ class _TableGateScreenState extends ConsumerState<TableGateScreen> {
           onRetry: _resolve,
           retryLabel: l10n.commonRetry,
         );
+      case TableSessionStatus.moduleDisabled:
+        body = StatusMessageView(
+          icon: Icons.extension_off_outlined,
+          title: 'QR Ordering Is Currently Disabled',
+          subtitle: session.errorMessage ??
+              'Self-service QR ordering is currently unavailable at this store. Please ask staff for assistance.',
+          onRetry: _resolve,
+          retryLabel: l10n.commonRetry,
+        );
       case TableSessionStatus.networkError:
         body = StatusMessageView(
           icon: Icons.wifi_off,

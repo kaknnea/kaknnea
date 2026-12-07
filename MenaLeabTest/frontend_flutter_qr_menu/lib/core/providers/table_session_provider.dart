@@ -18,6 +18,7 @@ enum TableSessionStatus {
   ready,
   invalidToken,
   inactiveTable,
+  moduleDisabled,
   networkError,
 }
 
@@ -80,6 +81,14 @@ class TableSessionNotifier extends StateNotifier<TableSessionState> {
       if (e.isNetworkError) {
         state = TableSessionState(
           status: TableSessionStatus.networkError,
+          token: token,
+          errorMessage: e.message,
+        );
+        return;
+      }
+      if (e.statusCode == 403 || e.code == 'MODULE_DISABLED') {
+        state = TableSessionState(
+          status: TableSessionStatus.moduleDisabled,
           token: token,
           errorMessage: e.message,
         );

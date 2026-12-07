@@ -193,6 +193,7 @@ Uri buildCustomerDisplayWebSocketUri({
     queryParameters: <String, String>{
       'session': sessionCode.trim().toUpperCase(),
       'role': 'display',
+      'sourceApp': 'CUSTOMER_SCREEN',
     },
   );
 }

@@ -18,17 +18,18 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
       // let the app boot straight into the kitchen display and only fail
       // on the first API call.
       final token = await _authService.getToken();
+      if (!mounted) return;
       if (token == null || isJwtExpired(token)) {
         if (token != null) {
           await _authService.logout();
         }
-        state = const AsyncValue.data(null);
+        if (mounted) state = const AsyncValue.data(null);
         return;
       }
       final user = await _authService.getCurrentUser();
-      state = AsyncValue.data(user);
+      if (mounted) state = AsyncValue.data(user);
     } catch (error, stackTrace) {
-      state = AsyncValue.error(error, stackTrace);
+      if (mounted) state = AsyncValue.error(error, stackTrace);
     }
   }
 
@@ -44,6 +45,17 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
       state = AsyncValue.data(authResponse.user);
     } catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);
+    }
+  }
+
+  Future<void> refreshMe() async {
+    try {
+      final user = await _authService.refreshMe();
+      if (user != null) {
+        state = AsyncValue.data(user);
+      }
+    } catch (_) {
+      // Keep existing cached session on transient error.
     }
   }
 

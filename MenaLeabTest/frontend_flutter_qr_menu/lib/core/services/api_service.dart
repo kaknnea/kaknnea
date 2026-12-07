@@ -47,6 +47,7 @@ class ApiService {
     headers: <String, dynamic>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
+      'X-Client-App': 'QR_MENU',
     },
   );
 
@@ -85,17 +86,34 @@ class ApiService {
     if (error.response != null) {
       final statusCode = error.response!.statusCode;
       final extracted = _extractMessage(error.response!.data);
+      final code = _extractCode(error.response!.data);
       switch (statusCode) {
         case 400:
           return ApiException(
             extracted ?? 'Bad request',
             statusCode: statusCode,
+            code: code,
+            isNetworkError: false,
+          );
+        case 403:
+          return ApiException(
+            extracted ?? 'QR ordering is currently disabled',
+            statusCode: statusCode,
+            code: code,
             isNetworkError: false,
           );
         case 404:
           return ApiException(
             extracted ?? 'Not found',
             statusCode: statusCode,
+            code: code,
+            isNetworkError: false,
+          );
+        case 429:
+          return ApiException(
+            extracted ?? 'Too many requests. Please wait a few seconds and try again.',
+            statusCode: statusCode,
+            code: code,
             isNetworkError: false,
           );
         default:
@@ -103,6 +121,7 @@ class ApiService {
             extracted ??
                 'Server error${statusCode != null ? ' ($statusCode)' : ''}',
             statusCode: statusCode,
+            code: code,
             isNetworkError: false,
           );
       }
@@ -124,6 +143,18 @@ class ApiService {
           error.message ?? 'Network error',
           isNetworkError: true,
         );
+    }
+  }
+
+  String? _extractCode(final dynamic data) {
+    try {
+      final dynamic decoded = data is String ? jsonDecode(data) : data;
+      if (decoded is Map && decoded['code'] != null) {
+        return decoded['code'].toString();
+      }
+      return null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -154,11 +185,13 @@ class ApiException implements Exception {
   const ApiException(
     this.message, {
     this.statusCode,
+    this.code,
     this.isNetworkError = false,
   });
 
   final String message;
   final int? statusCode;
+  final String? code;
   final bool isNetworkError;
 
   @override

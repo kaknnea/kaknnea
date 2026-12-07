@@ -35,7 +35,10 @@ class CatalogEventsNotifier extends StateNotifier<CatalogEventsConnectionState> 
         _reconnectAttempt = 0;
         _reconnectTimer?.cancel();
         _reconnectTimer = null;
-        _refreshCatalog();
+        if (_hasConnectedOnce) {
+          _refreshCatalog();
+        }
+        _hasConnectedOnce = true;
       } else if (next == CatalogEventsConnectionState.disconnected &&
           !_intentionalDisconnect) {
         _scheduleReconnect();
@@ -60,6 +63,7 @@ class CatalogEventsNotifier extends StateNotifier<CatalogEventsConnectionState> 
   Timer? _reconnectTimer;
   int _reconnectAttempt = 0;
   bool _intentionalDisconnect = true;
+  bool _hasConnectedOnce = false;
 
   void _refreshCatalog() {
     _ref.invalidate(categoriesProvider);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/language_provider.dart';
@@ -35,12 +36,48 @@ class KitchenDisplayScreen extends ConsumerWidget {
   @override
   Widget build(final BuildContext context, final WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
+    final l10n = AppLocalizations.of(context);
+    // Zero-execution gate: when SUPER_ADMIN disables KITCHEN_DISPLAY, do not fetch tickets or open WebSockets.
+    if (!(user?.hasModule(ModuleKeys.kitchenDisplay) ?? true)) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.appTitle),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.logout),
+              tooltip: l10n.kitchenLogout,
+              onPressed: () => ref.read(authProvider.notifier).logout(),
+            ),
+          ],
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.extension_off_outlined, size: 56),
+                const SizedBox(height: 16),
+                const Text('Kitchen Display Module Disabled', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                const Text('Contact your system vendor to enable the Kitchen Display (KDS) module.', textAlign: TextAlign.center),
+                const SizedBox(height: 20),
+                ElevatedButton.icon(
+                  onPressed: () => ref.read(authProvider.notifier).refreshMe(),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Refresh Status'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final waitingTickets = ref.watch(waitingTicketsProvider);
     final cookingTickets = ref.watch(cookingTicketsProvider);
     final finishedTickets = ref.watch(finishedTicketsProvider);
     final connectionState = ref.watch(kitchenTicketEventsProvider);
     final language = ref.watch(appLanguageProvider);
-    final l10n = AppLocalizations.of(context);
     final bool isConnected =
         connectionState == KitchenTicketEventsConnectionState.connected;
     final List<String> perms = user?.permissions ?? const <String>[];
@@ -64,21 +101,34 @@ class KitchenDisplayScreen extends ConsumerWidget {
     });
 
     Future<void> printTicket(final KitchenTicket ticket) async {
-      final printerService = ref.read(kitchenTicketPrinterServiceProvider);
-      final config = await printerService.loadConfig();
-      if (!context.mounted) return;
-      if (config.transportType != PrinterTransportType.pdfDriver) {
-        await printerService.printTicket(ticket, config);
-        return;
+      try {
+        final printerService = ref.read(kitchenTicketPrinterServiceProvider);
+        final config = await printerService.loadConfig();
+        if (!context.mounted) return;
+        if (config.transportType != PrinterTransportType.pdfDriver) {
+          await printerService.printTicket(ticket, config);
+          return;
+        }
+        final pdfBytes = await ref.read(kitchenTicketPdfServiceProvider).buildPdf(
+              context,
+              ticket,
+              language: language,
+              l10n: l10n,
+              paperSize: config.paperSize,
+            );
+        await ref.read(kitchenTicketPdfServiceProvider).printPdf(pdfBytes);
+      } catch (e) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Theme.of(context).colorScheme.error,
+            content: Text(
+              'Print failed: $e',
+              style: TextStyle(color: Theme.of(context).colorScheme.onError),
+            ),
+          ),
+        );
       }
-      final pdfBytes = await ref.read(kitchenTicketPdfServiceProvider).buildPdf(
-            context,
-            ticket,
-            language: language,
-            l10n: l10n,
-            paperSize: config.paperSize,
-          );
-      await ref.read(kitchenTicketPdfServiceProvider).printPdf(pdfBytes);
     }
 
     final waitingColumn = KitchenStatusColumn(

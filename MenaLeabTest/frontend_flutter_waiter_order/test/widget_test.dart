@@ -23,7 +23,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('Waiter Login'), findsOneWidget);
-    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Username or Email'), findsOneWidget);
     expect(find.text('Password'), findsOneWidget);
   });
 }

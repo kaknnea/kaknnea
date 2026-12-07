@@ -106,6 +106,7 @@ class ScannerRelayClient {
     _channel?.sink.add(jsonEncode(<String, dynamic>{
       'type': 'barcode',
       'value': normalized,
+      'sourceApp': 'BARCODE_SCANNER',
     }));
   }
 

@@ -31,6 +31,7 @@ class WaiterOrderApp extends ConsumerWidget {
     WaiterTheme.applyMainColor(seed);
 
     return MaterialApp(
+      navigatorKey: _waiterNavigatorKey,
       title: 'KAKNNEA Waiter',
       debugShowCheckedModeBanner: false,
       themeMode: ThemeMode.system,
@@ -68,13 +69,29 @@ class _AuthGate extends ConsumerStatefulWidget {
   ConsumerState<_AuthGate> createState() => _AuthGateState();
 }
 
+final GlobalKey<NavigatorState> _waiterNavigatorKey = GlobalKey<NavigatorState>();
+
 class _AuthGateState extends ConsumerState<_AuthGate> {
+  bool _sessionChecked = false;
+
   @override
   void initState() {
     super.initState();
-    ApiService.onUnauthorized = () => ref.read(authProvider.notifier).logout();
-    ApiService.onDeviceTerminated =
-        () => ref.read(deviceRevokedProvider.notifier).state = true;
+    ApiService.onUnauthorized = () {
+      ref.read(authProvider.notifier).logout();
+      _waiterNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
+    };
+    ApiService.onDeviceTerminated = () {
+      ref.read(deviceRevokedProvider.notifier).state = true;
+      _waiterNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
+    };
+  }
+
+  @override
+  void dispose() {
+    ApiService.onUnauthorized = null;
+    ApiService.onDeviceTerminated = null;
+    super.dispose();
   }
 
   @override
@@ -88,15 +105,16 @@ class _AuthGateState extends ConsumerState<_AuthGate> {
       }
     });
 
-    return authState.when(
-      data: (final user) => user != null
-          ? const _DeviceGate(child: WaiterHomeScreen())
-          : const LoginScreen(),
-      loading: () => const Scaffold(
+    if (!authState.isLoading) _sessionChecked = true;
+    if (authState.isLoading && !_sessionChecked) {
+      return const Scaffold(
         body: Center(child: CircularProgressIndicator()),
-      ),
-      error: (final _, final _) => const LoginScreen(),
-    );
+      );
+    }
+    final user = authState.valueOrNull;
+    return user != null
+        ? const _DeviceGate(child: WaiterHomeScreen())
+        : const LoginScreen();
   }
 }
 

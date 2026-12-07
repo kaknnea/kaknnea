@@ -47,6 +47,17 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
     }
   }
 
+  Future<void> refreshMe() async {
+    try {
+      final user = await _authService.refreshMe();
+      if (user != null) {
+        state = AsyncValue.data(user);
+      }
+    } catch (_) {
+      // Keep existing cached session on transient error.
+    }
+  }
+
   Future<void> logout() async {
     await _authService.logout();
     state = const AsyncValue.data(null);

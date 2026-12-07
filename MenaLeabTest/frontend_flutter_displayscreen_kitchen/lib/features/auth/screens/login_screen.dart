@@ -137,7 +137,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.email],
                       decoration: InputDecoration(
-                        labelText: l10n.loginEmailLabel,
+                        labelText: 'Username or Email',
                         border: const OutlineInputBorder(),
                       ),
                       validator: (v) =>

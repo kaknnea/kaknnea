@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../../core/config/waiter_theme.dart';
 import '../../../core/providers/auth_provider.dart';
@@ -27,12 +28,45 @@ class WaiterHomeScreen extends ConsumerWidget {
   Widget build(final BuildContext context, final WidgetRef ref) {
     final user = ref.watch(currentUserProvider);
     final l10n = AppLocalizations.of(context);
-    // Kept alive here so the /ws/qr-orders connection is already open by
-    // the time an order reaches OrderStatusScreen or the ticket list,
-    // instead of only starting to connect once those screens first watch it.
-    ref.watch(kitchenStatusEventsProvider);
-    // Same reasoning — the product list must refresh on a CATALOG_UPDATED
-    // event no matter which screen the waiter is on.
+    // Zero-execution gate: when SUPER_ADMIN disables DINING_WAITER, do not open WebSockets or fetch orders.
+    if (!(user?.hasModule(ModuleKeys.diningWaiter) ?? true)) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(l10n.homeTitle),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.logout),
+              tooltip: l10n.homeLogout,
+              onPressed: () => ref.read(authProvider.notifier).logout(),
+            ),
+          ],
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.extension_off_outlined, size: 56),
+                const SizedBox(height: 16),
+                const Text('Dining & Waiter Module Disabled', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                const Text('Contact your system vendor to enable the Dining & Waiter module.', textAlign: TextAlign.center),
+                const SizedBox(height: 20),
+                ElevatedButton.icon(
+                  onPressed: () => ref.read(authProvider.notifier).refreshMe(),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Refresh Status'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (user?.hasModule(ModuleKeys.kitchenDisplay) ?? true) {
+      ref.watch(kitchenStatusEventsProvider);
+    }
     ref.watch(catalogRefreshProvider);
 
     return Scaffold(

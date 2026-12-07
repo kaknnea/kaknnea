@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 /// Auth models — same shape as `frontend-flutter-pos/lib/core/models/
 /// auth_models.dart` (this app authenticates against the same
@@ -10,35 +11,47 @@ class User extends Equatable {
   const User({
     required this.id,
     required this.email,
+    this.username,
     required this.fullName,
     required this.roles,
     this.permissions,
+    this.enabledModules,
   });
 
   factory User.fromJson(final Map<String, dynamic> json) => User(
         id: json['id'] as int,
         email: json['email'] as String,
+        username: json['username'] as String?,
         fullName: json['fullName'] as String,
         roles: (json['roles'] as List<dynamic>).cast<String>(),
         permissions: (json['permissions'] as List<dynamic>?)?.cast<String>(),
+        enabledModules: (json['enabledModules'] as List<dynamic>?)?.cast<String>(),
       );
 
   final int id;
   final String email;
+  final String? username;
   final String fullName;
   final List<String> roles;
   final List<String>? permissions;
+  final List<String>? enabledModules;
+
+  bool get isSuperAdmin => roles.contains('SUPER_ADMIN');
+  bool hasModule(final String? moduleKey) =>
+      FeatureGate.isEnabled(enabledModules, moduleKey, isSuperAdmin: isSuperAdmin);
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
         'email': email,
+        if (username != null) 'username': username,
         'fullName': fullName,
         'roles': roles,
         'permissions': permissions,
+        if (enabledModules != null) 'enabledModules': enabledModules,
       };
 
   @override
-  List<Object?> get props => <Object?>[id, email, fullName, roles, permissions];
+  List<Object?> get props => <Object?>[id, email, username, fullName, roles, permissions, enabledModules];
 }
 
 class AuthResponse extends Equatable {

@@ -68,6 +68,31 @@ class AuthService {
     );
   }
 
+  Future<String> changeUsername({
+    required final String currentPassword,
+    required final String newUsername,
+  }) async {
+    final response = await _apiService.post<Map<String, dynamic>>(
+      '/api/auth/change-username',
+      data: <String, String>{
+        'currentPassword': currentPassword,
+        'newUsername': newUsername.trim(),
+      },
+    );
+    return (response['username'] as String?) ?? newUsername.trim().toLowerCase();
+  }
+
+  /// Refreshes the logged-in user profile (permissions & enabledModules) from `/api/auth/me`.
+  Future<User?> refreshMe() async {
+    final token = await getToken();
+    if (token == null) return null;
+    final response = await _apiService.get<Map<String, dynamic>>('/api/auth/me');
+    final user = User.fromJson(response);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(AppConfig.userKey, json.encode(user.toJson()));
+    return user;
+  }
+
   /// Clears the cached token/user. Also called by ApiService's 401
   /// interceptor to force a re-login when the backend rejects the session.
   Future<void> logout() async {

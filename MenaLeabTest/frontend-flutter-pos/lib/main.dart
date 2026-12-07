@@ -123,32 +123,10 @@ class _PosAppState extends ConsumerState<PosApp> {
   Widget build(final BuildContext context) {
     final authState = ref.watch(authProvider);
 
-    // Permissions follow the server: GET /api/auth/me on start, after sign-in and every few minutes.
-    ref.watch(permissionSyncLifecycleProvider);
-
-    // Keeps the `/ws/qr-orders` connection alive for the app's whole
-    // session (connect-after-login/disconnect-on-logout is wired inside
-    // the provider itself — see qr_order_events_provider.dart). Watched
-    // here, at the app root, purely so this StateNotifierProvider is never
-    // torn down between screens; its connection state isn't otherwise used
-    // by this widget.
-    ref.watch(qrOrderEventsProvider);
-
     // Which register this POS device is bound to: loaded once after login or
     // session restore, kept alive for the whole session (read, not watched, so
     // the app root does not rebuild when it changes).
     ref.read(deviceRegisterProvider);
-
-    // Same "never torn down between screens" reasoning as above — the
-    // order-notifications bell (Register screen AppBar) must keep
-    // accumulating unread orders even while the cashier is on a different
-    // screen, not just while the AppBar icon happens to be mounted.
-    ref.watch(orderNotificationsProvider);
-
-    // Same reasoning again — the product grid must refresh on a
-    // CATALOG_UPDATED event no matter which screen the cashier is on, not
-    // just while the product grid itself happens to be mounted.
-    ref.watch(catalogRefreshProvider);
 
     // Settings > Main Color: PosTheme.primaryGreen/Dark/Light are computed
     // getters (see pos_theme.dart), not consts — every existing call site
@@ -175,14 +153,16 @@ class _PosAppState extends ConsumerState<PosApp> {
       // scoped to the Flutter widget tree only, so it can never reach
       // receipt/PDF/thermal print output (a completely separate
       // package:pdf rendering path with its own literal font sizes).
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: khmerAwareTextScaler(
-            MediaQuery.of(context).textScaler,
-            isKhmer: isKhmer,
+      builder: (context, child) => _PosSessionKeepAlive(
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: khmerAwareTextScaler(
+              MediaQuery.of(context).textScaler,
+              isKhmer: isKhmer,
+            ),
           ),
+          child: child!,
         ),
-        child: child!,
       ),
       supportedLocales: const [Locale('en'), Locale('km')],
       localizationsDelegates: const [
@@ -208,5 +188,20 @@ class _PosAppState extends ConsumerState<PosApp> {
         orElse: () => const LoginScreen(),
       ),
     );
+  }
+}
+
+/// Keeps background live feeds & permission sync alive without rebuilding the root MaterialApp.
+class _PosSessionKeepAlive extends ConsumerWidget {
+  const _PosSessionKeepAlive({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(final BuildContext context, final WidgetRef ref) {
+    ref.watch(permissionSyncLifecycleProvider);
+    ref.watch(qrOrderEventsProvider);
+    ref.watch(orderNotificationsProvider);
+    ref.watch(catalogRefreshProvider);
+    return child;
   }
 }

@@ -56,6 +56,16 @@ class UserAccountNotifier extends StateNotifier<UserAccountState> {
     await load();
   }
 
+  Future<void> unlock(int id) async {
+    await _service.unlockUser(id);
+    await load();
+  }
+
+  Future<void> updateCredentials(int id, {String? username, String? newPassword, String? reason}) async {
+    await _service.updateCredentials(id, username: username, newPassword: newPassword, reason: reason);
+    await load();
+  }
+
   Future<void> assignRole(int id, String role, {String? reason}) async {
     await _service.assignRole(id, role, reason: reason);
     await load();

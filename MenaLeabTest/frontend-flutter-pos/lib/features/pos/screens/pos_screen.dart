@@ -5,8 +5,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/gestures.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/language_provider.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/me_provider.dart';
+import '../../../core/utils/dining_access.dart';
 import '../../../core/utils/bilingual.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../providers/pos_ui_prefs_provider.dart';
@@ -51,6 +55,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
   void initState() {
     super.initState();
     Future.microtask(() {
+      if (!mounted) return;
       // Paged: a small first page, more as the grid is scrolled.
       ref.read(productsProvider.notifier).loadProducts(paged: true);
     });
@@ -75,7 +80,10 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       if (next == null || previous == next) return;
       Future.microtask(() {
         if (!mounted) return;
-        ref.read(productsProvider.notifier).loadProducts(paged: true);
+        // Avoid firing a duplicate initial fetch if initState() just started loading.
+        if (!(previous == null && ref.read(productsProvider).isLoading)) {
+          ref.read(productsProvider.notifier).loadProducts(paged: true);
+        }
         // the first store becoming known: nothing of another store is on the register yet
         if (previous == null) return;
         // The cart is emptied (so its items can't be checked out in the new store), and held tickets, dining sessions and tables are
@@ -83,9 +91,15 @@ class _PosScreenState extends ConsumerState<PosScreen> {
         ref.read(categoriesProvider.notifier).loadCategories();
         ref.read(cartProvider.notifier).clear();
         ref.read(tableSelectionProvider.notifier).select(null);
-        ref.read(heldTicketProvider.notifier).loadHeldTickets();
-        ref.read(diningSessionsProvider.notifier).loadOpenSessions();
-        ref.read(tableProvider.notifier).search();
+        final currentUser = ref.read(currentUserProvider);
+        final bool diningEnabled = currentUser?.hasModule(ModuleKeys.diningWaiter) ?? true;
+        if (diningEnabled) {
+          ref.read(heldTicketProvider.notifier).loadHeldTickets();
+          if (DiningAccess.can(currentUser, DiningAccess.tablesView)) {
+            ref.read(diningSessionsProvider.notifier).loadOpenSessions();
+            ref.read(tableProvider.notifier).search();
+          }
+        }
       });
     });
     // Selling is bound to one store: if "All stores" was left on in the reports, drop back to the selected store. Only while the register
@@ -610,6 +624,16 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
       actions: [
         // Where this terminal works: the active store and the register it is bound to (read-only).
         const StoreRegisterBadge(),
+        IconButton(
+          key: const ValueKey('pos-refresh-button'),
+          tooltip: l10n.commonRetry,
+          icon: const Icon(Icons.refresh, color: Colors.white),
+          onPressed: () {
+            ref.read(productsProvider.notifier).loadProducts(paged: true);
+            ref.read(categoriesProvider.notifier).loadCategories();
+            unawaited(ref.read(permissionSyncProvider).refreshNow(force: true));
+          },
+        ),
         // New customer/waiter order notifications — badge + list, see
         // order_notifications_provider.dart. Was a "coming soon" stub.
         const OrderNotificationsButton(),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/services/api_service.dart';
 import '../models/cart_models.dart';
 import '../providers/cart_provider.dart' show CartState;
 import '../services/customer_display_relay.dart';
@@ -219,6 +220,15 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
         break;
       case 'display_connected':
         state = state.copyWith(displayConnected: true, clearError: true);
+        unawaited(apiService.post<dynamic>(
+          '/api/audit-logs/client-event',
+          data: const {
+            'sourceApp': 'CUSTOMER_SCREEN',
+            'action': 'DEVICE_CONNECTED',
+            'entity': 'CUSTOMER_SCREEN',
+            'summary': 'Customer display screen paired to POS',
+          },
+        ).catchError((_) {}));
         final lastPayload = _lastPayload;
         if (lastPayload != null) {
           _relay.sendJson(lastPayload);
@@ -226,6 +236,15 @@ class CustomerDisplayNotifier extends StateNotifier<CustomerDisplayStatus> {
         break;
       case 'display_disconnected':
         state = state.copyWith(displayConnected: false);
+        unawaited(apiService.post<dynamic>(
+          '/api/audit-logs/client-event',
+          data: const {
+            'sourceApp': 'CUSTOMER_SCREEN',
+            'action': 'DEVICE_DISCONNECTED',
+            'entity': 'CUSTOMER_SCREEN',
+            'summary': 'Customer display screen disconnected from POS',
+          },
+        ).catchError((_) {}));
         break;
       case 'error':
         state = state.copyWith(

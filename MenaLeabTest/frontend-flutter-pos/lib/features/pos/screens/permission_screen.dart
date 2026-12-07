@@ -16,7 +16,8 @@ class PermissionScreen extends ConsumerStatefulWidget {
 }
 
 class _PermissionScreenState extends ConsumerState<PermissionScreen> {
-  static const int _pageSize = 8;
+  static const List<int> _pageSizes = [10, 25, 50];
+  int _pageSize = 25;
 
   final TextEditingController _searchCtl = TextEditingController();
   int _currentPage = 0;
@@ -191,7 +192,8 @@ class _PermissionScreenState extends ConsumerState<PermissionScreen> {
                 if (pagePermissions.isEmpty)
                   _buildNoResults(loading: loading)
                 else
-                  ...pagePermissions.map(_buildPermissionRow),
+                  for (int i = 0; i < pagePermissions.length; i++)
+                    _buildPermissionRow(pagePermissions[i], startIndex + i + 1),
                 if (pagePermissions.isNotEmpty)
                   _buildPaginationControls(
                     currentPage: safeCurrentPage,
@@ -244,14 +246,25 @@ class _PermissionScreenState extends ConsumerState<PermissionScreen> {
     );
   }
 
-  Widget _buildPermissionRow(PermissionModel permission) {
+  Widget _buildPermissionRow(PermissionModel permission, int rowIndex) {
     return Column(
       children: [
         ListTile(
           contentPadding:
               const EdgeInsets.symmetric(horizontal: 28, vertical: 6),
-          leading: Icon(Icons.verified_user_outlined,
-              color: PosTheme.primaryGreen),
+          leading: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 34,
+                child: Text(
+                  '#$rowIndex',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.black54),
+                ),
+              ),
+              Icon(Icons.verified_user_outlined, color: PosTheme.primaryGreen),
+            ],
+          ),
           title: Text(
             permission.name,
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
@@ -280,6 +293,23 @@ class _PermissionScreenState extends ConsumerState<PermissionScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
+          const Text('Rows:', style: TextStyle(color: Colors.black54)),
+          const SizedBox(width: 8),
+          DropdownButton<int>(
+            isDense: true,
+            underline: const SizedBox.shrink(),
+            value: _pageSize,
+            items: [for (final s in _pageSizes) DropdownMenuItem<int>(value: s, child: Text('$s'))],
+            onChanged: (v) {
+              if (v != null && v != _pageSize) {
+                setState(() {
+                  _pageSize = v;
+                  _currentPage = 0;
+                });
+              }
+            },
+          ),
+          const SizedBox(width: 20),
           Text(
             context.l10n.paginationRangeOfTotal(
               firstItem.toString(),

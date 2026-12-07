@@ -1,3 +1,5 @@
+import 'package:pos_core_commons/pos_core_commons.dart';
+
 import '../../../core/models/auth_models.dart';
 import '../../../core/utils/customers_access.dart';
 import '../../../core/utils/dashboard_access.dart';
@@ -132,6 +134,8 @@ class DrawerPermissions {
   /// May [user] open the drawer entry [routeName]? An entry not listed here is hidden (a new page must be mapped on purpose).
   static bool canOpen(final User? user, final String routeName) {
     if (everyone.contains(routeName)) return user != null;
+    final String? module = FeatureGate.moduleForRoute(routeName);
+    if (module != null && !(user?.hasModule(module) ?? false)) return false;
     final List<String>? needed = route[routeName];
     if (needed == null) return false;
     return Permissions.hasAny(user, needed);

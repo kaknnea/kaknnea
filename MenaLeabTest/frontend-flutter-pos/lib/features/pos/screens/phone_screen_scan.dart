@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import '../../../core/config/app_config.dart';
 import '../services/scanner_relay_role.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/pairing_qr_data.dart';
@@ -16,7 +17,7 @@ class PhoneScannerScreen extends StatefulWidget {
 
 class _PhoneScannerScreenState extends State<PhoneScannerScreen> {
   final TextEditingController _serverController = TextEditingController(
-    text: 'http://192.168.1.101:8081',
+    text: AppConfig.apiBaseUrl,
   );
   final TextEditingController _sessionController = TextEditingController();
   final ScannerRelayClient _relay = ScannerRelayClient();

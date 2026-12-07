@@ -6,6 +6,9 @@ abstract class UserAccountService {
   Future<List<UserAccountResponse>> listUsers();
   Future<UserAccountResponse> createUser(UserAccountCreateRequest request);
   Future<UserAccountResponse> setUserStatus(int id, bool active);
+  Future<UserAccountResponse> unlockUser(int id) => throw UnimplementedError('unlockUser');
+  Future<UserAccountResponse> updateCredentials(int id, {String? username, String? newPassword, String? reason}) =>
+      throw UnimplementedError('updateCredentials');
 
   /// Gives the user exactly one role (`PUT /api/users/{id}/roles`); the server audits it and refuses what it must.
   Future<UserAccountResponse> assignRole(int id, String role, {String? reason}) =>
@@ -89,6 +92,30 @@ class ApiUserAccountService extends UserAccountService {
     final response = await _api.put<Map<String, dynamic>>(
       '/api/users/$id/status',
       data: {'active': active},
+    );
+    return UserAccountResponse.fromJson(response);
+  }
+
+  @override
+  Future<UserAccountResponse> unlockUser(int id) async {
+    final response = await _api.post<Map<String, dynamic>>('/api/users/$id/unlock');
+    return UserAccountResponse.fromJson(response);
+  }
+
+  @override
+  Future<UserAccountResponse> updateCredentials(
+    int id, {
+    String? username,
+    String? newPassword,
+    String? reason,
+  }) async {
+    final response = await _api.put<Map<String, dynamic>>(
+      '/api/users/$id/credentials',
+      data: {
+        if (username != null && username.trim().isNotEmpty) 'username': username.trim(),
+        if (newPassword != null && newPassword.isNotEmpty) 'newPassword': newPassword,
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
     );
     return UserAccountResponse.fromJson(response);
   }

@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/providers/store_context_provider.dart';
 import '../../../core/utils/bilingual.dart';
+import '../../../core/utils/customers_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/cart_models.dart';
 import '../providers/cart_provider.dart';
@@ -366,10 +368,12 @@ class CartPanel extends ConsumerWidget {
                     const SizedBox(width: 7),
                     const _TableChip(),
                   ],
-                  const SizedBox(width: 7),
-                  _CustomerChip(
-                    customerId: cart.customerId,
-                  ),
+                  if (CustomersAccess.canOpenList(ref.watch(currentUserProvider))) ...[
+                    const SizedBox(width: 7),
+                    _CustomerChip(
+                      customerId: cart.customerId,
+                    ),
+                  ],
                   if (cart.waitingNumber != null) ...[
                     const SizedBox(width: 7),
                     _WaitingNumberChip(

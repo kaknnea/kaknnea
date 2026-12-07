@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/navigation/register_navigation.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/me_provider.dart';
 import '../../../core/providers/store_context_provider.dart';
 import '../../../core/utils/dashboard_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/utils/permissions.dart';
 import '../../../core/utils/pos_access.dart';
 import '../../pos/screens/drawer_shell.dart';
 import '../../reports/models/report_models.dart';
@@ -64,7 +67,10 @@ class HomeDashboardScreen extends ConsumerWidget {
             final int n => l10n.dashboardPendingApprovals(n),
           },
         ),
-      if (!global && DashboardAccess.canViewHeldTickets(user) && ref.watch(activeStoreFeaturesProvider).openTickets)
+      if (!global &&
+          (user?.hasModule(ModuleKeys.diningWaiter) ?? true) &&
+          DashboardAccess.canViewHeldTickets(user) &&
+          ref.watch(activeStoreFeaturesProvider).openTickets)
         _DashboardTile<int>(
           key: const ValueKey('dashboard-tile-held'),
           icon: Icons.pause_circle_outline_rounded,
@@ -75,7 +81,10 @@ class HomeDashboardScreen extends ConsumerWidget {
           route: '/open-tickets',
           primary: (n) => '$n',
         ),
-      if (DashboardAccess.canViewInventory(user))
+      if ((user?.hasModule(ModuleKeys.purchasing) ?? true) &&
+          (user?.hasModule(ModuleKeys.inventory) ?? true) &&
+          Permissions.has(user, 'INV_PURCHASES_VIEW') &&
+          DashboardAccess.canViewInventory(user))
         _DashboardTile<PurchaseSummaryReport>(
           key: const ValueKey('dashboard-tile-purchases'),
           icon: Icons.inventory_2_rounded,
@@ -87,7 +96,8 @@ class HomeDashboardScreen extends ConsumerWidget {
           primary: (p) => formatAmount(p.receivedValue, cur),
           secondary: (p) => l10n.dashboardPurchaseOrdersCount(p.purchaseOrders),
         ),
-      if (DashboardAccess.canViewExpenses(user) || DashboardAccess.canViewIncome(user))
+      if ((user?.hasModule(ModuleKeys.finance) ?? true) &&
+          (DashboardAccess.canViewExpenses(user) || DashboardAccess.canViewIncome(user)))
         _DashboardTile<DashboardFinance>(
           key: const ValueKey('dashboard-tile-finance'),
           icon: Icons.account_balance_wallet_outlined,
@@ -112,6 +122,21 @@ class HomeDashboardScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(global ? l10n.dashboardGlobalTitle : l10n.dashboardStoreTitle),
+        actions: [
+          IconButton(
+            key: const ValueKey('dashboard-refresh-button'),
+            tooltip: l10n.commonRetry,
+            icon: const Icon(Icons.refresh),
+            onPressed: () async {
+              await ref.read(permissionSyncProvider).refreshNow(force: true);
+              if (ref.exists(dashboardSalesProvider)) ref.invalidate(dashboardSalesProvider);
+              if (ref.exists(dashboardShiftsProvider)) ref.invalidate(dashboardShiftsProvider);
+              if (ref.exists(dashboardHeldTicketsProvider)) ref.invalidate(dashboardHeldTicketsProvider);
+              if (ref.exists(dashboardPurchasesProvider)) ref.invalidate(dashboardPurchasesProvider);
+              if (ref.exists(dashboardFinanceProvider)) ref.invalidate(dashboardFinanceProvider);
+            },
+          ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: () async {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/api_service.dart' show ApiException;
 import '../../../core/utils/l10n_extensions.dart';
@@ -70,10 +71,12 @@ class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
             newPassword: _newCtl.text,
           );
       if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.changePasswordSuccess)),
+      messenger.showSnackBar(
+        SnackBar(content: Text('${l10n.changePasswordSuccess}. Please sign in again.')),
       );
+      await ref.read(authProvider.notifier).logout();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {

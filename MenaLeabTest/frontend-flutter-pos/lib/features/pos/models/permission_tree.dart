@@ -289,6 +289,9 @@ class PermissionTree {
       PermissionNode('USERS_VIEW', (l) => l.posDrawerUserAccount, actions: [
         PermissionNode('USERS_CREATE', (l) => l.permUsersCreate),
         PermissionNode('USERS_STATUS_MANAGE', (l) => l.permUsersStatusManage),
+        PermissionNode('USERS_UNLOCK', (_) => 'Unlock Locked Accounts'),
+        PermissionNode('USERS_CREDENTIALS_MANAGE', (_) => 'Change User Username & Password'),
+        PermissionNode('AUDIT_LOGS_VIEW', (_) => 'View Activity Audit Log'),
         PermissionNode('USERS_ROLE_ASSIGN', (l) => l.permUsersRoleAssign),
         PermissionNode('USERS_PERMISSIONS_MANAGE', (l) => l.permUsersPermissionsManage),
         PermissionNode('USERS_STORES_MANAGE', (l) => l.permUsersStoresManage),

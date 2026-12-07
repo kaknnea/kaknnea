@@ -11,6 +11,7 @@ import '../../../core/utils/pairing_qr_data.dart';
 import '../providers/cart_provider.dart';
 import '../services/scanner_relay_role.dart';
 import 'pairing_qr_section.dart';
+import '../../../core/services/api_service.dart';
 import '../../../core/services/pairing_codes.dart';
 import '../../../core/services/ws_ticket.dart';
 import '../../../core/widgets/dialog_header.dart';
@@ -341,8 +342,26 @@ class _PhoneScannerReceiverButtonState
           phoneConnected: true,
           message: context.l10n.phoneScannerPhoneReady,
         );
+        unawaited(ref.read(apiServiceProvider).post<dynamic>(
+          '/api/audit-logs/client-event',
+          data: const {
+            'sourceApp': 'BARCODE_SCANNER',
+            'action': 'DEVICE_CONNECTED',
+            'entity': 'BARCODE_SCANNER',
+            'summary': 'Phone barcode scanner paired to POS',
+          },
+        ).catchError((_) {}));
         break;
       case 'scanner_disconnected':
+        unawaited(ref.read(apiServiceProvider).post<dynamic>(
+          '/api/audit-logs/client-event',
+          data: const {
+            'sourceApp': 'BARCODE_SCANNER',
+            'action': 'DEVICE_DISCONNECTED',
+            'entity': 'BARCODE_SCANNER',
+            'summary': 'Phone barcode scanner disconnected from POS',
+          },
+        ).catchError((_) {}));
         unawaited(
           _stopSession(
             message: context.l10n.phoneScannerPhoneDisconnected,

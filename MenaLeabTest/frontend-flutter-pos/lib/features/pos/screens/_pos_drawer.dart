@@ -8,6 +8,7 @@ import '../../../core/config/app_version.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/company_provider.dart';
+import '../../../core/providers/me_provider.dart';
 import '../../../core/navigation/register_navigation.dart';
 import '../../../core/providers/device_register_provider.dart';
 import '../../../core/providers/store_context_provider.dart';
@@ -153,6 +154,19 @@ class PosDrawer extends ConsumerWidget {
                     divider,
                     if (shows(DrawerRegistry.myAccount.route))
                       _NavTile(DrawerRegistry.myAccount, key: ValueKey('drawer-entry-${DrawerRegistry.myAccount.route}')),
+                    ListTile(
+                      key: const ValueKey('drawer-refresh-permissions'),
+                      leading: const Icon(Icons.refresh),
+                      title: Text(context.l10n.commonRetry),
+                      onTap: () async {
+                        await ref.read(permissionSyncProvider).refreshNow(force: true);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Permissions and modules refreshed.')),
+                          );
+                        }
+                      },
+                    ),
                     const _LogoutTile(),
                   ],
                 ),

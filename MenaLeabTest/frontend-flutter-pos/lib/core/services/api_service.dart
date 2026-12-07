@@ -7,6 +7,7 @@
 
 import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -88,6 +89,7 @@ class ApiService {
         headers: <String, dynamic>{
           'Content-Type': 'application/json',
           'Accept': 'application/json',
+          ClientAppIdentity.headerName: ClientAppIdentity.posDesktop,
         },
       );
 
@@ -144,6 +146,13 @@ class ApiService {
               _bodyCode(error.response?.data) != 'APPROVAL_REQUIRED') {
             // The server says this user may not do that: the app re-reads its permissions (GET /api/auth/me).
             onForbidden?.call();
+          } else if (error.response?.statusCode == 429) {
+            // Friendly message for rate-limit responses without logging the user out.
+            final dynamic data = error.response?.data;
+            final String msg = (data is Map && data['message'] is String)
+                ? data['message'] as String
+                : 'Too many requests. Please wait a few seconds and try again.';
+            return handler.next(error.copyWith(message: msg));
           }
           handler.next(error);
         },

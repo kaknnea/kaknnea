@@ -52,7 +52,13 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
       // later reconnect after a dropped connection — same trigger as the
       // bell's catch-up, just for this list instead.
       if (next == QrOrderEventsConnectionState.connected) {
+        _reconnectAttempt = 0;
+        _reconnectTimer?.cancel();
+        _reconnectTimer = null;
         _ref.read(heldTicketProvider.notifier).loadHeldTickets();
+      } else if (next == QrOrderEventsConnectionState.disconnected &&
+          !_intentionalDisconnect) {
+        _scheduleReconnect();
       }
     });
     _eventsSubscription = _client.events.listen(_handleEvent);
@@ -69,8 +75,19 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
   final QrOrderEventsClient _client = QrOrderEventsClient();
   final AudioPlayer _audioPlayer = AudioPlayer();
 
+  static const List<Duration> _reconnectBackoff = [
+    Duration(seconds: 2),
+    Duration(seconds: 5),
+    Duration(seconds: 10),
+    Duration(seconds: 20),
+    Duration(seconds: 30),
+  ];
+
   StreamSubscription<QrOrderEventsConnectionState>? _stateSubscription;
   StreamSubscription<QrOrderEvent>? _eventsSubscription;
+  Timer? _reconnectTimer;
+  int _reconnectAttempt = 0;
+  bool _intentionalDisconnect = true;
 
   /// Exposes this notifier's single `/ws/qr-orders` connection to other
   /// providers that need to react to specific event types without
@@ -90,6 +107,9 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
   Future<void> connect() async {
     final token = await AuthTokenStore.instance.read();
     if (token == null || token.isEmpty) return;
+    _intentionalDisconnect = false;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
 
     try {
       await _client.connect(
@@ -99,10 +119,34 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
       );
     } catch (e) {
       debugPrint('QR order events connect failed: $e');
+      if (!_intentionalDisconnect) {
+        _scheduleReconnect();
+      }
     }
   }
 
-  Future<void> disconnect() => _client.disconnect();
+  Future<void> disconnect() {
+    _intentionalDisconnect = true;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _reconnectAttempt = 0;
+    return _client.disconnect();
+  }
+
+  void _scheduleReconnect() {
+    if (_reconnectTimer?.isActive ?? false) return;
+    if (!_ref.read(isAuthenticatedProvider)) return;
+    final idx = _reconnectAttempt < _reconnectBackoff.length
+        ? _reconnectAttempt
+        : _reconnectBackoff.length - 1;
+    final delay = _reconnectBackoff[idx];
+    _reconnectAttempt++;
+    _reconnectTimer = Timer(delay, () {
+      if (!_intentionalDisconnect && mounted) {
+        unawaited(reconnectIfNeeded());
+      }
+    });
+  }
 
   /// Manual retry for the notification bell's refresh button, and also
   /// reused on app resume below — reconnects only if not already connected/
@@ -146,6 +190,9 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
 
   @override
   void dispose() {
+    _intentionalDisconnect = true;
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_stateSubscription?.cancel());
     unawaited(_eventsSubscription?.cancel());

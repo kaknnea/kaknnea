@@ -30,8 +30,8 @@ class RoleAccess {
   /// False when the server did not answer (an older backend): the app then offers everything except OWNER and lets the server refuse.
   final bool known;
 
-  bool canEdit(String role) => known ? editable.contains(role) : role != 'OWNER';
-  bool canAssign(String role) => known ? assignable.contains(role) : role != 'OWNER';
+  bool canEdit(String role) => known ? editable.contains(role) : (role != 'OWNER' && role != 'SUPER_ADMIN');
+  bool canAssign(String role) => known ? assignable.contains(role) : (role != 'OWNER' && role != 'SUPER_ADMIN');
 
   factory RoleAccess.fromJson(Map<String, dynamic> json) => RoleAccess(
         editable: ((json['editable'] as List?) ?? const []).map((e) => e.toString()).toSet(),

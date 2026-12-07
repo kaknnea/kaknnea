@@ -347,8 +347,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ],
                               const SizedBox(height: 36),
 
-                              // Email
-                              _label(l10n.formEmail),
+                              // Username or Email
+                              _label('Username or Email'),
                               const SizedBox(height: 8),
                               _inputField(
                                 controller: _emailController,

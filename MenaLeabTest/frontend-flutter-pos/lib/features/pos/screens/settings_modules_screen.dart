@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:printing/printing.dart';
@@ -43,6 +44,8 @@ import '../services/printing/usb_printer_channel.dart';
 import '../services/printing/usb_printer_picker.dart';
 import '../services/settings_service.dart';
 import '../widgets/change_password_dialog.dart';
+import '../widgets/change_username_dialog.dart';
+import 'audit_log_screen.dart';
 import '../widgets/currency_edit_dialog.dart';
 import 'drawer_shell.dart';
 
@@ -872,6 +875,14 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.alternate_email, size: 20),
+          title: const Text('Username'),
+          subtitle: Text(ref.watch(currentUserProvider)?.username != null
+              ? '@${ref.watch(currentUserProvider)!.username}'
+              : '—'),
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.email_outlined, size: 20),
           title: Text(l10n.myAccountEmailLabel),
           subtitle: Text(ref.watch(currentUserProvider)?.email ?? '—'),
@@ -884,10 +895,30 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
               Text(ref.watch(currentUserProvider)?.roles.join(', ') ?? '—'),
         ),
         const SizedBox(height: PosTheme.spacingSm),
-        OutlinedButton.icon(
-          onPressed: () => showChangePasswordDialog(context, ref),
-          icon: const Icon(Icons.lock_outline, size: 18),
-          label: Text(l10n.myAccountChangePasswordButton),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => showChangeUsernameDialog(context, ref),
+              icon: const Icon(Icons.alternate_email, size: 18),
+              label: const Text('Change Username'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => showChangePasswordDialog(context, ref),
+              icon: const Icon(Icons.lock_outline, size: 18),
+              label: Text(l10n.myAccountChangePasswordButton),
+            ),
+            if ((ref.watch(currentUserProvider)?.hasModule(ModuleKeys.auditLogs) ?? false) &&
+                PermissionNames.holds(ref.watch(currentUserProvider)?.permissions ?? const [], 'AUDIT_LOGS_VIEW'))
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const AuditLogScreen()),
+                ),
+                icon: const Icon(Icons.fact_check_outlined, size: 18),
+                label: const Text('Activity Audit Log'),
+              ),
+          ],
         ),
       ],
     );

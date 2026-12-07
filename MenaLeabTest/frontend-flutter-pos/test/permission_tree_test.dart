@@ -998,6 +998,9 @@ void main() {
       ('USERS_VIEW', 'User Account', [
         ('USERS_CREATE', 'Add User'),
         ('USERS_STATUS_MANAGE', 'Enable / Disable User'),
+        ('USERS_UNLOCK', 'Unlock Locked Accounts'),
+        ('USERS_CREDENTIALS_MANAGE', 'Change User Username & Password'),
+        ('AUDIT_LOGS_VIEW', 'View Activity Audit Log'),
         ('USERS_ROLE_ASSIGN', 'Assign Roles'),
         ('USERS_PERMISSIONS_MANAGE', 'Edit User Permissions'),
         ('USERS_STORES_MANAGE', 'Assign Stores'),
@@ -1022,9 +1025,9 @@ void main() {
       }
     });
 
-    test('3 views + 15 actions = the 18 permissions of V198, all placed once under the menu and never hidden', () {
+    test('3 views + 18 actions = the 21 permissions (V198 + V213 + V214 + V215 AUDIT_LOGS_VIEW), all placed once under the menu and never hidden', () {
       final all = <String>{for (final s in screens) ...[s.$1, ...s.$3.map((a) => a.$1)]};
-      expect(all.length, 18);
+      expect(all.length, 21);
       for (final p in all) {
         expect(PermissionTree.placed.contains(p), isTrue, reason: p);
         expect(PermissionTree.isHidden(p), isFalse, reason: p);

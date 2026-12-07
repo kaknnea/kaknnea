@@ -120,6 +120,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
         .where((u) =>
             u.fullName.toLowerCase().contains(needle) ||
             u.email.toLowerCase().contains(needle) ||
+            (u.username?.toLowerCase().contains(needle) ?? false) ||
             u.roles.any((r) => r.toLowerCase().contains(needle)))
         .toList();
   }
@@ -139,6 +140,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
     if (!mounted) return;
     final fullNameCtl = TextEditingController();
     final emailCtl = TextEditingController();
+    final usernameCtl = TextEditingController();
     final passwordCtl = TextEditingController();
     String? selectedRole = roleNames.isNotEmpty ? roleNames.first : null;
     bool saving = false;
@@ -188,6 +190,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                 final created = await ref.read(userAccountProvider.notifier).create(
                       UserAccountCreateRequest(
                         email: emailCtl.text.trim(),
+                        username: usernameCtl.text.trim().isEmpty ? null : usernameCtl.text.trim(),
                         fullName: fullNameCtl.text.trim(),
                         password: passwordCtl.text.trim(),
                         roles: [selectedRole!],
@@ -243,6 +246,15 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                           border: const OutlineInputBorder(),
                         ),
                         keyboardType: TextInputType.emailAddress,
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: usernameCtl,
+                        decoration: const InputDecoration(
+                          labelText: 'Username (optional)',
+                          hintText: 'e.g. cashier1',
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
@@ -697,7 +709,171 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
     );
   }
 
+  Future<void> _unlockUser(UserAccountResponse user) async {
+    try {
+      await ref.read(userAccountProvider.notifier).unlock(user.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${user.fullName} unlocked and ready to sign in')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString())),
+      );
+    }
+  }
+
+  Future<void> _showChangeCredentialsDialog(UserAccountResponse user) async {
+    final usernameCtl = TextEditingController(text: user.username ?? '');
+    final passwordCtl = TextEditingController();
+    final confirmCtl = TextEditingController();
+    final reasonCtl = TextEditingController();
+    String? error;
+    bool saving = false;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => HeaderedAlertDialog(
+          closeEnabled: !saving,
+          title: Text('Credentials · ${user.fullName}'),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '${user.email} (${user.roles.join(', ')})',
+                    style: const TextStyle(fontSize: 13, color: Colors.black54),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: usernameCtl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(
+                      labelText: 'Username',
+                      helperText: '3-50 chars: lowercase letters, numbers, . _ -',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: passwordCtl,
+                    enabled: !saving,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'New Password (leave blank to keep current)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: confirmCtl,
+                    enabled: !saving,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Confirm New Password',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: reasonCtl,
+                    enabled: !saving,
+                    decoration: const InputDecoration(
+                      labelText: 'Reason (optional)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (error != null) ...[
+                    const SizedBox(height: 10),
+                    Text(error!, style: const TextStyle(color: PosTheme.errorRed)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final u = usernameCtl.text.trim();
+                      final pw = passwordCtl.text;
+                      final usernameChanged = u.isNotEmpty && u.toLowerCase() != (user.username ?? '').toLowerCase();
+                      final hasPassword = pw.isNotEmpty;
+                      if (!usernameChanged && !hasPassword) {
+                        setDialogState(() => error = 'Enter a new username, a new password, or both.');
+                        return;
+                      }
+                      if (hasPassword && pw.length < 6) {
+                        setDialogState(() => error = 'Password must be at least 6 characters.');
+                        return;
+                      }
+                      if (hasPassword && pw != confirmCtl.text) {
+                        setDialogState(() => error = 'Passwords do not match.');
+                        return;
+                      }
+                      setDialogState(() {
+                        saving = true;
+                        error = null;
+                      });
+                      try {
+                        await ref.read(userAccountProvider.notifier).updateCredentials(
+                              user.id,
+                              username: usernameChanged ? u : null,
+                              newPassword: hasPassword ? pw : null,
+                              reason: reasonCtl.text,
+                            );
+                        if (ctx.mounted) Navigator.of(ctx).pop(true);
+                      } catch (e) {
+                        if (ctx.mounted) {
+                          setDialogState(() {
+                            saving = false;
+                            error = e.toString();
+                          });
+                        }
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    usernameCtl.dispose();
+    passwordCtl.dispose();
+    confirmCtl.dispose();
+    reasonCtl.dispose();
+    if (ok == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Credentials updated for ${user.fullName}')),
+      );
+    }
+  }
+
   Widget _buildUserRow(UserAccountResponse user) {
+    final me = ref.watch(currentUserProvider);
+    final bool isSelf = user.email.toLowerCase() == (me?.email ?? '').toLowerCase();
+    final bool hierarchyAllows = !isSelf &&
+        (!user.roles.contains('SUPER_ADMIN') || (me?.roles.contains('SUPER_ADMIN') ?? false)) &&
+        (!user.roles.contains('OWNER') || (me?.roles.contains('OWNER') ?? false) || (me?.roles.contains('SUPER_ADMIN') ?? false)) &&
+        (!user.roles.contains('SYSTEM_ADMIN') || (me?.roles.contains('OWNER') ?? false) || (me?.roles.contains('SUPER_ADMIN') ?? false));
+    final bool canUnlockTarget = user.locked &&
+        hierarchyAllows &&
+        (me?.permissions?.any((p) => p == 'USERS_UNLOCK' || p == 'PERM_USERS_UNLOCK') ?? false);
+    final bool canManageCredsTarget = hierarchyAllows &&
+        (me?.permissions?.any((p) => p == 'USERS_CREDENTIALS_MANAGE' || p == 'PERM_USERS_CREDENTIALS_MANAGE') ?? false);
     return Column(
       children: [
         Padding(
@@ -714,16 +890,38 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      user.fullName,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            user.fullName,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        if (user.locked) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: PosTheme.errorRed.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Text(
+                              'Locked',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: PosTheme.errorRed),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      user.email,
+                      user.username != null && user.username!.isNotEmpty
+                          ? '@${user.username} · ${user.email}'
+                          : user.email,
                       style: const TextStyle(
                         fontSize: 13,
                         color: Colors.black54,
@@ -757,6 +955,20 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                   ],
                 ),
               ),
+              if (canUnlockTarget)
+                IconButton(
+                  key: ValueKey('user-unlock-${user.id}'),
+                  icon: const Icon(Icons.lock_open_outlined, color: PosTheme.errorRed),
+                  tooltip: 'Unlock account & reset login limit',
+                  onPressed: () => _unlockUser(user),
+                ),
+              if (canManageCredsTarget)
+                IconButton(
+                  key: ValueKey('user-credentials-${user.id}'),
+                  icon: const Icon(Icons.password_outlined),
+                  tooltip: 'Change username / password',
+                  onPressed: () => _showChangeCredentialsDialog(user),
+                ),
               // role change and store assignment share one dialog: the icon is there for whoever holds either right
               if (UserAccess.canAssignRoles(ref.watch(currentUserProvider)) || ref.watch(canAssignUserStoresProvider))
                 IconButton(
@@ -767,8 +979,11 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                 ),
               if (UserAccess.canManageUserPermissions(ref.watch(currentUserProvider)) &&
                   user.email.toLowerCase() != (ref.watch(currentUserProvider)?.email ?? '').toLowerCase() &&
+                  (!user.roles.contains('SUPER_ADMIN') ||
+                      (ref.watch(currentUserProvider)?.roles.contains('SUPER_ADMIN') ?? false)) &&
                   (!user.roles.contains('SYSTEM_ADMIN') ||
-                      (ref.watch(currentUserProvider)?.roles.contains('OWNER') ?? false)))
+                      (ref.watch(currentUserProvider)?.roles.contains('OWNER') ?? false) ||
+                      (ref.watch(currentUserProvider)?.roles.contains('SUPER_ADMIN') ?? false)))
                 IconButton(
                   key: ValueKey('user-permissions-${user.id}'),
                   icon: const Icon(Icons.tune),
@@ -782,9 +997,16 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                         user.email.toLowerCase() !=
                             (ref.watch(currentUserProvider)?.email ?? '')
                                 .toLowerCase() &&
+                        (!user.roles.contains('SUPER_ADMIN') ||
+                            (ref.watch(currentUserProvider)?.roles
+                                    .contains('SUPER_ADMIN') ??
+                                false)) &&
                         (!user.roles.contains('SYSTEM_ADMIN') ||
                             (ref.watch(currentUserProvider)?.roles
                                     .contains('OWNER') ??
+                                false) ||
+                            (ref.watch(currentUserProvider)?.roles
+                                    .contains('SUPER_ADMIN') ??
                                 false)))
                     ? (value) => _toggleActive(user, value)
                     : null,

@@ -71,17 +71,25 @@ public class PdfService {
         }
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<String, File> CACHED_CLASSPATH_FONTS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     private void registerClasspathFont(PdfRendererBuilder builder, String resourcePath, int weight) {
-        try (InputStream in = PdfService.class.getResourceAsStream(resourcePath)) {
-            if (in == null) {
-                return;
+        File cached = CACHED_CLASSPATH_FONTS.computeIfAbsent(resourcePath, path -> {
+            try (InputStream in = PdfService.class.getResourceAsStream(path)) {
+                if (in == null) {
+                    return null;
+                }
+                File temp = File.createTempFile("khmer-font-", ".ttf");
+                temp.deleteOnExit();
+                Files.copy(in, temp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                return temp;
+            } catch (IOException ignored) {
+                return null;
             }
-            File temp = File.createTempFile("khmer-font-", ".ttf");
-            temp.deleteOnExit();
-            Files.copy(in, temp.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            registerFont(builder, temp, weight);
-        } catch (IOException ignored) {
-            // Ignore font loading errors and fall back to system fonts
+        });
+        if (cached != null && cached.exists()) {
+            registerFont(builder, cached, weight);
         }
     }
 }

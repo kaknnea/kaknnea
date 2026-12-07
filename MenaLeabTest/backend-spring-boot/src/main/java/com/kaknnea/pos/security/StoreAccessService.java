@@ -231,11 +231,11 @@ public class StoreAccessService {
         if (hasSystemGlobalAccess()) {
             return true;
         }
-        Set<Long> permitted = permittedStoreIds();
-        if (permitted.isEmpty()) {
+        Set<Long> usable = usableStoreIds();
+        if (usable.isEmpty()) {
             return false;
         }
-        return permitted.containsAll(storeRepository.findAll().stream().map(Store::getId).toList());
+        return usable.containsAll(storeRepository.findAll().stream().map(Store::getId).toList());
     }
 
     /**

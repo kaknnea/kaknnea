@@ -1,6 +1,7 @@
 package com.kaknnea.pos.exception;
 
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -10,11 +11,17 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -26,32 +33,46 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Map<String, String>> handleApi(ApiException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage()));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("message", Objects.requireNonNullElse(ex.getMessage(), "Bad request")));
     }
 
     @ExceptionHandler(CodedApiException.class)
     public ResponseEntity<Map<String, String>> handleCodedApi(CodedApiException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage(), "code", ex.getCode()));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of(
+                        "message", Objects.requireNonNullElse(ex.getMessage(), "Bad request"),
+                        "code", Objects.requireNonNullElse(ex.getCode(), "BAD_REQUEST")));
     }
 
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<Map<String, String>> handleConflict(ConflictException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", ex.getMessage(), "code", ex.getCode()));
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of(
+                        "message", Objects.requireNonNullElse(ex.getMessage(), "Conflict"),
+                        "code", Objects.requireNonNullElse(ex.getCode(), "CONFLICT")));
     }
 
     @ExceptionHandler(DeviceNotRegisteredException.class)
     public ResponseEntity<Map<String, String>> handleDeviceNotRegistered(DeviceNotRegisteredException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage(), "code", DeviceNotRegisteredException.CODE));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of(
+                        "message", Objects.requireNonNullElse(ex.getMessage(), "Device not registered"),
+                        "code", DeviceNotRegisteredException.CODE));
     }
 
     @ExceptionHandler(CartValidationException.class)
     public ResponseEntity<Map<String, String>> handleCartValidation(CartValidationException ex) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage()));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("message", Objects.requireNonNullElse(ex.getMessage(), "Invalid cart")));
     }
 
     @ExceptionHandler(ActionForbiddenException.class)
     public ResponseEntity<Map<String, String>> handleForbidden(ActionForbiddenException ex) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage(), "code", "FORBIDDEN"));
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of(
+                        "message", Objects.requireNonNullElse(ex.getMessage(), "Access Denied"),
+                        "code", "FORBIDDEN"));
     }
 
     @ExceptionHandler(FeatureDisabledException.class)
@@ -95,7 +116,37 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({EntityNotFoundException.class, NoSuchElementException.class})
     public ResponseEntity<Map<String, String>> handleNotFound(RuntimeException ex) {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", ex.getMessage()));
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", Objects.requireNonNullElse(ex.getMessage(), "Resource not found")));
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<Map<String, String>> handleNoResourceFound(NoResourceFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", "Resource not found"));
+    }
+
+    @ExceptionHandler({
+            MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class,
+            MissingRequestHeaderException.class,
+            ConstraintViolationException.class
+    })
+    public ResponseEntity<Map<String, String>> handleBadRequestParam(Exception ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("message", Objects.requireNonNullElse(ex.getMessage(), "Invalid request parameter")));
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<Map<String, String>> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+                .body(Map.of("message", Objects.requireNonNullElse(ex.getMessage(), "Method not allowed")));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<Map<String, String>> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(Map.of("message", Objects.requireNonNullElse(ex.getMessage(), "Unsupported media type")));
     }
 
     // Handles ResponseStatusException(status, reason) thrown directly by
@@ -104,7 +155,7 @@ public class GlobalExceptionHandler {
     // intended status code (always reported as 500) and its message.
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> handleResponseStatus(ResponseStatusException ex) {
-        String message = ex.getReason() != null ? ex.getReason() : ex.getMessage();
+        String message = ex.getReason() != null ? ex.getReason() : Objects.requireNonNullElse(ex.getMessage(), "Request failed");
         return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message", message));
     }
 

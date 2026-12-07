@@ -1477,7 +1477,7 @@ public class PurchasingWorkflowService {
     }
 
     private void removeFromStock(Store store, Product product, BigDecimal quantity, String reason) {
-        StockItem stockItem = stockItemRepository.findByProductIdAndStoreId(product.getId(), store.getId())
+        StockItem stockItem = stockItemRepository.findByProductIdAndStoreIdForUpdate(product.getId(), store.getId())
                 .orElseGet(() -> {
                     // If the product was never stocked here, create a zero row so we can go negative
                     // and surface the discrepancy rather than crashing the return

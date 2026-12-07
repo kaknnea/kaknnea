@@ -53,6 +53,9 @@ services:
       MAIL_FROM: ${MAIL_FROM:-}
     ports:
       - "8081:8081"
+    volumes:
+      - meanleap_uploads:/app/uploads
 
 volumes:
   meanleap_mysql_data:
+  meanleap_uploads:

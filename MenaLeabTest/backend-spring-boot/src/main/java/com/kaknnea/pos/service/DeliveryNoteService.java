@@ -314,7 +314,7 @@ public class DeliveryNoteService {
         if (!product.isTrackInventory()) {
             return;
         }
-        StockItem item = stockItemRepository.findByProductIdAndStoreId(product.getId(), store.getId())
+        StockItem item = stockItemRepository.findByProductIdAndStoreIdForUpdate(product.getId(), store.getId())
                 .orElseGet(() -> {
                     StockItem stockItem = new StockItem();
                     stockItem.setProduct(product);

@@ -58,6 +58,11 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     });
   }
 
+  void _reload() {
+    ref.read(categoriesProvider.notifier).loadCategories();
+    ref.read(productsProvider.notifier).loadProducts(paged: true);
+  }
+
   void _applyCategory(int? id) {
     setState(() => _categoryId = id);
     ref
@@ -166,6 +171,12 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           ),
         ),
         actions: [
+          IconButton(
+            key: const ValueKey('mobile-register-refresh-button'),
+            tooltip: l10n.commonRetry,
+            icon: const Icon(Icons.refresh),
+            onPressed: _reload,
+          ),
           const _NotificationBell(),
           IconButton(
             tooltip: l10n.posBarcodeHint,

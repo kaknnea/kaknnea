@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:json_annotation/json_annotation.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 part 'auth_models.g.dart';
 
@@ -8,22 +9,31 @@ class User extends Equatable {
   const User({
     required this.id,
     required this.email,
+    this.username,
     required this.fullName,
     required this.roles,
     this.permissions,
+    this.enabledModules,
   });
 
   factory User.fromJson(final Map<String, dynamic> json) =>
       _$UserFromJson(json);
   final int id;
   final String email;
+  final String? username;
   final String fullName;
   final List<String> roles;
   final List<String>? permissions;
+  final List<String>? enabledModules;
+
+  bool get isSuperAdmin => roles.contains('SUPER_ADMIN');
+  bool hasModule(final String? moduleKey) =>
+      FeatureGate.isEnabled(enabledModules, moduleKey, isSuperAdmin: isSuperAdmin);
+
   Map<String, dynamic> toJson() => _$UserToJson(this);
 
   @override
-  List<Object?> get props => <Object?>[id, email, fullName, roles, permissions];
+  List<Object?> get props => <Object?>[id, email, username, fullName, roles, permissions, enabledModules];
 }
 
 @JsonSerializable()

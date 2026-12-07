@@ -9,9 +9,13 @@ part of 'auth_models.dart';
 User _$UserFromJson(Map<String, dynamic> json) => User(
   id: (json['id'] as num).toInt(),
   email: json['email'] as String,
+  username: json['username'] as String?,
   fullName: json['fullName'] as String,
   roles: (json['roles'] as List<dynamic>).map((e) => e as String).toList(),
   permissions: (json['permissions'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
+  enabledModules: (json['enabledModules'] as List<dynamic>?)
       ?.map((e) => e as String)
       .toList(),
 );
@@ -19,9 +23,11 @@ User _$UserFromJson(Map<String, dynamic> json) => User(
 Map<String, dynamic> _$UserToJson(User instance) => <String, dynamic>{
   'id': instance.id,
   'email': instance.email,
+  'username': instance.username,
   'fullName': instance.fullName,
   'roles': instance.roles,
   'permissions': instance.permissions,
+  'enabledModules': instance.enabledModules,
 };
 
 AuthResponse _$AuthResponseFromJson(Map<String, dynamic> json) => AuthResponse(

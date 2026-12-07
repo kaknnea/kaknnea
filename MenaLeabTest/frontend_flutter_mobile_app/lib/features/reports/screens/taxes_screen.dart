@@ -61,6 +61,7 @@ class _TaxesScreenState extends ConsumerState<TaxesScreen> {
         _loading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _loading = false;

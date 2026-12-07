@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/config/pos_theme.dart';
 import '../../core/providers/auth_provider.dart';
@@ -12,7 +13,9 @@ import '../../core/widgets/store_switcher.dart';
 import '../auth/widgets/server_address_sheet.dart';
 import '../pos/screens/drawer_permissions.dart';
 import '../pos/screens/printer_settings_page.dart';
+import '../pos/screens/audit_log_screen.dart';
 import '../pos/widgets/change_password_dialog.dart';
+import '../pos/widgets/change_username_dialog.dart';
 import 'company_logo_avatar.dart';
 import 'more_registry.dart';
 
@@ -189,10 +192,26 @@ class MorePage extends ConsumerWidget {
                 sub(l10n.mobilePrinterTitle, const PrinterSettingsPage()),
                 ListTile(
                   contentPadding: const EdgeInsets.only(left: 72, right: 16),
+                  title: const Text('Change Username'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showChangeUsernameDialog(context, ref),
+                ),
+                ListTile(
+                  contentPadding: const EdgeInsets.only(left: 72, right: 16),
                   title: Text(l10n.myAccountChangePasswordButton),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => showChangePasswordDialog(context, ref),
                 ),
+                if ((ref.watch(currentUserProvider)?.hasModule(ModuleKeys.auditLogs) ?? false) &&
+                    PermissionNames.holds(ref.watch(currentUserProvider)?.permissions ?? const [], 'AUDIT_LOGS_VIEW'))
+                  ListTile(
+                    contentPadding: const EdgeInsets.only(left: 72, right: 16),
+                    title: const Text('Activity Audit Log'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const AuditLogScreen()),
+                    ),
+                  ),
                 SwitchListTile(
                   contentPadding: const EdgeInsets.only(left: 72, right: 16),
                   title: Text(l10n.settingsDarkMode),

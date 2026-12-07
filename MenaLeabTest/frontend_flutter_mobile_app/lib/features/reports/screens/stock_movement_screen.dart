@@ -44,11 +44,13 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
     try {
       final svc = ref.read(reportServiceProvider);
       final data = await svc.stockMovements(from: _from, to: _to);
+      if (!mounted) return;
       setState(() {
         _data = data;
         _loading = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _error = e.toString();
         _loading = false;

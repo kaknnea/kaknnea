@@ -45,28 +45,19 @@ class _MobilePosAppState extends ConsumerState<MobilePosApp> {
   bool _sessionChecked = false;
 
   @override
-  Widget build(BuildContext context) {
-    PosTheme.applyMainColor(ref.watch(mainColorProvider));
-    final isKhmer = ref.watch(appLanguageProvider).isKhmer;
-    final authState = ref.watch(authProvider);
-    // Kept alive for the whole session so live events are never missed while
-    // another tab is open: the /ws/qr-orders feed, the new-order bell, and the
-    // product grid refresh on catalog changes.
-    ref.watch(qrOrderEventsProvider);
-    ref.watch(orderNotificationsProvider);
-    ref.watch(catalogRefreshProvider);
-    // The signed-in user's permitted stores are loaded for the whole session, so an action that needs a store (opening
-    // a shift) does not find them still loading; it is rebuilt empty on logout and on an account switch.
-    ref.watch(storeContextProvider);
-    // A 401 from any request clears the session and returns to login.
-    ApiService.onUnauthorized = () => ref.read(authProvider.notifier).logout();
-    // 401 SESSION_REVOKED: the server ended this session on purpose (role or password changed, account switched off). Say so on
-    // the login screen, and leave whatever page was open.
+  void initState() {
+    super.initState();
+    // A 401 from any request clears the session and pops back to the login screen.
+    ApiService.onUnauthorized = () {
+      ref.read(authProvider.notifier).logout();
+      appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
+    };
+    // 401 SESSION_REVOKED: the server ended this session on purpose (role or password changed, account switched off).
     ApiService.onSessionRevoked = () {
       ref.read(sessionEndedNoticeProvider.notifier).state = true;
       appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
     };
-    // 401 DEVICE_TERMINATED: a manager removed this phone. Same landing (the login screen), with its own "Device Revoked" message.
+    // 401 DEVICE_TERMINATED: a manager removed this phone.
     ApiService.onDeviceTerminated = () {
       ref.read(deviceRevokedProvider.notifier).state = true;
       appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
@@ -75,8 +66,22 @@ class _MobilePosAppState extends ConsumerState<MobilePosApp> {
     ApiService.onForbidden = () => ref.read(permissionSyncProvider).refreshNow();
     // Manager approvals (void, refund, discount above the limit, price override, large cash-out) open this dialog.
     ApprovalCoordinator.prompt = showApprovalDialogOnRoot;
-    // Permissions follow the server: GET /api/auth/me on start, after sign-in and every few minutes.
-    ref.watch(permissionSyncLifecycleProvider);
+  }
+
+  @override
+  void dispose() {
+    ApiService.onUnauthorized = null;
+    ApiService.onSessionRevoked = null;
+    ApiService.onDeviceTerminated = null;
+    ApiService.onForbidden = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    PosTheme.applyMainColor(ref.watch(mainColorProvider));
+    final isKhmer = ref.watch(appLanguageProvider).isKhmer;
+    final authState = ref.watch(authProvider);
 
     return MaterialApp(
       title: 'KAKNNEA POS',
@@ -88,14 +93,16 @@ class _MobilePosAppState extends ConsumerState<MobilePosApp> {
       themeMode: ref.watch(themeModeProvider).value,
       locale: ref.watch(appLanguageProvider).toLocale(),
       // Khmer text a little larger app-wide, never reaching print output.
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: khmerAwareTextScaler(
-            MediaQuery.of(context).textScaler,
-            isKhmer: isKhmer,
+      builder: (context, child) => _MobileSessionKeepAlive(
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: khmerAwareTextScaler(
+              MediaQuery.of(context).textScaler,
+              isKhmer: isKhmer,
+            ),
           ),
+          child: child!,
         ),
-        child: child!,
       ),
       supportedLocales: const [Locale('en'), Locale('km')],
       localizationsDelegates: const [
@@ -115,5 +122,21 @@ class _MobilePosAppState extends ConsumerState<MobilePosApp> {
     }
     final user = authState.valueOrNull;
     return user != null ? const AppShell() : const LoginScreen();
+  }
+}
+
+/// Keeps background live feeds & permission sync alive without rebuilding the root MaterialApp.
+class _MobileSessionKeepAlive extends ConsumerWidget {
+  const _MobileSessionKeepAlive({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(qrOrderEventsProvider);
+    ref.watch(orderNotificationsProvider);
+    ref.watch(catalogRefreshProvider);
+    ref.watch(storeContextProvider);
+    ref.watch(permissionSyncLifecycleProvider);
+    return child;
   }
 }

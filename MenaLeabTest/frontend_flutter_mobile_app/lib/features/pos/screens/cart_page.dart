@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/store_context_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
@@ -299,7 +301,8 @@ class _CustomerAndDiscountRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final lang = ref.watch(appLanguageProvider);
-    final customerId = cart.customerId;
+    final bool customersEnabled = ref.watch(currentUserProvider)?.hasModule(ModuleKeys.customersLoyalty) ?? true;
+    final customerId = customersEnabled ? cart.customerId : null;
     final name = customerId == null
         ? l10n.cartPanelWalkIn
         : ref
@@ -320,20 +323,21 @@ class _CustomerAndDiscountRow extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  final result = await showCustomerPickerDialog(context, ref);
-                  if (result == null) return; // cancelled: keep the selection
-                  final notifier = ref.read(cartProvider.notifier);
-                  result.cleared
-                      ? notifier.clearCustomer()
-                      : notifier.setCustomer(result.customerId!);
-                },
-                icon: const Icon(Icons.person_outline, size: 18),
-                label: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            if (customersEnabled)
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    final result = await showCustomerPickerDialog(context, ref);
+                    if (result == null) return; // cancelled: keep the selection
+                    final notifier = ref.read(cartProvider.notifier);
+                    result.cleared
+                        ? notifier.clearCustomer()
+                        : notifier.setCustomer(result.customerId!);
+                  },
+                  icon: const Icon(Icons.person_outline, size: 18),
+                  label: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
               ),
-            ),
             const SizedBox(width: 8),
             Expanded(
               child: OutlinedButton.icon(

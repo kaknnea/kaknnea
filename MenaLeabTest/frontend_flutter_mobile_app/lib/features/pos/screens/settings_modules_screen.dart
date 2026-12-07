@@ -24,6 +24,7 @@ import '../providers/product_provider.dart';
 import '../services/printing/receipt_view_model.dart';
 import '../services/settings_service.dart';
 import '../widgets/change_password_dialog.dart';
+import '../widgets/change_username_dialog.dart';
 
 /// Accessibility label for a main-color swatch — kMainColorOptions is a
 /// fixed, ordered palette (see main_color_provider.dart), so matching by
@@ -587,6 +588,16 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                       ),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.alternate_email, size: 20),
+                        title: const Text('Username'),
+                        subtitle: Text(
+                          ref.watch(currentUserProvider)?.username != null
+                              ? '@${ref.watch(currentUserProvider)!.username}'
+                              : '—',
+                        ),
+                      ),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.email_outlined, size: 20),
                         title: Text(l10n.myAccountEmailLabel),
                         subtitle: Text(
@@ -603,10 +614,21 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                         ),
                       ),
                       const SizedBox(height: PosTheme.spacingSm),
-                      OutlinedButton.icon(
-                        onPressed: () => showChangePasswordDialog(context, ref),
-                        icon: const Icon(Icons.lock_outline, size: 18),
-                        label: Text(l10n.myAccountChangePasswordButton),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () => showChangeUsernameDialog(context, ref),
+                            icon: const Icon(Icons.alternate_email, size: 18),
+                            label: const Text('Change Username'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => showChangePasswordDialog(context, ref),
+                            icon: const Icon(Icons.lock_outline, size: 18),
+                            label: Text(l10n.myAccountChangePasswordButton),
+                          ),
+                        ],
                       ),
                     ],
                   ),

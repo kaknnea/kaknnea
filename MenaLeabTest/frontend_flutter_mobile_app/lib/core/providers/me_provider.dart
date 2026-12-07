@@ -94,6 +94,7 @@ class PermissionSync {
         'fullName': me['fullName'],
         'roles': me['roles'] ?? const <String>[],
         'permissions': me['permissions'] ?? me['effectivePermissions'] ?? const <String>[],
+        if (me['enabledModules'] is List) 'enabledModules': me['enabledModules'],
       });
       _ref.read(storePolicyProvider.notifier).state = StorePolicy.fromMe(me);
       await _ref.read(authProvider.notifier).updateUser(fresh);

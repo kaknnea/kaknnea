@@ -56,6 +56,7 @@ class _RoleManagementScreenState extends ConsumerState<RoleManagementScreen> {
   /// Why [role] cannot be edited by this user, or null when it can. The server decides (GET /api/roles/access); OWNER is
   /// always locked because it holds every permission by design.
   String? _lockReason(RoleModel role) {
+    if (role.name == 'SUPER_ADMIN') return 'The SUPER_ADMIN vendor role is permanently locked and cannot be edited.';
     if (role.name == 'OWNER') return context.l10n.roleLockedOwner;
     if (!ref.read(roleProvider).access.canEdit(role.name)) return context.l10n.roleOwnerOnlyEdit;
     return null;

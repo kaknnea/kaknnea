@@ -74,6 +74,33 @@ class AuthService {
     );
   }
 
+  Future<String> changeUsername({
+    required final String currentPassword,
+    required final String newUsername,
+  }) async {
+    final response = await _apiService.post<Map<String, dynamic>>(
+      '/api/auth/change-username',
+      data: <String, String>{
+        'currentPassword': currentPassword,
+        'newUsername': newUsername.trim(),
+      },
+    );
+    final updated = (response['username'] as String?) ?? newUsername.trim().toLowerCase();
+    final existing = await getCurrentUser();
+    if (existing != null) {
+      await saveUser(User(
+        id: existing.id,
+        email: existing.email,
+        username: updated,
+        fullName: existing.fullName,
+        roles: existing.roles,
+        permissions: existing.permissions,
+        enabledModules: existing.enabledModules,
+      ));
+    }
+    return updated;
+  }
+
   // ── OFFLINE ───────────────────────────────────────────────────────────
   // Everything below reads/writes the locally cached session
   // (SharedPreferences keys AppConfig.authTokenKey / AppConfig.userKey) and

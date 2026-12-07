@@ -25,9 +25,17 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 @RequiredArgsConstructor
 public class CatalogBroadcastWebSocketHandler extends TextWebSocketHandler {
     private final CatalogBroadcastService broadcastService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.service.FeatureModuleService featureModuleService;
 
     @Override
-    public void afterConnectionEstablished(WebSocketSession session) {
+    public void afterConnectionEstablished(WebSocketSession session) throws Exception {
+        if (featureModuleService != null && !featureModuleService.isEnabled(com.kaknnea.pos.service.FeatureModuleService.QR_MENU)) {
+            if (session.isOpen()) {
+                session.close(CloseStatus.POLICY_VIOLATION.withReason("QR_MENU module is disabled"));
+            }
+            return;
+        }
         broadcastService.register(session);
     }
 

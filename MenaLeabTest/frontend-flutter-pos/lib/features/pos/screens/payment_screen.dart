@@ -2,6 +2,7 @@ import '../../../core/providers/terminal_store_guard_provider.dart';
 import '../../../core/widgets/terminal_store_banner.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 import '../services/sale_approvals.dart';
 import '../../../core/utils/api_error_text.dart';
 import 'package:flutter/services.dart';
@@ -447,6 +448,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// chose who owes the bill before opening this screen
   /// ([PaymentScreen.customerLocked]).
   bool get _canPickCustomer =>
+      (ref.read(currentUserProvider)?.hasModule(ModuleKeys.customersLoyalty) ?? true) &&
       widget.sessionId != null &&
       widget.sessionIds == null &&
       !widget.customerLocked;
@@ -2187,7 +2189,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                         formatAmount(_displayTotal, _currency),
                         bold: true, large: true),
                     if (_canPickCustomer) _buildSessionCustomerButton(),
-                    if (_effectiveCustomerId != null)
+                    if (_effectiveCustomerId != null &&
+                        (ref.watch(currentUserProvider)?.hasModule(ModuleKeys.customersLoyalty) ?? true))
                       _buildLoyaltySection(cart, displaySubtotal),
                   ]),
                 ),

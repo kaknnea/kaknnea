@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
@@ -279,10 +280,12 @@ class _StoresRegistersScreenState extends ConsumerState<StoresRegistersScreen> {
     final user = ref.watch(currentUserProvider);
     // seeing the list needs the registers view (or any right that works on registers); Add / Edit register and the active switch need
     // SHIFTS_REGISTERS_MANAGE; editing a store is STORE_MANAGE; unbinding every device of a store is DEVICE_TERMINATE_ALL
-    final canManageRegisters = RegisterAccess.canManageRegisters(user);
-    final canManageStores = RegisterAccess.canManageStores(user);
-    final canUnbindAll = RegisterAccess.canUnbindAllDevices(user);
-    final canView = RegisterAccess.canViewRegisters(user) || canUnbindAll;
+    final terminalsEnabled = user?.hasModule(ModuleKeys.selfServiceTerminals) ?? true;
+    final branchesEnabled = user?.hasModule(ModuleKeys.selfServiceBranches) ?? true;
+    final canManageRegisters = terminalsEnabled && RegisterAccess.canManageRegisters(user);
+    final canManageStores = branchesEnabled && RegisterAccess.canManageStores(user);
+    final canUnbindAll = terminalsEnabled && RegisterAccess.canUnbindAllDevices(user);
+    final canView = (terminalsEnabled || branchesEnabled) && (RegisterAccess.canViewRegisters(user) || canUnbindAll);
 
     return Scaffold(
       appBar: AppBar(

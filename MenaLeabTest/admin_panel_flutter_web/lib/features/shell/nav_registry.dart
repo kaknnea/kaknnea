@@ -25,6 +25,11 @@ class NavEntry extends NavItem {
 
   bool visibleTo(final AdminUser? user) {
     if (superAdminOnly) return user?.isSuperAdmin ?? false;
+    if (route == 'stores-registers') {
+      final bool allowed = (user?.hasModule(ModuleKeys.selfServiceTerminals) ?? false) ||
+          (user?.hasModule(ModuleKeys.selfServiceBranches) ?? false);
+      if (!allowed) return false;
+    }
     final String? module = FeatureGate.moduleForRoute(route);
     if (module != null && !(user?.hasModule(module) ?? false)) return false;
     return user?.canAny(permissions) ?? false;

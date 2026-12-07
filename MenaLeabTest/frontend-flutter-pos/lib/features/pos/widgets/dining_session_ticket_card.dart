@@ -1,5 +1,6 @@
 import '../../../core/widgets/dialog_header.dart';
 import 'package:flutter/material.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/currency_utils.dart';
@@ -126,9 +127,9 @@ class DiningSessionTicketCard extends ConsumerWidget {
     // What this user may do with the bill (buttons without a manager-approval path are hidden without their permission; the server checks too):
     // Pay Later (POS_REGISTER_PAY_LATER), Move Table (DINING_TICKETS_MOVE), Send to Kitchen (DINING_KITCHEN_SEND).
     final user = ref.watch(currentUserProvider);
-    final canPayLater = PosAccess.canPayLater(user);
+    final canPayLater = (user?.hasModule(ModuleKeys.customersLoyalty) ?? true) && PosAccess.canPayLater(user);
     final canMoveTable = DiningAccess.canMoveTicket(user);
-    final canSendToKitchen = DiningAccess.canSendToKitchen(user);
+    final canSendToKitchen = (user?.hasModule(ModuleKeys.kitchenDisplay) ?? true) && DiningAccess.canSendToKitchen(user);
 
     return HoverCard(
       margin: const EdgeInsets.only(bottom: 10),

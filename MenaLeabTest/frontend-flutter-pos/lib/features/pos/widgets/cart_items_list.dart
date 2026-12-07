@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
+import '../../../core/providers/auth_provider.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../core/config/pos_theme.dart';
@@ -109,7 +111,8 @@ class CartItemsList extends ConsumerWidget {
               Text(context.l10n.cartItemsListTapToAdd,
                   style: TextStyle(
                       color: PosTheme.textHintOf(context), fontSize: 13)),
-              if (ref.watch(activeStoreFeaturesProvider).openTickets) ...[
+              if ((ref.watch(currentUserProvider)?.hasModule(ModuleKeys.diningWaiter) ?? true) &&
+                  ref.watch(activeStoreFeaturesProvider).openTickets) ...[
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                   // The theme's outlined style is grey-on-grey, so Material's

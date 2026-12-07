@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
+
+import '../../../core/providers/auth_provider.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
@@ -152,7 +155,8 @@ class SessionCard extends ConsumerWidget {
     // Off by default: with no kitchen display there is nothing to send to, so
     // the button and the NEW badge are hidden together.
     final kitchenEnabled =
-        ref.watch(kitchenSendEnabledProvider).valueOrNull ?? false;
+        (ref.watch(currentUserProvider)?.hasModule(ModuleKeys.kitchenDisplay) ?? true) &&
+        (ref.watch(kitchenSendEnabledProvider).valueOrNull ?? false);
     final total = session.openBill?.grandTotal;
 
     return Card(

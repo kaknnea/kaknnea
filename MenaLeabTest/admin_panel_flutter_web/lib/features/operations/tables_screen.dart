@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -123,10 +124,11 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
   @override
   Widget build(final BuildContext context) {
     final AdminUser? user = ref.watch(currentUserProvider);
+    final bool qrMenuEnabled = user?.hasModule(ModuleKeys.qrMenu) ?? true;
     final bool canEdit = user?.can('DINING_TABLES_EDIT') ?? false;
     final bool canDelete = user?.can('DINING_TABLES_DELETE') ?? false;
-    final bool canQr = user?.can('DINING_TABLES_QR') ?? false;
-    final bool canRegenQr = user?.can('DINING_TABLES_QR_REGENERATE') ?? false;
+    final bool canQr = qrMenuEnabled && (user?.can('DINING_TABLES_QR') ?? false);
+    final bool canRegenQr = qrMenuEnabled && (user?.can('DINING_TABLES_QR_REGENERATE') ?? false);
 
     final AsyncValue<DiningTablePage> async = ref.watch(diningTablesProvider(_query));
     return DataView(
@@ -217,14 +219,14 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                   ? const ReportEmpty('No dining tables match the current filters.')
                   : DataTable(
                       key: const ValueKey('tables-data-table'),
-                      columns: const [
-                        DataColumn(label: Text('Table')),
-                        DataColumn(label: Text('Section')),
-                        DataColumn(label: Text('Capacity'), numeric: true),
-                        DataColumn(label: Text('Status')),
-                        DataColumn(label: Text('Store')),
-                        DataColumn(label: Text('QR Token')),
-                        DataColumn(label: Text('Actions')),
+                      columns: [
+                        const DataColumn(label: Text('Table')),
+                        const DataColumn(label: Text('Section')),
+                        const DataColumn(label: Text('Capacity'), numeric: true),
+                        const DataColumn(label: Text('Status')),
+                        const DataColumn(label: Text('Store')),
+                        if (qrMenuEnabled) const DataColumn(label: Text('QR Token')),
+                        const DataColumn(label: Text('Actions')),
                       ],
                       rows: [
                         for (final t in p.rows)
@@ -245,7 +247,8 @@ class _TablesScreenState extends ConsumerState<TablesScreen> {
                               visualDensity: VisualDensity.compact,
                             )),
                             DataCell(Text(t.storeName ?? '—')),
-                            DataCell(Text(t.qrToken == null || t.qrToken!.isEmpty ? 'Not generated' : t.qrToken!)),
+                            if (qrMenuEnabled)
+                              DataCell(Text(t.qrToken == null || t.qrToken!.isEmpty ? 'Not generated' : t.qrToken!)),
                             DataCell(Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [

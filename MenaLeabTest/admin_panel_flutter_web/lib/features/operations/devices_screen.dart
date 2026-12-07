@@ -23,10 +23,11 @@ class DevicesScreen extends ConsumerWidget {
   @override
   Widget build(final BuildContext context, final WidgetRef ref) {
     final AdminUser? me = ref.watch(currentUserProvider);
-    final bool canBind = me?.can(PermissionNames.shiftsRegistersBindDevice) ?? false;
-    final bool canRename = canBind || (me?.can(PermissionNames.shiftsRegistersManage) ?? false);
-    final bool canTerminate = me?.canAny(const [PermissionNames.deviceTerminate, PermissionNames.deviceTerminateAll]) ?? false;
-    final bool canReinstate = me?.can(PermissionNames.deviceTerminateAll) ?? false;
+    final bool terminalsEnabled = me?.hasModule(ModuleKeys.selfServiceTerminals) ?? true;
+    final bool canBind = terminalsEnabled && (me?.can(PermissionNames.shiftsRegistersBindDevice) ?? false);
+    final bool canRename = canBind || (terminalsEnabled && (me?.can(PermissionNames.shiftsRegistersManage) ?? false));
+    final bool canTerminate = terminalsEnabled && (me?.canAny(const [PermissionNames.deviceTerminate, PermissionNames.deviceTerminateAll]) ?? false);
+    final bool canReinstate = terminalsEnabled && (me?.can(PermissionNames.deviceTerminateAll) ?? false);
 
     final AsyncValue<List<AdminDevice>> devices = ref.watch(adminDevicesProvider);
     final List<AdminStore> stores = ref.watch(adminStoresProvider).valueOrNull ?? const [];

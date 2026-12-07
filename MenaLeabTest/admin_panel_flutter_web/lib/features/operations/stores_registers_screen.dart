@@ -20,9 +20,11 @@ class StoresRegistersScreen extends ConsumerWidget {
   @override
   Widget build(final BuildContext context, final WidgetRef ref) {
     final AdminUser? me = ref.watch(currentUserProvider);
-    final bool canManageStores = me?.can('STORE_MANAGE') ?? false;
-    final bool canManageRegisters = me?.can('SHIFTS_REGISTERS_MANAGE') ?? false;
-    final bool canUnbind = me?.canAny(const ['DEVICE_TERMINATE', 'DEVICE_TERMINATE_ALL']) ?? false;
+    final bool branchesEnabled = me?.hasModule(ModuleKeys.selfServiceBranches) ?? true;
+    final bool terminalsEnabled = me?.hasModule(ModuleKeys.selfServiceTerminals) ?? true;
+    final bool canManageStores = branchesEnabled && (me?.can('STORE_MANAGE') ?? false);
+    final bool canManageRegisters = terminalsEnabled && (me?.can('SHIFTS_REGISTERS_MANAGE') ?? false);
+    final bool canUnbind = terminalsEnabled && (me?.canAny(const ['DEVICE_TERMINATE', 'DEVICE_TERMINATE_ALL']) ?? false);
 
     final AsyncValue<List<AdminStore>> stores = ref.watch(adminStoresProvider);
     final AsyncValue<List<AdminRegister>> registers = ref.watch(adminRegistersProvider);

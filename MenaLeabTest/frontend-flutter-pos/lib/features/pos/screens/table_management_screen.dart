@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 import '../../inventory/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/auth_provider.dart';
@@ -224,7 +225,7 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
   User? _user;
   bool get _canEdit => DiningAccess.canEditTables(_user);
   bool get _canDelete => DiningAccess.canDeleteTables(_user);
-  bool get _canQr => DiningAccess.canShowTableQr(_user);
+  bool get _canQr => (_user?.hasModule(ModuleKeys.qrMenu) ?? true) && DiningAccess.canShowTableQr(_user);
   bool get _canAssignStore => DiningAccess.canAssignTableStore(_user);
 
   @override

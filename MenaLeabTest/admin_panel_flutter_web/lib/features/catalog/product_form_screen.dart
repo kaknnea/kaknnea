@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/session_provider.dart';
@@ -300,10 +301,13 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             icon: Icons.straighten,
             child: FieldGrid(columns: 3, children: [
               _unit('product-sale-unit', 'Sale unit', _saleUnit, units, (v) => _saleUnit = v),
-              _unit('product-purchase-unit', 'Purchase unit', _purchaseUnit, units, (v) => _purchaseUnit = v),
-              _unit('product-stock-unit', 'Stock unit', _stockUnit, units, (v) => _stockUnit = v),
+              if (me?.hasModule(ModuleKeys.purchasing) ?? true)
+                _unit('product-purchase-unit', 'Purchase unit', _purchaseUnit, units, (v) => _purchaseUnit = v),
+              if (me?.hasModule(ModuleKeys.inventory) ?? true)
+                _unit('product-stock-unit', 'Stock unit', _stockUnit, units, (v) => _stockUnit = v),
             ]),
           ),
+          if (me?.hasModule(ModuleKeys.inventory) ?? true)
           FormSection(
             title: 'Inventory',
             icon: Icons.inventory_2_outlined,
@@ -355,7 +359,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             child: Column(children: [
               SwitchListTile(key: const ValueKey('product-active'), contentPadding: EdgeInsets.zero, title: const Text('Active'), value: _active, onChanged: (v) => setState(() => _active = v)),
               SwitchListTile(key: const ValueKey('product-sellable'), contentPadding: EdgeInsets.zero, title: const Text('Sold at the register'), value: _sellable, onChanged: (v) => setState(() => _sellable = v)),
-              SwitchListTile(key: const ValueKey('product-purchasable'), contentPadding: EdgeInsets.zero, title: const Text('Bought from suppliers'), value: _purchasable, onChanged: (v) => setState(() => _purchasable = v)),
+              if (me?.hasModule(ModuleKeys.purchasing) ?? true)
+                SwitchListTile(key: const ValueKey('product-purchasable'), contentPadding: EdgeInsets.zero, title: const Text('Bought from suppliers'), value: _purchasable, onChanged: (v) => setState(() => _purchasable = v)),
             ]),
           ),
         ],

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
@@ -251,7 +252,9 @@ class CartPanel extends ConsumerWidget {
               Builder(
                 builder: (context) {
                   final f = ref.watch(activeStoreFeaturesProvider);
-                  final bool showTickets = f.waitingNumber || f.openTickets;
+                  final bool diningEnabled =
+                      ref.watch(currentUserProvider)?.hasModule(ModuleKeys.diningWaiter) ?? true;
+                  final bool showTickets = diningEnabled && (f.waitingNumber || f.openTickets);
                   if (!showTickets) {
                     return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -352,23 +355,26 @@ class CartPanel extends ConsumerWidget {
           Builder(
             builder: (context) {
               final storeFeatures = ref.watch(activeStoreFeaturesProvider);
+              final currentUser = ref.watch(currentUserProvider);
+              final bool diningEnabled = currentUser?.hasModule(ModuleKeys.diningWaiter) ?? true;
+              final bool customersEnabled = currentUser?.hasModule(ModuleKeys.customersLoyalty) ?? true;
               return _ScrollableChipRow(
                 children: [
                   _ItemCountChip(
                     count: cart.items.length,
                   ),
-                  if (storeFeatures.diningTables || storeFeatures.openTickets) ...[
+                  if (diningEnabled && (storeFeatures.diningTables || storeFeatures.openTickets)) ...[
                     const SizedBox(width: 7),
                     _OrderModeChip(
                       mode: cart.orderMode,
                       onChanged: notifier.setOrderMode,
                     ),
                   ],
-                  if (storeFeatures.diningTables) ...[
+                  if (diningEnabled && storeFeatures.diningTables) ...[
                     const SizedBox(width: 7),
                     const _TableChip(),
                   ],
-                  if (CustomersAccess.canOpenList(ref.watch(currentUserProvider))) ...[
+                  if (customersEnabled && CustomersAccess.canOpenList(currentUser)) ...[
                     const SizedBox(width: 7),
                     _CustomerChip(
                       customerId: cart.customerId,

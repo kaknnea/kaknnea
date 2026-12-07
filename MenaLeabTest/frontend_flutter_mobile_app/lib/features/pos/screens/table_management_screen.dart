@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/api_service.dart';
@@ -653,13 +655,14 @@ class _TableManagementScreenState extends ConsumerState<TableManagementScreen> {
                   onPressed: () => _assignStore(table),
                   child: Text(context.l10n.needsStoreAssignHere),
                 ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: context.l10n.tableManagementGenerateQrTooltip,
-                onPressed: () => _openTableQr(table),
-                icon: const Icon(Icons.qr_code_2),
-                color: PosTheme.primaryGreen,
-              ),
+              if (ref.watch(currentUserProvider)?.hasModule(ModuleKeys.qrMenu) ?? true)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: context.l10n.tableManagementGenerateQrTooltip,
+                  onPressed: () => _openTableQr(table),
+                  icon: const Icon(Icons.qr_code_2),
+                  color: PosTheme.primaryGreen,
+                ),
             ],
           ),
         ),

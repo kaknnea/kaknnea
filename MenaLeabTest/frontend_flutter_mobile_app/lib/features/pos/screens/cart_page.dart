@@ -56,6 +56,8 @@ class CartPage extends ConsumerWidget {
     final l10n = context.l10n;
     final cart = ref.watch(cartProvider);
     final features = ref.watch(selectedStoreFeaturesProvider);
+    final bool diningEnabled =
+        ref.watch(currentUserProvider)?.hasModule(ModuleKeys.diningWaiter) ?? true;
     final currency = watchCurrency(ref);
     String money(double v) => formatAmount(v, currency);
 
@@ -63,7 +65,7 @@ class CartPage extends ConsumerWidget {
       appBar: AppBar(
         title: Text(l10n.posCart),
         actions: [
-          if (features.diningTables) _TableButton(),
+          if (diningEnabled && features.diningTables) _TableButton(),
           if (cart.items.isNotEmpty)
             IconButton(
               tooltip: l10n.cartClear,
@@ -133,7 +135,7 @@ class CartPage extends ConsumerWidget {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        if (features.openTickets) ...[
+                        if (diningEnabled && features.openTickets) ...[
                           Expanded(
                             child: OutlinedButton(
                               style: OutlinedButton.styleFrom(

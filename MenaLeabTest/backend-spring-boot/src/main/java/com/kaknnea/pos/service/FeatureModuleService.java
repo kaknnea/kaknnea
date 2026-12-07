@@ -161,7 +161,9 @@ public class FeatureModuleService {
             return HR_EMPLOYEES;
         }
         // Kitchen Display (keep DINING_KITCHEN_SEND under DINING_WAITER so QR/Waiter acceptance still works)
-        if (p.equals("DINING_KITCHEN_OPERATE") || p.equals("KITCHEN_OPERATE")) {
+        if (p.equals("DINING_KITCHEN_OPERATE") || p.equals("KITCHEN_OPERATE")
+                || p.equals("DINING_KITCHEN_VIEW") || p.equals("DINING_KITCHEN_CANCEL")
+                || p.equals("DINING_KITCHEN_DELIVER")) {
             return KITCHEN_DISPLAY;
         }
         // QR Menu tokens
@@ -173,6 +175,10 @@ public class FeatureModuleService {
                 || p.equals("TABLE_MANAGE") || p.equals("HELD_TICKET_RELEASE")
                 || p.equals("POS_PREDEFINED_TICKETS_MANAGE")) {
             return DINING_WAITER;
+        }
+        // Self-Service Terminal & Device Management (vendor-controlled, default OFF)
+        if (p.equals("DEVICE_TERMINATE") || p.equals("DEVICE_TERMINATE_ALL")) {
+            return SELF_SERVICE_TERMINALS;
         }
         // Activity & Security Audit Logs (vendor-controlled)
         if (p.equals("AUDIT_LOGS_VIEW") || p.startsWith("AUDIT_LOGS_") || p.equals("REPORTS_AUDIT_VIEW")) {
@@ -201,6 +207,8 @@ public class FeatureModuleService {
         if (isEnabled(SELF_SERVICE_TERMINALS)) {
             extra.add("SHIFTS_REGISTERS_MANAGE");
             extra.add("SHIFTS_REGISTERS_BIND_DEVICE");
+            extra.add("DEVICE_TERMINATE");
+            extra.add("DEVICE_TERMINATE_ALL");
         }
         if (isEnabled(SELF_SERVICE_BRANCHES)) {
             extra.add("STORE_MANAGE");

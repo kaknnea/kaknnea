@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
+
+import '../../../core/providers/auth_provider.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/auth_provider.dart';
@@ -26,6 +29,10 @@ class OrderNotificationsButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(currentUserProvider);
+    final bool moduleAllowed = (user?.hasModule(ModuleKeys.diningWaiter) ?? true) ||
+        (user?.hasModule(ModuleKeys.qrMenu) ?? true);
+    if (!moduleAllowed) return const SizedBox.shrink();
     final features = ref.watch(activeStoreFeaturesProvider);
     if (!features.qrMenu && !features.waiterApp) return const SizedBox.shrink();
     final state = ref.watch(orderNotificationsProvider);

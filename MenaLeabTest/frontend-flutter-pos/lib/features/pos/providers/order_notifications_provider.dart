@@ -3,6 +3,9 @@ import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
+
+import '../../../core/providers/auth_provider.dart';
 
 import '../models/qr_order_event.dart';
 import '../services/qr_order_events_client.dart';
@@ -79,6 +82,10 @@ class OrderNotificationsNotifier extends StateNotifier<OrderNotificationsState> 
   StreamSubscription<QrOrderEvent>? _subscription;
 
   Future<void> _fetchMissedNotifications() async {
+    final user = _ref.read(currentUserProvider);
+    final bool allowed = (user?.hasModule(ModuleKeys.diningWaiter) ?? true) ||
+        (user?.hasModule(ModuleKeys.qrMenu) ?? true);
+    if (!allowed) return;
     try {
       final pending =
           await _ref.read(saleServiceProvider).getPendingReviewNotifications();

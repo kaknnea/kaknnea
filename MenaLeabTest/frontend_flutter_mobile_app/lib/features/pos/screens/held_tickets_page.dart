@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../../../core/widgets/current_store_line.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -273,7 +275,8 @@ class _TicketCard extends ConsumerWidget {
     final l10n = context.l10n;
     final currency = watchCurrency(ref);
     final kitchenEnabled =
-        ref.watch(kitchenSendEnabledProvider).valueOrNull ?? false;
+        (ref.watch(currentUserProvider)?.hasModule(ModuleKeys.kitchenDisplay) ?? true) &&
+        (ref.watch(kitchenSendEnabledProvider).valueOrNull ?? false);
     final kitchenStatus = ref.watch(kitchenTicketStatusProvider)[ticket.id];
 
     return Card(

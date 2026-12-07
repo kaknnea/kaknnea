@@ -103,12 +103,17 @@ class FeatureGate {
       // Dining & Waiter
       case 'open-tickets':
       case 'tables':
+      case 'add-table':
+      case 'needs-store':
       case 'reservations':
         return ModuleKeys.diningWaiter;
       // Kitchen Display
       case 'kitchen':
       case 'kitchen-display':
         return ModuleKeys.kitchenDisplay;
+      // Self-Service Terminal / Device Management
+      case 'devices':
+        return ModuleKeys.selfServiceTerminals;
       // Activity & Security Audit Logs (vendor-controlled)
       case 'audit-logs':
         return ModuleKeys.auditLogs;

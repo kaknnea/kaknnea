@@ -71,8 +71,8 @@ public class KitchenTicketService {
 
     @Transactional
     public KitchenTicketDtos.KitchenTicketResponse createForManualSend(Long saleId) {
-        if (featureModuleService != null && !featureModuleService.isEnabled(FeatureModuleService.KITCHEN_DISPLAY)) {
-            throw new org.springframework.security.access.AccessDeniedException("Kitchen Display module is not enabled");
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(FeatureModuleService.KITCHEN_DISPLAY);
         }
         if (!settingsService.isKitchenSendEnabled()) {
             throw new ApiException("Kitchen sending is currently off");
@@ -103,6 +103,9 @@ public class KitchenTicketService {
      */
     @Transactional
     public KitchenTicketDtos.KitchenTicketResponse create(Long saleId) {
+        if (featureModuleService != null) {
+            featureModuleService.requireEnabled(FeatureModuleService.KITCHEN_DISPLAY);
+        }
         Sale sale = saleRepository.findById(saleId).orElseThrow(() -> new ApiException("Sale not found"));
 
         String acceptance = sale.getAcceptanceStatus();

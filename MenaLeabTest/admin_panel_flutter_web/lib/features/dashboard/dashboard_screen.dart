@@ -100,7 +100,9 @@ class DashboardScreen extends ConsumerWidget {
         ),
     ];
 
-    final bool storeOnlyHidden = global && (DashboardAccess.canViewShifts(user) || DashboardAccess.canViewHeldTickets(user));
+    final bool storeOnlyHidden = global &&
+        (DashboardAccess.canViewShifts(user) ||
+            ((user?.hasModule(ModuleKeys.diningWaiter) ?? true) && DashboardAccess.canViewHeldTickets(user)));
     final Color secondaryText = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return LayoutBuilder(

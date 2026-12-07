@@ -32,7 +32,7 @@ public class FeatureModuleInterceptor implements HandlerInterceptor {
         if (RoleUtil.hasRole(RoleConstants.SUPER_ADMIN)) {
             return true;
         }
-        String module = moduleForPath(request.getRequestURI());
+        String module = moduleForRequest(request.getMethod(), request.getRequestURI());
         if (module != null && !featureModuleService.isEnabled(module)) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.setContentType("application/json");
@@ -42,6 +42,32 @@ public class FeatureModuleInterceptor implements HandlerInterceptor {
             return false;
         }
         return true;
+    }
+
+    /** Maps an HTTP method + API request path to its owning licensed module, or {@code null} for Always-ON Core POS routes. */
+    public static String moduleForRequest(String method, String uri) {
+        if (uri == null) {
+            return null;
+        }
+        boolean isWrite = method != null && !method.equalsIgnoreCase("GET") && !method.equalsIgnoreCase("HEAD");
+        // Self-service terminal / device management (keep GET /api/devices/current and GET /api/registers open for Core POS)
+        if (uri.startsWith("/api/devices") && !uri.equals("/api/devices/current")) {
+            return FeatureModuleService.SELF_SERVICE_TERMINALS;
+        }
+        if (isWrite && uri.startsWith("/api/registers")) {
+            return FeatureModuleService.SELF_SERVICE_TERMINALS;
+        }
+        if (uri.startsWith("/api/stores/") && uri.endsWith("/unbind-all-devices")) {
+            return FeatureModuleService.SELF_SERVICE_TERMINALS;
+        }
+        // Self-service branch management (keep GET /api/stores open for Store Switcher; gate transfer destinations under INVENTORY)
+        if (uri.equals("/api/stores/destinations")) {
+            return FeatureModuleService.INVENTORY;
+        }
+        if (isWrite && uri.startsWith("/api/stores")) {
+            return FeatureModuleService.SELF_SERVICE_BRANCHES;
+        }
+        return moduleForPath(uri);
     }
 
     /** Maps an API request path to its owning licensed module, or {@code null} for Always-ON Core POS routes. */
@@ -61,12 +87,19 @@ public class FeatureModuleInterceptor implements HandlerInterceptor {
                 || uri.startsWith("/api/goods-receipts")
                 || uri.startsWith("/api/daily-purchases")
                 || uri.startsWith("/api/purchases")
-                || uri.startsWith("/api/reports/purchase-cost")) {
+                || uri.equals("/api/products/purchasable-catalog")
+                || uri.startsWith("/api/reports/purchase-cost")
+                || uri.startsWith("/api/reports/purchase-summary")) {
             return FeatureModuleService.PURCHASING;
         }
         // Inventory
         if (uri.startsWith("/api/inventory")
+                || uri.startsWith("/api/product-conversions")
+                || uri.startsWith("/api/production")
+                || uri.equals("/api/products/inventory-catalog")
                 || uri.startsWith("/api/reports/stock-movements")
+                || uri.startsWith("/api/reports/stock-adjustments-audit")
+                || uri.startsWith("/api/reports/stock-count-variance")
                 || uri.startsWith("/api/reports/inventory")) {
             return FeatureModuleService.INVENTORY;
         }
@@ -76,17 +109,24 @@ public class FeatureModuleInterceptor implements HandlerInterceptor {
                 || uri.startsWith("/api/other-income")
                 || uri.startsWith("/api/income-categories")
                 || uri.startsWith("/api/finance")
-                || uri.startsWith("/api/owner/eod")
+                || uri.startsWith("/api/owner/")
                 || uri.startsWith("/api/reports/profit-loss")
+                || uri.startsWith("/api/reports/gross-profit")
                 || uri.startsWith("/api/reports/income")
                 || uri.startsWith("/api/reports/cogs")
+                || uri.startsWith("/api/reports/payment-in-out")
+                || uri.startsWith("/api/reports/expense")
+                || uri.startsWith("/api/reports/payables")
+                || uri.startsWith("/api/reports/cash-adjustments")
                 || uri.startsWith("/api/reports/finance")) {
             return FeatureModuleService.FINANCE;
         }
         // Customers & Loyalty
         if (uri.startsWith("/api/customers")
                 || uri.startsWith("/api/loyalty")
-                || uri.startsWith("/api/recurring-invoices")) {
+                || uri.startsWith("/api/recurring-invoices")
+                || uri.startsWith("/api/payments/customer/")
+                || (uri.startsWith("/api/pos/sales/") && (uri.endsWith("/credit") || uri.endsWith("/repayments")))) {
             return FeatureModuleService.CUSTOMERS_LOYALTY;
         }
         // HR & Employees (decoupled from /api/users & /api/roles)
@@ -98,9 +138,16 @@ public class FeatureModuleInterceptor implements HandlerInterceptor {
                 || uri.startsWith("/api/positions")) {
             return FeatureModuleService.HR_EMPLOYEES;
         }
-        // Kitchen Display
-        if (uri.startsWith("/api/pos/kitchen-tickets")) {
+        // Kitchen Display (checked BEFORE DINING_WAITER so send-to-kitchen / kitchen-ticket require KITCHEN_DISPLAY)
+        if (uri.startsWith("/api/pos/kitchen-tickets")
+                || (uri.startsWith("/api/pos/dining-sessions/") && uri.endsWith("/send-to-kitchen"))
+                || (uri.startsWith("/api/pos/sales/") && uri.endsWith("/kitchen-ticket"))) {
             return FeatureModuleService.KITCHEN_DISPLAY;
+        }
+        // QR Menu (checked BEFORE DINING_WAITER so table QR token endpoints require QR_MENU)
+        if (uri.startsWith("/api/public/qr")
+                || (uri.startsWith("/api/tables/") && uri.contains("/qr-token"))) {
+            return FeatureModuleService.QR_MENU;
         }
         // Dining Tables, Reservations, Held Tickets & Waiter
         if (uri.startsWith("/api/tables")
@@ -109,17 +156,18 @@ public class FeatureModuleInterceptor implements HandlerInterceptor {
                 || uri.startsWith("/api/pos/open-tickets")
                 || uri.startsWith("/api/pos/held-tickets")
                 || uri.startsWith("/api/pos/waiter-orders")
-                || uri.startsWith("/api/predefined-tickets")
+                || uri.startsWith("/api/pos/predefined-tickets")
+                || uri.equals("/api/pos/sales/pending-review-notifications")
+                || uri.equals("/api/pos/sales/awaiting-kitchen")
+                || (uri.startsWith("/api/pos/sales/") && (uri.endsWith("/accept") || uri.endsWith("/reject")))
+                || uri.startsWith("/api/settings/open-tickets")
                 || uri.startsWith("/api/waiter")) {
             return FeatureModuleService.DINING_WAITER;
         }
-        // Public QR Menu
-        if (uri.startsWith("/api/public/qr")) {
-            return FeatureModuleService.QR_MENU;
-        }
         // Client Activity Audit Logs (vendor-controlled; /api/platform/audit-logs stays SUPER_ADMIN always-ON)
         if ((uri.startsWith("/api/audit-logs") && !uri.equals("/api/audit-logs/client-event"))
-                || uri.startsWith("/api/reports/audit")) {
+                || uri.startsWith("/api/reports/audit")
+                || uri.startsWith("/api/reports/login-history")) {
             return FeatureModuleService.AUDIT_LOGS;
         }
         return null;

@@ -2,6 +2,8 @@ import '../../../core/providers/store_context_provider.dart';
 import '../../../core/providers/terminal_store_guard_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
+import '../../../core/providers/auth_provider.dart';
 import '../providers/cart_provider.dart';
 
 import '../../../core/config/pos_theme.dart';
@@ -161,7 +163,8 @@ class CartTotals extends ConsumerWidget {
             // ── Action buttons row ──
             Row(
               children: [
-                if (ref.watch(activeStoreFeaturesProvider).openTickets) ...[
+                if ((ref.watch(currentUserProvider)?.hasModule(ModuleKeys.diningWaiter) ?? true) &&
+                    ref.watch(activeStoreFeaturesProvider).openTickets) ...[
                 Expanded(
                   child: SizedBox(
                     height: 40,

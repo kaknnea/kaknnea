@@ -124,6 +124,11 @@ class DrawerPermissions {
   /// May [user] open the drawer entry [routeName]? An entry not listed here is hidden (a new page must be mapped on purpose).
   static bool canOpen(final User? user, final String routeName) {
     if (everyone.contains(routeName)) return user != null;
+    if (routeName == 'stores-registers') {
+      final bool allowed = (user?.hasModule(ModuleKeys.selfServiceTerminals) ?? false) ||
+          (user?.hasModule(ModuleKeys.selfServiceBranches) ?? false);
+      if (!allowed) return false;
+    }
     final String? module = FeatureGate.moduleForRoute(routeName);
     if (module != null && !(user?.hasModule(module) ?? false)) return false;
     final List<String>? needed = route[routeName];

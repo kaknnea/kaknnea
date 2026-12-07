@@ -97,17 +97,27 @@ class StoreThemeNotifier extends StateNotifier<Color?> {
 final StateNotifierProvider<StoreThemeNotifier, Color?> storeThemeColorProvider =
     StateNotifierProvider<StoreThemeNotifier, Color?>((final Ref ref) {
   final notifier = StoreThemeNotifier(ref.watch(apiServiceProvider));
-  void reload() {
-    // not signed in = no token to ask with (and a 401 would send the app back to login)
-    if (ref.read(currentUserProvider) == null) return;
-    notifier.loadFor(ref.read(activeStoreIdProvider));
+  bool disposed = false;
+  bool scheduled = false;
+  ref.onDispose(() => disposed = true);
+
+  void scheduleReload() {
+    if (disposed || scheduled) return;
+    scheduled = true;
+    Future<void>.microtask(() {
+      scheduled = false;
+      if (disposed) return;
+      // not signed in = no token to ask with (and a 401 would send the app back to login)
+      if (ref.read(currentUserProvider) == null) return;
+      notifier.loadFor(ref.read(activeStoreIdProvider));
+    });
   }
 
-  ref.listen<int?>(activeStoreIdProvider, (_, __) => reload());
+  ref.listen<int?>(activeStoreIdProvider, (_, __) => scheduleReload());
   // the device's own store (its register) is read from here, and arrives after the device context loads
-  ref.listen(deviceRegisterProvider, (_, __) => reload());
-  ref.listen(currentUserProvider, (_, __) => reload());
-  Future.microtask(reload);
+  ref.listen(deviceRegisterProvider, (_, __) => scheduleReload());
+  ref.listen(currentUserProvider, (_, __) => scheduleReload());
+  scheduleReload();
   return notifier;
 });
 

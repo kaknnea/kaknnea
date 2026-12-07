@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/app_config.dart';
@@ -55,7 +56,9 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
         _reconnectAttempt = 0;
         _reconnectTimer?.cancel();
         _reconnectTimer = null;
-        _ref.read(heldTicketProvider.notifier).loadHeldTickets();
+        if (_ref.read(currentUserProvider)?.hasModule(ModuleKeys.diningWaiter) ?? true) {
+          _ref.read(heldTicketProvider.notifier).loadHeldTickets();
+        }
       } else if (next == QrOrderEventsConnectionState.disconnected &&
           !_intentionalDisconnect) {
         _scheduleReconnect();
@@ -171,8 +174,10 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
     if (_seenKeys.length > _maxSeenKeys) _seenKeys.removeFirst();
 
     // Refresh Open Tickets so the new/updated QR order shows up without
-    // the cashier needing to manually pull-to-refresh.
-    _ref.read(heldTicketProvider.notifier).loadHeldTickets();
+    // the cashier needing to manually pull-to-refresh (only when DINING_WAITER is enabled).
+    if (_ref.read(currentUserProvider)?.hasModule(ModuleKeys.diningWaiter) ?? true) {
+      _ref.read(heldTicketProvider.notifier).loadHeldTickets();
+    }
 
     unawaited(_playChime());
   }
@@ -206,15 +211,20 @@ final StateNotifierProvider<QrOrderEventsNotifier, QrOrderEventsConnectionState>
     qrOrderEventsProvider = StateNotifierProvider<QrOrderEventsNotifier,
         QrOrderEventsConnectionState>((ref) {
   final notifier = QrOrderEventsNotifier(ref);
+  bool disposed = false;
+  ref.onDispose(() => disposed = true);
   // Connect once authenticated, disconnect on logout — mirrors the
   // 401-interceptor -> authProvider.logout() wiring already done for
   // ApiService in main.dart, just for this WebSocket instead of REST calls.
   ref.listen<bool>(isAuthenticatedProvider, (previous, isAuthenticated) {
-    if (isAuthenticated) {
-      notifier.connect();
-    } else {
-      notifier.disconnect();
-    }
+    Future<void>.microtask(() {
+      if (disposed) return;
+      if (isAuthenticated) {
+        notifier.connect();
+      } else {
+        notifier.disconnect();
+      }
+    });
   }, fireImmediately: true);
   return notifier;
 });

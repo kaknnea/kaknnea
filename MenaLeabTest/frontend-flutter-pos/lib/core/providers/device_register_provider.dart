@@ -50,17 +50,25 @@ final StateNotifierProvider<DeviceRegisterNotifier,
     StateNotifierProvider<DeviceRegisterNotifier,
         AsyncValue<DeviceRegisterContext?>>((final ref) {
   final notifier = DeviceRegisterNotifier(ref.watch(deviceRegisterServiceProvider));
+  bool disposed = false;
+  ref.onDispose(() => disposed = true);
   ref.listen<User?>(currentUserProvider, (final User? previous, final User? next) {
     if (next == null) {
-      notifier.clear();
+      Future<void>.microtask(() {
+        if (!disposed) notifier.clear();
+      });
     } else if (previous?.id != next.id) {
-      notifier.load();
+      Future<void>.microtask(() {
+        if (!disposed) notifier.load();
+      });
     }
   });
   // A session restored at startup (or a provider created after login) is
   // already signed in: load once now, outside the build.
   if (ref.read(currentUserProvider) != null) {
-    Future<void>.microtask(notifier.load);
+    Future<void>.microtask(() {
+      if (!disposed) notifier.load();
+    });
   }
   return notifier;
 });

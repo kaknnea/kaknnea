@@ -22,6 +22,9 @@ public class RegisterService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.kaknnea.pos.repository.DeviceRepository deviceRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.security.StoreAccessService storeAccess;
+
     public RegisterService(RegisterRepository registerRepository, StoreRepository storeRepository,
             ShiftRepository shiftRepository) {
         this.registerRepository = registerRepository;
@@ -31,9 +34,25 @@ public class RegisterService {
 
     @Transactional(readOnly = true)
     public List<RegisterDtos.RegisterResponse> list(Long storeId) {
-        List<Register> rows = storeId == null
-                ? registerRepository.findAllByOrderByStoreIdAscCodeAsc()
-                : registerRepository.findByStoreIdOrderByCodeAsc(storeId);
+        List<Register> rows;
+        if (storeAccess != null) {
+            com.kaknnea.pos.security.StoreAccessService.ReadScope scope = storeAccess.resolveReadScope(storeId);
+            if (scope.allStores()) {
+                rows = registerRepository.findAllByOrderByStoreIdAscCodeAsc();
+            } else if (scope.storeIds().isEmpty()) {
+                rows = List.of();
+            } else if (scope.storeIds().size() == 1) {
+                rows = registerRepository.findByStoreIdOrderByCodeAsc(scope.storeIds().iterator().next());
+            } else {
+                rows = registerRepository.findAllByOrderByStoreIdAscCodeAsc().stream()
+                        .filter(r -> r.getStore() != null && scope.storeIds().contains(r.getStore().getId()))
+                        .toList();
+            }
+        } else {
+            rows = storeId == null
+                    ? registerRepository.findAllByOrderByStoreIdAscCodeAsc()
+                    : registerRepository.findByStoreIdOrderByCodeAsc(storeId);
+        }
         return rows.stream().map(this::toResponse).toList();
     }
 

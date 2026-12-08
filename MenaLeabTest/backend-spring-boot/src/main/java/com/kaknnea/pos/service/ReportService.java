@@ -1784,7 +1784,22 @@ public class ReportService {
         public List<ReportDtos.LoginHistoryRow> loginHistoryReport(LocalDate from, LocalDate to) {
                 var start = reportStart(from);
                 var end = reportEnd(to);
+                boolean isSuperAdmin = com.kaknnea.pos.util.RoleUtil.hasRole(com.kaknnea.pos.security.RoleConstants.SUPER_ADMIN);
+                Instant enabledSince = (!isSuperAdmin && featureModuleService != null)
+                                ? featureModuleService.enabledSince(FeatureModuleService.AUDIT_LOGS)
+                                : null;
+                if (enabledSince != null && enabledSince.isAfter(start)) {
+                        start = enabledSince;
+                }
                 return loginAuditRepository.findTop500ByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtDesc(start, end).stream()
+                                .filter(audit -> {
+                                        if (isSuperAdmin) return true;
+                                        if (audit.getUser() != null && audit.getUser().getRoles().stream()
+                                                        .anyMatch(r -> com.kaknnea.pos.security.RoleConstants.SUPER_ADMIN.equalsIgnoreCase(r.getName()))) {
+                                                return false;
+                                        }
+                                        return true;
+                                })
                                 .map(this::toLoginHistoryRow)
                                 .collect(Collectors.toList());
         }
@@ -1811,6 +1826,8 @@ public class ReportService {
                         return varianceRows;
                 }
                 return stockItemRepository.findStockCountFallbackRows(PageRequest.of(0, 500)).stream()
+                                .filter(item -> reportStoreScope == null
+                                                || reportStoreScope.admits(item.getStore() == null ? null : item.getStore().getId()))
                                 .map(this::toUncountedStockCountRow)
                                 .collect(Collectors.toList());
         }

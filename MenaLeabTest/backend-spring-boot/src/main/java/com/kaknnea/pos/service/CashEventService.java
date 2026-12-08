@@ -76,8 +76,13 @@ public class CashEventService {
      * empty; the response is a plain list, so a short page (fewer than
      * {@code size}) is how the client knows it reached the end.
      */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.security.StoreAccessService storeAccess;
+
     @Transactional(readOnly = true)
     public List<CashEventDtos.CashEventResponse> listByShift(Long shiftId, Integer page, Integer size) {
+        Shift shift = shiftRepository.findById(shiftId).orElseThrow(() -> new ApiException("Shift not found"));
+        requireShiftStoreAccess(shift);
         List<CashEvent> events;
         if (page == null && size == null) {
             events = cashEventRepository.findByShiftIdOrderByCreatedAtDesc(shiftId);
@@ -134,8 +139,14 @@ public class CashEventService {
             throw new org.springframework.security.access.AccessDeniedException("You are not allowed to record a " + type + " cash event");
         }
         Shift shift = shiftRepository.findById(shiftId).orElseThrow(() -> new ApiException("Shift not found"));
+        requireShiftStoreAccess(shift);
         requireOpen(shift);
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        boolean ownShift = actor != null && shift.getOpenedBy() != null && shift.getOpenedBy().getId().equals(actor.getId());
+        if (!ownShift && !ShiftResolver.canManageAnyShift()) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Only the cashier who opened this shift, or a manager, may record cash events on it");
+        }
 
         // Normalize the sign server-side regardless of what the client sent
         // (a cashier always types a plain positive number for either
@@ -143,7 +154,7 @@ public class CashEventService {
         // future caller can't reintroduce the sign bug this class fixed:
         // CASH_OUT/PAID_OUT silently inflating expected cash instead of
         // reducing it.
-        BigDecimal amount = request.getAmount().abs();
+        BigDecimal amount = "OPEN_DRAWER".equals(type) ? BigDecimal.ZERO : request.getAmount().abs();
         applyCashPolicy(shift, type, amount, request);
         if (OUTFLOW_EVENT_TYPES.contains(type)) {
             amount = amount.negate();
@@ -170,6 +181,15 @@ public class CashEventService {
         }
         auditService.log(actor, "CASH_EVENT", "CashEvent", String.valueOf(saved.getId()), null, saved);
         return toResponse(saved);
+    }
+
+    private void requireShiftStoreAccess(Shift shift) {
+        Long storeId = shift.getStore() != null ? shift.getStore().getId()
+                : (shift.getRegister() != null && shift.getRegister().getStore() != null
+                        ? shift.getRegister().getStore().getId() : null);
+        if (storeAccess != null && storeId != null) {
+            storeAccess.requireStoreAccess(storeId);
+        }
     }
 
     /**

@@ -363,6 +363,7 @@ public class DeviceService {
             return toResponse(device);
         }
         requireNoActiveShift(previous, "unbound");
+        device.setStore(previous.getStore());
         device.setRegister(null);
         return save(device, previous, null);
     }

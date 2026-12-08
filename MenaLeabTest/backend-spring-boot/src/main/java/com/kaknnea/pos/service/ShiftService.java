@@ -153,6 +153,7 @@ public class ShiftService {
     public ShiftDtos.ShiftResponse close(Long id, ShiftDtos.CloseShiftRequest request) {
         // Row lock first: a payment, a cash event, a manager's decision and this close take turns on the shift.
         Shift shift = shiftRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Shift not found"));
+        requireShiftStoreAccess(shift);
         if (!"OPEN".equals(shift.getStatus())) {
             throw new ApiException("Shift not open");
         }
@@ -207,14 +208,16 @@ public class ShiftService {
         shift.setExpectedCash(expected);
         shift.setVariance(variance);
 
-        // Check variance threshold
+        // Check variance threshold with Maker-Checker SoD (H-01):
+        // Only OWNER (solo-operator store) may self-close with variance (explicitly audited with selfApproved=true);
+        // MANAGER and CASHIER variances always route to PENDING_APPROVAL for a second approver.
+        boolean selfApprovedVariance = false;
         if (variance.abs().compareTo(VARIANCE_THRESHOLD) > 0) {
-            if (ShiftPermissions.callerHoldsAny(ShiftPermissions.VARIANCE_APPROVE)) {
-                // a holder of the variance-approval right can self-approve
+            if (com.kaknnea.pos.util.RoleUtil.hasRole("OWNER")) {
                 shift.setStatus("CLOSED");
                 shift.setClosedAt(java.time.Instant.now());
+                selfApprovedVariance = true;
             } else {
-                // Cashier needs approval
                 shift.setStatus("PENDING_APPROVAL");
             }
         } else {
@@ -225,6 +228,17 @@ public class ShiftService {
 
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
         shift.setClosedBy(actor);
+        if (selfApprovedVariance) {
+            shift.setApprovedBy(actor);
+            shift.setApprovedAt(shift.getClosedAt());
+            auditService.log(actor, "SHIFT_VARIANCE_SELF_APPROVED", "Shift", String.valueOf(shift.getId()),
+                    null,
+                    java.util.Map.of(
+                            "selfApproved", true,
+                            "variance", variance,
+                            "closingCash", request.getClosingCash(),
+                            "expectedCash", expected));
+        }
         if (forceCloseOfOther && approvedBy == null && "CLOSED".equals(shift.getStatus())) {
             approvedBy = forceApprover; // only a shift that really closed carries the force-close authorisation
             request.setOverrideReason(request.getOverrideReason().trim());
@@ -306,10 +320,14 @@ public class ShiftService {
      */
     public ShiftDtos.ShiftClosePrecheckResponse precheckClose(Long shiftId, BigDecimal closingCash) {
         Shift shift = shiftRepository.findById(shiftId).orElseThrow(() -> new ApiException("Shift not found"));
+        requireShiftStoreAccess(shift);
         ShiftDtos.ShiftClosePrecheckResponse response = new ShiftDtos.ShiftClosePrecheckResponse();
         response.setShiftId(shift.getId());
         response.setVarianceThreshold(VARIANCE_THRESHOLD);
-        if (closingCash != null) {
+        // Blind Cash Count (C-05): never reveal expectedCash or variance while the shift is OPEN.
+        boolean canSeeExpected = !"OPEN".equals(shift.getStatus())
+                && (com.kaknnea.pos.util.RoleUtil.hasRole("OWNER") || ShiftPermissions.callerHoldsAny(ShiftPermissions.VARIANCE_APPROVE));
+        if (closingCash != null && canSeeExpected) {
             BigDecimal expected = shiftCashService.expectedCash(shift);
             BigDecimal variance = closingCash.subtract(expected).setScale(2, RoundingMode.HALF_UP);
             response.setExpectedCash(expected);
@@ -369,11 +387,13 @@ public class ShiftService {
     public ShiftDtos.ShiftResponse approveVariance(Long shiftId, ShiftDtos.ApproveVarianceRequest request) {
         Shift shift = shiftRepository.findByIdForUpdate(shiftId)
                 .orElseThrow(() -> new ApiException("Shift not found"));
+        requireShiftStoreAccess(shift);
 
         if (!"PENDING_APPROVAL".equals(shift.getStatus())) {
             throw new ApiException("Shift not pending approval");
         }
         User manager = verifyManagerCredentials(request.getManagerEmail(), request.getPassword());
+        requireSecondApproverForShift(shift, manager);
 
         // Approve and close. The cashier's count, the expected cash, the variance and closed_by stay exactly as
         // the cashier closed them; the approval adds who decided, when and why.
@@ -415,6 +435,7 @@ public class ShiftService {
     public ShiftDtos.ShiftResponse rejectVariance(Long shiftId, ShiftDtos.RejectVarianceRequest request) {
         Shift shift = shiftRepository.findByIdForUpdate(shiftId)
                 .orElseThrow(() -> new ApiException("Shift not found"));
+        requireShiftStoreAccess(shift);
         if (!"PENDING_APPROVAL".equals(shift.getStatus())) {
             throw new ApiException("Shift not pending approval");
         }
@@ -423,6 +444,7 @@ public class ShiftService {
             throw new ApiException("A reason is required to send a count back");
         }
         User manager = verifyManagerCredentials(request.getManagerEmail(), request.getPassword());
+        requireSecondApproverForShift(shift, manager);
 
         java.util.Map<String, Object> rejectedAttempt = new java.util.LinkedHashMap<>();
         rejectedAttempt.put("shiftId", shift.getId());
@@ -509,14 +531,33 @@ public class ShiftService {
             resp.setRegisterName(shift.getRegister().getName());
         }
         ShiftCashService.Breakdown cash = shiftCashService.breakdown(shift);
-        if ("OPEN".equals(shift.getStatus())) {
-            // An open shift has no stored figure yet: show what the ledger says right now.
-            resp.setExpectedCash(cash.expectedCash());
+        // Blind Cash Count (C-05):
+        // - OPEN shifts: hide expectedCash and cash breakdown for ALL users until submitted for close.
+        // - PENDING_APPROVAL shifts: restrict expectedCash/variance visibility strictly to SHIFTS_VARIANCE_APPROVE / OWNER.
+        // - CLOSED shifts: full reconciled figures are visible.
+        String status = shift.getStatus();
+        boolean canSeePendingExpected = com.kaknnea.pos.util.RoleUtil.hasRole("OWNER")
+                || ShiftPermissions.callerHoldsAny(ShiftPermissions.VARIANCE_APPROVE);
+        if ("OPEN".equals(status)) {
+            resp.setExpectedCash(null);
+            resp.setVariance(null);
+            resp.setCashSales(null);
+            resp.setCashRepayments(null);
+            resp.setCashRefunds(null);
+            resp.setManualCashEvents(null);
+        } else if ("PENDING_APPROVAL".equals(status) && !canSeePendingExpected) {
+            resp.setExpectedCash(null);
+            resp.setVariance(null);
+            resp.setCashSales(null);
+            resp.setCashRepayments(null);
+            resp.setCashRefunds(null);
+            resp.setManualCashEvents(null);
+        } else {
+            resp.setCashSales(cash.cashSales());
+            resp.setCashRepayments(cash.cashRepayments());
+            resp.setCashRefunds(cash.cashRefunds());
+            resp.setManualCashEvents(cash.manualCashEvents());
         }
-        resp.setCashSales(cash.cashSales());
-        resp.setCashRepayments(cash.cashRepayments());
-        resp.setCashRefunds(cash.cashRefunds());
-        resp.setManualCashEvents(cash.manualCashEvents());
         if (shift.getId() != null) {
             var view = saleRepository.salesByShift(shift.getId());
             if (view != null) {
@@ -527,15 +568,36 @@ public class ShiftService {
         return resp;
     }
 
+    private void requireShiftStoreAccess(Shift shift) {
+        Long storeId = storeIdOfShift(shift);
+        if (storeAccess != null && storeId != null) {
+            storeAccess.requireStoreAccess(storeId);
+        }
+    }
+
+    private void requireSecondApproverForShift(Shift shift, User manager) {
+        boolean isOwner = manager.getRoles().stream().anyMatch(r -> "OWNER".equals(r.getName()) || "SUPER_ADMIN".equals(r.getName()));
+        if (isOwner) {
+            return;
+        }
+        boolean sameAsOpener = shift.getOpenedBy() != null && shift.getOpenedBy().getId().equals(manager.getId());
+        boolean sameAsCloser = shift.getClosedBy() != null && shift.getClosedBy().getId().equals(manager.getId());
+        if (sameAsOpener || sameAsCloser) {
+            throw new AccessDeniedException("Separation of duties: a second manager or owner must approve or reject this shift variance");
+        }
+    }
+
     private User verifyManagerCredentials(String managerEmail, String managerPassword) {
         if (managerEmail == null || managerEmail.isBlank() || managerPassword == null || managerPassword.isBlank()) {
             throw new ApiException("Manager email and password are required");
         }
-        User manager = userRepository.findByEmail(managerEmail)
+        User manager = userRepository.findByEmail(managerEmail.trim())
                 .orElseThrow(() -> new ApiException("Manager not found"));
+        requireActiveAndUnlocked(manager);
         // the permission decides, not the role's name: SHIFTS_VARIANCE_APPROVE (the OWNER holds everything)
         requireHolds(manager, ShiftPermissions.VARIANCE_APPROVE);
         if (!passwordEncoder.matches(managerPassword, manager.getPasswordHash())) {
+            recordApproverFailure(manager);
             throw new ApiException("Invalid credentials");
         }
         return manager;
@@ -555,14 +617,34 @@ public class ShiftService {
         if (managerPassword == null || managerPassword.isBlank()) {
             throw new ApiException("Manager password is required for force close");
         }
-        User manager = userRepository.findByEmail(managerEmail)
+        User manager = userRepository.findByEmail(managerEmail.trim())
                 .orElseThrow(() -> new ApiException("Manager not found"));
+        requireActiveAndUnlocked(manager);
         // the permission decides, not the role's name: SHIFTS_CURRENT_FORCE_CLOSE (the OWNER holds everything)
         requireHolds(manager, ShiftPermissions.FORCE_CLOSE);
         if (!passwordEncoder.matches(managerPassword, manager.getPasswordHash())) {
+            recordApproverFailure(manager);
             throw new ApiException("Invalid manager credentials");
         }
         return manager;
+    }
+
+    private void requireActiveAndUnlocked(User manager) {
+        if (!manager.isActive()) {
+            throw new ApiException("Approver account is inactive");
+        }
+        if (manager.getLockoutUntil() != null && manager.getLockoutUntil().isAfter(Instant.now())) {
+            throw new ApiException("Approver account is locked. Try again later.");
+        }
+    }
+
+    private void recordApproverFailure(User manager) {
+        manager.setFailedLoginAttempts(manager.getFailedLoginAttempts() + 1);
+        if (manager.getFailedLoginAttempts() >= 5) {
+            manager.setLockoutUntil(Instant.now().plusSeconds(15 * 60));
+            manager.setFailedLoginAttempts(0);
+        }
+        userRepository.save(manager);
     }
 
     /**

@@ -51,6 +51,8 @@ public class QrOrderBroadcastService {
     private final SettingsService settingsService;
     /** Every live connection and who it belongs to (see {@link ConnInfo}); the revoker closes entries by device / user / token state. */
     private final Map<WebSocketSession, ConnInfo> sessions = new ConcurrentHashMap<>();
+    /** Thread-safe send decorators for each registered session (C-07: prevents TEXT_FULL_WRITING under concurrent broadcasts). */
+    private final Map<WebSocketSession, WebSocketSession> safeSenders = new ConcurrentHashMap<>();
 
     /** Optional so plain unit tests can build the service: without them every event goes to every connection (the old behaviour). */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -70,6 +72,9 @@ public class QrOrderBroadcastService {
      */
     public void register(WebSocketSession session, ConnInfo info, String how) {
         sessions.put(session, info);
+        safeSenders.put(session, session instanceof org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator
+                ? session
+                : new org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator(session, 5_000, 64 * 1024));
         if (!info.allStores() && info.storeId() == null && policyGate != null) {
             policyGate.logViolationDurably(PolicyGate.Rule.STORE_SCOPE_VIOLATION, null, null, null,
                     "realtime feed: connection of " + info.email() + " has no identifiable store (" + how + "); "
@@ -102,6 +107,7 @@ public class QrOrderBroadcastService {
     /** Closes one connection with 1008 and drops it from the registry; safe on a socket that is already gone. */
     public void close(WebSocketSession session, String reason) {
         sessions.remove(session);
+        safeSenders.remove(session);
         try {
             if (session.isOpen()) {
                 session.close(CloseStatus.POLICY_VIOLATION.withReason(reason));
@@ -113,6 +119,7 @@ public class QrOrderBroadcastService {
 
     public void unregister(WebSocketSession session) {
         sessions.remove(session);
+        safeSenders.remove(session);
     }
 
     /**
@@ -326,11 +333,12 @@ public class QrOrderBroadcastService {
                 policyGate.logViolationDurably(PolicyGate.Rule.STORE_SCOPE_VIOLATION, null, saleIdForLogging, null,
                         "realtime feed: " + payload.get("type") + " has no store; " + (enforce ? "sent to nobody" : "sent to everyone"));
             }
+            WebSocketSession sender = safeSenders.getOrDefault(session, session);
             try {
-                if (session.isOpen()) {
-                    session.sendMessage(message);
+                if (sender.isOpen()) {
+                    sender.sendMessage(message);
                 }
-            } catch (IOException e) {
+            } catch (Exception e) {
                 log.debug("Failed to deliver broadcast to session {}: {}", session.getId(), e.getMessage());
             }
         }

@@ -104,6 +104,10 @@ public class AuditLogInterceptor implements HandlerInterceptor {
     }
 
     private static Long resolveStoreId(HttpServletRequest req) {
+        Object deviceStoreAttr = req.getAttribute(DeviceContextFilter.DEVICE_STORE_ATTRIBUTE);
+        if (deviceStoreAttr instanceof Long trustedStoreId) {
+            return trustedStoreId;
+        }
         String h = req.getHeader("X-Store-Id");
         if (h == null || h.isBlank()) {
             h = req.getParameter("storeId");

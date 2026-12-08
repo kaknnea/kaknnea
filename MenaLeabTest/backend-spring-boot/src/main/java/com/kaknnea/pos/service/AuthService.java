@@ -112,9 +112,28 @@ public class AuthService {
         }
         if (normalizedTerminalId != null) {
             // a terminated device stays terminated: signing in must not switch it back on (upsertDevice marks a device active)
-            if (deviceRepository.findByTerminalId(normalizedTerminalId).filter(d -> !d.isActive()).isPresent()) {
+            Device existingDevice = deviceRepository.findByTerminalId(normalizedTerminalId).orElse(null);
+            if (existingDevice != null && !existingDevice.isActive()) {
                 logLogin(user, user.getEmail(), false, ip, userAgent);
                 throw new com.kaknnea.pos.exception.CodedApiException("DEVICE_TERMINATED", "This device has been terminated and can no longer sign in");
+            }
+            if (existingDevice != null) {
+                Long deviceStoreId = existingDevice.getRegister() != null && existingDevice.getRegister().getStore() != null
+                        ? existingDevice.getRegister().getStore().getId()
+                        : (existingDevice.getStore() != null ? existingDevice.getStore().getId() : null);
+                if (deviceStoreId != null && userStoreRepository != null && user.getId() != null) {
+                    boolean globalAccess = user.getRoles().stream().anyMatch(r ->
+                            "OWNER".equals(r.getName()) || "SUPER_ADMIN".equals(r.getName())
+                                    || r.getPermissions().stream().anyMatch(p -> "SYSTEM_GLOBAL_ACCESS".equals(p.getName())));
+                    if (!globalAccess) {
+                        var assignedStores = userStoreRepository.findActiveStoreIdsByUserId(user.getId());
+                        if (!assignedStores.isEmpty() && !assignedStores.contains(deviceStoreId)) {
+                            logLogin(user, user.getEmail(), false, ip, userAgent);
+                            throw new com.kaknnea.pos.exception.CodedApiException("DEVICE_STORE_MISMATCH",
+                                    "You are not assigned to this device's store");
+                        }
+                    }
+                }
             }
             user.setLastLoginTerminal(normalizedTerminalId);
             upsertDevice(user, normalizedTerminalId);

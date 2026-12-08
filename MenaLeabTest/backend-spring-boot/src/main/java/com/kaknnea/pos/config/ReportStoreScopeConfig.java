@@ -29,6 +29,7 @@ public class ReportStoreScopeConfig implements WebMvcConfigurer {
             "/api/reports/profit-loss", "/api/reports/income", "/api/reports/gross-profit", "/api/reports/expense",
             "/api/reports/purchase-cost", "/api/reports/payables", "/api/reports/cash-adjustments",
             "/api/reports/stock-adjustments-audit", "/api/reports/stock-count-variance",
+            "/api/reports/audit-trail", "/api/reports/audit-category", "/api/reports/login-history",
             // step 12: the printed daily Z summary (it took no store at all)
             "/api/reports/daily-z-report.pdf"
     };

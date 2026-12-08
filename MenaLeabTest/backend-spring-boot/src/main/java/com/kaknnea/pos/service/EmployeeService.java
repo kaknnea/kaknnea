@@ -193,8 +193,10 @@ public class EmployeeService {
     @Transactional
     public EmployeeDtos.EmployeeExpenseResponse approveExpense(Long id) {
         EmployeeExpense row = findExpense(id);
+        User actor = currentUser();
+        requireExpenseSecondApprover(row, actor);
         row.setStatus("APPROVED");
-        row.setApprovedBy(currentUser());
+        row.setApprovedBy(actor);
         row.setApprovedAt(Instant.now());
         return toExpenseResponse(expenseRepository.save(row));
     }
@@ -202,14 +204,29 @@ public class EmployeeService {
     @Transactional
     public EmployeeDtos.EmployeeExpenseResponse markExpensePaid(Long id) {
         EmployeeExpense row = findExpense(id);
+        User actor = currentUser();
+        requireExpenseSecondApprover(row, actor);
         if ("DRAFT".equalsIgnoreCase(row.getStatus())) {
             row.setStatus("APPROVED");
-            row.setApprovedBy(currentUser());
+            row.setApprovedBy(actor);
             row.setApprovedAt(Instant.now());
         }
         row.setStatus("PAID");
         row.setPaidAt(Instant.now());
         return toExpenseResponse(expenseRepository.save(row));
+    }
+
+    private void requireExpenseSecondApprover(EmployeeExpense row, User actor) {
+        if (actor == null || com.kaknnea.pos.util.RoleUtil.hasRole("OWNER") || com.kaknnea.pos.util.RoleUtil.hasRole("SUPER_ADMIN")) {
+            return;
+        }
+        boolean sameCreator = row.getCreatedBy() != null && row.getCreatedBy().getId().equals(actor.getId());
+        boolean sameEmployee = row.getEmployee() != null && row.getEmployee().getLinkedUser() != null
+                && row.getEmployee().getLinkedUser().getId().equals(actor.getId());
+        if (sameCreator || sameEmployee) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Separation of duties: you cannot approve or mark paid your own employee expense claim");
+        }
     }
 
     @Transactional(readOnly = true)

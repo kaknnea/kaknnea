@@ -126,9 +126,36 @@ public class AuditService {
         entry.setAction(truncate(action, 50));
         entry.setEntity(truncate(entity, 60));
         entry.setEntityId(truncate(entityId, 60));
+        entry.setStoreId(resolveCurrentStoreId());
         entry.setBeforeJson(toJson(before));
         entry.setAfterJson(toJson(after));
         auditLogRepository.save(entry);
+    }
+
+    private static final java.util.Set<String> ALLOWED_CLIENT_ACTIONS = java.util.Set.of(
+            "CLIENT_EVENT", "BARCODE_SCANNER_CONNECTED", "BARCODE_SCANNER_DISCONNECTED",
+            "CUSTOMER_SCREEN_CONNECTED", "CUSTOMER_SCREEN_DISCONNECTED",
+            "DEVICE_PAIRED", "DEVICE_UNPAIRED", "PRINTER_CONNECTED", "PRINTER_ERROR");
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.security.StoreAccessService storeAccessService;
+
+    private Long resolveCurrentStoreId() {
+        if (storeAccessService == null) {
+            return null;
+        }
+        try {
+            Long trusted = storeAccessService.trustedStoreId();
+            if (trusted != null) {
+                return trusted;
+            }
+            var permitted = storeAccessService.permittedStoreIds();
+            if (permitted != null && permitted.size() == 1) {
+                return permitted.iterator().next();
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
     }
 
     /** Async non-blocking writer called by AuditLogInterceptor for every HTTP trigger (GET, POST, PUT, PATCH, DELETE). */
@@ -196,11 +223,21 @@ public class AuditService {
         entry.setActorEmail(truncate(email, 150));
         entry.setActorRole(truncate(role, 40));
         entry.setScope(RoleConstants.SUPER_ADMIN.equals(role) ? SCOPE_PLATFORM : SCOPE_CLIENT);
+        String normalizedAction = req.getAction() != null ? req.getAction().trim().toUpperCase(Locale.ROOT) : "CLIENT_EVENT";
+        if (!ALLOWED_CLIENT_ACTIONS.contains(normalizedAction)) {
+            throw new com.kaknnea.pos.exception.ApiException("Unsupported client audit event action: " + normalizedAction);
+        }
+        Long trustedStoreId = resolveCurrentStoreId();
+        Long effectiveStoreId = trustedStoreId;
+        if (effectiveStoreId == null && req.getStoreId() != null && storeAccessService != null
+                && (storeAccessService.hasAllStoresAccess() || storeAccessService.canUseStore(req.getStoreId()))) {
+            effectiveStoreId = req.getStoreId();
+        }
         entry.setSourceApp(truncate(req.getSourceApp() != null ? req.getSourceApp().toUpperCase(Locale.ROOT) : "POS_DESKTOP", 40));
-        entry.setAction(truncate(req.getAction() != null ? req.getAction().toUpperCase(Locale.ROOT) : "CLIENT_EVENT", 50));
+        entry.setAction(truncate(normalizedAction, 50));
         entry.setEntity(truncate(req.getEntity() != null ? req.getEntity() : "DEVICE", 60));
         entry.setEntityId(truncate(req.getEntityId(), 60));
-        entry.setStoreId(req.getStoreId());
+        entry.setStoreId(effectiveStoreId);
         entry.setIpAddress(truncate(ipAddress, 64));
         entry.setHttpMethod("EVENT");
         entry.setStatusCode(200);

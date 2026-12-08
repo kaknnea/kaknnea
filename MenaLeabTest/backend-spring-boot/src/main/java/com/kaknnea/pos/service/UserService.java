@@ -435,6 +435,19 @@ public class UserService {
         User user = userRepository.findById(id).orElseThrow(() -> new ApiException("User not found"));
         requireMayManage(user);
         requireSharesStore(user);
+        // SoD (C-08): SYSTEM_ADMIN administers but does not sell — prevent credential takeover of cash-handling staff.
+        boolean callerIsOwnerOrVendor = com.kaknnea.pos.util.RoleUtil.hasRole("OWNER") || com.kaknnea.pos.util.RoleUtil.hasRole("SUPER_ADMIN");
+        if (!callerIsOwnerOrVendor) {
+            boolean targetHandlesCash = user.getRoles().stream()
+                    .flatMap(r -> r.getPermissions().stream())
+                    .map(com.kaknnea.pos.domain.Permission::getName)
+                    .anyMatch(p -> "POS_SELL".equals(p) || "SHIFTS_CURRENT_OPEN".equals(p)
+                            || "POS_REFUND".equals(p) || "POS_RECEIPTS_VOID".equals(p));
+            if (targetHandlesCash) {
+                throw new org.springframework.security.access.AccessDeniedException(
+                        "Only an Owner or Super Admin may reset credentials for cash-handling staff");
+            }
+        }
 
         boolean hasUsername = request.getUsername() != null && !request.getUsername().isBlank();
         boolean hasPassword = request.getNewPassword() != null && !request.getNewPassword().isBlank();

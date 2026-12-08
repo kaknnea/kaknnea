@@ -258,6 +258,9 @@ public class CustomerService {
      * end is simply empty; the response is a plain list, so a short page
      * (fewer than {@code size}) is how the client knows it reached the end.
      */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.security.StoreAccessService storeAccess;
+
     @Transactional(readOnly = true)
     public List<CustomerDtos.CustomerSaleResponse> history(Long customerId, Integer page, Integer size) {
         creditCollectionService.synchronizeCustomerState(customerId);
@@ -272,6 +275,12 @@ public class CustomerService {
                     PageRequest.of(safePage, safeSize,
                             Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"))))
                     .getContent();
+        }
+        if (storeAccess != null && !storeAccess.hasAllStoresAccess()) {
+            var permitted = storeAccess.permittedStoreIds();
+            sales = sales.stream()
+                    .filter(s -> s.getStore() != null && permitted.contains(s.getStore().getId()))
+                    .toList();
         }
         return sales.stream().map(sale -> {
             CustomerDtos.CustomerSaleResponse resp = new CustomerDtos.CustomerSaleResponse();

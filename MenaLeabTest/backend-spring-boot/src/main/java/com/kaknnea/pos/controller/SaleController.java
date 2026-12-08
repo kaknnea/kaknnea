@@ -136,7 +136,14 @@ public class SaleController {
 
     @PostMapping("/{id}/pay")
     @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_PAY')")
-    public SaleDtos.SaleResponse pay(@PathVariable Long id, @Valid @RequestBody SaleDtos.PayRequest request) {
+    public SaleDtos.SaleResponse pay(
+            @PathVariable Long id,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody SaleDtos.PayRequest request) {
+        if ((request.getClientRef() == null || request.getClientRef().isBlank())
+                && idempotencyKey != null && !idempotencyKey.isBlank()) {
+            request.setClientRef(idempotencyKey.trim());
+        }
         return saleService.pay(id, request);
     }
 

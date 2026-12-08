@@ -77,6 +77,10 @@ public class Payment {
     @Column(length = 255, unique = true)
     private String referenceNumber;
 
+    /** Optional client-generated idempotency key (per sale) to prevent duplicate partial/split payments on retries (V218). */
+    @Column(name = "client_ref", length = 64)
+    private String clientRef;
+
     @Column(columnDefinition = "TEXT")
     private String errorMessage;
 

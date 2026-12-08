@@ -191,6 +191,9 @@ public class SaleDtos {
          * plain single-sale {@code pay()}.
          */
         private Long customerId;
+
+        /** Optional idempotency key (also accepted via Idempotency-Key HTTP header) to prevent duplicate split/partial payments on retry. */
+        private String clientRef;
     }
 
     @Data

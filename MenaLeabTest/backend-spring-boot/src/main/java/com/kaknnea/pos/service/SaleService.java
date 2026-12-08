@@ -170,8 +170,12 @@ public class SaleService {
 
     @Transactional
     public SaleDtos.SaleResponse create(SaleDtos.SaleCreateRequest request) {
-        if (request.getClientRef() != null && !request.getClientRef().isBlank()) {
-            Sale existing = saleRepository.findByClientRef(request.getClientRef()).orElse(null);
+        String effectiveClientRef = trimToNull(request.getClientRef());
+        if (effectiveClientRef == null) {
+            effectiveClientRef = trimToNull(request.getIdempotencyKey());
+        }
+        if (effectiveClientRef != null) {
+            Sale existing = saleRepository.findByClientRef(effectiveClientRef).orElse(null);
             if (existing != null) {
                 return toResponse(existing);
             }
@@ -180,7 +184,7 @@ public class SaleService {
 
         Sale sale = new Sale();
         sale.setStatus("DRAFT");
-        sale.setClientRef(request.getClientRef());
+        sale.setClientRef(effectiveClientRef);
         sale.setDisplayName(trimToNull(request.getDisplayName()));
 
         // Set current shift
@@ -286,7 +290,18 @@ public class SaleService {
         sale.setDeliveryNote(request.getDeliveryNote());
         sale.setExchangeRateKhr(currentKhrExchangeRate());
 
-        Sale saved = saleRepository.save(sale);
+        Sale saved;
+        try {
+            saved = saleRepository.saveAndFlush(sale);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            if (effectiveClientRef != null) {
+                Sale raced = saleRepository.findByClientRef(effectiveClientRef).orElse(null);
+                if (raced != null) {
+                    return toResponse(raced);
+                }
+            }
+            throw ex;
+        }
         persistInvoiceDiscount(saved, discount, request.getDiscountReason());
         orderAuditLogService.record(saved, saved.getDiningSession(), actor, OrderAuditLogService.SOURCE_POS_APP);
         return toResponse(saved);
@@ -295,6 +310,7 @@ public class SaleService {
     @Transactional
     public SaleDtos.SaleResponse hold(Long id) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreMutable(sale);
         if ("PAID".equals(sale.getStatus()) || "VOID".equals(sale.getStatus()) || "REFUNDED".equals(sale.getStatus())
                 || "CREDIT".equals(sale.getStatus()) || isFinanciallyCompleted(sale)) {
             throw new ApiException("Cannot hold finalized sale");
@@ -306,6 +322,7 @@ public class SaleService {
     @Transactional
     public SaleDtos.SaleResponse resume(Long id) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreMutable(sale);
         if (!"HOLD".equals(sale.getStatus())) {
             throw new ApiException("Sale is not on hold");
         }
@@ -336,6 +353,7 @@ public class SaleService {
     @Transactional
     public SaleDtos.SaleResponse accept(Long id) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreMutable(sale);
         requireSubmittedForReview(sale, "accept");
         sale.setAcceptanceStatus("ACCEPTED");
         sale.setAcceptedAt(Instant.now());
@@ -366,6 +384,7 @@ public class SaleService {
     @Transactional
     public SaleDtos.SaleResponse reject(Long id) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreMutable(sale);
         requireSubmittedForReview(sale, "reject");
         sale.setAcceptanceStatus("REJECTED");
         sale.setRejectedAt(Instant.now());
@@ -422,6 +441,7 @@ public class SaleService {
     public SaleDtos.SaleResponse update(Long id, SaleDtos.SaleCreateRequest request) {
         // Locked so the history check below cannot be overtaken by a delivery that is committing.
         Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreMutable(sale);
         if (sale.getPaidAmount() != null && sale.getPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
             throw new ApiException("Sale cannot be edited after payment has started");
         }
@@ -539,6 +559,7 @@ public class SaleService {
     public SaleDtos.SaleResponse voidSale(Long id, String reason, String approvalToken) {
         // Locked and re-read before any mutable state is judged, so a delivery that is committing is seen, not raced.
         Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreMutable(sale);
         Long voidApproverId = requireVoidApproval(sale, approvalToken, "void");
         requireVoidReason(sale, reason);
         boolean wasCredit = sale.getCreditIssuedAt() != null;
@@ -765,6 +786,7 @@ public class SaleService {
     @Transactional
     public SaleDtos.SaleResponse restore(Long id, SaleDtos.RestoreRequest request) {
         Sale sale = saleRepository.findById(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreMutable(sale);
         if (!"VOID".equals(sale.getStatus())) {
             throw new ApiException("Only a voided ticket can be restored");
         }
@@ -892,15 +914,22 @@ public class SaleService {
         if (request == null || request.getManagerEmail() == null || request.getManagerEmail().isBlank()) {
             throw new ApiException("Manager email is required to restore a voided order");
         }
+        String me = SecurityUtil.currentUsername();
+        if (me != null && me.equalsIgnoreCase(request.getManagerEmail().trim())
+                && !com.kaknnea.pos.util.RoleUtil.hasRole("OWNER")) {
+            throw new ApiException("Separation of duties: another manager or owner must approve restoring a voided order");
+        }
         if (request.getManagerPassword() == null || request.getManagerPassword().isBlank()) {
             throw new ApiException("Manager password is required to restore a voided order");
         }
-        User manager = userRepository.findByEmail(request.getManagerEmail())
+        User manager = userRepository.findByEmail(request.getManagerEmail().trim())
                 .orElseThrow(() -> new ApiException("Manager not found"));
+        requireActiveApprover(manager);
         if (!mayApprove(manager, PosPermissions.RESTORE)) {
             throw new ApiException("User does not have manager privileges");
         }
         if (!passwordEncoder.matches(request.getManagerPassword(), manager.getPasswordHash())) {
+            recordApproverFailure(manager);
             throw new ApiException("Invalid manager credentials");
         }
     }
@@ -913,6 +942,7 @@ public class SaleService {
     @Transactional
     public SaleDtos.SaleResponse deleteSale(Long id, String reason, String approvalToken) {
         Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreMutable(sale);
         Long deleteApproverId = requireVoidApproval(sale, approvalToken, "delete");
         requireVoidReason(sale, reason);
         requireNoRecordedPayments(sale);
@@ -958,6 +988,7 @@ public class SaleService {
             boolean settleLoyalty) {
         // Row lock first (the same lock refund and confirm take): a refund that is committing right now is seen, not raced.
         Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreMutable(sale);
         // Before the shift is resolved (and locked) and long before any payment row, customer, loyalty, cash or stock write.
         requireNoRefundHistoryForPayment(sale, "take a payment on");
         Shift paymentShift = resolveShiftForSaleProcessing(sale);
@@ -971,6 +1002,10 @@ public class SaleService {
             if (closeSessionIfSettled && "PAID".equals(sale.getStatus())) {
                 closeSessionIfFullySettled(sale);
             }
+            return toResponse(sale);
+        }
+        String payClientRef = trimToNull(request.getClientRef());
+        if (payClientRef != null && paymentRepository.existsBySaleIdAndClientRef(sale.getId(), payClientRef)) {
             return toResponse(sale);
         }
         validateSaleStockAvailable(sale, paymentShift);
@@ -997,6 +1032,7 @@ public class SaleService {
         BigDecimal appliedAmount = requestTotal.min(remainingBeforePayment);
         BigDecimal changeAmount = requestTotal.subtract(appliedAmount);
 
+        int paymentIndex = 0;
         for (SaleDtos.PaymentRequest pr : request.getPayments()) {
             Payment payment = new Payment();
             payment.setSale(sale);
@@ -1006,6 +1042,11 @@ public class SaleService {
             payment.setPaymentMethod(toPaymentEnum(pr.getMethod()));
             payment.setAmount(pr.getAmount());
             payment.setStatus(Payment.PaymentStatus.COMPLETED);
+            if (payClientRef != null) {
+                String ref = paymentIndex == 0 ? payClientRef : payClientRef + "#" + paymentIndex;
+                payment.setClientRef(ref.length() > 64 ? ref.substring(0, 64) : ref);
+            }
+            paymentIndex++;
             Payment savedPayment = paymentRepository.save(payment);
             if (savedPayment.getReferenceNumber() == null || savedPayment.getReferenceNumber().isBlank()) {
                 savedPayment.setReferenceNumber(DocumentNumberUtil.paymentReference(savedPayment));
@@ -1992,6 +2033,7 @@ public class SaleService {
     private SaleDtos.SaleResponse credit(Long id, SaleDtos.CreditRequest request, boolean closeSessionIfSettled) {
         // Row lock first, then the eligibility check, then everything that can write (customer balance, credit account, stock).
         Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreMutable(sale);
         requireNoRefundHistoryForCredit(sale);
         Shift processingShift = resolveShiftForSaleProcessing(sale);
         if ("VOID".equals(sale.getStatus()) || "REFUNDED".equals(sale.getStatus())) {
@@ -2100,6 +2142,7 @@ public class SaleService {
         // Row lock (same as refund): confirmation and a refund of the same sale take turns, so confirm can never
         // read a pre-refund snapshot and re-deduct stock the refund just put back.
         Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreMutable(sale);
         // A refunded sale has had its stock deducted and partly/fully returned; stockApplied=false on it does NOT
         // mean "never deducted". Status alone is not trusted - any refunded line quantity also blocks.
         boolean anyLineRefunded = sale.getLines().stream()
@@ -2195,6 +2238,7 @@ public class SaleService {
         // second one sees the first one's reduced totals — so the limits below are enforced
         // transactionally, not by whatever the screen last displayed.
         Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreMutable(sale);
         return refundLocked(sale, request, false, null);
     }
 
@@ -2439,7 +2483,14 @@ public class SaleService {
         if (!"CASH".equalsIgnoreCase(request.getMethod())) {
             return true;
         }
-        return amount.compareTo(securityPolicy.refundApprovalLimit(storeIdOf(sale))) > 0;
+        // SoD (H-02): sum cumulative cash refunds already issued on this sale so splitting a large refund
+        // into multiple small partial cash refunds cannot evade the refund approval threshold.
+        BigDecimal priorCashRefunded = paymentRepository.findBySaleIdOrderByCreatedAtAscIdAsc(sale.getId()).stream()
+                .filter(p -> p.getAmount() != null && p.getAmount().compareTo(BigDecimal.ZERO) < 0
+                        && "CASH".equalsIgnoreCase(p.getMethod()))
+                .map(p -> p.getAmount().abs())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return priorCashRefunded.add(amount).compareTo(securityPolicy.refundApprovalLimit(storeIdOf(sale))) > 0;
     }
 
     private User verifyRefundApproval(SaleDtos.RefundRequest request, Sale sale, BigDecimal amount) {
@@ -2457,15 +2508,35 @@ public class SaleService {
         if (request.getManagerPassword() == null || request.getManagerPassword().isBlank()) {
             throw new ApiException("Manager password is required for this refund");
         }
-        User manager = userRepository.findByEmail(request.getManagerEmail())
+        User manager = userRepository.findByEmail(request.getManagerEmail().trim())
                 .orElseThrow(() -> new ApiException("Manager not found"));
+        requireActiveApprover(manager);
         if (!mayApprove(manager, PosPermissions.REFUND_APPROVE)) {
             throw new ApiException("User does not have manager privileges");
         }
         if (!passwordEncoder.matches(request.getManagerPassword(), manager.getPasswordHash())) {
+            recordApproverFailure(manager);
             throw new ApiException("Invalid manager credentials");
         }
         return manager;
+    }
+
+    private void requireActiveApprover(User manager) {
+        if (!manager.isActive()) {
+            throw new ApiException("Approver account is inactive");
+        }
+        if (manager.getLockoutUntil() != null && manager.getLockoutUntil().isAfter(Instant.now())) {
+            throw new ApiException("Approver account is locked. Try again later.");
+        }
+    }
+
+    private void recordApproverFailure(User manager) {
+        manager.setFailedLoginAttempts(manager.getFailedLoginAttempts() + 1);
+        if (manager.getFailedLoginAttempts() >= 5) {
+            manager.setLockoutUntil(Instant.now().plusSeconds(15 * 60));
+            manager.setFailedLoginAttempts(0);
+        }
+        userRepository.save(manager);
     }
 
     private String buildRefundNotes(SaleDtos.RefundRequest request, User approvingManager) {
@@ -2506,6 +2577,7 @@ public class SaleService {
         // customer-level FIFO repayment path already uses (see
         // CreditCollectionService.applyAllocations).
         Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
+        requireSaleStoreMutable(sale);
         Shift paymentShift = resolveShiftForSaleProcessing(sale);
         if (!"CREDIT".equals(sale.getStatus())) {
             throw new ApiException("Only credit sales can be repaid");
@@ -3529,6 +3601,10 @@ public class SaleService {
         } else {
             sales = saleRepository.findEstimates();
         }
+        if (storeScope != null) {
+            StoreScopeGuard.ListScope scope = storeScope.listScope(null, "estimate");
+            sales = storeScope.filterRows(scope, sales, SaleService::storeIdOf);
+        }
         return sales.stream().map(this::toResponse).collect(Collectors.toList());
     }
 
@@ -3536,6 +3612,7 @@ public class SaleService {
     public byte[] estimatePdf(Long id) {
         Sale sale = saleRepository.findById(id)
                 .orElseThrow(() -> new ApiException("Estimate not found"));
+        requireSaleStoreVisible(sale);
         if (!isEstimateStatus(sale.getStatus())) {
             throw new ApiException("Not an estimate");
         }
@@ -3878,10 +3955,7 @@ public class SaleService {
                 .filter(sale -> matchesQuery(sale, normalizedQuery))
                 .collect(Collectors.toList());
         sales = limitToOwnStore(sales);
-        if (storeScope != null && !(storeFilter == null && policyGate != null && policyGate.seesEveryReceipt()
-                && storeAccess != null && storeAccess.usableStoreIds().isEmpty())) {
-            // (a manager who holds POS_RECEIPTS_VIEW_ALL but has no store assigned yet keeps seeing every store's receipts, as before memberships)
-            // the caller's stores by default (AUDIT: everything, the excess logged); owner / all-stores may filter or see all
+        if (storeScope != null) {
             StoreScopeGuard.ListScope scope = storeScope.listScope(storeFilter, "receipt");
             sales = storeScope.filterRows(scope, sales, SaleService::storeIdOf);
         }
@@ -4015,6 +4089,19 @@ public class SaleService {
         }
         Long store = storeIdOf(sale);
         if (store != null) {
+            storeScope.authorize(store, "sale " + sale.getId());
+        }
+    }
+
+    /** Strict store authorization for per-sale mutations (C-03). */
+    private void requireSaleStoreMutable(Sale sale) {
+        Long store = storeIdOf(sale);
+        if (store == null) {
+            return;
+        }
+        if (storeAccess != null) {
+            storeAccess.requireStoreAccess(store);
+        } else if (storeScope != null) {
             storeScope.authorize(store, "sale " + sale.getId());
         }
     }

@@ -67,9 +67,10 @@ public class StoreAccessService {
             throw new ApiException("Store is required");
         }
         if (hasTrustedDevice()) {
-            // A device that fixes the store (bound to a register, or a phone / screen assigned a store): only that store. Membership is not consulted.
+            // A device that fixes the store (bound to a register, or a phone / screen assigned a store): only that store,
+            // intersected with the caller's active store memberships (unless Top Management / SYSTEM_GLOBAL_ACCESS).
             Long trusted = trustedStoreId();
-            if (trusted == null || !trusted.equals(storeId)) {
+            if (trusted == null || !trusted.equals(storeId) || !deviceStorePermittedForCaller(trusted)) {
                 throw new AccessDeniedException("Not authorized for this store");
             }
         } else if (!hasSystemGlobalAccess() && !hasActiveMembership(storeId)) {
@@ -108,7 +109,7 @@ public class StoreAccessService {
         if (hasTrustedDevice()) {
             Long trusted = trustedStoreId();
             if (trusted != null) {
-                return trusted.equals(storeId);
+                return trusted.equals(storeId) && deviceStorePermittedForCaller(trusted);
             }
         } else if (hasSystemGlobalAccess() || hasActiveMembership(storeId)) {
             // a SYSTEM_GLOBAL_ACCESS holder on a device that fixes no store may use any store; a device with a store is fixed to it
@@ -270,10 +271,23 @@ public class StoreAccessService {
     public Set<Long> permittedStoreIds() {
         if (hasTrustedDevice()) {
             Long trusted = trustedStoreId();
-            return trusted == null ? Set.of() : Set.of(trusted);
+            return (trusted == null || !deviceStorePermittedForCaller(trusted)) ? Set.of() : Set.of(trusted);
         }
         User user = currentActiveUser();
         return user == null ? Set.of() : new HashSet<>(userStoreRepository.findActiveStoreIdsByUserId(user.getId()));
+    }
+
+    /** True when the caller is allowed to operate on {@code deviceStoreId}: global access, no explicit memberships, or active membership in that store. */
+    private boolean deviceStorePermittedForCaller(Long deviceStoreId) {
+        if (hasSystemGlobalAccess()) {
+            return true;
+        }
+        User user = currentActiveUser();
+        if (user == null) {
+            return true;
+        }
+        var memberships = userStoreRepository.findActiveStoreIdsByUserId(user.getId());
+        return memberships.isEmpty() || memberships.contains(deviceStoreId);
     }
 
     /**

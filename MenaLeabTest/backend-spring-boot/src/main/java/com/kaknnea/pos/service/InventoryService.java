@@ -351,6 +351,15 @@ public class InventoryService {
         // Deterministic product order (not product name) for the Product -> StockItem locks.
         toPost.sort(java.util.Comparator.comparing((InventorySnapshot x) -> x.getProduct().getId()).thenComparing(InventorySnapshot::getId));
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
+        boolean isOwner = com.kaknnea.pos.util.RoleUtil.hasRole("OWNER") || com.kaknnea.pos.util.RoleUtil.hasRole("SUPER_ADMIN");
+        if (!isOwner && actor != null) {
+            for (InventorySnapshot snapshot : toPost) {
+                if (snapshot.getCountedBy() != null && snapshot.getCountedBy().getId().equals(actor.getId())) {
+                    throw new org.springframework.security.access.AccessDeniedException(
+                            "Separation of duties: another manager or owner must post a physical stock count you entered");
+                }
+            }
+        }
         int itemsPosted = 0;
         int variancesApplied = 0;
         for (InventorySnapshot snapshot : toPost) {

@@ -30,6 +30,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     Optional<Payment> findByReferenceNumber(String referenceNumber);
 
+    boolean existsBySaleIdAndClientRef(Long saleId, String clientRef);
+
     @Query("""
             SELECT p
             FROM Payment p

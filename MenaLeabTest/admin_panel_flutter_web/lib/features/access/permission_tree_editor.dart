@@ -98,7 +98,7 @@ class PermissionTreeEditor extends StatefulWidget {
     this.locked = const {},
     this.lockedLabel = 'From role',
     this.restricted = const {},
-    this.restrictedLabel = 'Only a system administrator can change this',
+    this.restrictedLabel = 'Only a platform administrator (Super Admin) can change this',
     this.readOnly = false,
   });
 

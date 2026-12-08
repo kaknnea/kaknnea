@@ -350,9 +350,13 @@ class ApiService {
               ? (extracted ?? 'Your session ended, please log in again')
               : 'Unauthorized access';
         case 403:
-          // FORBIDDEN and APPROVAL_REQUIRED carry the server's own explanation; any other 403 gets the plain sentence.
+          // Surface the server's explanation for actionable 403 codes (device unplaced, disabled module/feature, approval, explicit forbid).
           final String? code403 = _bodyCode(data);
-          message = (code403 == 'FORBIDDEN' || code403 == 'APPROVAL_REQUIRED')
+          message = (code403 == 'FORBIDDEN' ||
+                  code403 == 'APPROVAL_REQUIRED' ||
+                  code403 == 'DEVICE_UNPLACED' ||
+                  code403 == 'MODULE_DISABLED' ||
+                  code403 == 'FEATURE_DISABLED')
               ? (extracted ?? 'You do not have permission to do this')
               : 'You do not have permission to do this';
         case 404:

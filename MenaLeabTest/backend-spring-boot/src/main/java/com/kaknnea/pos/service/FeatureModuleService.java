@@ -145,6 +145,7 @@ public class FeatureModuleService {
         }
         // Finance & Profit Reports
         if (p.startsWith("FINANCE_") || p.startsWith("EXPENSE_")
+                || p.equals("COST_VIEW")
                 || p.equals("REPORTS_FINANCE_VIEW") || p.equals("REPORTS_PROFIT_VIEW")
                 || p.equals("REPORTS_PROFIT_EXPORT") || p.equals("OWNER_REPORT_VIEW")) {
             return FINANCE;

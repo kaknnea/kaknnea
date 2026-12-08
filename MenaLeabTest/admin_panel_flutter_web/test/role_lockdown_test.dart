@@ -61,7 +61,7 @@ void main() {
     for (final String p in _locked) {
       expect(_row(tester, p).onChanged, isNull, reason: p);
     }
-    expect(find.text('Only a system administrator can change this'), findsNWidgets(_locked.length));
+    expect(find.text('Only a platform administrator (Super Admin) can change this'), findsNWidgets(_locked.length));
     expect(_row(tester, 'DEVICE_TERMINATE').onChanged, isNotNull, reason: 'an owner may hand out the emergency stop');
   });
 

@@ -15,6 +15,11 @@ class RegisterAccess {
   /// Bind a device to a register, change it or unbind it (`PUT/DELETE /api/devices/{id}/register`): `SHIFTS_REGISTERS_BIND_DEVICE`.
   static bool canManageDeviceRegister(User? user) => ShiftAccess.can(user, ShiftAccess.registersBindDevice);
 
+  /// Self-register & bind ONLY this user's own current device (`POST /api/devices/current/bind`):
+  /// `DEVICE_SELF_REGISTER` (toggleable per role/user by Super Admin, Owner, or System Admin) or `SHIFTS_REGISTERS_BIND_DEVICE`.
+  static bool canSelfRegisterDevice(User? user) =>
+      Permissions.has(user, 'DEVICE_SELF_REGISTER') || canManageDeviceRegister(user);
+
   /// Create or edit a register, switch it active / inactive (`POST/PUT /api/registers`): `SHIFTS_REGISTERS_MANAGE`.
   static bool canManageRegisters(User? user) => ShiftAccess.can(user, ShiftAccess.registersManage);
 

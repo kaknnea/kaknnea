@@ -699,6 +699,7 @@ void main() {
       ('SHIFTS_REGISTERS_VIEW', (l) => l.permShiftsRegisters, [
         ('SHIFTS_REGISTERS_MANAGE', (l) => l.permShiftsRegistersManage),
         ('SHIFTS_REGISTERS_BIND_DEVICE', (l) => l.permShiftsRegistersBindDevice),
+        ('DEVICE_SELF_REGISTER', (_) => 'Register & Bind Own Device'),
       ]),
     ];
 
@@ -718,7 +719,7 @@ void main() {
         expect(PermissionTree.actionsOf(e.$1), e.$3.map((a) => a.$1).toList(), reason: e.$1);
       }
       expect(screens.length, 6);
-      expect(screens.fold<int>(0, (n, e) => n + 1 + e.$3.length), 18);
+      expect(screens.fold<int>(0, (n, e) => n + 1 + e.$3.length), 19);
     });
 
     test('the English names are the ones the owner reads', () {
@@ -726,7 +727,7 @@ void main() {
       expect([for (final a in shifts.children[0].actions) a.title(_en)], ['Open Shift', 'Close Own Shift', 'Force Close Others', 'Approve Variances']);
       expect([for (final a in shifts.children[1].actions) a.title(_en)], ['Cash In / Paid In', 'Cash Out / Paid Out', 'Cash Out Over Limit', 'Open Drawer']);
       expect([for (final a in shifts.children[4].actions) a.title(_en)], ['View All Cashiers', 'Store Daily Close']);
-      expect([for (final a in shifts.children[5].actions) a.title(_en)], ['Manage Registers', 'Bind Devices']);
+      expect([for (final a in shifts.children[5].actions) a.title(_en)], ['Manage Registers', 'Bind Devices', 'Register & Bind Own Device']);
     });
 
     test('the old shift permissions are no longer rows (they show under "Other"), and the new ones are never hidden', () {

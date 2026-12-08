@@ -276,6 +276,32 @@ public class DeviceService {
         return response;
     }
 
+    /** Self-service bind: binds ONLY the caller's own current device to a register in a store they may use. */
+    @Transactional
+    public DeviceDtos.DeviceResponse bindCurrent(DeviceDtos.BindRegisterRequest request) {
+        String terminalId = currentTerminalId();
+        if (terminalId == null || terminalId.isBlank()) {
+            throw new ApiException("This session has no terminal identity to bind");
+        }
+        Device device = deviceRepository.findByTerminalId(terminalId)
+                .filter(Device::isActive)
+                .orElseThrow(() -> new ApiException("Current device is not active"));
+        return bind(device.getId(), request);
+    }
+
+    /** Self-service unbind: frees ONLY the caller's own current device from its register. */
+    @Transactional
+    public DeviceDtos.DeviceResponse unbindCurrent() {
+        String terminalId = currentTerminalId();
+        if (terminalId == null || terminalId.isBlank()) {
+            throw new ApiException("This session has no terminal identity to unbind");
+        }
+        Device device = deviceRepository.findByTerminalId(terminalId)
+                .filter(Device::isActive)
+                .orElseThrow(() -> new ApiException("Current device is not active"));
+        return unbind(device.getId());
+    }
+
     /**
      * Binds a device to a register. The endpoint's permission is not enough: the caller must also be allowed on the register's store, and
      * must not be taking a device that belongs to another store (see {@link #requireBindScope}). Top management binds anywhere.

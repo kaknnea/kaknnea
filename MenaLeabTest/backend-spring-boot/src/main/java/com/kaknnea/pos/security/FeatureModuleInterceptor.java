@@ -50,8 +50,8 @@ public class FeatureModuleInterceptor implements HandlerInterceptor {
             return null;
         }
         boolean isWrite = method != null && !method.equalsIgnoreCase("GET") && !method.equalsIgnoreCase("HEAD");
-        // Self-service terminal / device management (keep GET /api/devices/current and GET /api/registers open for Core POS)
-        if (uri.startsWith("/api/devices") && !uri.equals("/api/devices/current")) {
+        // Self-service terminal / device management (keep /api/devices/current/** and GET /api/registers open for Core POS & self-register)
+        if (uri.startsWith("/api/devices") && !uri.equals("/api/devices/current") && !uri.startsWith("/api/devices/current/")) {
             return FeatureModuleService.SELF_SERVICE_TERMINALS;
         }
         if (isWrite && uri.startsWith("/api/registers")) {

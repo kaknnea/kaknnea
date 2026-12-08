@@ -96,6 +96,14 @@ class RegisterManagementNotifier extends StateNotifier<RegisterManagementState> 
     );
   }
 
+  /// Self-register & bind THIS device (`POST /api/devices/current/bind`) for users holding `DEVICE_SELF_REGISTER`.
+  Future<bool> assignCurrent(final int registerId) {
+    return _run(
+      RegisterOperation.assigning,
+      () => _service.bindCurrent(registerId),
+    );
+  }
+
   /// After "already assigned to another device": free that register (backend checks DEVICE_TERMINATE and the store) and then
   /// retry the same assignment once. A refused unbind (permission, active shift, ...) is shown and nothing is retried.
   Future<bool> forceUnbindAndRetry() async {

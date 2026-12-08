@@ -500,6 +500,7 @@ class PermissionTree {
           actions: [
             PermissionNode('SHIFTS_REGISTERS_MANAGE', 'Manage Registers'),
             PermissionNode('SHIFTS_REGISTERS_BIND_DEVICE', 'Bind Devices'),
+            PermissionNode('DEVICE_SELF_REGISTER', 'Register & Bind Own Device'),
           ],
         ),
       ],

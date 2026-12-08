@@ -355,6 +355,7 @@ class ApiService {
           message = (code403 == 'FORBIDDEN' ||
                   code403 == 'APPROVAL_REQUIRED' ||
                   code403 == 'DEVICE_UNPLACED' ||
+                  code403 == 'DEVICE_UNASSIGNED' ||
                   code403 == 'MODULE_DISABLED' ||
                   code403 == 'FEATURE_DISABLED')
               ? (extracted ?? 'You do not have permission to do this')

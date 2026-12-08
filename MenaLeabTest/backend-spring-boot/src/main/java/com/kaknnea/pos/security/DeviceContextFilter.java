@@ -43,6 +43,9 @@ public class DeviceContextFilter extends OncePerRequestFilter {
 
     private final DeviceRepository deviceRepository;
 
+    @org.springframework.beans.factory.annotation.Value("${app.security.require-device-placement:false}")
+    private boolean requireDevicePlacement = false;
+
     public DeviceContextFilter(DeviceRepository deviceRepository) {
         this.deviceRepository = deviceRepository;
     }
@@ -76,9 +79,10 @@ public class DeviceContextFilter extends OncePerRequestFilter {
                     placed = true;
                 }
             }
-            // A device that belongs to no store (unknown, or never bound / assigned) gets nothing: it must NOT fall back to the
-            // user's own store membership. It may only ask about itself and be set up.
-            if (!placed && !isSignIn(request) && !mayRunUnplaced(request)) {
+            // Optional strict placement mode (default OFF for smooth onboarding UX):
+            // when false, active unplaced devices are auto-allowed and fall back to the signed-in user's own store membership,
+            // while TERMINATED devices are still immediately rejected above with 401 DEVICE_TERMINATED.
+            if (requireDevicePlacement && !placed && !isSignIn(request) && !mayRunUnplaced(request)) {
                 response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 response.setContentType("application/json");
                 response.getWriter().write("{\"message\":\"This device has not been assigned to a branch yet.\",\"code\":\"" + UNASSIGNED_CODE + "\"}");

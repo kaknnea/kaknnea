@@ -43,6 +43,12 @@ public class AuthService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private FeatureModuleService featureModuleService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.repository.UserStoreRepository userStoreRepository;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.repository.StoreRepository storeRepository;
+
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
                        LoginAuditRepository loginAuditRepository, PasswordResetTokenRepository passwordResetTokenRepository,
                        DeviceRepository deviceRepository, PermissionRepository permissionRepository) {
@@ -157,6 +163,25 @@ public class AuthService {
         device.setActive(true);
         if (device.getName() == null) {
             device.setName("Terminal " + terminalId);
+        }
+        // Auto-place unplaced active devices into the user's single store (or the company's only store)
+        // so Waiter/Kitchen/POS apps work smoothly on first login without blocking on manual admin placement.
+        if (device.getRegister() == null && device.getStore() == null && storeRepository != null) {
+            Long autoStoreId = null;
+            if (userStoreRepository != null && user.getId() != null) {
+                var assigned = userStoreRepository.findActiveStoreIdsByUserId(user.getId());
+                if (assigned.size() == 1) {
+                    autoStoreId = assigned.get(0);
+                }
+            }
+            if (autoStoreId != null) {
+                storeRepository.findById(autoStoreId).ifPresent(device::setStore);
+            } else {
+                var allStores = storeRepository.findAll();
+                if (allStores.size() == 1) {
+                    device.setStore(allStores.get(0));
+                }
+            }
         }
         deviceRepository.save(device);
     }

@@ -350,6 +350,7 @@ class PermissionTree {
       PermissionNode('SHIFTS_REGISTERS_VIEW', (l) => l.permShiftsRegisters, actions: [
         PermissionNode('SHIFTS_REGISTERS_MANAGE', (l) => l.permShiftsRegistersManage),
         PermissionNode('SHIFTS_REGISTERS_BIND_DEVICE', (l) => l.permShiftsRegistersBindDevice),
+        PermissionNode('DEVICE_SELF_REGISTER', (_) => 'Register & Bind Own Device'),
       ]),
     ]),
     // Settings (RBAC refactor step 6): three levels as for Inventory: this menu -> a category's _VIEW, in the hub's order -> that category's sensitive

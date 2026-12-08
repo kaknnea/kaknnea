@@ -22,6 +22,22 @@ class DeviceRegisterService {
         .toList();
   }
 
+  /// `POST /api/devices/current/bind` - self-register & bind THIS device to a register (DEVICE_SELF_REGISTER).
+  Future<void> bindCurrent(final int registerId) async {
+    await _api.post<Map<String, dynamic>>(
+      '/api/devices/current/bind',
+      data: <String, dynamic>{
+        'registerId': registerId,
+        'allowStoreChange': false,
+      },
+    );
+  }
+
+  /// `DELETE /api/devices/current/bind` - self-unbind THIS device.
+  Future<void> unbindCurrent() async {
+    await _api.delete<Map<String, dynamic>>('/api/devices/current/bind');
+  }
+
   /// `PUT /api/devices/{id}/register`. Cross-store moves are never requested from the POS.
   Future<void> bind(final int deviceId, final int registerId) async {
     await _api.put<Map<String, dynamic>>(

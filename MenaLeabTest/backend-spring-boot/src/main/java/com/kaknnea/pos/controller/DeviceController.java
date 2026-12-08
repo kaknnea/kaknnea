@@ -15,6 +15,7 @@ public class DeviceController {
 
     // Granular permissions (V193) only; the legacy fallbacks were purged.
     private static final String BIND = "hasAnyAuthority('PERM_SHIFTS_REGISTERS_BIND_DEVICE')";
+    private static final String SELF_BIND = "hasAnyAuthority('PERM_DEVICE_SELF_REGISTER', 'PERM_SHIFTS_REGISTERS_BIND_DEVICE')";
     private static final String RENAME = "hasAnyAuthority('PERM_SHIFTS_REGISTERS_MANAGE', 'PERM_SHIFTS_REGISTERS_BIND_DEVICE')";
     // the same pair the register endpoints use to free a device (V187); the owner and system admin hold both
     private static final String TERMINATE = "hasAnyAuthority('PERM_DEVICE_TERMINATE', 'PERM_DEVICE_TERMINATE_ALL')";
@@ -78,6 +79,20 @@ public class DeviceController {
     @PreAuthorize("isAuthenticated()")
     public DeviceDtos.CurrentDeviceResponse current() {
         return deviceService.current();
+    }
+
+    /** Self-service bind for the caller's own current device (toggleable per role/user via DEVICE_SELF_REGISTER). */
+    @PostMapping("/current/bind")
+    @PreAuthorize(SELF_BIND)
+    public DeviceDtos.DeviceResponse bindCurrent(@Valid @RequestBody DeviceDtos.BindRegisterRequest request) {
+        return deviceService.bindCurrent(request);
+    }
+
+    /** Self-service unbind for the caller's own current device. */
+    @DeleteMapping("/current/bind")
+    @PreAuthorize(SELF_BIND)
+    public DeviceDtos.DeviceResponse unbindCurrent() {
+        return deviceService.unbindCurrent();
     }
 
     @PutMapping("/{id}/register")

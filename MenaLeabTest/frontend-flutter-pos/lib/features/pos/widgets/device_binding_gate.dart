@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
@@ -55,7 +56,8 @@ class DeviceBindingGate extends ConsumerWidget {
         }
         if (context0.deviceBound) return child;
         final l10n = context.l10n;
-        if (RegisterAccess.canManageDeviceRegister(user)) {
+        if (RegisterAccess.canSelfRegisterDevice(user)) {
+          final bool canFullSetup = RegisterAccess.canManageDeviceRegister(user);
           return _GateScaffold(
             key: const ValueKey('device-gate-unbound-manager'),
             child: _GateCard(
@@ -74,38 +76,68 @@ class DeviceBindingGate extends ConsumerWidget {
                           )
                         : const Icon(Icons.point_of_sale_rounded),
                     label: Text(mgmt.busy ? l10n.commonLoading : 'Bind Register & Open'),
-                    onPressed: mgmt.busy ? null : () => _quickBind(context, ref, context0.deviceId!),
+                    onPressed: mgmt.busy
+                        ? null
+                        : () => _quickBind(
+                              context,
+                              ref,
+                              context0.deviceId!,
+                              useSelfRegister: !canFullSetup,
+                            ),
                   ),
-                OutlinedButton.icon(
-                  key: const ValueKey('device-gate-open-setup'),
-                  icon: const Icon(Icons.settings_outlined),
-                  label: Text(l10n.deviceGateOpenSetup),
-                  onPressed: () async {
-                    await Navigator.of(context).pushNamed('/register-device');
-                    if (context.mounted) {
-                      await ref.read(deviceRegisterProvider.notifier).refresh();
-                    }
-                  },
-                ),
+                if (canFullSetup)
+                  OutlinedButton.icon(
+                    key: const ValueKey('device-gate-open-setup'),
+                    icon: const Icon(Icons.settings_outlined),
+                    label: Text(l10n.deviceGateOpenSetup),
+                    onPressed: () async {
+                      await Navigator.of(context).pushNamed('/register-device');
+                      if (context.mounted) {
+                        await ref.read(deviceRegisterProvider.notifier).refresh();
+                      }
+                    },
+                  ),
                 _refreshButton(context, ref),
               ],
             ),
           );
         }
+        final String? tid = context0.terminalId;
         return _GateScaffold(
           key: const ValueKey('device-gate-unbound-cashier'),
           child: _GateCard(
-            icon: Icons.lock_outline,
+            icon: Icons.point_of_sale_outlined,
             title: l10n.deviceGateNotRegisteredTitle,
             body: l10n.deviceGateNotRegisteredBody,
-            actions: [_refreshButton(context, ref), _logoutButton(context, ref)],
+            deviceIdBadge: tid != null && tid.isNotEmpty ? tid : null,
+            actions: [
+              if (tid != null && tid.isNotEmpty)
+                OutlinedButton.icon(
+                  key: const ValueKey('device-gate-copy-id'),
+                  icon: const Icon(Icons.copy_rounded, size: 18),
+                  label: const Text('Copy Device ID'),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: tid));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Device ID copied')),
+                    );
+                  },
+                ),
+              _refreshButton(context, ref),
+              _logoutButton(context, ref),
+            ],
           ),
         );
       },
     );
   }
 
-  Future<void> _quickBind(BuildContext context, WidgetRef ref, int deviceId) async {
+  Future<void> _quickBind(
+    BuildContext context,
+    WidgetRef ref,
+    int deviceId, {
+    bool useSelfRegister = false,
+  }) async {
     final notifier = ref.read(registerManagementProvider.notifier);
     notifier.clearFailure();
     await notifier.loadOptions();
@@ -176,7 +208,9 @@ class DeviceBindingGate extends ConsumerWidget {
     );
     if (chosen == null || !context.mounted) return;
 
-    final ok = await notifier.assign(deviceId, chosen.id, rebind: false);
+    final ok = useSelfRegister
+        ? await notifier.assignCurrent(chosen.id)
+        : await notifier.assign(deviceId, chosen.id, rebind: false);
     if (!context.mounted) return;
     if (!ok) {
       final failed = ref.read(registerManagementProvider);
@@ -247,12 +281,19 @@ class _GateScaffold extends StatelessWidget {
 }
 
 class _GateCard extends StatelessWidget {
-  const _GateCard({required this.icon, required this.title, required this.body, required this.actions});
+  const _GateCard({
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.actions,
+    this.deviceIdBadge,
+  });
 
   final IconData icon;
   final String title;
   final String body;
   final List<Widget> actions;
+  final String? deviceIdBadge;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -268,6 +309,13 @@ class _GateCard extends StatelessWidget {
                 Text(title, style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center),
                 const SizedBox(height: 8),
                 Text(body, style: TextStyle(color: PosTheme.textSecondaryOf(context)), textAlign: TextAlign.center),
+                if (deviceIdBadge != null) ...[
+                  const SizedBox(height: 12),
+                  Chip(
+                    avatar: const Icon(Icons.devices_outlined, size: 16),
+                    label: SelectableText('Device ID: $deviceIdBadge', style: const TextStyle(fontSize: 12)),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 Wrap(spacing: 12, runSpacing: 8, alignment: WrapAlignment.center, children: actions),
               ],

@@ -2945,5 +2945,10 @@
   "enrollCodeLabel": "លេខកូដចុះឈ្មោះ",
   "enrollSubmit": "ចុះឈ្មោះ និងចូល",
   "enrollCodeInvalid": "លេខកូដនោះមិនត្រឹមត្រូវទេ (មិនស្គាល់ ប្រើរួចហើយ ឬផុតកំណត់)។",
-  "deviceMgmtEnrolled": "បានចុះឈ្មោះ"
+  "deviceMgmtEnrolled": "បានចុះឈ្មោះ",
+  "permUsersUnlock": "ដោះសោគណនីដែលជាប់សោ",
+  "permUsersCredentialsManage": "ប្តូរឈ្មោះអ្នកប្រើ និងពាក្យសម្ងាត់",
+  "permAuditLogsView": "មើលកំណត់ត្រាសកម្មភាព",
+  "permRolesCreate": "បង្កើតតួនាទី",
+  "permDeviceSelfRegister": "ចុះឈ្មោះ និងភ្ជាប់ឧបករណ៍ផ្ទាល់ខ្លួន"
 }

@@ -64,19 +64,23 @@ public final class TaxCalculator {
      * Everything after this point (stamping lines, pricing) works from this
      * snapshot, never re-reading settings mid-request.
      */
-    public record TaxContext(TaxMode mode, double globalRate) {
+    public record TaxContext(TaxMode mode, double globalRate, boolean inclusive) {
+        public TaxContext(TaxMode mode, double globalRate) {
+            this(mode, globalRate, false);
+        }
+
         public static TaxContext resolve(BusinessSettingsRepository repository) {
             BusinessSettings settings = repository.findFirstByOrderByIdAsc().orElse(null);
             // A missing settings row prices exactly like a fresh install's
             // column defaults: PER_ITEM, matching every sale already made
             // before this shop ever touched the setting.
             if (settings == null) {
-                return new TaxContext(TaxMode.PER_ITEM, 0);
+                return new TaxContext(TaxMode.PER_ITEM, 0, false);
             }
             TaxMode mode = settings.isGlobalTaxModeEnabled() ? TaxMode.GLOBAL
                     : settings.isItemTaxModeEnabled() ? TaxMode.PER_ITEM
                     : TaxMode.NONE;
-            return new TaxContext(mode, settings.getTaxRate());
+            return new TaxContext(mode, settings.getTaxRate(), settings.isTaxInclusive());
         }
     }
 
@@ -114,6 +118,14 @@ public final class TaxCalculator {
      *                 across the whole sale; clamped to [0, subtotal].
      */
     public static List<LineTax> computeLineTaxes(List<SaleLine> lines, BigDecimal discount) {
+        return computeLineTaxes(lines, discount, false);
+    }
+
+    /**
+     * Computes each line's {@code taxable}/{@code tax} in either tax-exclusive ({@code inclusive=false})
+     * or VAT-inclusive ({@code inclusive=true}: {@code tax = gross * rate / (1 + rate)}, {@code taxable = gross - tax}) mode (M-08).
+     */
+    public static List<LineTax> computeLineTaxes(List<SaleLine> lines, BigDecimal discount, boolean inclusive) {
         BigDecimal subtotal = BigDecimal.ZERO;
         for (SaleLine line : lines) {
             subtotal = subtotal.add(money(line.getLineTotal()));
@@ -137,10 +149,17 @@ public final class TaxCalculator {
                 share = allocatedThrough.subtract(allocatedSoFar);
                 allocatedSoFar = allocatedThrough;
             }
-            BigDecimal taxable = lineTotal.subtract(share).max(BigDecimal.ZERO);
-            BigDecimal tax = taxable.multiply(BigDecimal.valueOf(line.getTaxRate()))
-                    .setScale(MONEY_SCALE, RoundingMode.HALF_UP);
-            results.add(new LineTax(taxable, tax));
+            BigDecimal base = lineTotal.subtract(share).max(BigDecimal.ZERO);
+            BigDecimal rate = BigDecimal.valueOf(Math.max(line.getTaxRate(), 0));
+            if (inclusive && rate.signum() > 0) {
+                BigDecimal divisor = BigDecimal.ONE.add(rate);
+                BigDecimal tax = base.multiply(rate).divide(divisor, MONEY_SCALE, RoundingMode.HALF_UP);
+                BigDecimal taxable = base.subtract(tax).max(BigDecimal.ZERO);
+                results.add(new LineTax(taxable, tax));
+            } else {
+                BigDecimal tax = base.multiply(rate).setScale(MONEY_SCALE, RoundingMode.HALF_UP);
+                results.add(new LineTax(base, tax));
+            }
         }
         return results;
     }
@@ -151,7 +170,11 @@ public final class TaxCalculator {
      * sum).
      */
     public static BigDecimal applyLineTaxes(List<SaleLine> lines, BigDecimal discount) {
-        List<LineTax> results = computeLineTaxes(lines, discount);
+        return applyLineTaxes(lines, discount, false);
+    }
+
+    public static BigDecimal applyLineTaxes(List<SaleLine> lines, BigDecimal discount, boolean inclusive) {
+        List<LineTax> results = computeLineTaxes(lines, discount, inclusive);
         BigDecimal totalTax = BigDecimal.ZERO;
         for (int i = 0; i < lines.size(); i++) {
             lines.get(i).setTaxableAmount(results.get(i).taxable());

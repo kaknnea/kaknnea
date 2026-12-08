@@ -13,6 +13,9 @@ public class CustomerDisplayWebSocketConfig implements WebSocketConfigurer {
     private final CustomerDisplayWebSocketHandler customerDisplayWebSocketHandler;
     private final com.kaknnea.pos.websocket.PairingHandshakeInterceptor pairing;
 
+    @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:http://localhost:4200,http://localhost,http://localhost:3000,http://127.0.0.1:3000}")
+    private String allowedOrigins;
+
     public CustomerDisplayWebSocketConfig(CustomerDisplayWebSocketHandler customerDisplayWebSocketHandler, com.kaknnea.pos.websocket.PairingCodeService codes,
             com.kaknnea.pos.websocket.WsTicketService tickets, com.kaknnea.pos.websocket.PairingRateLimiter limiter,
             @org.springframework.beans.factory.annotation.Value("${ws.legacy-pairing.enabled:false}") boolean legacyPairing) {
@@ -26,13 +29,22 @@ public class CustomerDisplayWebSocketConfig implements WebSocketConfigurer {
     public void registerWebSocketHandlers(
             WebSocketHandlerRegistry registry
     ) {
+        java.util.List<String> patterns = new java.util.ArrayList<>();
+        java.util.Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .forEach(patterns::add);
+        patterns.addAll(java.util.List.of(
+                "http://localhost:*",
+                "http://127.0.0.1:*",
+                "http://192.168.*:*",
+                "http://10.*:*"));
         registry
                 .addHandler(
                         customerDisplayWebSocketHandler,
                         "/ws/customer-display"
                 )
                 .addInterceptors(pairing)
-                // Restrict this to your deployed app origins in production.
-                .setAllowedOriginPatterns("*");
+                .setAllowedOriginPatterns(patterns.toArray(String[]::new));
     }
 }

@@ -8834,4 +8834,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceMgmtEnrolled => 'Enrolled';
+
+  @override
+  String get permUsersUnlock => 'Unlock Locked Accounts';
+
+  @override
+  String get permUsersCredentialsManage => 'Change User Username & Password';
+
+  @override
+  String get permAuditLogsView => 'View Activity Audit Log';
+
+  @override
+  String get permRolesCreate => 'Create Roles';
+
+  @override
+  String get permDeviceSelfRegister => 'Register & Bind Own Device';
 }

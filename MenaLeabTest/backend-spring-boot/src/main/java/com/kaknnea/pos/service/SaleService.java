@@ -3187,6 +3187,9 @@ public class SaleService {
         }
         item.setQuantity(newQty);
         stockItemRepository.save(item);
+        if (stockBatchService != null) {
+            stockBatchService.deductFefo(store, product, stockQuantity, BusinessTime.today());
+        }
         StockMovement movement = new StockMovement();
         movement.setProduct(product);
         movement.setStore(store);
@@ -3196,6 +3199,9 @@ public class SaleService {
         movement.setCreatedBy(SecurityUtil.currentUsername());
         stockMovementRepository.save(movement);
     }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private StockBatchService stockBatchService;
 
     private void reverseStockMovement(Product sourceProduct, Product product, BigDecimal quantity, String type, String reason, Sale sale) {
         Store store = resolveSaleInventoryStore(sale);
@@ -3652,10 +3658,17 @@ public class SaleService {
     }
 
     private String buildEstimateHtml(Sale sale) {
+        BusinessSettings settings = businessSettingsRepository.findFirstByOrderByIdAsc().orElse(null);
+        String bizName = (settings != null && settings.getBusinessName() != null && !settings.getBusinessName().isBlank())
+                ? settings.getBusinessName() : "KAKNNEA POS";
+        String createdDate = sale.getCreatedAt() != null
+                ? java.time.ZonedDateTime.ofInstant(sale.getCreatedAt(), BusinessTime.ZONE)
+                        .format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE)
+                : "";
         StringBuilder sb = new StringBuilder();
         sb.append("<!DOCTYPE html><html><head><meta charset='utf-8'>")
           .append("<style>")
-          .append("body{font-family: sans-serif; margin:40px; color:#333;}")
+          .append("body{font-family: 'Noto Sans Khmer', 'Khmer OS', sans-serif; margin:40px; color:#333;}")
           .append(".header{display:flex; justify-content:space-between; margin-bottom:40px;}")
           .append(".estimate-badge{font-size:24px; font-weight:bold; color:#6366f1; border:2px solid #6366f1; display:inline-block; padding:4px 16px; border-radius:6px;}")
           .append(".status-badge{padding:4px 12px; border-radius:4px; font-size:12px; font-weight:bold; text-transform:uppercase;}")
@@ -3677,8 +3690,8 @@ public class SaleService {
         sb.append("<div class='header'>")
           .append("<div><div class='estimate-badge'>ESTIMATE</div>")
           .append("<p style='margin-top:8px; color:#64748b;'># ").append(escapeHtml(DocumentNumberUtil.estimateNumber(sale))).append("</p></div>")
-          .append("<div style='text-align:right;'><h2 style='margin:0;'>KAKNNEA POS</h2>")
-          .append("<p style='margin:4px 0; color:#64748b;'>Date: ").append(sale.getCreatedAt() != null ? sale.getCreatedAt().toString().substring(0, 10) : "").append("</p>")
+          .append("<div style='text-align:right;'><h2 style='margin:0;'>").append(escapeHtml(bizName)).append("</h2>")
+          .append("<p style='margin:4px 0; color:#64748b;'>Date: ").append(createdDate).append("</p>")
           .append("</div></div>");
 
         // Status badge
@@ -3737,7 +3750,7 @@ public class SaleService {
         // Footer
         sb.append("<div class='footer'>")
           .append("<p>This is an estimate, not an invoice. Prices are valid until the expiry date shown above.</p>")
-          .append("<p>KAKNNEA POS — Thank you for your business!</p>")
+          .append("<p>").append(escapeHtml(bizName)).append(" — Thank you for your business!</p>")
           .append("</div>");
 
         sb.append("</body></html>");
@@ -5026,7 +5039,10 @@ public class SaleService {
         if (saleReceipt) {
             html.append("<tr><th>PAID</th><td>").append(symbol).append(formatMoney(paid, currency)).append("</td></tr>");
         } else {
-            html.append("<tr><th>DUE DATE</th><td>").append(invoiceDate).append("</td></tr>");
+            String dueDateText = (receipt.getCreditDueAt() != null && !receipt.getCreditDueAt().isBlank())
+                    ? formatInvoiceDate(receipt.getCreditDueAt())
+                    : invoiceDate;
+            html.append("<tr><th>DUE DATE</th><td>").append(escapeHtml(dueDateText)).append("</td></tr>");
         }
         if (receipt.getTableNumber() != null && !receipt.getTableNumber().isBlank()) {
             html.append("<tr><th>TABLE</th><td>").append(escapeHtml(receipt.getTableNumber())).append("</td></tr>");
@@ -5152,9 +5168,9 @@ public class SaleService {
 
         // Header
         html.append("<div class='center bold'>")
-                .append(nullToEmpty(receipt.getBusinessName())).append("<br/>")
-                .append(nullToEmpty(receipt.getAddress())).append("<br/>")
-                .append(nullToEmpty(receipt.getPhone())).append("<br/>")
+                .append(escapeHtml(nullToEmpty(receipt.getBusinessName()))).append("<br/>")
+                .append(escapeHtml(nullToEmpty(receipt.getAddress()))).append("<br/>")
+                .append(escapeHtml(nullToEmpty(receipt.getPhone()))).append("<br/>")
                 .append(receipt.getTaxIdLine() == null || receipt.getTaxIdLine().isBlank() ? ""
                         : escapeHtml(receipt.getTaxIdLine()) + "<br/>")
                 .append("</div>")
@@ -5165,7 +5181,7 @@ public class SaleService {
         if (receipt.getCreatedAt() != null) {
             try {
                 java.time.Instant instant = java.time.Instant.parse(receipt.getCreatedAt());
-                dateTime = java.time.ZonedDateTime.ofInstant(instant, java.time.ZoneId.systemDefault())
+                dateTime = java.time.ZonedDateTime.ofInstant(instant, BusinessTime.ZONE)
                         .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
             } catch (java.time.format.DateTimeParseException ex) {
                 try {
@@ -5471,7 +5487,7 @@ public class SaleService {
         try {
             java.time.Instant instant = java.time.Instant.parse(value);
             return java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy")
-                    .withZone(java.time.ZoneId.systemDefault())
+                    .withZone(BusinessTime.ZONE)
                     .format(instant);
         } catch (Exception ignored) {
             try {

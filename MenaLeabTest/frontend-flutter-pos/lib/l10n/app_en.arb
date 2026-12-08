@@ -4691,5 +4691,10 @@
   "enrollCodeLabel": "Enrollment code",
   "enrollSubmit": "Enroll and sign in",
   "enrollCodeInvalid": "That code is not valid (unknown, already used or expired).",
-  "deviceMgmtEnrolled": "Enrolled"
+  "deviceMgmtEnrolled": "Enrolled",
+  "permUsersUnlock": "Unlock Locked Accounts",
+  "permUsersCredentialsManage": "Change User Username & Password",
+  "permAuditLogsView": "View Activity Audit Log",
+  "permRolesCreate": "Create Roles",
+  "permDeviceSelfRegister": "Register & Bind Own Device"
 }

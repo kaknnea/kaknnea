@@ -289,16 +289,16 @@ class PermissionTree {
       PermissionNode('USERS_VIEW', (l) => l.posDrawerUserAccount, actions: [
         PermissionNode('USERS_CREATE', (l) => l.permUsersCreate),
         PermissionNode('USERS_STATUS_MANAGE', (l) => l.permUsersStatusManage),
-        PermissionNode('USERS_UNLOCK', (_) => 'Unlock Locked Accounts'),
-        PermissionNode('USERS_CREDENTIALS_MANAGE', (_) => 'Change User Username & Password'),
-        PermissionNode('AUDIT_LOGS_VIEW', (_) => 'View Activity Audit Log'),
+        PermissionNode('USERS_UNLOCK', (l) => l.permUsersUnlock),
+        PermissionNode('USERS_CREDENTIALS_MANAGE', (l) => l.permUsersCredentialsManage),
+        PermissionNode('AUDIT_LOGS_VIEW', (l) => l.permAuditLogsView),
         PermissionNode('USERS_ROLE_ASSIGN', (l) => l.permUsersRoleAssign),
         PermissionNode('USERS_PERMISSIONS_MANAGE', (l) => l.permUsersPermissionsManage),
         PermissionNode('USERS_STORES_MANAGE', (l) => l.permUsersStoresManage),
       ]),
       PermissionNode('ROLES_VIEW', (l) => l.posDrawerRole, actions: [
         PermissionNode('ROLES_PERMISSIONS_EDIT', (l) => l.permRolesPermissionsEdit),
-        PermissionNode('ROLES_CREATE', (_) => 'Create Roles'),
+        PermissionNode('ROLES_CREATE', (l) => l.permRolesCreate),
         PermissionNode('ROLES_GRANT_ALL', (l) => l.permRolesGrantAll),
         PermissionNode('ROLES_AUDIT_VIEW', (l) => l.permRolesAuditView),
         PermissionNode('ROLES_CATALOG_VIEW', (l) => l.posDrawerPermission),
@@ -351,7 +351,7 @@ class PermissionTree {
       PermissionNode('SHIFTS_REGISTERS_VIEW', (l) => l.permShiftsRegisters, actions: [
         PermissionNode('SHIFTS_REGISTERS_MANAGE', (l) => l.permShiftsRegistersManage),
         PermissionNode('SHIFTS_REGISTERS_BIND_DEVICE', (l) => l.permShiftsRegistersBindDevice),
-        PermissionNode('DEVICE_SELF_REGISTER', (_) => 'Register & Bind Own Device'),
+        PermissionNode('DEVICE_SELF_REGISTER', (l) => l.permDeviceSelfRegister),
       ]),
     ]),
     // Settings (RBAC refactor step 6): three levels as for Inventory: this menu -> a category's _VIEW, in the hub's order -> that category's sensitive

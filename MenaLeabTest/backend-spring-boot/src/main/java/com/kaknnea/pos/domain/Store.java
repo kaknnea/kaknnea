@@ -16,6 +16,10 @@ public class Store extends BaseEntity {
     @Column(nullable = false, length = 150)
     private String name;
 
+    /** External branch / cost-center code for HCMS & ERP synchronization (H-14, V220). */
+    @Column(name = "store_code", length = 40, unique = true)
+    private String storeCode;
+
     @Column(length = 255)
     private String address;
 

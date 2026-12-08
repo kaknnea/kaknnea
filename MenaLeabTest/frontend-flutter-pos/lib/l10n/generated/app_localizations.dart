@@ -15900,6 +15900,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enrolled'**
   String get deviceMgmtEnrolled;
+
+  /// No description provided for @permUsersUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock Locked Accounts'**
+  String get permUsersUnlock;
+
+  /// No description provided for @permUsersCredentialsManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Change User Username & Password'**
+  String get permUsersCredentialsManage;
+
+  /// No description provided for @permAuditLogsView.
+  ///
+  /// In en, this message translates to:
+  /// **'View Activity Audit Log'**
+  String get permAuditLogsView;
+
+  /// No description provided for @permRolesCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Roles'**
+  String get permRolesCreate;
+
+  /// No description provided for @permDeviceSelfRegister.
+  ///
+  /// In en, this message translates to:
+  /// **'Register & Bind Own Device'**
+  String get permDeviceSelfRegister;
 }
 
 class _AppLocalizationsDelegate

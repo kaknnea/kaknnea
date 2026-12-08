@@ -8847,4 +8847,19 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get deviceMgmtEnrolled => 'បានចុះឈ្មោះ';
+
+  @override
+  String get permUsersUnlock => 'ដោះសោគណនីដែលជាប់សោ';
+
+  @override
+  String get permUsersCredentialsManage => 'ប្តូរឈ្មោះអ្នកប្រើ និងពាក្យសម្ងាត់';
+
+  @override
+  String get permAuditLogsView => 'មើលកំណត់ត្រាសកម្មភាព';
+
+  @override
+  String get permRolesCreate => 'បង្កើតតួនាទី';
+
+  @override
+  String get permDeviceSelfRegister => 'ចុះឈ្មោះ និងភ្ជាប់ឧបករណ៍ផ្ទាល់ខ្លួន';
 }

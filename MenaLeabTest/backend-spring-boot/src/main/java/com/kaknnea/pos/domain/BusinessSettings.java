@@ -78,6 +78,10 @@ public class BusinessSettings extends BaseEntity {
     @Column(name = "global_tax_mode_enabled", nullable = false)
     private boolean globalTaxModeEnabled = false;
 
+    /** When true, shelf/menu prices already include VAT (M-08, V220): tax = gross * rate / (1 + rate). */
+    @Column(name = "tax_inclusive", nullable = false)
+    private boolean taxInclusive = false;
+
     @Column(name = "currency", nullable = false, length = 10)
     private String currency;
 

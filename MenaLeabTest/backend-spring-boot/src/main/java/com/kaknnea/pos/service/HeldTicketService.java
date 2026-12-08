@@ -1105,12 +1105,27 @@ public class HeldTicketService {
         for (HeldTicketDtos.LineRequest req : items) {
             Product product = productRepository.findById(req.getProduct().getId())
                     .orElseThrow(() -> new ApiException("Product not found: " + req.getProduct().getId()));
+            // M-05: enforce unit-quantity rules and block unauthorized price overrides on held-ticket sync.
+            if (req.getQty() == null || req.getQty().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ApiException("Quantity must be greater than zero for " + product.getNameEn());
+            }
+            boolean allowsFraction = product.getSaleUnit() == null || product.getSaleUnit().isAllowsFraction();
+            QuantityMath.requireUnitQuantity(req.getQty(), product.getNameEn(), allowsFraction);
             SaleLine line = new SaleLine();
             line.setSale(sale);
             line.setProduct(product);
             line.setQuantity(req.getQty());
-            BigDecimal baseUnitPrice = req.getUnitPrice() != null ? req.getUnitPrice()
-                    : (req.getProduct().getPrice() != null ? req.getProduct().getPrice() : BigDecimal.ZERO);
+            BigDecimal catalogPrice = product.getPrice() != null ? product.getPrice() : BigDecimal.ZERO;
+            BigDecimal baseUnitPrice = catalogPrice;
+            if (req.getUnitPrice() != null && req.getUnitPrice().compareTo(catalogPrice) != 0) {
+                boolean canOverride = com.kaknnea.pos.util.RoleUtil.hasRole("OWNER")
+                        || ShiftPermissions.callerHoldsAny(java.util.List.of("POS_PRICE_OVERRIDE"));
+                if (!canOverride) {
+                    throw new org.springframework.security.access.AccessDeniedException(
+                            "You do not have permission to override item price on held tickets");
+                }
+                baseUnitPrice = req.getUnitPrice();
+            }
             BigDecimal unitPrice = baseUnitPrice.add(modifierPriceDelta(req.getSelectedModifiers()));
             line.setUnitPrice(unitPrice);
             TaxCalculator.stampFromProduct(line, product, taxContext);

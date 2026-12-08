@@ -122,6 +122,23 @@ public class QrOrderBroadcastService {
         safeSenders.remove(session);
     }
 
+    /** Periodic WebSocket ping keepalive (M-07) so half-open mobile Wi-Fi sockets are detected promptly. */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 30_000, initialDelay = 30_000)
+    public void sendKeepalivePings() {
+        if (sessions.isEmpty()) return;
+        org.springframework.web.socket.PingMessage ping = new org.springframework.web.socket.PingMessage();
+        for (WebSocketSession session : sessions.keySet()) {
+            WebSocketSession sender = safeSenders.getOrDefault(session, session);
+            try {
+                if (sender.isOpen()) {
+                    sender.sendMessage(ping);
+                }
+            } catch (Exception e) {
+                log.debug("Keepalive ping failed for session {}: {}", session.getId(), e.getMessage());
+            }
+        }
+    }
+
     /**
      * Original QR-order broadcast shape — see QrOrderService's
      * NEW_QR_ORDER/QR_ORDER_UPDATED calls (unchanged) and, more recently,

@@ -19,6 +19,10 @@ public class Employee extends BaseEntity {
     @Column(name = "employee_code", length = 30, unique = true)
     private String employeeCode;
 
+    /** External HCMS / HRIS employee identifier (C-10, H-14, V220). */
+    @Column(name = "external_employee_id", length = 80, unique = true)
+    private String externalEmployeeId;
+
     @Column(name = "full_name", nullable = false, length = 140)
     private String fullName;
 
@@ -47,7 +51,7 @@ public class Employee extends BaseEntity {
     private String status = "ACTIVE";
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "linked_user_id")
+    @JoinColumn(name = "linked_user_id", unique = true)
     private User linkedUser;
 
     /** The store this employee belongs to; null = not tied to one store. */

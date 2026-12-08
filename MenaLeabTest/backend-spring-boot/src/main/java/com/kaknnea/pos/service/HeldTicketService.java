@@ -771,6 +771,9 @@ public class HeldTicketService {
             target.setCustomer(source.getCustomer());
             target.setTable(source.getTable());
             target.setDiningSession(source.getDiningSession());
+            // Preserve acceptanceStatus so splitting a SUBMITTED/REJECTED QR/Waiter order never promotes it to billable (H-08).
+            target.setAcceptanceStatus(source.getAcceptanceStatus());
+            target.setAcceptedAt(source.getAcceptedAt());
             target.setTaxRate(source.getTaxRate());
             target.setGlobalTaxEnabled(source.isGlobalTaxEnabled());
             target.setTaxMode(source.getTaxMode());

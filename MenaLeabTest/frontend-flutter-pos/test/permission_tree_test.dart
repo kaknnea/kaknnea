@@ -1008,6 +1008,7 @@ void main() {
       ]),
       ('ROLES_VIEW', 'Role', [
         ('ROLES_PERMISSIONS_EDIT', 'Edit Role Permissions'),
+        ('ROLES_CREATE', 'Create Roles'),
         ('ROLES_GRANT_ALL', 'Grant All Permissions'),
         ('ROLES_AUDIT_VIEW', 'Audit Log'),
         ('ROLES_CATALOG_VIEW', 'Permission'),
@@ -1026,9 +1027,9 @@ void main() {
       }
     });
 
-    test('3 views + 18 actions = the 21 permissions (V198 + V213 + V214 + V215 AUDIT_LOGS_VIEW), all placed once under the menu and never hidden', () {
+    test('3 views + 19 actions = the 22 permissions (V198 + V204 ROLES_CREATE + V213 + V214 + V215 AUDIT_LOGS_VIEW), all placed once under the menu and never hidden', () {
       final all = <String>{for (final s in screens) ...[s.$1, ...s.$3.map((a) => a.$1)]};
-      expect(all.length, 21);
+      expect(all.length, 22);
       for (final p in all) {
         expect(PermissionTree.placed.contains(p), isTrue, reason: p);
         expect(PermissionTree.isHidden(p), isFalse, reason: p);

@@ -149,8 +149,18 @@ public class SaleController {
 
     @PostMapping("/{id}/credit")
     @PreAuthorize("hasAnyAuthority('PERM_POS_REGISTER_PAY_LATER')")
-    public SaleDtos.SaleResponse credit(@PathVariable Long id,
+    public SaleDtos.SaleResponse credit(
+            @PathVariable Long id,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @RequestBody(required = false) SaleDtos.CreditRequest request) {
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            if (request == null) {
+                request = new SaleDtos.CreditRequest();
+            }
+            if (request.getClientRef() == null || request.getClientRef().isBlank()) {
+                request.setClientRef(idempotencyKey.trim());
+            }
+        }
         return saleService.credit(id, request);
     }
 
@@ -162,14 +172,27 @@ public class SaleController {
 
     @PostMapping("/{id}/refund")
     @PreAuthorize("hasAnyAuthority('PERM_POS_RECEIPTS_REFUND', 'PERM_POS_RECEIPTS_VIEW', 'PERM_POS_REFUND')")
-    public SaleDtos.SaleResponse refund(@PathVariable Long id, @Valid @RequestBody SaleDtos.RefundRequest request) {
+    public SaleDtos.SaleResponse refund(
+            @PathVariable Long id,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody SaleDtos.RefundRequest request) {
+        if ((request.getClientRef() == null || request.getClientRef().isBlank())
+                && idempotencyKey != null && !idempotencyKey.isBlank()) {
+            request.setClientRef(idempotencyKey.trim());
+        }
         return saleService.refund(id, request);
     }
 
     @PostMapping("/{id}/repayments")
     @PreAuthorize("hasAnyAuthority('PERM_CUSTOMERS_CREDIT_COLLECT')")
-    public SaleDtos.SaleResponse repay(@PathVariable Long id,
+    public SaleDtos.SaleResponse repay(
+            @PathVariable Long id,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody SaleDtos.CreditRepaymentRequest request) {
+        if ((request.getClientRef() == null || request.getClientRef().isBlank())
+                && idempotencyKey != null && !idempotencyKey.isBlank()) {
+            request.setClientRef(idempotencyKey.trim());
+        }
         return saleService.repayCreditSale(id, request);
     }
 

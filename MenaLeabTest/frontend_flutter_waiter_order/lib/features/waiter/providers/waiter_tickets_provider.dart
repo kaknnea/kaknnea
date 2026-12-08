@@ -80,6 +80,17 @@ class WaiterTicketsNotifier extends StateNotifier<WaiterTicketsState> {
         .read(kitchenStatusEventsProvider.notifier)
         .events
         .listen(_handleEvent);
+    // H-06: Resync tickets from REST whenever the WebSocket reconnects so
+    // status changes missed while offline are never dropped.
+    _ref.listen<KitchenStatusEventsConnectionState>(
+      kitchenStatusEventsProvider,
+      (final previous, final next) {
+        if (previous != KitchenStatusEventsConnectionState.connected &&
+            next == KitchenStatusEventsConnectionState.connected) {
+          unawaited(refresh());
+        }
+      },
+    );
   }
 
   /// Kitchen tickets per page. Cards are tall (one per order, with its

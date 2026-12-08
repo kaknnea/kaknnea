@@ -2370,6 +2370,7 @@ public class ReportService {
          * {@code storeId}: run only that store's snapshot (the caller needs access to that store: AUDIT logs, ENFORCE 403). None = as above.
          * In a one-store shop the one snapshot is the company-wide one, whatever is sent.
          */
+        @Transactional
         public ReportDtos.EodRunResponse runEodReport(LocalDate eodDate, String processedBy, Long storeId) {
                 if (storeId != null && storeAccess != null && storeAccess.onlyStoreId() == null) {
                         return runEodFor(eodDate, storeScope.authorize(storeId, "end-of-day run"), processedBy);
@@ -2398,6 +2399,20 @@ public class ReportService {
                 // Check if EOD already exists for this date
                 if (existing.isPresent() && "COMPLETED".equals(existing.get().getStatus())) {
                         throw new ApiException("EOD report already exists for date: " + eodDate);
+                }
+                // H-09: refuse to lock EOD while any OPEN or PENDING_APPROVAL shift remains for this store (or company-wide).
+                java.util.List<com.kaknnea.pos.domain.Shift> activeShifts = new java.util.ArrayList<>();
+                activeShifts.addAll(shiftRepository.findByStatusOrderByClosedAtAscIdAsc("OPEN"));
+                activeShifts.addAll(shiftRepository.findByStatusOrderByClosedAtAscIdAsc("PENDING_APPROVAL"));
+                boolean hasBlockingShift = activeShifts.stream().anyMatch(sh -> {
+                        if (store == null) return true;
+                        Long shStoreId = sh.getStore() != null ? sh.getStore().getId()
+                                : (sh.getRegister() != null && sh.getRegister().getStore() != null
+                                        ? sh.getRegister().getStore().getId() : null);
+                        return store.getId().equals(shStoreId);
+                });
+                if (hasBlockingShift) {
+                        throw new ApiException("Cannot finalize EOD while open or pending-approval shifts exist. Close and approve all shifts first.");
                 }
 
                 EodSnapshot snapshot = existing.orElse(new EodSnapshot());

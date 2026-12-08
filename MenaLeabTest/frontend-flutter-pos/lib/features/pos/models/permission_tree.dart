@@ -298,6 +298,7 @@ class PermissionTree {
       ]),
       PermissionNode('ROLES_VIEW', (l) => l.posDrawerRole, actions: [
         PermissionNode('ROLES_PERMISSIONS_EDIT', (l) => l.permRolesPermissionsEdit),
+        PermissionNode('ROLES_CREATE', (_) => 'Create Roles'),
         PermissionNode('ROLES_GRANT_ALL', (l) => l.permRolesGrantAll),
         PermissionNode('ROLES_AUDIT_VIEW', (l) => l.permRolesAuditView),
         PermissionNode('ROLES_CATALOG_VIEW', (l) => l.posDrawerPermission),

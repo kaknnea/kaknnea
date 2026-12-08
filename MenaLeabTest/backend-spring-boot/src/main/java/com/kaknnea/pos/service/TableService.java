@@ -177,10 +177,24 @@ public class TableService {
             table.setSection(request.getSection());
         if (request.getNotes() != null)
             table.setNotes(request.getNotes());
-        if (request.getStatus() != null)
-            table.setStatus(request.getStatus());
-        if (request.getIsActive() != null)
+        if (request.getStatus() != null) {
+            String normalizedStatus = request.getStatus().trim().toUpperCase();
+            if (!ALLOWED_TABLE_STATUSES.contains(normalizedStatus)) {
+                throw new ApiException("Invalid table status: " + request.getStatus());
+            }
+            if (!"OCCUPIED".equals(normalizedStatus) && diningSessionRepository != null
+                    && diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(table.getId(), "OPEN").isPresent()) {
+                throw new ApiException("Cannot change status while an open dining session exists on this table");
+            }
+            table.setStatus(normalizedStatus);
+        }
+        if (request.getIsActive() != null) {
+            if (!Boolean.TRUE.equals(request.getIsActive()) && diningSessionRepository != null
+                    && diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(table.getId(), "OPEN").isPresent()) {
+                throw new ApiException("Cannot deactivate table while an open dining session exists");
+            }
             table.setIsActive(request.getIsActive());
+        }
 
         RestaurantTable saved = tableRepository.save(table);
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
@@ -197,8 +211,10 @@ public class TableService {
         authorizeTable(table);
         StoreFeaturePolicy.requireDiningTables(table.getStore());
         // Check if table has active sales
-        if (table.getStatus().equals("OCCUPIED")) {
-            throw new ApiException("Cannot delete table that is currently occupied");
+        if (table.getStatus().equals("OCCUPIED")
+                || (diningSessionRepository != null
+                        && diningSessionRepository.findFirstByTableIdAndStatusOrderByIdDesc(table.getId(), "OPEN").isPresent())) {
+            throw new ApiException("Cannot delete table that is currently occupied or has an open dining session");
         }
 
         String before = table.toString();
@@ -208,7 +224,7 @@ public class TableService {
     }
 
     private static final java.util.Set<String> ALLOWED_TABLE_STATUSES = java.util.Set.of(
-            "AVAILABLE", "OCCUPIED", "RESERVED", "CLEANING");
+            "AVAILABLE", "OCCUPIED", "RESERVED", "CLEANING", "OUT_OF_ORDER");
 
     @Transactional
     public List<TableDtos.TableResponse> bulkUpdateStatus(List<Long> tableIds, String status) {

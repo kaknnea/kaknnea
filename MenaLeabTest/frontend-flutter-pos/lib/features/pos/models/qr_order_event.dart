@@ -118,10 +118,19 @@ class QrOrderEvent {
   /// status. Null on every other event type.
   final String? kitchenStatus;
 
-  /// A stable-enough identity for defensive dedupe of a replayed event
-  /// after a dropped/reconnected socket (the server itself never sends the
-  /// same logical event twice) — see `qr_order_events_client.dart`.
-  String get dedupeKey => '$saleId|${timestamp.toIso8601String()}';
+  /// A stable identity for defensive dedupe of live + REST catch-up events
+  /// after a dropped/reconnected socket (H-06): live WS NEW_ORDER stamps
+  /// Instant.now() while REST pending-review stamps sale.createdAt, so
+  /// keying new-order notifications by saleId prevents duplicate badges.
+  String get dedupeKey {
+    if (type == QrOrderEventType.newQrOrder || type == QrOrderEventType.newOrder) {
+      return '$saleId|NEW_ORDER';
+    }
+    if (type == QrOrderEventType.kitchenStatusChanged) {
+      return '$saleId|${type.name}|${kitchenStatus ?? ''}';
+    }
+    return '$saleId|${type.name}|${timestamp.toIso8601String()}';
+  }
 
   factory QrOrderEvent.fromJson(Map<String, dynamic> json) {
     return QrOrderEvent(

@@ -108,6 +108,9 @@ public class KitchenTicketService {
         }
         Sale sale = saleRepository.findById(saleId).orElseThrow(() -> new ApiException("Sale not found"));
 
+        if ("VOID".equalsIgnoreCase(sale.getStatus()) || "REFUNDED".equalsIgnoreCase(sale.getStatus())) {
+            throw new ApiException("Cannot create a kitchen ticket for a " + sale.getStatus() + " order");
+        }
         String acceptance = sale.getAcceptanceStatus();
         if ("SUBMITTED".equals(acceptance) || "REJECTED".equals(acceptance)) {
             throw new ApiException(
@@ -133,6 +136,19 @@ public class KitchenTicketService {
     @Transactional(readOnly = true)
     public KitchenTicketDtos.KitchenTicketResponse getBySaleId(Long saleId) {
         return kitchenTicketRepository.findBySaleId(saleId).map(this::toResponse).orElse(null);
+    }
+
+    /** Auto-cancels an active kitchen ticket when its underlying Sale is voided or deleted (H-07). */
+    @Transactional
+    public void cancelBySaleIdIfActive(Long saleId) {
+        if (saleId == null) return;
+        kitchenTicketRepository.findBySaleId(saleId).ifPresent(ticket -> {
+            if ("WAITING".equals(ticket.getStatus()) || "COOKING".equals(ticket.getStatus())) {
+                ticket.setStatus("CANCELLED");
+                KitchenTicket saved = kitchenTicketRepository.save(ticket);
+                broadcastService.broadcastKitchenEvent("KITCHEN_STATUS_CHANGED", saved);
+            }
+        });
     }
 
     /** By the kitchen ticket's own id — what POS/Waiter poll to retrieve current kitchen status. */

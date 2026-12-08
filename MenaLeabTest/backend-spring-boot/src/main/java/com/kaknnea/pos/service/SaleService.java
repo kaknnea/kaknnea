@@ -586,6 +586,9 @@ public class SaleService {
         // sale vanishes from revenue and COGS but the goods stay written off.
         restoreDeductedStock(sale);
         sale.setStatus("VOID");
+        if (kitchenTicketService != null) {
+            kitchenTicketService.cancelBySaleIdIfActive(sale.getId());
+        }
         if (reason != null && !reason.isBlank()) {
             sale.setNote(reason);
         }
@@ -950,6 +953,9 @@ public class SaleService {
         // deleteSale never restored stock; with stock or delivery history that would silently leave it deducted.
         requireNoStockOrDeliveryHistory(sale, "deleted");
         sale.setStatus("VOID");
+        if (kitchenTicketService != null) {
+            kitchenTicketService.cancelBySaleIdIfActive(sale.getId());
+        }
         String deleteReason = reason != null && !reason.isBlank() ? reason : "Deleted by user";
         sale.setNote(deleteReason);
         markVoided(sale, deleteReason, deleteApproverId);
@@ -2039,6 +2045,13 @@ public class SaleService {
         if ("VOID".equals(sale.getStatus()) || "REFUNDED".equals(sale.getStatus())) {
             throw new ApiException("Cannot credit voided or refunded sale");
         }
+        // Idempotent retry for /credit when caller sends clientRef / Idempotency-Key and sale is already CREDIT
+        if ("CREDIT".equals(sale.getStatus()) && request != null && trimToNull(request.getClientRef()) != null) {
+            if (closeSessionIfSettled) {
+                closeSessionIfFullySettled(sale);
+            }
+            return toResponse(sale);
+        }
         if ("PAID".equals(sale.getStatus())) {
             throw new ApiException("Sale is already paid");
         }
@@ -2247,6 +2260,10 @@ public class SaleService {
         if ("CREDIT".equals(sale.getStatus())) {
             return refundCreditSale(sale, request, preApproved, preApprover);
         }
+        String refundClientRef = trimToNull(request.getClientRef());
+        if (refundClientRef != null && paymentRepository.existsBySaleIdAndClientRef(sale.getId(), refundClientRef)) {
+            return toResponse(sale);
+        }
         if (!"PAID".equals(sale.getStatus()) && !"PARTIALLY_REFUNDED".equals(sale.getStatus())) {
             throw new ApiException("Only paid or credit sales can be refunded");
         }
@@ -2280,6 +2297,9 @@ public class SaleService {
         payment.setStatus(Payment.PaymentStatus.REFUNDED);
         payment.setNotes(buildRefundNotes(request, approvingManager));
         payment.setAmount(refundAmount.negate());
+        if (refundClientRef != null) {
+            payment.setClientRef(refundClientRef.length() > 64 ? refundClientRef.substring(0, 64) : refundClientRef);
+        }
         if (documentNumbers != null) {
             // the refund's own per-store number (A-R00003); a store with no prefix keeps the PAY-... reference derived from the id
             String refundNumber = documentNumbers.next(SaleStores.idOf(sale), DocumentNumberService.Type.REFUND);
@@ -2578,6 +2598,10 @@ public class SaleService {
         // CreditCollectionService.applyAllocations).
         Sale sale = saleRepository.findByIdForUpdate(id).orElseThrow(() -> new ApiException("Sale not found"));
         requireSaleStoreMutable(sale);
+        String repayClientRef = trimToNull(request.getClientRef());
+        if (repayClientRef != null && paymentRepository.existsBySaleIdAndClientRef(sale.getId(), repayClientRef)) {
+            return toResponse(sale);
+        }
         Shift paymentShift = resolveShiftForSaleProcessing(sale);
         if (!"CREDIT".equals(sale.getStatus())) {
             throw new ApiException("Only credit sales can be repaid");
@@ -2605,6 +2629,9 @@ public class SaleService {
         payment.setAmount(request.getAmount());
         payment.setNotes(request.getNotes());
         payment.setStatus(Payment.PaymentStatus.COMPLETED);
+        if (repayClientRef != null) {
+            payment.setClientRef(repayClientRef.length() > 64 ? repayClientRef.substring(0, 64) : repayClientRef);
+        }
         paymentRepository.save(payment);
 
         sale.setPaidAmount(sale.getPaidAmount().add(request.getAmount()));
@@ -3182,7 +3209,7 @@ public class SaleService {
                     s.setLowStockThreshold(product.getLowStockThreshold());
                     return stockItemRepository.save(s);
                 });
-        BigDecimal stockQuantity = toStockUnitQuantity(product, quantity);
+        BigDecimal stockQuantity = toExactStockUnitQuantity(product, quantity);
         item.setQuantity(item.getQuantity().add(stockQuantity));
         stockItemRepository.save(item);
         StockMovement movement = new StockMovement();

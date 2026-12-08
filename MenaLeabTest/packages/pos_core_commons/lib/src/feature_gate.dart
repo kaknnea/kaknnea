@@ -13,6 +13,20 @@ class ModuleKeys {
   static const String selfServiceTerminals = 'SELF_SERVICE_TERMINALS';
   static const String selfServiceBranches = 'SELF_SERVICE_BRANCHES';
   static const String auditLogs = 'AUDIT_LOGS';
+
+  static const List<String> all = <String>[
+    inventory,
+    purchasing,
+    finance,
+    customersLoyalty,
+    hrEmployees,
+    kitchenDisplay,
+    diningWaiter,
+    qrMenu,
+    selfServiceTerminals,
+    selfServiceBranches,
+    auditLogs,
+  ];
 }
 
 /// Zero-execution client feature-module gate shared across Admin Web, POS Desktop,
@@ -95,10 +109,17 @@ class FeatureGate {
       case 'add-customer':
       case 'customer-form':
       case 'rewards':
+      case 'recurring-invoices':
         return ModuleKeys.customersLoyalty;
       // HR & Employees (decoupled from User Account / Role / Permission)
       case 'employeelist':
       case 'employee-form':
+      case 'payroll':
+      case 'payroll-runs':
+      case 'departments':
+      case 'positions':
+      case 'employee-expenses':
+      case 'employee-advances':
         return ModuleKeys.hrEmployees;
       // Dining & Waiter
       case 'open-tickets':
@@ -111,6 +132,13 @@ class FeatureGate {
       case 'kitchen':
       case 'kitchen-display':
         return ModuleKeys.kitchenDisplay;
+      // QR Menu
+      case 'qr-menu':
+      case 'qr-settings':
+        return ModuleKeys.qrMenu;
+      // Self-Service Branches
+      case 'stores-branches':
+        return ModuleKeys.selfServiceBranches;
       // Self-Service Terminal / Device Management
       case 'devices':
         return ModuleKeys.selfServiceTerminals;

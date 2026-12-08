@@ -218,6 +218,8 @@ public class SaleDtos {
         private Boolean forceApproval = Boolean.FALSE;
         @Valid
         private List<RefundLineRequest> lines;
+        /** Optional idempotency key (also accepted via Idempotency-Key HTTP header) to prevent duplicate refunds on retry. */
+        private String clientRef;
     }
 
     /**
@@ -250,6 +252,8 @@ public class SaleDtos {
         @NotNull
         private String method;
         private String notes;
+        /** Optional idempotency key (also accepted via Idempotency-Key HTTP header) to prevent duplicate credit repayments on retry. */
+        private String clientRef;
     }
 
     /**
@@ -262,6 +266,8 @@ public class SaleDtos {
         private String dueDate; // ISO-8601 LocalDate, e.g. "2026-09-16"
         private String expiresAt; // ISO-8601 LocalDate, optional
         private String notes;
+        /** Optional idempotency key (also accepted via Idempotency-Key HTTP header) for safe credit retries. */
+        private String clientRef;
     }
 
     @Data

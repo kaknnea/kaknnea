@@ -410,7 +410,6 @@ class PermissionTree {
           'Role',
           actions: [
             PermissionNode('ROLES_PERMISSIONS_EDIT', 'Edit Role Permissions'),
-            // V204, web panel first: the POS tree does not place it yet (it lists it under "Other permissions" there)
             PermissionNode('ROLES_CREATE', 'Create Roles'),
             PermissionNode('ROLES_GRANT_ALL', 'Grant All Permissions'),
             PermissionNode('ROLES_AUDIT_VIEW', 'Audit Log'),

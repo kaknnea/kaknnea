@@ -141,6 +141,10 @@ class ApiService {
             if (_bodyCode(error.response?.data) == 'SESSION_REVOKED') {
               onSessionRevoked?.call();
             }
+            // DEVICE_TERMINATED = an administrator terminated this device: tell the app so Login shows the Device Terminated banner.
+            if (_bodyCode(error.response?.data) == deviceTerminatedCode) {
+              onDeviceTerminated?.call();
+            }
             onUnauthorized?.call();
           } else if (error.response?.statusCode == 403 &&
               _bodyCode(error.response?.data) != 'APPROVAL_REQUIRED') {
@@ -197,6 +201,12 @@ class ApiService {
 
   /// Called (before [onUnauthorized]) when the 401 carries `code: SESSION_REVOKED`.
   static void Function()? onSessionRevoked;
+
+  /// Backend code returned when this device has been terminated by an administrator.
+  static const String deviceTerminatedCode = 'DEVICE_TERMINATED';
+
+  /// Called (before [onUnauthorized]) when a 401 carries `code: DEVICE_TERMINATED`.
+  static void Function()? onDeviceTerminated;
 
   /// Called when a 403 carries `code: FORBIDDEN`, so the app can refresh the user's permissions.
   static void Function()? onForbidden;
@@ -361,9 +371,14 @@ class ApiService {
             onRegisterMismatch?.call();
           }
         case 401:
-          message = _bodyCode(data) == 'SESSION_REVOKED'
-              ? (extracted ?? 'Your session ended, please log in again')
-              : 'Unauthorized access';
+          final String? code401 = _bodyCode(data);
+          if (code401 == 'SESSION_REVOKED') {
+            message = extracted ?? 'Your session ended, please log in again';
+          } else if (code401 == deviceTerminatedCode) {
+            message = extracted ?? 'This device has been terminated by an administrator';
+          } else {
+            message = 'Unauthorized access';
+          }
         case 403:
           // Surface the server's explanation for actionable 403 codes (device unplaced, disabled module/feature, approval, explicit forbid).
           final String? code403 = _bodyCode(data);

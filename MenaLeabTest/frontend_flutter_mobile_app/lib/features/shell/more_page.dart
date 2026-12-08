@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pos_core_commons/pos_core_commons.dart';
 
@@ -8,6 +9,7 @@ import '../../core/providers/company_provider.dart';
 import '../../core/providers/language_provider.dart';
 import '../../core/providers/store_context_provider.dart';
 import '../../core/providers/theme_provider.dart';
+import '../../core/services/terminal_id_service.dart';
 import '../../core/utils/l10n_extensions.dart';
 import '../../core/widgets/store_switcher.dart';
 import '../auth/widgets/server_address_sheet.dart';
@@ -190,6 +192,32 @@ class MorePage extends ConsumerWidget {
               title: Text(l10n.myAccountDeviceTitle),
               children: [
                 sub(l10n.mobilePrinterTitle, const PrinterSettingsPage()),
+                FutureBuilder<String>(
+                  future: TerminalIdService.getOrCreate(),
+                  builder: (context, snapshot) {
+                    final tid = snapshot.data ?? '…';
+                    return ListTile(
+                      contentPadding: const EdgeInsets.only(left: 72, right: 16),
+                      title: const Text('Device ID'),
+                      subtitle: Text(
+                        tid,
+                        style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                      ),
+                      trailing: IconButton(
+                        tooltip: 'Copy Device ID',
+                        icon: const Icon(Icons.copy, size: 18),
+                        onPressed: snapshot.hasData
+                            ? () {
+                                Clipboard.setData(ClipboardData(text: tid));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Device ID copied')),
+                                );
+                              }
+                            : null,
+                      ),
+                    );
+                  },
+                ),
                 ListTile(
                   contentPadding: const EdgeInsets.only(left: 72, right: 16),
                   title: const Text('Change Username'),

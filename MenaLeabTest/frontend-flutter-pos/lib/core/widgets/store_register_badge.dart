@@ -69,8 +69,10 @@ class StoreRegisterBadge extends ConsumerWidget {
     );
     if (label == null) return const SizedBox.shrink();
     final color = (foreground ?? IconTheme.of(context).color ?? Colors.white).withValues(alpha: 0.85);
+    final tid = _clean(device?.terminalId);
+    final tooltipMessage = tid != null ? '$label\nDevice ID: $tid' : label;
     return Tooltip(
-      message: label,
+      message: tooltipMessage,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: ConstrainedBox(

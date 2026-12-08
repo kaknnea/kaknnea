@@ -61,6 +61,9 @@ public class DeviceEnrollmentService {
     private final SecureRandom random = new SecureRandom();
     private final Clock clock;
 
+    @Autowired(required = false)
+    private AuditService auditService;
+
     @Autowired
     public DeviceEnrollmentService(DeviceEnrollmentCodeRepository codes, DeviceRepository devices, UserRepository users) {
         this(codes, devices, users, Clock.systemUTC());
@@ -94,6 +97,12 @@ public class DeviceEnrollmentService {
         row.setCreatedAt(now);
         row.setExpiresAt(now.plus(CODE_TTL));
         codes.save(row);
+        if (auditService != null) {
+            auditService.log(row.getIssuedBy(), "DEVICE_ENROLLMENT_CODE_ISSUE", "DeviceEnrollmentCode",
+                    row.getId() == null ? "" : String.valueOf(row.getId()),
+                    null,
+                    java.util.Map.of("expiresAt", row.getExpiresAt().toString()));
+        }
         return new IssuedCode(code, row.getExpiresAt());
     }
 
@@ -138,7 +147,13 @@ public class DeviceEnrollmentService {
         String secret = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
         device.setSecretHash(sha256Hex(secret));
         device.setSecretIssuedAt(now);
-        devices.save(device);
+        Device saved = devices.save(device);
+        if (auditService != null) {
+            auditService.log(row.getIssuedBy(), "DEVICE_ENROLL", "Device",
+                    saved.getId() == null ? tid : String.valueOf(saved.getId()),
+                    null,
+                    java.util.Map.of("terminalId", tid, "enrolledAt", now.toString()));
+        }
         return secret;
     }
 

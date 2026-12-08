@@ -92,9 +92,23 @@ public class PairingCodeService {
 
     /** A terminated or moved device's codes stop working at once (no new join; established sockets end with the device's feed). */
     public void revokeTerminal(String terminalId) {
-        if (terminalId != null) {
-            codes.values().removeIf(p -> terminalId.equals(p.terminalId()));
+        revokeTerminalAndReturnCodes(terminalId);
+    }
+
+    /** Revokes all pairing codes for {@code terminalId} and returns the revoked session codes so live relay sockets can be closed. */
+    public java.util.List<String> revokeTerminalAndReturnCodes(String terminalId) {
+        if (terminalId == null) {
+            return java.util.List.of();
         }
+        java.util.List<String> revoked = new java.util.ArrayList<>();
+        codes.entrySet().removeIf(entry -> {
+            if (terminalId.equals(entry.getValue().terminalId())) {
+                revoked.add(entry.getKey());
+                return true;
+            }
+            return false;
+        });
+        return revoked;
     }
 
     private Pairing live(Kind kind, String code) {

@@ -33,6 +33,7 @@ class StoresRegistersScreen extends ConsumerWidget {
       ref
         ..invalidate(adminStoresProvider)
         ..invalidate(adminRegistersProvider)
+        ..invalidate(adminDevicesProvider)
         ..invalidate(myStoresProvider);
     }
 
@@ -90,7 +91,9 @@ class StoresRegistersScreen extends ConsumerWidget {
       if (confirmed != true) return;
       try {
         await forceUnbindRegister(ref.read(authServiceProvider), r.id);
-        ref.invalidate(adminRegistersProvider);
+        ref
+          ..invalidate(adminRegistersProvider)
+          ..invalidate(adminDevicesProvider);
         messenger.showSnackBar(SnackBar(content: Text('Register ${r.code} unbound')));
       } catch (e) {
         messenger.showSnackBar(SnackBar(content: Text(apiErrorText(e))));
@@ -181,10 +184,12 @@ class StoresRegistersScreen extends ConsumerWidget {
                       child: DataTable(
                         key: const ValueKey('registers-table'),
                         horizontalMargin: 0,
+                        columnSpacing: 24,
                         columns: [
                           const DataColumn(label: Text('Code')),
                           const DataColumn(label: Text('Name')),
                           const DataColumn(label: Text('Store')),
+                          const DataColumn(label: Text('Bound Device')),
                           const DataColumn(label: Text('Status')),
                           const DataColumn(label: Text('Active')),
                           if (canManageRegisters || canUnbind) const DataColumn(label: Text('')),
@@ -195,6 +200,11 @@ class StoresRegistersScreen extends ConsumerWidget {
                               DataCell(Text(r.code, style: const TextStyle(fontWeight: FontWeight.w600))),
                               DataCell(Text(r.name)),
                               DataCell(Text(r.storeName ?? '#${r.storeId}')),
+                              DataCell(Text(
+                                r.boundDeviceName != null && r.boundDeviceName!.isNotEmpty
+                                    ? r.boundDeviceName!
+                                    : (r.boundTerminalId ?? '—'),
+                              )),
                               DataCell(Chip(
                                 visualDensity: VisualDensity.compact,
                                 avatar: Icon(r.inUse ? Icons.lock_clock : Icons.check_circle_outline, size: 15),

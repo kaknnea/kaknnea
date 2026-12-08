@@ -41,6 +41,30 @@ public class CustomerDisplayWebSocketHandler extends TextWebSocketHandler {
     private final ConcurrentMap<String, DisplayRoom> rooms =
             new ConcurrentHashMap<>();
 
+    /** Immediately closes any active POS/display sockets in the given pairing session (e.g. on device termination). */
+    public int closeSession(String sessionCode, String reason) {
+        if (sessionCode == null || sessionCode.isBlank()) {
+            return 0;
+        }
+        DisplayRoom room = rooms.remove(sessionCode);
+        if (room == null) {
+            return 0;
+        }
+        int closed = 0;
+        CloseStatus status = new CloseStatus(1008, reason == null ? "Device revoked" : reason);
+        synchronized (room) {
+            if (isOpen(room.pos)) {
+                try { room.pos.close(status); closed++; } catch (IOException ignored) {}
+                room.pos = null;
+            }
+            if (isOpen(room.display)) {
+                try { room.display.close(status); closed++; } catch (IOException ignored) {}
+                room.display = null;
+            }
+        }
+        return closed;
+    }
+
     @Override
     public void afterConnectionEstablished(WebSocketSession session)
             throws Exception {

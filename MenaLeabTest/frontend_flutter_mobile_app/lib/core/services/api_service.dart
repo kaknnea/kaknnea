@@ -15,6 +15,7 @@ import '../config/app_config.dart';
 import '../config/app_version.dart';
 import 'auth_token_store.dart';
 import 'store_scoped_reads.dart';
+import 'terminal_id_service.dart';
 
 /// ONLINE: thin wrapper around Dio that every Api***Service in the app calls
 /// to talk to the backend over HTTP (get/post/put/patch/delete/download/
@@ -105,6 +106,8 @@ class ApiService {
             ) async {
               // Say which build this is, on every request (the backend only logs it).
               options.headers.addAll(AppVersionHeaders.build());
+              // Attach stable device identity so backend device checks work consistently.
+              options.headers['X-Terminal-Id'] = await TerminalIdService.getOrCreate();
               // Add auth token if available
               final token = await _getAuthToken();
               if (token != null) {
@@ -119,7 +122,12 @@ class ApiService {
               final DioException error,
               final ErrorInterceptorHandler handler,
             ) async {
-              if (error.response?.statusCode == 401) {
+              final String path = error.requestOptions.path;
+              final bool isCredentialCheck =
+                  path.endsWith('/api/auth/login') ||
+                  path.endsWith('/api/approvals') ||
+                  path.endsWith('/api/auth/change-password');
+              if (error.response?.statusCode == 401 && !isCredentialCheck) {
                 // Session is no longer valid: clear the stored token and notify
                 // the app so it can route back to login. Without this the app
                 // keeps a dead token and every request fails silently.
@@ -346,9 +354,14 @@ class ApiService {
         case 400:
           message = extracted ?? 'Bad request';
         case 401:
-          message = _bodyCode(data) == 'SESSION_REVOKED'
-              ? (extracted ?? 'Your session ended, please log in again')
-              : 'Unauthorized access';
+          final String? code401 = _bodyCode(data);
+          if (code401 == 'SESSION_REVOKED') {
+            message = extracted ?? 'Your session ended, please log in again';
+          } else if (code401 == deviceTerminatedCode) {
+            message = extracted ?? 'This device has been terminated by an administrator';
+          } else {
+            message = 'Unauthorized access';
+          }
         case 403:
           // Surface the server's explanation for actionable 403 codes (device unplaced, disabled module/feature, approval, explicit forbid).
           final String? code403 = _bodyCode(data);

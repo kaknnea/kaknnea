@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/services/device_enrollment_service.dart';
+import '../../../core/services/terminal_id_service.dart';
 import 'package:pos_core_commons/pos_core_commons.dart';
 import '../../../core/widgets/dialog_header.dart';
 
@@ -38,6 +40,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             // terminalId: _terminalID.text.trim(),
           );
       ref.read(sessionEndedNoticeProvider.notifier).state = false;
+      ref.read(deviceRevokedProvider.notifier).state = false;
       // The first page decides where this user lands (LandingRoot, see app_routes.dart): the Register for staff, the Dashboard for
       // managers and owners, "No access" for someone with no page at all.
       if (mounted) Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
@@ -46,6 +49,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       // The server will not take this device's terminal id alone (an enrolled POS without its secret, or enrollment is required):
       // enroll it with a manager's one-time code, then sign in again.
       final code = error is ApiException ? error.code : null;
+      if (code == ApiService.deviceTerminatedCode) {
+        ref.read(deviceRevokedProvider.notifier).state = true;
+        return;
+      }
       if (code == DeviceSecretHeader.secretInvalid || code == DeviceSecretHeader.notEnrolled) {
         final enrolled = await _promptEnrollment(notEnrolled: code == DeviceSecretHeader.notEnrolled);
         if (enrolled == true && mounted) await _login();
@@ -326,6 +333,63 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       fontSize: 14,
                                       color: PosTheme.textSecondaryOf(context),
                                       height: 1.6)),
+                              if (ref.watch(deviceRevokedProvider)) ...[
+                                const SizedBox(height: 16),
+                                Container(
+                                  key: const ValueKey('device-revoked-notice'),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF2F2),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: PosTheme.errorRed),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Row(
+                                        children: [
+                                          Icon(Icons.block, color: PosTheme.errorRed),
+                                          SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              'This device has been terminated by an administrator. Ask top management to reinstate it.',
+                                              style: TextStyle(fontWeight: FontWeight.w600),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      FutureBuilder<String>(
+                                        future: TerminalIdService.getOrCreate(),
+                                        builder: (ctx, snap) {
+                                          final tid = snap.data;
+                                          if (tid == null) return const SizedBox.shrink();
+                                          return Row(
+                                            children: [
+                                              Expanded(
+                                                child: SelectableText(
+                                                  'Device ID: $tid',
+                                                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                                                ),
+                                              ),
+                                              IconButton(
+                                                tooltip: 'Copy Device ID',
+                                                icon: const Icon(Icons.copy, size: 16),
+                                                onPressed: () {
+                                                  Clipboard.setData(ClipboardData(text: tid));
+                                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                                    const SnackBar(content: Text('Device ID copied')),
+                                                  );
+                                                },
+                                              ),
+                                            ],
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                               if (ref.watch(sessionEndedNoticeProvider)) ...[
                                 const SizedBox(height: 16),
                                 Container(

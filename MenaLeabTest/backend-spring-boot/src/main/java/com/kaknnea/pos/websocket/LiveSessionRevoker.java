@@ -40,6 +40,12 @@ public class LiveSessionRevoker {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private PairingCodeService pairingCodes;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private CustomerDisplayWebSocketHandler customerDisplayHandler;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private ScannerRelayWebSocketHandler scannerRelayHandler;
+
     public LiveSessionRevoker(QrOrderBroadcastService broadcastService, AuthorityService authorityService, RealtimeStoreResolver storeResolver) {
         this.broadcastService = broadcastService;
         this.authorityService = authorityService;
@@ -48,10 +54,18 @@ public class LiveSessionRevoker {
 
     @TransactionalEventListener(fallbackExecution = true)
     public void onRevocation(LiveSessionRevocationEvent event) {
+        int relayClosed = 0;
         if (pairingCodes != null && event.terminalId() != null) {
-            pairingCodes.revokeTerminal(event.terminalId());
+            for (String code : pairingCodes.revokeTerminalAndReturnCodes(event.terminalId())) {
+                if (customerDisplayHandler != null) {
+                    relayClosed += customerDisplayHandler.closeSession(code, event.reason());
+                }
+                if (scannerRelayHandler != null) {
+                    relayClosed += scannerRelayHandler.closeSession(code, event.reason());
+                }
+            }
         }
-        int closed = broadcastService.closeMatching(event::matches, event.reason());
+        int closed = broadcastService.closeMatching(event::matches, event.reason()) + relayClosed;
         if (closed > 0) {
             log.info("Live sessions closed ({}): {} connection(s)", event.reason(), closed);
         }

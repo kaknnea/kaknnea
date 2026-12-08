@@ -36,5 +36,8 @@ public class RegisterDtos {
         private boolean active;
         /** True while a shift (OPEN or PENDING_APPROVAL) holds this register. */
         private boolean inUse;
+        private Long boundDeviceId;
+        private String boundDeviceName;
+        private String boundTerminalId;
     }
 }

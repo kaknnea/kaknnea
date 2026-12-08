@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/auth_provider.dart';
@@ -88,6 +89,19 @@ class _GateScaffold extends ConsumerWidget {
                       detail!,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Center(
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.copy, size: 16),
+                        label: const Text('Copy Device ID'),
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: detail!));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Device ID copied')),
+                          );
+                        },
+                      ),
                     ),
                   ],
                   const SizedBox(height: 32),

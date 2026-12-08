@@ -81,17 +81,27 @@ class StartupBootstrap {
     final file = File('${dir.path}${Platform.pathSeparator}$preferencesFileName');
     if (!file.existsSync()) return null;
     var damaged = false;
+    String rawText = '';
     try {
-      final text = utf8.decode(file.readAsBytesSync(), allowMalformed: true).trim();
-      damaged = text.isEmpty || jsonDecode(text) is! Map;
+      rawText = utf8.decode(file.readAsBytesSync(), allowMalformed: true).trim();
+      damaged = rawText.isEmpty || jsonDecode(rawText) is! Map;
     } catch (_) {
       damaged = true;
     }
     if (!damaged) return null;
+    final recoveredTid = RegExp(r'POS-[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')
+        .firstMatch(rawText)
+        ?.group(0);
     final now = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
     final stamp = '${now.year}${two(now.month)}${two(now.day)}-${two(now.hour)}${two(now.minute)}${two(now.second)}';
-    return file.rename('${dir.path}${Platform.pathSeparator}shared_preferences.corrupt-$stamp.json');
+    final moved = await file.rename('${dir.path}${Platform.pathSeparator}shared_preferences.corrupt-$stamp.json');
+    if (recoveredTid != null) {
+      try {
+        await file.writeAsString(jsonEncode(<String, dynamic>{'flutter.terminal_id': recoveredTid}));
+      } catch (_) {}
+    }
+    return moved;
   }
 
   /// The folder the settings package uses on Windows / Linux (`getApplicationSupportDirectory`).

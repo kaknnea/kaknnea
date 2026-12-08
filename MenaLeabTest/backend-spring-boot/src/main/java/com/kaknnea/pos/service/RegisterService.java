@@ -19,6 +19,9 @@ public class RegisterService {
     private final StoreRepository storeRepository;
     private final ShiftRepository shiftRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.repository.DeviceRepository deviceRepository;
+
     public RegisterService(RegisterRepository registerRepository, StoreRepository storeRepository,
             ShiftRepository shiftRepository) {
         this.registerRepository = registerRepository;
@@ -110,6 +113,13 @@ public class RegisterService {
         r.setName(register.getName());
         r.setActive(register.isActive());
         r.setInUse(isInUse(register.getId()));
+        if (deviceRepository != null) {
+            deviceRepository.findByRegisterId(register.getId()).ifPresent(device -> {
+                r.setBoundDeviceId(device.getId());
+                r.setBoundDeviceName(device.getName());
+                r.setBoundTerminalId(device.getTerminalId());
+            });
+        }
         return r;
     }
 }

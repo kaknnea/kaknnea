@@ -92,6 +92,10 @@ final StateNotifierProvider<AuthNotifier, AsyncValue<User?>> authProvider =
 final StateProvider<bool> sessionEndedNoticeProvider =
     StateProvider<bool>((final Ref<bool> ref) => false);
 
+/// True after the server refused a request or sign-in with `DEVICE_TERMINATED`; the login screen shows the Device Terminated banner.
+final StateProvider<bool> deviceRevokedProvider =
+    StateProvider<bool>((final Ref<bool> ref) => false);
+
 // Convenience providers
 final Provider<User?> currentUserProvider = Provider<User?>(
   (final Ref<User?> ref) => ref.watch(authProvider).maybeWhen(

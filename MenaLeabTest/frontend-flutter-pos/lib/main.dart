@@ -103,6 +103,10 @@ class _PosAppState extends ConsumerState<PosApp> {
       ref.read(sessionEndedNoticeProvider.notifier).state = true;
       appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
     };
+    ApiService.onDeviceTerminated = () {
+      ref.read(deviceRevokedProvider.notifier).state = true;
+      appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
+    };
     ApiService.onForbidden = () => ref.read(permissionSyncProvider).refreshNow();
     ApprovalCoordinator.prompt = showApprovalDialogOnRoot;
     ApiService.onRegisterMismatch =
@@ -113,6 +117,7 @@ class _PosAppState extends ConsumerState<PosApp> {
   void dispose() {
     ApiService.onUnauthorized = null;
     ApiService.onSessionRevoked = null;
+    ApiService.onDeviceTerminated = null;
     ApiService.onForbidden = null;
     ApiService.onRegisterMismatch = null;
     ApprovalCoordinator.prompt = null;

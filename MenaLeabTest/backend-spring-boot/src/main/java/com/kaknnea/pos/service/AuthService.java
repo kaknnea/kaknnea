@@ -49,6 +49,9 @@ public class AuthService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.kaknnea.pos.repository.StoreRepository storeRepository;
 
+    @org.springframework.beans.factory.annotation.Value("${app.security.require-terminal-id:true}")
+    private boolean requireTerminalId = true;
+
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
                        LoginAuditRepository loginAuditRepository, PasswordResetTokenRepository passwordResetTokenRepository,
                        DeviceRepository deviceRepository, PermissionRepository permissionRepository) {
@@ -103,14 +106,18 @@ public class AuthService {
         user.setFailedLoginAttempts(0);
         user.setLockoutUntil(null);
         user.setLastLoginAt(Instant.now());
-        if (request.getTerminalId() != null && !request.getTerminalId().isBlank()) {
+        String normalizedTerminalId = request.getTerminalId() == null ? null : request.getTerminalId().trim();
+        if (normalizedTerminalId != null && normalizedTerminalId.isEmpty()) {
+            normalizedTerminalId = null;
+        }
+        if (normalizedTerminalId != null) {
             // a terminated device stays terminated: signing in must not switch it back on (upsertDevice marks a device active)
-            if (deviceRepository.findByTerminalId(request.getTerminalId().trim()).filter(d -> !d.isActive()).isPresent()) {
+            if (deviceRepository.findByTerminalId(normalizedTerminalId).filter(d -> !d.isActive()).isPresent()) {
                 logLogin(user, user.getEmail(), false, ip, userAgent);
                 throw new com.kaknnea.pos.exception.CodedApiException("DEVICE_TERMINATED", "This device has been terminated and can no longer sign in");
             }
-            user.setLastLoginTerminal(request.getTerminalId());
-            upsertDevice(user, request.getTerminalId());
+            user.setLastLoginTerminal(normalizedTerminalId);
+            upsertDevice(user, normalizedTerminalId);
         }
         userRepository.save(user);
         var roles = user.getRoles().stream().map(r -> r.getName()).collect(Collectors.toList());
@@ -129,9 +136,20 @@ public class AuthService {
             }
             permissionList = List.copyOf(permissions);
         }
+        if (normalizedTerminalId == null && requireTerminalId) {
+            boolean canUseWebClient = roles.contains("OWNER") || roles.contains("SUPER_ADMIN")
+                    || permissionList.contains("BACKOFFICE_ACCESS")
+                    || permissionList.contains("SYSTEM_GLOBAL_ACCESS");
+            if (!canUseWebClient) {
+                logLogin(user, user.getEmail(), false, ip, userAgent);
+                throw new com.kaknnea.pos.exception.CodedApiException(
+                        com.kaknnea.pos.security.ClientIdentityPolicy.TERMINAL_ID_REQUIRED,
+                        "This account must sign in from an identified device (terminalId)");
+            }
+        }
         // Keep the JWT compact: JwtAuthFilter loads effective permissions from AuthorityService on each request,
         // while the login JSON body delivers the full permission list to the client.
-        String token = jwtUtil.generateToken(user.getEmail(), roles, List.of(), request.getTerminalId(), user.getTokenVersion());
+        String token = jwtUtil.generateToken(user.getEmail(), roles, List.of(), normalizedTerminalId, user.getTokenVersion());
         AuthDtos.LoginResponse response = new AuthDtos.LoginResponse();
         response.setToken(token);
         AuthDtos.UserResponse userResponse = new AuthDtos.UserResponse();

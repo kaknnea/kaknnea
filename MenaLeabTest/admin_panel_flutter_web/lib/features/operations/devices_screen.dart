@@ -17,11 +17,46 @@ String _when(final DateTime? t) => t == null
 
 /// Devices (`SHIFTS_REGISTERS_VIEW` / `_MANAGE` / `_BIND_DEVICE`), ported from POS:
 /// generate one-time enrollment codes, rename terminals, assign to stores, bind/unbind registers, and terminate/reinstate devices.
-class DevicesScreen extends ConsumerWidget {
+class DevicesScreen extends ConsumerStatefulWidget {
   const DevicesScreen({super.key});
 
   @override
-  Widget build(final BuildContext context, final WidgetRef ref) {
+  ConsumerState<DevicesScreen> createState() => _DevicesScreenState();
+}
+
+class _DevicesScreenState extends ConsumerState<DevicesScreen> {
+  final TextEditingController _searchCtl = TextEditingController();
+  String _query = '';
+  String _statusFilter = 'all';
+
+  @override
+  void dispose() {
+    _searchCtl.dispose();
+    super.dispose();
+  }
+
+  List<AdminDevice> _applyFilters(final List<AdminDevice> all) {
+    final q = _query.trim().toLowerCase();
+    return all.where((d) {
+      final bool statusOk = switch (_statusFilter) {
+        'active' => !d.isTerminated && !d.inUse,
+        'in_use' => !d.isTerminated && d.inUse,
+        'unassigned' => !d.isTerminated && d.storeId == null && d.register == null,
+        'terminated' => d.isTerminated,
+        _ => true,
+      };
+      if (!statusOk) return false;
+      if (q.isEmpty) return true;
+      return d.name.toLowerCase().contains(q) ||
+          d.terminalId.toLowerCase().contains(q) ||
+          (d.storeName?.toLowerCase().contains(q) ?? false) ||
+          (d.register?.code.toLowerCase().contains(q) ?? false) ||
+          (d.lastUserName?.toLowerCase().contains(q) ?? false);
+    }).toList();
+  }
+
+  @override
+  Widget build(final BuildContext context) {
     final AdminUser? me = ref.watch(currentUserProvider);
     final bool terminalsEnabled = me?.hasModule(ModuleKeys.selfServiceTerminals) ?? true;
     final bool canBind = terminalsEnabled && (me?.can(PermissionNames.shiftsRegistersBindDevice) ?? false);
@@ -166,7 +201,18 @@ class DevicesScreen extends ConsumerWidget {
                 initialValue: picked,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Register *'),
-                items: [for (final r in available) DropdownMenuItem(value: r.id, child: Text('${r.code} — ${r.name}', overflow: TextOverflow.ellipsis))],
+                items: [
+                  for (final r in available)
+                    DropdownMenuItem(
+                      value: r.id,
+                      child: Text(
+                        r.boundDeviceId != null && r.boundDeviceId != d.deviceId
+                            ? '${r.code} — ${r.name} (bound to ${r.boundDeviceName ?? r.boundTerminalId ?? 'another device'})'
+                            : '${r.code} — ${r.name}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
                 onChanged: (v) => setSt(() => picked = v),
               ),
             ),
@@ -189,6 +235,23 @@ class DevicesScreen extends ConsumerWidget {
 
     Future<void> doUnbind(final AdminDevice d) async {
       final messenger = ScaffoldMessenger.of(context);
+      final bool? ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => HeaderedAlertDialog(
+          key: const ValueKey('device-unbind-confirm'),
+          title: Text('Unbind ${d.name.isEmpty ? d.terminalId : d.name}?'),
+          content: Text('Release register ${d.register?.code ?? ''} from this device? Refused while a shift is open.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Cancel')),
+            FilledButton(
+              key: const ValueKey('device-unbind-go'),
+              onPressed: () => Navigator.of(c).pop(true),
+              child: const Text('Unbind'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !context.mounted) return;
       try {
         await unbindDeviceRegister(ref.read(authServiceProvider), d.deviceId);
         if (context.mounted) refreshAll();
@@ -240,6 +303,41 @@ class DevicesScreen extends ConsumerWidget {
 
     final filters = <Widget>[
       Chip(key: const ValueKey('devices-scope'), avatar: const Icon(Icons.store_outlined, size: 18), label: Text(reportScopeLabel(ref))),
+      SizedBox(
+        width: 240,
+        child: TextField(
+          key: const ValueKey('devices-search'),
+          controller: _searchCtl,
+          decoration: InputDecoration(
+            hintText: 'Search name, Device ID, store…',
+            prefixIcon: const Icon(Icons.search, size: 18),
+            isDense: true,
+            suffixIcon: _query.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear, size: 16),
+                    onPressed: () {
+                      _searchCtl.clear();
+                      setState(() => _query = '');
+                    },
+                  )
+                : null,
+          ),
+          onChanged: (v) => setState(() => _query = v),
+        ),
+      ),
+      for (final (String key, String label) in const [
+        ('all', 'All'),
+        ('active', 'Active'),
+        ('in_use', 'In use'),
+        ('unassigned', 'Unassigned'),
+        ('terminated', 'Terminated'),
+      ])
+        ChoiceChip(
+          key: ValueKey('devices-filter-$key'),
+          label: Text(label),
+          selected: _statusFilter == key,
+          onSelected: (_) => setState(() => _statusFilter = key),
+        ),
     ];
     final actions = <Widget>[
       if (canBind)
@@ -260,11 +358,17 @@ class DevicesScreen extends ConsumerWidget {
         skipLoadingOnReload: true,
         loading: () => const Center(child: Padding(padding: EdgeInsets.all(48), child: CircularProgressIndicator())),
         error: (e, _) => DataViewMessage(icon: Icons.cloud_off_outlined, title: 'Could not load devices', body: apiErrorText(e), onRetry: refreshAll),
-        data: (list) => ReportCard(
-          title: 'Registered Devices (${list.length})',
+        data: (rawList) {
+          final list = _applyFilters(rawList);
+          return ReportCard(
+          title: list.length == rawList.length
+              ? 'Registered Devices (${rawList.length})'
+              : 'Registered Devices (${list.length} of ${rawList.length})',
           child: list.isEmpty
-              ? const ReportEmpty('No devices registered yet.')
-              : DataTable(
+              ? ReportEmpty(rawList.isEmpty ? 'No devices registered yet.' : 'No devices match the current search or filter.')
+              : SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: DataTable(
                   key: const ValueKey('devices-table'),
                   columns: [
                     const DataColumn(label: Text('Device')),
@@ -278,12 +382,27 @@ class DevicesScreen extends ConsumerWidget {
                   rows: [
                     for (final d in list)
                       DataRow(cells: [
-                        DataCell(Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        DataCell(Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(d.name.isEmpty ? d.terminalId : d.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                            if (d.name.isNotEmpty) Text(d.terminalId, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(d.name.isEmpty ? d.terminalId : d.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                if (d.name.isNotEmpty) Text(d.terminalId, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                              ],
+                            ),
+                            IconButton(
+                              key: ValueKey('device-copy-id-${d.deviceId}'),
+                              tooltip: 'Copy Device ID',
+                              icon: const Icon(Icons.copy, size: 15),
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                Clipboard.setData(ClipboardData(text: d.terminalId));
+                                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Device ID copied')));
+                              },
+                            ),
                           ],
                         )),
                         DataCell(Text(d.storeName ?? 'Unassigned')),
@@ -303,8 +422,11 @@ class DevicesScreen extends ConsumerWidget {
                             ),
                           ),
                         )),
-                        DataCell(Icon(d.enrolled ? Icons.verified_user_outlined : Icons.shield_outlined,
-                            size: 18, color: d.enrolled ? Colors.green.shade700 : Theme.of(context).colorScheme.onSurfaceVariant)),
+                        DataCell(Tooltip(
+                          message: d.enrolled ? 'Enrolled (device secret active)' : 'Not enrolled',
+                          child: Icon(d.enrolled ? Icons.verified_user_outlined : Icons.shield_outlined,
+                              size: 18, color: d.enrolled ? Colors.green.shade700 : Theme.of(context).colorScheme.onSurfaceVariant),
+                        )),
                         DataCell(Text(
                           d.lastUserName != null ? '${d.lastUserName} · ${_when(d.lastSeenAt)}' : _when(d.lastSeenAt),
                           style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
@@ -314,7 +436,12 @@ class DevicesScreen extends ConsumerWidget {
                             if (canRename && !d.isTerminated)
                               IconButton(key: ValueKey('device-rename-${d.deviceId}'), tooltip: 'Rename', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => openRename(d)),
                             if (canBind && !d.isTerminated && stores.isNotEmpty)
-                              IconButton(key: ValueKey('device-assign-store-${d.deviceId}'), tooltip: 'Assign store', icon: const Icon(Icons.store_outlined, size: 18), onPressed: () => openAssignStore(d)),
+                              IconButton(
+                                key: ValueKey('device-assign-store-${d.deviceId}'),
+                                tooltip: d.register != null ? 'Unbind from register first' : 'Assign store',
+                                icon: const Icon(Icons.store_outlined, size: 18),
+                                onPressed: d.register != null ? null : () => openAssignStore(d),
+                              ),
                             if (canBind && !d.isTerminated)
                               IconButton(
                                 key: ValueKey('device-bind-reg-${d.deviceId}'),
@@ -340,7 +467,9 @@ class DevicesScreen extends ConsumerWidget {
                       ]),
                   ],
                 ),
-        ),
+                ),
+        );
+        },
       ),
     );
   }

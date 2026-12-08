@@ -6,6 +6,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/models/register_option.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/device_register_provider.dart';
+import '../../../core/providers/me_provider.dart';
 import '../../../core/providers/register_management_provider.dart';
 import '../../../core/providers/store_context_provider.dart';
 import '../../../core/services/register_binding_errors.dart';
@@ -58,14 +59,16 @@ class DeviceBindingGate extends ConsumerWidget {
         final l10n = context.l10n;
         if (RegisterAccess.canSelfRegisterDevice(user)) {
           final bool canFullSetup = RegisterAccess.canManageDeviceRegister(user);
+          final String? tid = context0.terminalId;
           return _GateScaffold(
             key: const ValueKey('device-gate-unbound-manager'),
             child: _GateCard(
               icon: Icons.link_off_outlined,
               title: l10n.deviceGateUnboundTitle,
               body: l10n.deviceGateUnboundBody,
+              deviceIdBadge: tid != null && tid.isNotEmpty ? tid : null,
               actions: [
-                if (context0.deviceId != null)
+                if (context0.deviceId != null || !canFullSetup)
                   FilledButton.icon(
                     key: const ValueKey('device-gate-quick-bind'),
                     icon: mgmt.busy
@@ -81,8 +84,9 @@ class DeviceBindingGate extends ConsumerWidget {
                         : () => _quickBind(
                               context,
                               ref,
-                              context0.deviceId!,
-                              useSelfRegister: !canFullSetup,
+                              context0.deviceId,
+                              useSelfRegister: !canFullSetup || context0.deviceId == null,
+                              canFullSetup: canFullSetup,
                             ),
                   ),
                 if (canFullSetup)
@@ -135,8 +139,9 @@ class DeviceBindingGate extends ConsumerWidget {
   Future<void> _quickBind(
     BuildContext context,
     WidgetRef ref,
-    int deviceId, {
+    int? deviceId, {
     bool useSelfRegister = false,
+    bool canFullSetup = true,
   }) async {
     final notifier = ref.read(registerManagementProvider.notifier);
     notifier.clearFailure();
@@ -155,19 +160,27 @@ class DeviceBindingGate extends ConsumerWidget {
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('No Active Registers'),
-          content: const Text('No active registers were found. Create or activate a register in Stores & Registers first.'),
+          content: Text(
+            canFullSetup
+                ? 'No active registers were found. Create or activate a register in Stores & Registers first.'
+                : 'No active registers are available for your store yet. Please ask an administrator to create one.',
+          ),
           actions: [
             TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(ctx.l10n.commonCancel)),
-            FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Open Stores & Registers')),
+            if (canFullSetup)
+              FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Open Stores & Registers')),
           ],
         ),
       );
-      if (openStores == true && context.mounted) {
+      if (openStores == true && canFullSetup && context.mounted) {
         await Navigator.of(context).pushNamed('/stores-registers');
         if (context.mounted) await ref.read(deviceRegisterProvider.notifier).refresh();
       }
       return;
     }
+
+    final free = active.where((r) => !r.inUse).toList();
+    final RegisterOption? singleFree = free.length == 1 ? free.first : null;
 
     final chosen = await showDialog<RegisterOption>(
       context: context,
@@ -184,8 +197,10 @@ class DeviceBindingGate extends ConsumerWidget {
               separatorBuilder: (_, __) => const Divider(height: 1),
               itemBuilder: (_, i) {
                 final r = active[i];
+                final bool recommended = singleFree != null && r.id == singleFree.id;
                 return ListTile(
                   key: ValueKey('quick-bind-register-${r.id}'),
+                  selected: recommended,
                   leading: Icon(
                     Icons.point_of_sale_outlined,
                     color: r.inUse ? PosTheme.textSecondaryOf(ctx) : PosTheme.primaryGreen,
@@ -203,12 +218,18 @@ class DeviceBindingGate extends ConsumerWidget {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(ctx.l10n.commonCancel)),
+          if (singleFree != null)
+            FilledButton.icon(
+              icon: const Icon(Icons.check, size: 18),
+              label: Text('Bind ${singleFree.label}'),
+              onPressed: () => Navigator.of(ctx).pop(singleFree),
+            ),
         ],
       ),
     );
     if (chosen == null || !context.mounted) return;
 
-    final ok = useSelfRegister
+    final ok = (useSelfRegister || deviceId == null)
         ? await notifier.assignCurrent(chosen.id)
         : await notifier.assign(deviceId, chosen.id, rebind: false);
     if (!context.mounted) return;
@@ -240,7 +261,12 @@ class DeviceBindingGate extends ConsumerWidget {
         key: const ValueKey('device-gate-refresh'),
         icon: const Icon(Icons.refresh),
         label: Text(context.l10n.deviceGateRefresh),
-        onPressed: () => ref.read(deviceRegisterProvider.notifier).refresh(),
+        onPressed: () async {
+          try {
+            await ref.read(permissionSyncProvider).refreshNow(force: true);
+          } catch (_) {}
+          await ref.read(deviceRegisterProvider.notifier).refresh();
+        },
       );
 
   Widget _logoutButton(BuildContext context, WidgetRef ref) => TextButton.icon(

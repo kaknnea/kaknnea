@@ -131,6 +131,8 @@ public class DeviceService {
         device.setStore(effectiveStore(device));
         device.setActive(false);
         device.setRegister(null);
+        device.setSecretHash(null);
+        device.setSecretIssuedAt(null);
         Device saved = deviceRepository.saveAndFlush(device);
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         auditService.log(actor, "DEVICE_TERMINATE", "Device", String.valueOf(saved.getId()),
@@ -314,6 +316,9 @@ public class DeviceService {
         if (device == null) {
             throw new ApiException("Device not found");
         }
+        if (!device.isActive()) {
+            throw new ApiException("Terminated devices cannot be bound to a register");
+        }
         if (target == null) {
             throw new ApiException("Register not found");
         }
@@ -451,7 +456,8 @@ public class DeviceService {
             throw new ApiException("That register is already bound to another device");
         }
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
-        auditService.log(actor, "DEVICE_REGISTER_BIND", "Device", String.valueOf(saved.getId()),
+        String action = next == null ? "DEVICE_REGISTER_UNBIND" : "DEVICE_REGISTER_BIND";
+        auditService.log(actor, action, "Device", String.valueOf(saved.getId()),
                 Map.of("terminalId", saved.getTerminalId(), "registerId", previous == null ? "" : previous.getId()),
                 Map.of("terminalId", saved.getTerminalId(), "registerId", next == null ? "" : next.getId()));
         endLiveFeed(saved, next == null ? "Device unbound from its register" : "Device bound to another register");

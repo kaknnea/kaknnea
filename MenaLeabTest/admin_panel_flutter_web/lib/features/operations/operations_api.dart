@@ -53,6 +53,9 @@ class AdminRegister {
     required this.name,
     this.active = true,
     this.inUse = false,
+    this.boundDeviceId,
+    this.boundDeviceName,
+    this.boundTerminalId,
   });
 
   factory AdminRegister.fromJson(final Map<String, dynamic> j) => AdminRegister(
@@ -63,6 +66,9 @@ class AdminRegister {
         name: '${j['name'] ?? ''}',
         active: j['active'] != false,
         inUse: j['inUse'] == true,
+        boundDeviceId: _i(j['boundDeviceId']),
+        boundDeviceName: j['boundDeviceName'] as String?,
+        boundTerminalId: j['boundTerminalId'] as String?,
       );
 
   final int id;
@@ -72,6 +78,9 @@ class AdminRegister {
   final String name;
   final bool active;
   final bool inUse;
+  final int? boundDeviceId;
+  final String? boundDeviceName;
+  final String? boundTerminalId;
 }
 
 final adminStoresProvider = FutureProvider.autoDispose<List<AdminStore>>((ref) async {

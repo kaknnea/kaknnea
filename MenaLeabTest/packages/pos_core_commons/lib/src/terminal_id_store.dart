@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,7 +39,7 @@ class TerminalIdStore {
       final existing = prefs.getString(storageKey);
       if (existing != null && existing.trim().isNotEmpty) {
         final trimmed = existing.trim();
-        await _safeWriteBackup(trimmed);
+        unawaited(_safeWriteBackup(trimmed));
         return _cached = trimmed;
       }
       final restored = await _safeReadBackup();
@@ -49,7 +50,7 @@ class TerminalIdStore {
       }
       final created = '$prefix${uuidV4()}';
       await prefs.setString(storageKey, created);
-      await _safeWriteBackup(created);
+      unawaited(_safeWriteBackup(created));
       return _cached = created;
     } finally {
       _pending = null;
@@ -60,7 +61,7 @@ class TerminalIdStore {
     final fn = readBackup;
     if (fn == null) return null;
     try {
-      return await fn(storageKey);
+      return await fn(storageKey).timeout(const Duration(milliseconds: 500));
     } catch (_) {
       return null;
     }
@@ -70,7 +71,7 @@ class TerminalIdStore {
     final fn = writeBackup;
     if (fn == null) return;
     try {
-      await fn(storageKey, value);
+      await fn(storageKey, value).timeout(const Duration(milliseconds: 500));
     } catch (_) {}
   }
 

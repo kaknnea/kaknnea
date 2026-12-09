@@ -123,8 +123,8 @@ class QrOrderEvent {
   /// Instant.now() while REST pending-review stamps sale.createdAt, so
   /// keying new-order notifications by saleId prevents duplicate badges.
   String get dedupeKey {
-    if (type == QrOrderEventType.newQrOrder || type == QrOrderEventType.newOrder) {
-      return '$saleId|NEW_ORDER';
+    if (type == QrOrderEventType.orderNotification || type == QrOrderEventType.newOrder) {
+      return '$saleId|${type.name}';
     }
     if (type == QrOrderEventType.kitchenStatusChanged) {
       return '$saleId|${type.name}|${kitchenStatus ?? ''}';

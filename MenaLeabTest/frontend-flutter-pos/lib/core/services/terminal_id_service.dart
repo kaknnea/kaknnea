@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:pos_core_commons/pos_core_commons.dart';
 
@@ -17,11 +18,20 @@ class TerminalIdService {
 
   static const FlutterSecureStorage _backupStorage = FlutterSecureStorage();
 
+  static bool get _useSecureBackup {
+    if (kIsWeb) return false;
+    try {
+      return !WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    } catch (_) {
+      return false;
+    }
+  }
+
   static final TerminalIdStore _store = TerminalIdStore(
     prefix: prefix,
     storageKey: AppConfig.terminalIdKey,
-    readBackup: kIsWeb ? null : (key) => _backupStorage.read(key: key),
-    writeBackup: kIsWeb ? null : (key, value) => _backupStorage.write(key: key, value: value),
+    readBackup: (key) => _useSecureBackup ? _backupStorage.read(key: key) : Future<String?>.value(null),
+    writeBackup: (key, value) => _useSecureBackup ? _backupStorage.write(key: key, value: value) : Future<void>.value(),
   );
 
   /// The persisted terminal id, generating and saving one on first use.

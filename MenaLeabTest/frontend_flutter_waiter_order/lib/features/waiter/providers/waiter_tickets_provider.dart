@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/kitchen_status_event.dart';
 import '../models/waiter_ticket.dart';
+import '../services/kitchen_status_events_client.dart';
 import '../services/waiter_ticket_service.dart';
 import 'kitchen_status_events_provider.dart';
 

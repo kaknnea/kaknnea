@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/core/config/pos_theme.dart';
+import 'package:frontend_flutter_pos/core/providers/connectivity_provider.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
 import 'package:frontend_flutter_pos/core/widgets/hover_builder.dart';
 import 'package:frontend_flutter_pos/features/pos/models/cash_event_model.dart';
@@ -364,6 +365,50 @@ void main() {
       );
       expect(close.style!.overlayColor!.resolve({WidgetState.hovered}),
           Colors.black.withValues(alpha: 0.10));
+    });
+
+    testWidgets('shows unsynced offline warning banner in Close Shift dialog when conflicts exist', (tester) async {
+      final conn = ConnectivityStatusNotifier(
+        healthProbe: () async => true,
+        startMonitoring: false,
+      )..updateQueueCounts(pendingCount: 0, conflictCount: 2);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            currentUserProvider.overrideWithValue(const User(
+              id: 1,
+              email: 'manager@k',
+              fullName: 'Manager',
+              roles: ['MANAGER'],
+              permissions: kManagerPermissions,
+            )),
+            shiftServiceProvider.overrideWithValue(
+              _FakeShiftService()
+                ..current = Shift(
+                  id: 7,
+                  status: 'OPEN',
+                  startTime: DateTime(2026, 9, 21, 9),
+                  openingFloat: 0,
+                ),
+            ),
+            cashEventServiceProvider.overrideWithValue(_FakeCashEventService()),
+            connectivityStatusProvider.overrideWith((_) => conn),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: testLocalizationsDelegates,
+            supportedLocales: testSupportedLocales,
+            home: ShiftScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('close-shift')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('close-shift-offline-warning')), findsOneWidget);
+      expect(find.textContaining('2 conflict'), findsOneWidget);
     });
   });
 }

@@ -34,6 +34,9 @@ public class MeController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.kaknnea.pos.service.FeatureModuleService featureModuleService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.service.PlatformSecurityPolicyService platformSecurityPolicyService;
+
     public MeController(UserRepository userRepository, AuthorityService authorityService, SecurityPolicyService policy,
             UserStoreService userStoreService) {
         this.userRepository = userRepository;
@@ -74,6 +77,20 @@ public class MeController {
         me.setRefundApprovalExempt(com.kaknnea.pos.util.RoleUtil.hasRole("OWNER") || snapshot.roles().contains("OWNER"));
         if (featureModuleService != null) {
             me.setEnabledModules(featureModuleService.enabledModuleKeys());
+        }
+        if (platformSecurityPolicyService != null) {
+            var snap = platformSecurityPolicyService.currentSnapshot();
+            if (snap != null) {
+                me.setRequireDevicePlacement(snap.requireDevicePlacement());
+                me.setRequireDeviceRegisterBinding(snap.requireDeviceRegisterBinding());
+                me.setShowPosDeviceControls(snap.showPosDeviceControls());
+                me.setRequireDeviceSecret(snap.requireDeviceSecret());
+            } else {
+                me.setRequireDevicePlacement(platformSecurityPolicyService.isRequireDevicePlacement());
+                me.setRequireDeviceRegisterBinding(platformSecurityPolicyService.isRequireDeviceRegisterBinding());
+                me.setShowPosDeviceControls(platformSecurityPolicyService.isShowPosDeviceControls());
+                me.setRequireDeviceSecret(platformSecurityPolicyService.isRequireDeviceSecret());
+            }
         }
         return me;
     }

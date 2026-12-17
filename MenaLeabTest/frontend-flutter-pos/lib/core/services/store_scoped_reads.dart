@@ -36,6 +36,7 @@ class StoreScopedReads {
 
   static const Set<String> _lists = <String>{
     '/api/pos/sales',
+    '/api/pos/sales/active-shift',
     // the register's catalog: its stock is the selected store's (without this the server falls back to the device's store)
     '/api/products/pos-catalog',
     // the register's search / category filter / barcode lookup (and the item list): its stock is the selected store's too, not every store's added up
@@ -52,8 +53,11 @@ class StoreScopedReads {
     '/api/pos/predefined-tickets',
     '/api/pos/predefined-tickets/occupancy',
     '/api/shifts',
+    '/api/shifts/active',
+    '/api/shifts/current',
     '/api/shifts/history',
     '/api/shifts/pending-approval',
+    '/api/shifts/x-report/current',
     '/api/purchase-orders',
     '/api/purchase-returns',
     '/api/purchase-rfqs',

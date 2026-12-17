@@ -22,7 +22,7 @@ class _Dead implements HttpClientAdapter {
 }
 
 class _FakeSettings extends SettingsService {
-  _FakeSettings({this.currency = 'KHR', this.cashOut = 400000, this.discount = 10, this.refund = 400000}) : super(ApiService());
+  _FakeSettings() : currency = 'KHR', cashOut = 400000, discount = 10, refund = 400000, super(ApiService());
   final String currency;
   final num cashOut;
   final num discount;

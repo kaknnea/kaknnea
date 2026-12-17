@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../inventory/widgets/current_store_line.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/connectivity_provider.dart';
 import '../../../core/providers/me_provider.dart';
 import '../widgets/void_reason_dialog.dart';
 import '../../../core/services/api_service.dart';
@@ -270,6 +271,35 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final label = sale.invoiceNumber ?? '#${sale.id}';
     try {
+      if (sale.id < 0) {
+        final offlineReceipt = await ref
+            .read(receiptProvider.notifier)
+            .buildOfflineReceiptResponse(sale.id);
+        if (!mounted) return;
+        if (offlineReceipt == null) {
+          messenger.showSnackBar(
+              SnackBar(content: Text(l10n.receiptsScreenLoadReceiptFailed(label))));
+          return;
+        }
+        final vm = ReceiptViewModel.fromReceiptResponse(
+          offlineReceipt,
+          ref.read(appLanguageProvider),
+          l10n,
+          localKhrUsdRate: ref.read(khrUsdExchangeRateProvider),
+        );
+        final result = await ref.read(printServiceProvider).printReceiptViewModel(
+              context,
+              vm,
+              jobName: offlineReceipt.saleNumber ?? 'offline_receipt',
+              scaleOffset: ref.read(printFontScaleOffsetProvider),
+            );
+        if (!result.success && mounted) {
+          messenger.showSnackBar(SnackBar(
+              content: Text(result.failureText(
+                  l10n, l10n.receiptsScreenPrintReceiptFailed))));
+        }
+        return;
+      }
       // Fetch first, on its own, so a load failure gets its own message —
       // PrintService.printReceipt bundles "couldn't fetch the receipt" and
       // "couldn't reach the printer" into a single bool and can't tell
@@ -598,8 +628,19 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       final results = await mapBounded<int, ReceiptViewModel>(
         ids,
         (id) async {
-          final raw = await saleService.getReceipt(id);
-          final receipt = ReceiptResponse.fromJson(raw);
+          final ReceiptResponse receipt;
+          if (id < 0) {
+            final offlineReceipt = await ref
+                .read(receiptProvider.notifier)
+                .buildOfflineReceiptResponse(id);
+            if (offlineReceipt == null) {
+              throw StateError('Offline receipt #$id not found');
+            }
+            receipt = offlineReceipt;
+          } else {
+            final raw = await saleService.getReceipt(id);
+            receipt = ReceiptResponse.fromJson(raw);
+          }
           return ReceiptViewModel.fromReceiptResponse(receipt, language, l10n,
               localKhrUsdRate: localKhrUsdRate);
         },
@@ -1751,9 +1792,11 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                   // real, already-supported action.
                   // A CREDIT sale can be refunded too: the backend cancels debt
                   // first and only hands back cash already paid beyond that.
-                  if (receipt.status == 'PAID' ||
-                      receipt.status == 'CREDIT' ||
-                      receipt.status == 'PARTIALLY_REFUNDED')
+                  if (receipt.saleId > 0 &&
+                      ref.watch(connectivityStatusProvider).online &&
+                      (receipt.status == 'PAID' ||
+                          receipt.status == 'CREDIT' ||
+                          receipt.status == 'PARTIALLY_REFUNDED'))
                     TextButton.icon(
                       onPressed: () => _showRefundDialog(context, receipt),
                       icon: const Icon(Icons.replay, size: 16),
@@ -1763,7 +1806,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                           foregroundColor: Colors.redAccent),
                     ),
                   // Void of a completed sale = a full refund of everything paid, with a reason and VOID_SALE or a manager's approval.
-                  if (receipt.status == 'PAID')
+                  if (receipt.saleId > 0 &&
+                      ref.watch(connectivityStatusProvider).online &&
+                      receipt.status == 'PAID')
                     TextButton.icon(
                       key: const ValueKey('receipt-void'),
                       onPressed: () => _voidSale(receipt),
@@ -1774,7 +1819,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                           foregroundColor: Colors.redAccent),
                     ),
                   // collecting is its own right (CUSTOMERS_CREDIT_COLLECT)
-                  if (receipt.status == 'CREDIT' &&
+                  if (receipt.saleId > 0 &&
+                      ref.watch(connectivityStatusProvider).online &&
+                      receipt.status == 'CREDIT' &&
                       (receipt.remainingBalance ?? 0) > 0 &&
                       CustomersAccess.canCollect(ref.watch(currentUserProvider)))
                     TextButton.icon(
@@ -1792,7 +1839,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                   // this is limited to a ticket that was never actually
                   // paid; the backend rejects (with a clear message shown
                   // in the dialog) the one theoretical case that isn't.
-                  if (receipt.status == 'VOID')
+                  if (receipt.saleId > 0 &&
+                      ref.watch(connectivityStatusProvider).online &&
+                      receipt.status == 'VOID')
                     TextButton.icon(
                       onPressed: () => _showRestoreDialog(context, receipt),
                       icon: const Icon(Icons.restore, size: 16),
@@ -1808,9 +1857,29 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                     onSelected: (value) async {
                       if (value == 'print') {
                         final messenger = ScaffoldMessenger.of(context);
-                        final result = await ref
-                            .read(printServiceProvider)
-                            .printReceipt(context, receipt.saleId);
+                        final PrintOutcome result;
+                        if (receipt.saleId < 0) {
+                          final l10n = context.l10n;
+                          final vm = ReceiptViewModel.fromReceiptResponse(
+                            receipt,
+                            ref.read(appLanguageProvider),
+                            l10n,
+                            localKhrUsdRate: ref.read(khrUsdExchangeRateProvider),
+                          );
+                          result = await ref
+                              .read(printServiceProvider)
+                              .printReceiptViewModel(
+                                context,
+                                vm,
+                                jobName: receipt.saleNumber ?? 'offline_receipt',
+                                scaleOffset:
+                                    ref.read(printFontScaleOffsetProvider),
+                              );
+                        } else {
+                          result = await ref
+                              .read(printServiceProvider)
+                              .printReceipt(context, receipt.saleId);
+                        }
                         if (!result.success && mounted) {
                           messenger.showSnackBar(SnackBar(
                               content: Text(result.failureText(context.l10n,
@@ -1818,7 +1887,7 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                         }
                       } else if (value == 'savePdf') {
                         await _savePdf(receipt);
-                      } else if (value == 'email') {
+                      } else if (value == 'email' && receipt.saleId > 0) {
                         _showEmailDialog(context, receipt);
                       }
                     },
@@ -1839,7 +1908,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                               title: Text(context.l10n.receiptsScreenSavePdf),
                               dense: true,
                               contentPadding: EdgeInsets.zero)),
-                      PopupMenuItem(
+                      if (receipt.saleId > 0)
+                        PopupMenuItem(
                           value: 'email',
                           child: ListTile(
                               leading: const Icon(Icons.email, size: 20),

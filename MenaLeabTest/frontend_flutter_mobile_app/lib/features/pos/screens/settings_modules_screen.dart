@@ -21,7 +21,6 @@ import '../../../core/widgets/form_section_skeleton.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import 'printer_settings_page.dart';
 import '../providers/product_provider.dart';
-import '../services/printing/receipt_view_model.dart';
 import '../services/settings_service.dart';
 import '../widgets/change_password_dialog.dart';
 import '../widgets/change_username_dialog.dart';
@@ -139,14 +138,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     super.dispose();
   }
 
-  String _fmtMargin(double v) =>
-      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
-
-  double _parseMargin(String text) {
-    final v = double.tryParse(text.trim());
-    return (v == null || v < 0 || v > 20) ? 4.0 : v;
-  }
-
   Future<void> _loadPairingServer() async {
     final saved = await PairingServerOverride.load();
     if (!mounted) return;
@@ -182,29 +173,6 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     } finally {
       if (mounted) setState(() => _savingKhrUsdRate = false);
     }
-  }
-
-  ReceiptViewModel _sampleReceipt(AppLanguage language, AppLocalizations l10n) {
-    return ReceiptViewModel(
-      language: language,
-      businessName: l10n.appName,
-      invoiceNumber: 'TEST-0001',
-      date: '01/01/2026',
-      time: '12:00:00',
-      lines: [
-        ReceiptLineViewModel(
-          name: language.isKhmer ? 'ទំនិញសាកល្បង' : 'Test Item',
-          qty: 1,
-          unitPrice: 1.00,
-          lineTotal: 1.00,
-        ),
-      ],
-      subtotal: 1.00,
-      total: 1.00,
-      paidAmount: 1.00,
-      currencyCode: 'KHR',
-      footer: l10n.receiptThankYou,
-    );
   }
 
   Future<void> _load() async {

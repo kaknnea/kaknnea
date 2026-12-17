@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_mobile_app/core/providers/currency_provider.dart';
+import 'package:frontend_flutter_mobile_app/features/pos/models/cart_models.dart';
 import 'package:frontend_flutter_mobile_app/features/pos/models/customer_models.dart';
 import 'package:frontend_flutter_mobile_app/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_mobile_app/features/pos/providers/cart_provider.dart';
@@ -117,5 +118,49 @@ void main() {
     expect(find.text('Redeem Reward'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  test('cart discount clamps to subtotal minus per-item discounts', () {
+    final item = CartItem(
+      id: 'line-1',
+      product: Product.fromJson({
+        'id': 1,
+        'nameEn': 'Coffee',
+        'price': 10.0,
+        'active': true,
+        'sellable': true,
+      }),
+      qty: 1,
+      discountAmount: 3.0,
+      addedAt: 0,
+    );
+    final cart = CartState(
+      items: [item],
+      discount: 9.0,
+      discountType: DiscountType.fixed,
+    );
+    expect(cart.total, closeTo(7.0, 0.001));
+    expect(cart.discountAmount, closeTo(7.0, 0.001));
+    expect(cart.finalTotal, closeTo(0.0, 0.001));
+  });
+
+  test('tax-inclusive cart keeps grand total equal to net price', () {
+    final item = CartItem(
+      id: 'line-1',
+      product: Product.fromJson({
+        'id': 1,
+        'nameEn': 'Latte',
+        'price': 11.0,
+        'taxRate': 0.10,
+        'taxEnabled': true,
+        'active': true,
+        'sellable': true,
+      }),
+      qty: 1,
+      addedAt: 0,
+    );
+    final cart = CartState(items: [item], taxInclusive: true);
+    expect(cart.taxAmount, closeTo(1.0, 0.001));
+    expect(cart.finalTotal, closeTo(11.0, 0.001));
   });
 }

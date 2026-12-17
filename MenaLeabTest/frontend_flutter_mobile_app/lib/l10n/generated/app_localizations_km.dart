@@ -6861,4 +6861,247 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get enrollCodeInvalid =>
       'លេខកូដនោះមិនត្រឹមត្រូវទេ (មិនស្គាល់ ប្រើរួចហើយ ឬផុតកំណត់)។';
+
+  @override
+  String get authShowPassword => 'បង្ហាញពាក្យសម្ងាត់';
+
+  @override
+  String get authHidePassword => 'លាក់ពាក្យសម្ងាត់';
+
+  @override
+  String get offlineStatusOnline => 'មានអ៊ីនធឺណិត';
+
+  @override
+  String get offlineStatusOffline => 'គ្មានអ៊ីនធឺណិត';
+
+  @override
+  String offlineStatusOfflinePending(int count) {
+    return 'គ្មានអ៊ីនធឺណិត · $count';
+  }
+
+  @override
+  String offlineStatusSyncing(int count) {
+    return 'កំពុងធ្វើសមកាលកម្ម ($count)';
+  }
+
+  @override
+  String offlineStatusReLogin(int count) {
+    return 'ចូលម្តងទៀត · $count';
+  }
+
+  @override
+  String offlineStatusConflict(int count) {
+    return 'មានបញ្ហា · $count';
+  }
+
+  @override
+  String offlineStatusPending(int count) {
+    return 'រង់ចាំ · $count';
+  }
+
+  @override
+  String offlineStatusChipTooltip(String label) {
+    return 'ស្ថានភាពធ្វើសមកាលកម្មក្រៅបណ្តាញ៖ $label';
+  }
+
+  @override
+  String get offlineLocalBadge => 'រក្សាទុកក្នុងម៉ាស៊ីន';
+
+  @override
+  String get offlineSyncTitle => 'ការធ្វើសមកាលកម្ម និងឃ្លាំងសម្ងាត់ក្រៅបណ្តាញ';
+
+  @override
+  String get offlinePinUnlockTitle => 'ដោះសោដោយ PIN ក្រៅបណ្តាញ';
+
+  @override
+  String get offlinePinUnlockDescription =>
+      'ដោះសោដោយប្រើ PIN រហ័សរបស់អ្នកដើម្បីលក់បន្តពេលគ្មានអ៊ីនធឺណិត។ វិក្កយបត្រនឹងធ្វើសមកាលកម្មដោយស្វ័យប្រវត្តិពេលមានអ៊ីនធឺណិតវិញ។';
+
+  @override
+  String get offlinePinStaffAccount => 'គណនីបុគ្គលិក';
+
+  @override
+  String get offlinePinInputLabel => 'PIN រហ័ស (4-8 ខ្ទង់)';
+
+  @override
+  String get offlinePinHelper => 'បញ្ចូលលេខពី 4 ទៅ 8 ខ្ទង់';
+
+  @override
+  String get offlinePinUnlockAction => 'ដោះសោ';
+
+  @override
+  String get offlinePinExpiredError =>
+      'PIN ក្រៅបណ្តាញបានផុតកំណត់បន្ទាប់ពី 7 ថ្ងៃ — សូមចូលពេលមានអ៊ីនធឺណិតដើម្បីបន្ត។';
+
+  @override
+  String get offlinePinLockedOutError =>
+      'បញ្ចូលខុសច្រើនដងពេក។ សូមព្យាយាមម្តងទៀតពេលក្រោយ ឬចូលពេលមានអ៊ីនធឺណិត។';
+
+  @override
+  String offlinePinInvalidError(int attempts) {
+    return 'PIN មិនត្រឹមត្រូវ (នៅសល់ $attempts ដង)';
+  }
+
+  @override
+  String get offlinePinSetTitle => 'កំណត់ PIN រហ័សក្រៅបណ្តាញ';
+
+  @override
+  String get offlinePinUpdateTitle => 'កែប្រែ PIN រហ័សក្រៅបណ្តាញ';
+
+  @override
+  String get offlinePinNewLabel => 'PIN ថ្មី (4-8 ខ្ទង់)';
+
+  @override
+  String get offlinePinConfirmLabel => 'បញ្ជាក់ PIN';
+
+  @override
+  String get offlinePinRangeError => 'PIN ត្រូវមានពី 4 ទៅ 8 ខ្ទង់';
+
+  @override
+  String get offlinePinMismatchError => 'PIN មិនដូចគ្នាទេ';
+
+  @override
+  String get offlinePinSaveAction => 'រក្សាទុក PIN';
+
+  @override
+  String get offlinePinSavedSnackbar =>
+      'បានរក្សាទុក PIN ក្រៅបណ្តាញដោយសុវត្ថិភាព។';
+
+  @override
+  String get offlineReauthBanner =>
+      'សម័យចូលរបស់អ្នកបានផុតកំណត់ពេលគ្មានអ៊ីនធឺណិត។ ការលក់ដែលរង់ចាំត្រូវបានរក្សាទុកដោយសុវត្ថិភាព — សូមចូលពេលមានអ៊ីនធឺណិតដើម្បីធ្វើសមកាលកម្ម។';
+
+  @override
+  String get offlineReLoginAction => 'ចូលម្តងទៀត';
+
+  @override
+  String get offlineServerReachable => 'អាចភ្ជាប់ម៉ាស៊ីនមេបាន';
+
+  @override
+  String get offlineModeLabel => 'របៀបគ្មានអ៊ីនធឺណិត';
+
+  @override
+  String offlinePendingSummary(int count, String total) {
+    return 'កំពុងរង់ចាំ៖ $count ($total)';
+  }
+
+  @override
+  String offlineConflictsSummary(int count) {
+    return 'មានបញ្ហា៖ $count';
+  }
+
+  @override
+  String get offlinePinConfiguredSummary => 'បានកំណត់ PIN ក្រៅបណ្តាញ';
+
+  @override
+  String get offlinePinMissingSummary => 'មិនទាន់កំណត់ PIN ក្រៅបណ្តាញ';
+
+  @override
+  String offlineLastCatalogSync(String timestamp) {
+    return 'ការធ្វើសមកាលកម្មបញ្ជីទំនិញចុងក្រោយ៖ $timestamp';
+  }
+
+  @override
+  String get offlineNeverSynced => 'មិនទាន់ធ្វើសមកាលកម្មសម្រាប់ក្រៅបណ្តាញនៅឡើយ';
+
+  @override
+  String get offlineSyncNow => 'ធ្វើសមកាលកម្មឥឡូវ';
+
+  @override
+  String get offlineWarmCatalog => 'ទាញទុកបញ្ជីទំនិញក្រៅបណ្តាញ';
+
+  @override
+  String get offlineSetPinButton => 'កំណត់ PIN ក្រៅបណ្តាញ';
+
+  @override
+  String get offlineChangePinButton => 'ប្តូរ PIN ក្រៅបណ្តាញ';
+
+  @override
+  String get offlineExportUnsyncedJson => 'ចម្លង JSON ដែលមិនទាន់ធ្វើសមកាលកម្ម';
+
+  @override
+  String offlineCopiedUnsyncedSnackbar(int count) {
+    return 'បានចម្លង JSON វិក្កយបត្រ $count ទៅកាន់ក្ដារតម្បៀតខ្ទាស់។';
+  }
+
+  @override
+  String get offlineCatalogUpdatedSnackbar =>
+      'បានធ្វើបច្ចុប្បន្នភាពបញ្ជីទំនិញ និងការកំណត់ក្រៅបណ្តាញ។';
+
+  @override
+  String get offlineCatalogFailedSnackbar =>
+      'មិនអាចភ្ជាប់ម៉ាស៊ីនមេដើម្បីធ្វើបច្ចុប្បន្នភាពបានទេ។';
+
+  @override
+  String get offlineLedgerHeading => 'បញ្ជីវិក្កយបត្រក្រៅបណ្តាញ';
+
+  @override
+  String get offlineNoReceipts =>
+      'មិនទាន់មានវិក្កយបត្រក្រៅបណ្តាញនៅលើឧបករណ៍នេះទេ។';
+
+  @override
+  String get offlineStatusSyncedLabel => 'បានធ្វើសមកាលកម្ម';
+
+  @override
+  String get offlineStatusPendingLabel => 'កំពុងរង់ចាំ';
+
+  @override
+  String get offlineStatusSyncingLabel => 'កំពុងធ្វើសមកាលកម្ម';
+
+  @override
+  String get offlineStatusConflictLabel => 'មានបញ្ហាសមកាលកម្ម';
+
+  @override
+  String get offlineRetryAction => 'ព្យាយាមម្តងទៀត';
+
+  @override
+  String offlineLogoutUnsyncedWarning(int total, int pending, int conflict) {
+    return 'ការព្រមាន៖ ការលក់ក្រៅបណ្តាញចំនួន $total មិនទាន់បានធ្វើសមកាលកម្មជាមួយម៉ាស៊ីនមេនៅឡើយ ($pending កំពុងរង់ចាំ, $conflict មានបញ្ហា)។ ពួកវានៅរក្សាទុកដោយសុវត្ថិភាពលើឧបករណ៍នេះ ហើយនឹងធ្វើសមកាលកម្មពេលចូលលើកក្រោយ។';
+  }
+
+  @override
+  String get offlineCheckoutBanner =>
+      'របៀបគ្មានអ៊ីនធឺណិត៖ ការលក់នឹងត្រូវរក្សាទុកក្នុងម៉ាស៊ីន ហើយធ្វើសមកាលកម្មពេលមានអ៊ីនធឺណិត។';
+
+  @override
+  String get offlineTableBillBlocked =>
+      'ត្រូវការការភ្ជាប់អ៊ីនធឺណិតដើម្បីទូទាត់វិក្កយបត្រតុ។';
+
+  @override
+  String offlineServerTicketBlocked(int ticketId) {
+    return 'សំបុត្រ #$ticketId ពីម៉ាស៊ីនមេត្រូវការការភ្ជាប់អ៊ីនធឺណិតដើម្បីទូទាត់។';
+  }
+
+  @override
+  String get offlineLoyaltyBlocked =>
+      'ការប្តូររង្វាន់ភក្ដីភាពត្រូវការអ៊ីនធឺណិត។ ចុច «លុបចេញ» ឬភ្ជាប់អ៊ីនធឺណិតឡើងវិញដើម្បីបញ្ចប់ការទូទាត់។';
+
+  @override
+  String get offlineStatusReLoginNoCount => 'ចូលម្តងទៀត';
+
+  @override
+  String get offlineNoStoreSelected =>
+      'មិនទាន់មានហាងដែលបានជ្រើសរើសសម្រាប់លក់ក្រៅបណ្តាញទេ។ សូមភ្ជាប់អ៊ីនធឺណិត ហើយជ្រើសរើសហាង។';
+
+  @override
+  String shiftUnsyncedWarning(int pending, int conflict) {
+    return 'ការព្រមាន៖ ការលក់ក្រៅបណ្តាញ $pending កំពុងរង់ចាំ និង $conflict មានបញ្ហាមិនទាន់ធ្វើសមកាលកម្ម។ សូមធ្វើសមកាលកម្មមុនបិទវេនប្រសិនបើអាច។';
+  }
+
+  @override
+  String get offlineDiscountApprovalBlocked =>
+      'ការបញ្ចុះតម្លៃលើសដែនកំណត់ក្រៅបណ្តាញរបស់អ្នក។ សូមភ្ជាប់អ៊ីនធឺណិតដើម្បីសុំការអនុម័ត ឬបន្ថយការបញ្ចុះតម្លៃ។';
+
+  @override
+  String offlineServerSalePendingPayment(String invoice) {
+    return 'វិក្កយបត្រ $invoice ត្រូវបានបង្កើតលើម៉ាស៊ីនមេរួចហើយមុនពេលដាច់អ៊ីនធឺណិត។ សូមភ្ជាប់អ៊ីនធឺណិតឡើងវិញ ហើយចុច «ព្យាយាមម្តងទៀត» ដើម្បីបញ្ចប់ការទូទាត់។';
+  }
+
+  @override
+  String get offlineTableSelectionBlocked =>
+      'ការជ្រើសរើសតុត្រូវការការភ្ជាប់អ៊ីនធឺណិត។';
+
+  @override
+  String get offlineShiftRequiredBlocked =>
+      'ត្រូវការវេនលក់ដែលកំពុងបើកមុនពេលលក់ក្រៅបណ្តាញ។ សូមភ្ជាប់អ៊ីនធឺណិតដើម្បីបើកវេន។';
 }

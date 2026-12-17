@@ -18,6 +18,10 @@ User _$UserFromJson(Map<String, dynamic> json) => User(
       enabledModules: (json['enabledModules'] as List<dynamic>?)
           ?.map((e) => e as String)
           .toList(),
+      requireDevicePlacement: json['requireDevicePlacement'] as bool?,
+      requireDeviceRegisterBinding: json['requireDeviceRegisterBinding'] as bool?,
+      showPosDeviceControls: json['showPosDeviceControls'] as bool?,
+      requireDeviceSecret: json['requireDeviceSecret'] as bool?,
     );
 
 Map<String, dynamic> _$UserToJson(User instance) => <String, dynamic>{
@@ -28,6 +32,10 @@ Map<String, dynamic> _$UserToJson(User instance) => <String, dynamic>{
       'roles': instance.roles,
       'permissions': instance.permissions,
       'enabledModules': instance.enabledModules,
+      'requireDevicePlacement': instance.requireDevicePlacement,
+      'requireDeviceRegisterBinding': instance.requireDeviceRegisterBinding,
+      'showPosDeviceControls': instance.showPosDeviceControls,
+      'requireDeviceSecret': instance.requireDeviceSecret,
     };
 
 AuthResponse _$AuthResponseFromJson(Map<String, dynamic> json) => AuthResponse(

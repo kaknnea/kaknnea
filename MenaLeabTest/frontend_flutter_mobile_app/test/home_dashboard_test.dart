@@ -90,13 +90,19 @@ class _FakeFinance extends Fake implements FinanceService {
   return (container.read(appTierProvider), container.read(landingRouteProvider));
 }
 
-Future<_FakeReports> _pumpDashboard(WidgetTester tester, User user, {bool allStores = false, VoidCallback? onOpenRegister}) async {
+Future<_FakeReports> _pumpDashboard(WidgetTester tester, User user,
+    {bool allStores = false, int? storeCount, VoidCallback? onOpenRegister}) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = const Size(390, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   addTearDown(StoreScopedReads.reset);
-  FakeBackend({}, fallback: <Object>[]).install();
+  final count = storeCount ?? (allStores ? 2 : 1);
+  FakeBackend({
+    '/api/users/me/stores': [
+      for (var i = 1; i <= count; i++) {'id': i, 'name': 'Store $i', 'address': null},
+    ],
+  }, fallback: <Object>[]).install();
   final reports = _FakeReports();
   await tester.pumpWidget(ProviderScope(
     overrides: [
@@ -171,6 +177,16 @@ void main() {
       final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
       expect((bar.destinations[bar.selectedIndex] as NavigationDestination).label, _l10n.posDrawerRegister);
     });
+
+    testWidgets('tapping the Register bottom-bar tab clears "All stores"', (tester) async {
+      await openTab(tester, _user('OWNER'));
+      final container = ProviderScope.containerOf(tester.element(find.byType(AppShell)));
+      container.read(allStoresViewProvider.notifier).state = true;
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text(_l10n.posDrawerRegister));
+      await tester.pumpAndSettle();
+      expect(container.read(allStoresViewProvider), isFalse);
+    });
   });
 
   group('the Dashboard on a phone', () {
@@ -237,6 +253,16 @@ void main() {
       container.read(allStoresViewProvider.notifier).state = true;
       await tester.pumpAndSettle();
       expect(find.text(_l10n.dashboardStoreTitle), findsOneWidget);
+      expect(_tile('shifts'), findsOneWidget);
+    });
+
+    testWidgets('an all-stores user with only one store stays on Store Dashboard even if "All stores" was set', (tester) async {
+      await _pumpDashboard(tester, _user('OWNER'), allStores: true, storeCount: 1, onOpenRegister: () {});
+      final container = ProviderScope.containerOf(tester.element(find.byType(HomeDashboardScreen)));
+      container.read(allStoresViewProvider.notifier).state = true;
+      await tester.pumpAndSettle();
+      expect(find.text(_l10n.dashboardStoreTitle), findsOneWidget);
+      expect(find.text(_l10n.dashboardGlobalTitle), findsNothing);
       expect(_tile('shifts'), findsOneWidget);
     });
   });

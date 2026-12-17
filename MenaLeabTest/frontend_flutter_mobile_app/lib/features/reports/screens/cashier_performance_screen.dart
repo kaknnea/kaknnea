@@ -150,6 +150,7 @@ class _CashierPerformanceScreenState
         pageLabel: l10n.reportPdfPageLabel,
       );
 
+      if (!mounted) return;
       await outputReportPdf(context, pdfBytes, 'sales_by_cashier_report');
     } catch (e) {
       if (mounted) {

@@ -132,7 +132,7 @@ public class CreditCollectionService {
         if (existing != null) {
             return buildCollectResponse(customer, existing);
         }
-        Shift collectionShift = resolveShiftForCollection();
+        Shift collectionShift = resolveShiftForCollection(resolveSingleAllocationStoreId(request));
 
         List<CreditCollectionDtos.AllocationRow> rows;
         if (request.getAllocations() != null && !request.getAllocations().isEmpty()) {
@@ -203,18 +203,43 @@ public class CreditCollectionService {
         return receivingShift.getRegister() != null ? receivingShift.getRegister().getStore() : null;
     }
 
-    private Shift resolveShiftForCollection() {
+    private Long resolveSingleAllocationStoreId(CreditCollectionDtos.CollectRequest request) {
+        if (request == null || request.getAllocations() == null || request.getAllocations().isEmpty() || saleRepository == null) {
+            return null;
+        }
+        Long soleStoreId = null;
+        for (CreditCollectionDtos.AllocationInput input : request.getAllocations()) {
+            if (!"SALE".equalsIgnoreCase(input.getTargetType()) || input.getSaleId() == null) {
+                return null;
+            }
+            Long storeId = saleRepository.findById(input.getSaleId())
+                    .map(s -> s.getStore() != null ? s.getStore().getId()
+                            : (s.getShift() != null && s.getShift().getStore() != null ? s.getShift().getStore().getId() : null))
+                    .orElse(null);
+            if (storeId == null) {
+                return null;
+            }
+            if (soleStoreId == null) {
+                soleStoreId = storeId;
+            } else if (!soleStoreId.equals(storeId)) {
+                return null;
+            }
+        }
+        return soleStoreId;
+    }
+
+    private Shift resolveShiftForCollection(Long expectedStoreId) {
         var actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElse(null);
         // The shift of the cashier / register taking the money (never another store's shift).
         Shift currentShift = actor == null
                 ? null
-                : ShiftResolver.resolveReceivingShift(shiftRepository, actor, null, true);
+                : ShiftResolver.resolveReceivingShift(shiftRepository, actor, expectedStoreId, true);
         if (currentShift != null) {
             // resolve -> lock -> revalidate (see ShiftResolver#lockForReceiving)
             return ShiftResolver.lockForReceiving(shiftRepository, currentShift);
         }
         boolean shiftRequired = settingsResolver != null
-                ? settingsResolver.requireShift(settingsResolver.currentStoreId())
+                ? settingsResolver.requireShift(expectedStoreId != null ? expectedStoreId : settingsResolver.currentStoreId())
                 : businessSettingsRepository.findFirstByOrderByIdAsc().map(BusinessSettings::isRequireShiftForSales).orElse(true);
         if (shiftRequired) {
             throw new ApiException("Open a shift before collecting customer payments");

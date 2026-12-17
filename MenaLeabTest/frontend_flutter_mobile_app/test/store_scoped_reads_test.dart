@@ -10,18 +10,19 @@ RequestOptions _req(String method, String path, [Map<String, dynamic>? query]) =
 void main() {
   tearDown(StoreScopedReads.reset);
 
-  test('lists and store-scoped reports get the store; finance reports and writes do not', () {
+  test('lists, store-scoped reports and finance reports get the store; other reads and writes do not', () {
     StoreScopedReads.deviceStoreId = 4;
     for (final path in [
-      '/api/pos/sales', '/api/tables', '/api/tables/active', '/api/tables/stats', '/api/pos/reservations', '/api/pos/dining-sessions/open', '/api/pos/open-tickets', '/api/pos/held-tickets', '/api/pos/predefined-tickets', '/api/pos/predefined-tickets/occupancy', '/api/shifts', '/api/shifts/history', '/api/shifts/pending-approval', '/api/purchase-orders',
+      '/api/pos/sales', '/api/pos/sales/active-shift', '/api/tables', '/api/tables/active', '/api/tables/stats', '/api/pos/reservations', '/api/pos/dining-sessions/open', '/api/pos/open-tickets', '/api/pos/held-tickets', '/api/pos/predefined-tickets', '/api/pos/predefined-tickets/occupancy', '/api/shifts', '/api/shifts/active', '/api/shifts/current', '/api/shifts/history', '/api/shifts/pending-approval', '/api/shifts/x-report/current', '/api/expenses', '/api/other-incomes', '/api/purchase-orders',
       '/api/purchase-returns', '/api/goods-receipts', '/api/purchases', '/api/purchase-rfqs', '/api/supplier-invoices',
       '/api/reports/daily', '/api/reports/sales', '/api/reports/monthly', '/api/reports/stock-movements',
+      '/api/reports/profit-loss', '/api/reports/income', '/api/reports/purchase-cost', '/api/reports/inventory-valuation',
     ]) {
       final o = _req('GET', path);
       StoreScopedReads.addTo(o);
       expect(o.queryParameters['storeId'], 4, reason: path);
     }
-    for (final path in ['/api/reports/expense', '/api/reports/profit-loss', '/api/reports/income', '/api/pos/sales/5/receipt', '/api/products']) {
+    for (final path in ['/api/reports/expense', '/api/pos/sales/5/receipt', '/api/products']) {
       final o = _req('GET', path);
       StoreScopedReads.addTo(o);
       expect(o.queryParameters.containsKey('storeId'), isFalse, reason: path);
@@ -29,6 +30,19 @@ void main() {
     final post = _req('POST', '/api/purchase-orders');
     StoreScopedReads.addTo(post);
     expect(post.queryParameters.containsKey('storeId'), isFalse);
+  });
+
+  test('"All stores" leaves the store off the finance reports and expenses lists too', () {
+    StoreScopedReads.deviceStoreId = 4;
+    StoreScopedReads.allStoresView = true;
+    for (final path in ['/api/reports/profit-loss', '/api/reports/income', '/api/reports/purchase-cost', '/api/expenses', '/api/other-incomes']) {
+      final o = _req('GET', path);
+      StoreScopedReads.addTo(o);
+      expect(o.queryParameters.containsKey('storeId'), isFalse, reason: path);
+    }
+    final list = _req('GET', '/api/shifts');
+    StoreScopedReads.addTo(list);
+    expect(list.queryParameters['storeId'], 4);
   });
 
   test('nothing is added while no store is known, and a store the caller chose is kept', () {

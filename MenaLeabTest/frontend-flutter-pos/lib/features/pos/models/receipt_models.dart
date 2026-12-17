@@ -182,6 +182,59 @@ class ReceiptResponse {
       customerLoyaltyPoints: json['customerLoyaltyPoints'] as int?,
     );
   }
+
+  /// Serializes this receipt back into the JSON shape accepted by [fromJson],
+  /// used to persist full offline receipt snapshots (modifiers, discounts,
+  /// exchange rates, cashier/customer details) across restarts.
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'businessName': businessName,
+        'address': address,
+        'phone': phone,
+        'website': website,
+        'currency': currency,
+        'footer': footer,
+        'taxIdLine': taxIdLine,
+        'saleId': saleId,
+        'saleNumber': saleNumber,
+        'shiftId': shiftId,
+        'storeId': storeId,
+        'createdAt': createdAt,
+        'cashierName': cashierName,
+        'storeName': storeName,
+        'customerName': customerName,
+        'customerPhone': customerPhone,
+        'tableId': tableId,
+        'tableNumber': tableNumber,
+        'orderMode': orderMode,
+        'status': status,
+        'lines': lines.map((l) => l.toJson()).toList(),
+        'payments': payments.map((p) => p.toJson()).toList(),
+        'subtotal': subtotal,
+        'taxAmount': taxAmount,
+        'discountAmount': discountAmount,
+        'deliveryCharge': deliveryCharge,
+        'otherCharge': otherCharge,
+        'total': total,
+        'paidAmount': paidAmount,
+        'changeAmount': changeAmount,
+        'refundedAmount': refundedAmount,
+        'voided': voided,
+        'voidedAt': voidedAt,
+        'voidReason': voidReason,
+        'voidedBy': voidedBy,
+        'voidApprover': voidApprover,
+        'qrImageData': qrImageData,
+        'logoUrl': logoUrl,
+        'exchangeRateKhr': exchangeRateKhr,
+        'creditDueAt': creditDueAt,
+        'creditExpiresAt': creditExpiresAt,
+        'creditStatus': creditStatus,
+        'remainingBalance': remainingBalance,
+        'redeemedRewardName': redeemedRewardName,
+        'pointsRedeemed': pointsRedeemed,
+        'pointsEarned': pointsEarned,
+        'customerLoyaltyPoints': customerLoyaltyPoints,
+      };
 }
 
 /// A single line item on a receipt.
@@ -233,6 +286,20 @@ class ReceiptLine {
       modifierSummary: json['modifierSummary'] as String?,
     );
   }
+
+  /// Serializes this line back into the JSON shape accepted by [fromJson].
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'saleLineId': saleLineId,
+        'nameEn': nameEn,
+        'nameKm': nameKm,
+        'qty': qty,
+        'unitSymbol': unitSymbol,
+        'unitPrice': unitPrice,
+        'lineTotal': lineTotal,
+        'refundedQty': refundedQty,
+        'modifierAmount': modifierAmount,
+        'modifierSummary': modifierSummary,
+      };
 }
 
 /// A single payment on a receipt.
@@ -248,4 +315,10 @@ class ReceiptPayment {
       amount: (json['amount'] as num?)?.toDouble() ?? 0,
     );
   }
+
+  /// Serializes this payment back into the JSON shape accepted by [fromJson].
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'method': method,
+        'amount': amount,
+      };
 }

@@ -46,6 +46,12 @@ public class ShiftService {
     private final StoreScopeGuard storeScope;
     private final com.kaknnea.pos.security.AuthorityService authorityService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PlatformSecurityPolicyService platformSecurityPolicyService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.repository.UserStoreRepository userStoreRepository;
+
     public ShiftService(ShiftRepository shiftRepository, UserRepository userRepository,
             StoreRepository storeRepository, CashEventRepository cashEventRepository, SaleRepository saleRepository, AuditService auditService,
             CashEventService cashEventService,
@@ -93,9 +99,9 @@ public class ShiftService {
     @Transactional(readOnly = true)
     public ShiftDtos.ShiftResponse getCurrentShift() {
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
-        // The caller's OPEN shift for the register named by X-Register-Id (or their only open shift).
+        // The caller's OPEN shift for the register named by X-Register-Id, or scoped by storeId / device store.
         // Never "the newest shift of any store": ambiguity yields null instead of a guess.
-        Shift current = ShiftResolver.resolveReceivingShift(shiftRepository, actor, null, false);
+        Shift current = ShiftResolver.resolveReceivingShift(shiftRepository, actor, resolveLookupStoreId(), false);
         return current == null ? null : toResponse(current);
     }
 
@@ -112,15 +118,45 @@ public class ShiftService {
         if (bound != null && request.getRegisterId() != null && !bound.equals(request.getRegisterId())) {
             throw new ApiException("This device is bound to a different register than the one requested");
         }
+        Store store;
+        Register register;
         if (bound != null) {
             request.setRegisterId(bound);
-        } else if (request.getRegisterId() == null) {
-            // An unbound device naming no register: nothing is guessed (no "only register", no auto-created MAIN). A manager binds the
-            // device first. (An explicit registerId of an unbound caller stays the administrative path, authorized by resolveStore.)
-            throw new com.kaknnea.pos.exception.DeviceNotRegisteredException();
+            store = resolveStore(request, actor);
+            register = registerService.resolveForOpen(store, request.getRegisterId());
+        } else if (request.getRegisterId() != null) {
+            store = resolveStore(request, actor);
+            register = registerService.resolveForOpen(store, request.getRegisterId());
+        } else {
+            boolean requireBinding = platformSecurityPolicyService == null
+                    || platformSecurityPolicyService.isRequireDeviceRegisterBinding();
+            if (requireBinding) {
+                // An unbound device naming no register: nothing is guessed (no "only register", no auto-created MAIN).
+                // A manager binds the device first. (An explicit registerId stays the administrative path.)
+                throw new com.kaknnea.pos.exception.DeviceNotRegisteredException();
+            }
+            store = resolveStore(request, actor);
+            Long storeId = store.getId();
+            Shift alreadyOpen = shiftRepository.findByOpenedByIdAndStatus(actor.getId(), "OPEN").stream()
+                    .filter(s -> storeId.equals(storeIdOfShift(s)))
+                    .findFirst()
+                    .orElse(null);
+            if (alreadyOpen != null) {
+                String regCode = alreadyOpen.getRegister() != null ? alreadyOpen.getRegister().getCode() : ("#" + alreadyOpen.getId());
+                throw new ApiException("You already have an open shift on register " + regCode);
+            }
+            Shift pendingApproval = shiftRepository.findByOpenedByIdAndStatus(actor.getId(), "PENDING_APPROVAL").stream()
+                    .filter(s -> storeId.equals(storeIdOfShift(s)))
+                    .findFirst()
+                    .orElse(null);
+            if (pendingApproval != null) {
+                String regCode = pendingApproval.getRegister() != null
+                        ? pendingApproval.getRegister().getCode()
+                        : ("#" + pendingApproval.getId());
+                throw new ApiException("Your shift on register " + regCode + " is waiting for manager approval");
+            }
+            register = registerService.resolveOrProvisionDefaultForOpen(store);
         }
-        Store store = resolveStore(request);
-        Register register = registerService.resolveForOpen(store, request.getRegisterId());
         // A register has one drawer: one active (OPEN or PENDING_APPROVAL) shift at a time. The database also
         // enforces this (uk_shifts_active_register), so two simultaneous opens cannot both succeed.
         if (!shiftRepository.findByRegisterIdAndStatusIn(register.getId(), ShiftResolver.ACTIVE_STATUSES).isEmpty()) {
@@ -494,15 +530,43 @@ public class ShiftService {
      */
     @Transactional(readOnly = true)
     public Shift findActiveShift(User actor) {
-        Shift open = ShiftResolver.resolveReceivingShift(shiftRepository, actor, null, false);
+        Long expectedStoreId = resolveLookupStoreId();
+        Shift open = ShiftResolver.resolveReceivingShift(shiftRepository, actor, expectedStoreId, false);
         if (open != null) {
             return open;
         }
         Long registerId = ShiftResolver.effectiveRegisterId();
         List<Shift> pending = registerId != null
                 ? shiftRepository.findByRegisterIdAndStatusIn(registerId, java.util.Set.of("PENDING_APPROVAL"))
-                : shiftRepository.findByOpenedByIdAndStatus(actor.getId(), "PENDING_APPROVAL");
+                : shiftRepository.findByOpenedByIdAndStatus(actor.getId(), "PENDING_APPROVAL").stream()
+                        .filter(s -> expectedStoreId == null || expectedStoreId.equals(storeIdOfShift(s)))
+                        .toList();
         return pending.size() == 1 ? pending.get(0) : null;
+    }
+
+    /** Optional store disambiguation (`?storeId=`) for unbound multi-store devices when no register is bound. */
+    private Long resolveLookupStoreId() {
+        Long deviceStoreId = ShiftResolver.assignedDeviceStoreId();
+        if (deviceStoreId != null) {
+            return deviceStoreId;
+        }
+        var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (!(attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra)) {
+            return null;
+        }
+        String raw = sra.getRequest().getParameter("storeId");
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            long requested = Long.parseLong(raw.trim());
+            if (storeAccess != null && !storeAccess.canUseStore(requested)) {
+                throw new AccessDeniedException("Not authorized for this store");
+            }
+            return requested;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 
     private ShiftDtos.ShiftResponse toResponse(Shift shift) {
@@ -660,7 +724,7 @@ public class ShiftService {
      *       not an authorization for any inventory request.</li>
      * </ul>
      */
-    private Store resolveStore(ShiftDtos.OpenShiftRequest request) {
+    private Store resolveStore(ShiftDtos.OpenShiftRequest request, User actor) {
         Long storeId = request.getStoreId();
         if (ShiftResolver.boundRegisterId() != null) {
             if (storeId == null && request.getRegisterId() != null) {
@@ -682,6 +746,16 @@ public class ShiftService {
             return store;
         } else if (storeId != null) {
             return storeAccess.requireStoreAccess(storeId);
+        }
+        Long deviceStoreId = ShiftResolver.assignedDeviceStoreId();
+        if (deviceStoreId != null) {
+            return storeAccess.requireStoreAccess(deviceStoreId);
+        }
+        if (userStoreRepository != null && actor != null && actor.getId() != null) {
+            List<Long> assigned = userStoreRepository.findActiveStoreIdsByUserId(actor.getId());
+            if (assigned.size() == 1) {
+                return storeAccess.requireStoreAccess(assigned.get(0));
+            }
         }
         List<Store> stores = storeRepository.findAll();
         if (stores.isEmpty()) {

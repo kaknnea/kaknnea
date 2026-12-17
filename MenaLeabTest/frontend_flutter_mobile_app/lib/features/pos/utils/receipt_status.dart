@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import 'credit_status.dart';
 
@@ -37,14 +38,14 @@ Color receiptStatusColor(String status, {String? creditStatus}) {
   if (status == 'CREDIT') return creditStatusColor(creditStatus);
   switch (status) {
     case 'PAID':
-      return Colors.green;
+      return PosTheme.successBannerFill;
     case 'VOID':
-      return Colors.red;
+      return PosTheme.errorBannerFill;
     case 'REFUNDED':
     case 'PARTIALLY_REFUNDED':
-      return Colors.orange;
+      return PosTheme.warningBannerFill;
     default:
-      return Colors.grey;
+      return const Color(0xFF4B5563);
   }
 }
 

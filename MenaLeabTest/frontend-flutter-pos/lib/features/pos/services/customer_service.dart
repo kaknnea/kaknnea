@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/storage/offline_database.dart';
 import '../models/customer_models.dart';
 
 /// Abstract service for customer operations in POS.
@@ -23,14 +24,24 @@ class ApiCustomerService extends CustomerService {
 
   @override
   Future<List<Customer>> listCustomers({String query = ''}) async {
-    final response = await _api.get<List<dynamic>>(
-      '/api/customers',
-      queryParameters: {'q': query},
-    );
-    return response
-        .cast<Map<String, dynamic>>()
-        .map(Customer.fromJson)
-        .toList();
+    try {
+      final response = await _api.get<List<dynamic>>(
+        '/api/customers',
+        queryParameters: {'q': query},
+      );
+      return response
+          .cast<Map<String, dynamic>>()
+          .map(Customer.fromJson)
+          .toList();
+    } on NetworkUnavailableException {
+      try {
+        final cached =
+            await OfflineDatabase.instance.queryCachedCustomers(query: query);
+        return cached.map(Customer.fromJson).toList();
+      } catch (_) {
+        rethrow;
+      }
+    }
   }
 
   @override
@@ -38,6 +49,15 @@ class ApiCustomerService extends CustomerService {
     try {
       final response = await _api.get<Map<String, dynamic>>('/api/customers/$id');
       return Customer.fromJson(response);
+    } on NetworkUnavailableException {
+      try {
+        final cached = await OfflineDatabase.instance.queryCachedCustomers();
+        for (final row in cached) {
+          final c = Customer.fromJson(row);
+          if (c.id == id) return c;
+        }
+      } catch (_) {}
+      rethrow;
     } on ApiException catch (e) {
       if (e.statusCode == 404) return null;
       rethrow;

@@ -16,6 +16,10 @@ class AdminUser {
     required this.permissions,
     this.allStoresAccess = false,
     this.enabledModules,
+    this.requireDevicePlacement = false,
+    this.requireDeviceRegisterBinding = true,
+    this.showPosDeviceControls = true,
+    this.requireDeviceSecret,
   });
 
   factory AdminUser.fromJson(final Map<String, dynamic> json) => AdminUser(
@@ -27,6 +31,10 @@ class AdminUser {
         permissions: ((json['permissions'] as List<dynamic>?) ?? const []).cast<String>(),
         allStoresAccess: json['allStoresAccess'] == true,
         enabledModules: json['enabledModules'] is List ? (json['enabledModules'] as List<dynamic>).cast<String>() : null,
+        requireDevicePlacement: json['requireDevicePlacement'] == true,
+        requireDeviceRegisterBinding: json['requireDeviceRegisterBinding'] != false,
+        showPosDeviceControls: json['showPosDeviceControls'] != false,
+        requireDeviceSecret: json['requireDeviceSecret'] as bool?,
       );
 
   final int id;
@@ -42,6 +50,12 @@ class AdminUser {
 
   /// Vendor-enabled licensed feature modules (zero-execution client gating).
   final List<String>? enabledModules;
+
+  /// Platform POS device/register security & UI policies (`GET /api/auth/me`).
+  final bool requireDevicePlacement;
+  final bool requireDeviceRegisterBinding;
+  final bool showPosDeviceControls;
+  final bool? requireDeviceSecret;
 
   bool get isSuperAdmin => roles.contains('SUPER_ADMIN');
 
@@ -65,6 +79,10 @@ class AdminUser {
         'permissions': permissions,
         'allStoresAccess': allStoresAccess,
         if (enabledModules != null) 'enabledModules': enabledModules,
+        'requireDevicePlacement': requireDevicePlacement,
+        'requireDeviceRegisterBinding': requireDeviceRegisterBinding,
+        'showPosDeviceControls': showPosDeviceControls,
+        if (requireDeviceSecret != null) 'requireDeviceSecret': requireDeviceSecret,
       };
 }
 

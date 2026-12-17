@@ -207,6 +207,72 @@ void main() {
       expect(find.text(cart), findsOneWidget);
     });
   });
+
+  group('Flexible / Easy Mode (requireDeviceRegisterBinding = false)', () {
+    testWidgets('when StorePolicy.requireDeviceRegisterBinding is false, unbound cashier opens POS immediately', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWith((ref) => _cashier),
+          deviceRegisterServiceProvider.overrideWithValue(FakeDeviceService((_) => unboundDeviceJson)),
+          storePolicyProvider.overrideWith((ref) => const StorePolicy(requireDeviceRegisterBinding: false)),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate],
+          supportedLocales: [Locale('en')],
+          home: DeviceBindingGate(child: Scaffold(body: Text(cart))),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text(cart), findsOneWidget);
+      expect(find.byKey(const ValueKey('device-gate-unbound-cashier')), findsNothing);
+    });
+
+    testWidgets('when /api/devices/current says requireRegisterBinding=false, unbound cashier opens POS immediately', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWith((ref) => _cashier),
+          deviceRegisterServiceProvider.overrideWithValue(FakeDeviceService((_) => <String, dynamic>{
+                'terminalId': 'term-easy-1',
+                'knownDevice': true,
+                'bound': false,
+                'requireRegisterBinding': false,
+              })),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate],
+          supportedLocales: [Locale('en')],
+          home: DeviceBindingGate(child: Scaffold(body: Text(cart))),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text(cart), findsOneWidget);
+    });
+
+    testWidgets('when binding is required but showPosDeviceControls=false, Open Setup link is hidden to avoid No Access', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWith((ref) => _manager),
+          deviceRegisterServiceProvider.overrideWithValue(FakeDeviceService((_) => unboundDeviceJson)),
+          storePolicyProvider.overrideWith((ref) => const StorePolicy(
+                requireDeviceRegisterBinding: true,
+                showPosDeviceControls: false,
+              )),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: [AppLocalizations.delegate, GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate],
+          supportedLocales: [Locale('en')],
+          home: DeviceBindingGate(child: Scaffold(body: Text(cart))),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('device-gate-unbound-manager')), findsOneWidget);
+      expect(find.byKey(const ValueKey('device-gate-quick-bind')), findsOneWidget);
+      expect(find.byKey(const ValueKey('device-gate-open-setup')), findsNothing);
+    });
+  });
 }
 
 class _BindableFakeDeviceService extends DeviceRegisterService {

@@ -369,11 +369,6 @@ class _ItemManagementScreenState extends ConsumerState<ItemManagementScreen> {
     );
   }
 
-  /// Shown in place of the whole item list on first load (`!_hasLoadedOnce`
-  /// while `state.isLoading`) — same Card/toolbar chrome as [_buildItemList]
-  /// (so the header/search bar don't jump into existence once data
-  /// arrives), with [_SkeletonItemRow]s standing in for the not-yet-loaded
-  /// product rows.
   /// Phone list: search, status filter and sort chips on top, one tile per
   /// item (tap edits, long-press selects for deleting), and an Add button.
   /// The desktop table with its paging controls is not used here.
@@ -711,55 +706,6 @@ String _productTypeLabel(BuildContext context, String type) {
     case 'SALE_ITEM':
     default:
       return context.l10n.itemManagementProductTypeSaleItem;
-  }
-}
-
-/// Bone-shaped stand-in for [_ItemManagementScreenState._buildItemRow] —
-/// checkbox gutter, circular image, name/subtitle lines, price + status
-/// badge — shown (via [Skeletonizer]) while the product list is loading.
-class _SkeletonItemRow extends StatelessWidget {
-  const _SkeletonItemRow();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Column(
-      children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 28, vertical: 18),
-          child: Row(
-            children: [
-              SizedBox(width: 42, child: Bone.icon(size: 20)),
-              SizedBox(width: 12),
-              Bone.circle(size: 48),
-              SizedBox(width: 22),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Bone.text(width: 160, fontSize: 16),
-                    SizedBox(height: 5),
-                    Bone.text(width: 100, fontSize: 14),
-                  ],
-                ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Bone.text(width: 60, fontSize: 15),
-                  SizedBox(height: 4),
-                  Bone(
-                    width: 64,
-                    height: 20,
-                    borderRadius: BorderRadius.all(Radius.circular(20)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        Divider(height: 1),
-      ],
-    );
   }
 }
 

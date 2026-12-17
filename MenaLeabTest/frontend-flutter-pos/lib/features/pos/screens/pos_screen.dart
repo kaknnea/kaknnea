@@ -23,6 +23,7 @@ import '../widgets/product_grid.dart';
 import '../widgets/product_modifier_sheet.dart';
 import '../widgets/cart_panel.dart';
 import '../../../core/providers/store_context_provider.dart';
+import '../../../core/widgets/connectivity_status_chip.dart';
 import '../../../core/widgets/store_context_badge.dart';
 import '../../../core/widgets/store_register_badge.dart';
 import '../../../core/widgets/terminal_store_banner.dart';
@@ -624,6 +625,7 @@ class _PosAppBarState extends ConsumerState<_PosAppBar> {
       actions: [
         // Where this terminal works: the active store and the register it is bound to (read-only).
         const StoreRegisterBadge(),
+        const ConnectivityStatusChip(),
         IconButton(
           key: const ValueKey('pos-refresh-button'),
           tooltip: l10n.commonRetry,

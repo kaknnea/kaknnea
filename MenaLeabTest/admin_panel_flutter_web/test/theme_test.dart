@@ -72,12 +72,16 @@ void main() {
       expect(IconTheme.of(icon).color, Theme.of(switcher).colorScheme.onSurface);
     });
 
-    testWidgets('so does a locked user\'s store badge', (tester) async {
+    testWidgets('a single-store locked user hides the store badge on the App Bar', (tester) async {
       await pumpAdmin(tester, allStoresAccess: false, myStores: [{'id': 1, 'name': 'Branch'}], extra: _themes());
-      final Finder badge = find.byKey(const ValueKey('store-locked-badge'));
-      final ColorScheme scheme = Theme.of(tester.element(badge)).colorScheme;
-      expect(tester.widget<Chip>(badge).backgroundColor, scheme.surface);
-      expect(tester.widget<Icon>(find.descendant(of: badge, matching: find.byIcon(Icons.store_outlined))).color, scheme.onSurface);
+      expect(find.byKey(const ValueKey('store-locked-badge')), findsNothing);
+      expect(find.byKey(const ValueKey('store-switcher')), findsNothing);
+    });
+
+    testWidgets('a single-store OWNER hides StoreSwitcher AND still paints their store colour', (tester) async {
+      await pumpAdmin(tester, allStoresAccess: true, myStores: [{'id': 1, 'name': 'Central'}], extra: _themes());
+      expect(find.byKey(const ValueKey('store-switcher')), findsNothing);
+      expect(_seedOnScreen(tester), _primaryOf(_red));
     });
 
     testWidgets('a primary button is filled with it', (tester) async {
@@ -148,10 +152,10 @@ void main() {
   });
 
   group('a user locked to their store', () {
-    testWidgets('one store: its colour, without any choice to make', (tester) async {
+    testWidgets('one store: its colour, without any choice to make or store badge on app bar', (tester) async {
       await pumpAdmin(tester, allStoresAccess: false, myStores: [{'id': 1, 'name': 'Branch'}], extra: _themes());
       expect(_seedOnScreen(tester), _primaryOf(_red));
-      expect(find.byKey(const ValueKey('store-locked-badge')), findsOneWidget);
+      expect(find.byKey(const ValueKey('store-locked-badge')), findsNothing);
     });
 
     testWidgets('several stores: no single store to take a colour from', (tester) async {

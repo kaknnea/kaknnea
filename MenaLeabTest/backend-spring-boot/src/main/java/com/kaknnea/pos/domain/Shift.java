@@ -71,4 +71,7 @@ public class Shift {
 
     @Column(name = "status", nullable = false, length = 20)
     private String status;
+
+    @Column(name = "client_ref", length = 64, unique = true)
+    private String clientRef;
 }

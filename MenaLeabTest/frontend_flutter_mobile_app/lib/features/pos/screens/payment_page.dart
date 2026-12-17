@@ -1,24 +1,39 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../services/sale_approvals.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/connectivity_provider.dart';
 import '../../../core/providers/currency_provider.dart';
+import '../../../core/providers/me_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
+import '../../../core/services/api_service.dart';
+import '../../../core/services/approval_coordinator.dart';
+import '../../../core/services/store_scoped_reads.dart';
+import '../../../core/services/terminal_id_service.dart';
+import '../../../core/storage/offline_database.dart';
+import '../../../core/sync/outbox_sync_worker.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../models/cart_models.dart';
+import '../models/dining_session_models.dart';
 import '../models/payment_models.dart';
+import '../models/receipt_models.dart';
 import '../providers/cart_provider.dart';
 import '../providers/customer_provider.dart';
 import '../providers/dining_session_provider.dart';
 import '../providers/held_ticket_provider.dart';
+import '../providers/product_provider.dart';
 import '../providers/receipt_provider.dart';
-import '../models/dining_session_models.dart';
+import '../providers/shift_provider.dart';
+import '../services/offline_checkout_service.dart';
 import '../services/print_actions.dart';
+import '../services/sale_approvals.dart';
 import '../services/sale_service.dart';
 import '../utils/auto_print_runner.dart';
 
@@ -71,9 +86,12 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
   double? _received; // in the store currency
 
   SaleResponse? _sale;
+  SaleResponse? _pendingServerSale;
+  ReceiptResponse? _offlineReceipt;
   SessionBillReceipt? _sessionReceipt;
   bool _printing = false;
   double _change = 0;
+  bool _requireShiftForSales = false;
 
   bool get _isSession => widget.sessionId != null;
 
@@ -88,6 +106,25 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
           if (mounted && rates.isNotEmpty) setState(() => _rates = rates);
         })
         .catchError((_) {});
+    unawaited(_loadOfflinePolicy());
+  }
+
+  Future<void> _loadOfflinePolicy() async {
+    if (kIsWeb) return;
+    try {
+      final db = ref.read(offlineDatabaseProvider);
+      final storeId =
+          StoreScopedReads.currentStoreId ??
+          ref.read(selectedStoreIdProvider) ??
+          int.tryParse(await db.getMetadata('last_bootstrap_store_id') ?? '');
+      if (storeId == null || storeId <= 0) return;
+      final cachedSettings = await db.getCachedSettings(storeId);
+      final requireShift =
+          cachedSettings?['requireShiftForSales'] as bool? ?? false;
+      if (mounted && requireShift != _requireShiftForSales) {
+        setState(() => _requireShiftForSales = requireShift);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -119,12 +156,13 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
 
   bool get _canCharge =>
       _phase == _Phase.idle &&
-      _total > 0 &&
-      (_method != PaymentMethod.cash || _short == 0);
+      _total >= 0 &&
+      (_total <= 0.005 || _method != PaymentMethod.cash || _short == 0);
 
   /// Cash may be tendered above the total; the backend records the tendered
-  /// amount and works out the change.
+  /// amount and works out the change. `$0.00` comps send empty payments.
   List<Map<String, dynamic>> _payments() {
+    if (_total <= 0.005) return const <Map<String, dynamic>>[];
     final tendered = _method == PaymentMethod.cash ? _received : null;
     final amount = (tendered != null && tendered > _total) ? tendered : _total;
     return [
@@ -161,7 +199,7 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(context.l10n.paymentScreenSaleFailed('$e')),
-          backgroundColor: PosTheme.errorRed,
+          backgroundColor: PosTheme.errorBannerFill,
           action: SnackBarAction(
             label: context.l10n.commonRetry,
             textColor: Colors.white,
@@ -173,10 +211,19 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
   }
 
   Future<void> _paySession(double change) async {
+    final l10n = context.l10n;
+    if (!kIsWeb && !ref.read(connectivityStatusProvider).online) {
+      throw ApiException(l10n.offlineTableBillBlocked);
+    }
     final id = widget.sessionId!;
-    final receipt = await ref
-        .read(diningSessionsProvider.notifier)
-        .payOpenBill(id, _payments(), customerId: widget.customerId);
+    final SessionBillReceipt receipt;
+    try {
+      receipt = await ref
+          .read(diningSessionsProvider.notifier)
+          .payOpenBill(id, _payments(), customerId: widget.customerId);
+    } on NetworkUnavailableException {
+      throw ApiException(l10n.offlineTableBillBlocked);
+    }
     // payOpenBill refreshed the session list; the session's tickets are now
     // PAID too, so reload the held list or they linger on the Tickets tab as
     // plain tickets until a manual refresh.
@@ -207,12 +254,173 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
     unawaited(_autoPrint());
   }
 
+  String? _offlineBlockerMessage(
+    BuildContext context,
+    CartState cart,
+    bool isLocalHeldTicket, {
+    bool? requireShiftOverride,
+  }) {
+    final l10n = context.l10n;
+    if (widget.sessionId != null || widget.tableId != null || cart.tableId != null) {
+      return l10n.offlineTableBillBlocked;
+    }
+    if (cart.redeemedRewardId != null) {
+      return l10n.offlineLoyaltyBlocked;
+    }
+    if (widget.heldTicketId != null && !isLocalHeldTicket) {
+      return l10n.offlineServerTicketBlocked(widget.heldTicketId!);
+    }
+    final user = ref.read(currentUserProvider);
+    if (user != null) {
+      final t = SaleApprovals.totals(<String, dynamic>{
+        'lines': widget.saleLines ?? const <Map<String, dynamic>>[],
+        'invoiceDiscount': cart.discountAmount,
+      });
+      if (ApprovalRules.discountNeedsApproval(
+        user,
+        ref.read(storePolicyProvider),
+        t.discount,
+        t.gross,
+      )) {
+        return l10n.offlineDiscountApprovalBlocked;
+      }
+    }
+    final requireShift = requireShiftOverride ?? _requireShiftForSales;
+    if (requireShift && ref.read(shiftProvider).currentShift == null) {
+      return l10n.offlineShiftRequiredBlocked;
+    }
+    return null;
+  }
+
+  void _throwIfNotOfflineEligible(
+    CartState cart,
+    bool isLocalHeldTicket, {
+    bool? requireShiftOverride,
+  }) {
+    final blocker = _offlineBlockerMessage(
+      context,
+      cart,
+      isLocalHeldTicket,
+      requireShiftOverride: requireShiftOverride,
+    );
+    if (blocker != null) {
+      throw ApiException(blocker);
+    }
+  }
+
+  Future<void> _completeOffline({
+    required CartState cartSnapshot,
+    required List<CartItem> saleItems,
+    required OrderMode orderMode,
+    required List<Map<String, dynamic>> payments,
+    required double change,
+    required bool isLocalHeldTicket,
+  }) async {
+    _throwIfNotOfflineEligible(cartSnapshot, isLocalHeldTicket);
+    final db = ref.read(offlineDatabaseProvider);
+    final storeId =
+        StoreScopedReads.currentStoreId ??
+        ref.read(selectedStoreIdProvider) ??
+        int.tryParse(await db.getMetadata('last_bootstrap_store_id') ?? '');
+    if (storeId == null || storeId <= 0) {
+      if (!mounted) return;
+      throw ApiException(context.l10n.offlineNoStoreSelected);
+    }
+    final cachedSettings = await db.getCachedSettings(storeId);
+    final requireShift =
+        cachedSettings?['requireShiftForSales'] as bool? ?? false;
+    if (!mounted) return;
+    _throwIfNotOfflineEligible(
+      cartSnapshot,
+      isLocalHeldTicket,
+      requireShiftOverride: requireShift,
+    );
+    final terminalId = await TerminalIdService.getOrCreate();
+    final user = ref.read(currentUserProvider);
+    final shiftId = ref.read(shiftProvider).currentShift?.id;
+
+    final result = await OfflineCheckoutService(
+      database: ref.read(offlineDatabaseProvider),
+    ).completeOfflineCheckout(
+      clientRef: _clientRef,
+      terminalId: terminalId,
+      storeId: storeId,
+      shiftId: shiftId,
+      cashierName: user?.fullName ?? 'Staff',
+      offlineCashierEmail: user?.email,
+      cart: cartSnapshot,
+      saleLinesPayload: widget.saleLines ?? const <Map<String, dynamic>>[],
+      paymentsPayload: payments,
+      customerId: widget.customerId,
+      localHeldTicketId: isLocalHeldTicket ? widget.heldTicketId!.toString() : null,
+    );
+
+    if (!mounted) return;
+    final soldByProduct = <int, double>{};
+    for (final item in cartSnapshot.items) {
+      soldByProduct[item.product.id] =
+          (soldByProduct[item.product.id] ?? 0) + item.qty.toDouble();
+    }
+    ref.read(productsProvider.notifier).decrementLocalStock(soldByProduct);
+
+    if (widget.waitingNumber > 0) {
+      try {
+        await ref.read(waitingNumberServiceProvider).saveWaitingTicket(
+              waitingNumber: widget.waitingNumber,
+              items: saleItems,
+              orderMode: orderMode,
+              status: WaitingTicketStatus.paid,
+              total: result.saleResponse.grandTotal,
+            );
+        ref.invalidate(waitingTicketsProvider);
+      } catch (_) {}
+    }
+
+    await ref.read(cartProvider.notifier).clear(releaseWaitingNumber: false);
+    if (isLocalHeldTicket) {
+      try {
+        await ref
+            .read(waitingNumberServiceProvider)
+            .completeOrder(widget.heldTicketId!);
+      } catch (_) {}
+      unawaited(ref.read(heldTicketProvider.notifier).loadHeldTickets());
+    }
+    await ref.read(outboxSyncWorkerProvider).refreshQueueCounts();
+    if (!mounted) return;
+    setState(() {
+      _sale = result.saleResponse;
+      _offlineReceipt = result.receiptResponse;
+      _change = change;
+      _phase = _Phase.completed;
+    });
+    unawaited(
+      ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true),
+    );
+    unawaited(_autoPrint());
+  }
+
   Future<void> _payCart(double change) async {
     final cart = ref.read(cartProvider);
     final saleItems = List<CartItem>.from(cart.items);
     final orderMode = cart.orderMode;
     final saleService = ref.read(saleServiceProvider);
     final payments = _payments();
+    final isLocalHeldTicket =
+        widget.heldTicketId != null && widget.heldTicketId! < 0;
+
+    if (!kIsWeb &&
+        _pendingServerSale == null &&
+        !ref.read(connectivityStatusProvider).online) {
+      await _completeOffline(
+        cartSnapshot: cart,
+        saleItems: saleItems,
+        orderMode: orderMode,
+        payments: payments,
+        change: change,
+        isLocalHeldTicket: isLocalHeldTicket,
+      );
+      return;
+    }
 
     final request = <String, dynamic>{
       'lines': widget.saleLines ?? [],
@@ -228,92 +436,131 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
         'redeemedRewardId': cart.redeemedRewardId,
     };
 
-    final created = widget.heldTicketId != null
-        ? await updateSaleApproved(ref, widget.heldTicketId!, request)
-        : await createSaleApproved(ref, request);
+    try {
+      final created = _pendingServerSale ??
+          ((widget.heldTicketId != null && !isLocalHeldTicket)
+              ? await updateSaleApproved(ref, widget.heldTicketId!, request)
+              : await createSaleApproved(ref, request));
+      _pendingServerSale = created;
 
-    // The server computes the real total. If it differs from what the cashier
-    // was shown, stop and let them review it before any money is taken.
-    if ((created.grandTotal - _total).abs() > 0.005) {
-      if (!mounted) return;
-      setState(() {
-        _total = created.grandTotal;
-        _received = null;
-        _cashCtl.clear();
-        _phase = _Phase.idle;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.l10n.paymentScreenTotalChanged(
-              formatAmount(created.grandTotal, _currency),
-            ),
-          ),
-          backgroundColor: PosTheme.warningAmber,
-        ),
-      );
-      return;
-    }
-
-    final paid = await saleService.paySale(created.id, payments);
-    if (!mounted) return;
-
-    if (widget.heldTicketId != null) {
-      await ref
-          .read(heldTicketProvider.notifier)
-          .markTicketPaid(widget.heldTicketId!);
-    }
-    if (widget.waitingNumber > 0) {
-      try {
-        await ref
-            .read(waitingNumberServiceProvider)
-            .saveWaitingTicket(
-              waitingNumber: widget.waitingNumber,
-              items: saleItems,
-              orderMode: orderMode,
-              status: WaitingTicketStatus.paid,
-              total: _total,
-              orderId: created.id,
-            );
-        ref.invalidate(waitingTicketsProvider);
-      } catch (e) {
-        // Payment already succeeded; the waiting ticket is a convenience.
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                context.l10n.paymentScreenWaitingTicketSaveFailed('$e'),
+      // The server computes the real total. If it differs from what the cashier
+      // was shown, stop and let them review it before any money is taken.
+      if ((created.grandTotal - _total).abs() > 0.005) {
+        if (!mounted) return;
+        setState(() {
+          _total = created.grandTotal;
+          _received = null;
+          _cashCtl.clear();
+          _phase = _Phase.idle;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.l10n.paymentScreenTotalChanged(
+                formatAmount(created.grandTotal, _currency),
               ),
-              backgroundColor: PosTheme.warningAmber,
             ),
-          );
+            backgroundColor: PosTheme.warningBannerFill,
+          ),
+        );
+        return;
+      }
+
+      final paid = await saleService.paySale(created.id, payments);
+      _pendingServerSale = null;
+      if (!mounted) return;
+
+      if (isLocalHeldTicket) {
+        await ref
+            .read(heldTicketProvider.notifier)
+            .releaseTicketById(widget.heldTicketId!);
+      }
+      if (widget.heldTicketId != null) {
+        await ref
+            .read(heldTicketProvider.notifier)
+            .markTicketPaid(widget.heldTicketId!);
+      }
+      if (widget.waitingNumber > 0) {
+        try {
+          await ref
+              .read(waitingNumberServiceProvider)
+              .saveWaitingTicket(
+                waitingNumber: widget.waitingNumber,
+                items: saleItems,
+                orderMode: orderMode,
+                status: WaitingTicketStatus.paid,
+                total: _total,
+                orderId: created.id,
+              );
+          ref.invalidate(waitingTicketsProvider);
+        } catch (e) {
+          // Payment already succeeded; the waiting ticket is a convenience.
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  context.l10n.paymentScreenWaitingTicketSaveFailed('$e'),
+                ),
+                backgroundColor: PosTheme.warningBannerFill,
+              ),
+            );
+          }
         }
       }
+      await ref.read(cartProvider.notifier).clear(releaseWaitingNumber: false);
+      if (widget.customerId != null) {
+        ref.invalidate(customerByIdProvider(widget.customerId!));
+      }
+      if (!mounted) return;
+      setState(() {
+        _sale = paid;
+        _offlineReceipt = null;
+        _change = change;
+        _phase = _Phase.completed;
+      });
+      // The new receipt belongs on the Receipts tab right away, not only once
+      // the cashier taps the tab or pulls to refresh.
+      unawaited(
+        ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true),
+      );
+      unawaited(_autoPrint());
+    } on NetworkUnavailableException {
+      if (_pendingServerSale != null) {
+        final refLabel = _pendingServerSale!.invoiceNumber ??
+            '#${_pendingServerSale!.id}';
+        throw ApiException(
+          mounted
+              ? context.l10n.offlineServerSalePendingPayment(refLabel)
+              : 'Sale $refLabel was already created on the server.',
+        );
+      }
+      if (kIsWeb) rethrow;
+      await _completeOffline(
+        cartSnapshot: cart,
+        saleItems: saleItems,
+        orderMode: orderMode,
+        payments: payments,
+        change: change,
+        isLocalHeldTicket: isLocalHeldTicket,
+      );
     }
-    await ref.read(cartProvider.notifier).clear(releaseWaitingNumber: false);
-    if (widget.customerId != null) {
-      ref.invalidate(customerByIdProvider(widget.customerId!));
-    }
-    if (!mounted) return;
-    setState(() {
-      _sale = paid;
-      _change = change;
-      _phase = _Phase.completed;
-    });
-    // The new receipt belongs on the Receipts tab right away, not only once
-    // the cashier taps the tab or pulls to refresh.
-    unawaited(
-      ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true),
-    );
-    unawaited(_autoPrint());
   }
 
   Future<PrintResult> _printNow() {
     final session = _sessionReceipt;
+    final offline = _offlineReceipt;
     final actions = ref.read(printActionsProvider);
-    return session != null
-        ? actions.printPaidSession(context, session)
-        : actions.printSale(context, _sale!.id);
+    if (session != null) {
+      return actions.printPaidSession(context, session);
+    }
+    if (offline != null) {
+      return actions.printReceiptResponse(
+        context,
+        offline,
+        jobName: 'offline_${_sale!.invoiceNumber ?? _clientRef}',
+      );
+    }
+    return actions.printSale(context, _sale!.id);
   }
 
   /// Prints by hand from the done screen; shows exactly what went wrong.
@@ -367,6 +614,13 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
     if (_phase == _Phase.completed) return _completed(context);
 
     final busy = _phase == _Phase.submitting;
+    final isOffline = !kIsWeb && !ref.watch(connectivityStatusProvider).online;
+    final cartSnapshot = ref.watch(cartProvider);
+    final isLocalHeldTicket =
+        widget.heldTicketId != null && widget.heldTicketId! < 0;
+    final offlineBlocker = isOffline
+        ? _offlineBlockerMessage(context, cartSnapshot, isLocalHeldTicket)
+        : null;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.paymentScreenTotalDue)),
       body: AbsorbPointer(
@@ -374,6 +628,54 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (isOffline) ...[
+              Semantics(
+                liveRegion: true,
+                child: Container(
+                  key: const ValueKey('payment-offline-banner'),
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: (offlineBlocker != null
+                            ? PosTheme.errorRed
+                            : PosTheme.warningAmber)
+                        .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: offlineBlocker != null
+                          ? PosTheme.errorTextOf(context)
+                          : PosTheme.warningTextOf(context),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: Icon(
+                          offlineBlocker != null
+                              ? Icons.cloud_off
+                              : Icons.info_outline,
+                          color: offlineBlocker != null
+                              ? PosTheme.errorTextOf(context)
+                              : PosTheme.warningTextOf(context),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          offlineBlocker ?? l10n.offlineCheckoutBanner,
+                          style: TextStyle(
+                            color: offlineBlocker != null
+                                ? PosTheme.errorTextOf(context)
+                                : PosTheme.warningTextOf(context),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             Center(
               child: Column(
                 children: [
@@ -545,7 +847,7 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
                 Icon(
                   Icons.check_circle,
                   size: 88,
-                  color: PosTheme.primaryGreen,
+                  color: PosTheme.successTextOf(context),
                 ),
                 const SizedBox(height: 12),
                 Text(

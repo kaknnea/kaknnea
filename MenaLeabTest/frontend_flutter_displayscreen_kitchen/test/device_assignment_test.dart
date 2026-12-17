@@ -36,5 +36,15 @@ void main() {
         isFalse,
       );
     });
+
+    test('flexible mode (requireDevicePlacement=false) allows known unplaced devices without blocking', () {
+      final d = DeviceAssignment.fromJson(<String, dynamic>{
+        'terminalId': 'T-3',
+        'knownDevice': true,
+        'requireDevicePlacement': false,
+        'device': <String, dynamic>{'storeId': null},
+      });
+      expect(d.assigned, isTrue);
+    });
   });
 }

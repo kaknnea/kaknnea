@@ -34,14 +34,14 @@ Color creditStatusColor(String? status) {
   switch (status) {
     case 'OVERDUE':
     case 'EXPIRED':
-      return PosTheme.errorRed;
+      return PosTheme.errorBannerFill;
     case 'PAID':
-      return PosTheme.primaryGreen;
+      return PosTheme.successBannerFill;
     case 'CANCELLED':
-      return PosTheme.textSecondary;
+      return const Color(0xFF4B5563);
     case 'OPEN':
     case 'PARTIALLY_PAID':
     default:
-      return PosTheme.warningAmber;
+      return PosTheme.warningBannerFill;
   }
 }

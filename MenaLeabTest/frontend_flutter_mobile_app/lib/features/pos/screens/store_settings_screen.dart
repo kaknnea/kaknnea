@@ -46,6 +46,7 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
   Map<String, dynamic>? _store; // GET /api/settings/store
   Map<String, dynamic>? _company; // GET /api/settings/company ('values')
   String? _error;
+  String? _storeError;
   bool _loading = true;
   bool _saving = false;
 
@@ -82,26 +83,30 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _storeError = null;
     });
+    final api = ref.read(apiServiceProvider);
+    final int? storeId = StoreScopedReads.currentStoreId;
+    // Load store and company settings independently so a missing single store never blocks company defaults.
     try {
-      final api = ref.read(apiServiceProvider);
-      final int? storeId = StoreScopedReads.currentStoreId;
       _store = await api.get<Map<String, dynamic>>('/api/settings/store',
           queryParameters: storeId == null ? null : <String, dynamic>{'storeId': storeId});
-      if (_canEditCompany) {
+    } catch (e) {
+      _store = null;
+      _storeError = '$e';
+    }
+    if (_canEditCompany) {
+      try {
         final company = await api.get<Map<String, dynamic>>('/api/settings/company');
         _company = ((company['values'] as Map?) ?? const {}).cast<String, dynamic>();
-      }
-      _fill();
-      if (!mounted) return;
-      setState(() => _loading = false);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
+      } catch (e) {
+        _company = null;
         _error = '$e';
-        _loading = false;
-      });
+      }
     }
+    _fill();
+    if (!mounted) return;
+    setState(() => _loading = false);
   }
 
   void _fill() {
@@ -359,12 +364,12 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
       appBar: AppBar(title: Text(l10n.storeSettingsTitle)),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _store == null
+          : (_store == null && !(_canEditCompany && _company != null))
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text(_error == null ? l10n.storeSettingsLoadFailed : l10n.storeSettingsChooseStore, textAlign: TextAlign.center),
+                      Text((_storeError ?? _error) == null ? l10n.storeSettingsLoadFailed : l10n.storeSettingsChooseStore, textAlign: TextAlign.center),
                       const SizedBox(height: 12),
                       OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: Text(l10n.commonRetry)),
                     ]),
@@ -382,13 +387,16 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
                         FilledButton(key: const ValueKey('company-settings-save'), onPressed: _saving ? null : _saveCompany, child: Text(l10n.storeSettingsSave)),
                         key: const ValueKey('company-settings-section'),
                       ),
-                    _section(
-                      l10n.storeSettingsThisStore('${_store!['storeName'] ?? ''}'),
-                      null,
-                      [for (final s in _settings) _storeField(s)],
-                      FilledButton(key: const ValueKey('store-settings-save'), onPressed: _saving ? null : _saveStore, child: Text(l10n.storeSettingsSave)),
-                      key: const ValueKey('store-settings-section'),
-                    ),
+                    if (_store != null)
+                      _section(
+                        l10n.storeSettingsThisStore('${_store!['storeName'] ?? ''}'),
+                        null,
+                        [for (final s in _settings) _storeField(s)],
+                        FilledButton(key: const ValueKey('store-settings-save'), onPressed: _saving ? null : _saveStore, child: Text(l10n.storeSettingsSave)),
+                        key: const ValueKey('store-settings-section'),
+                      )
+                    else if (_storeError != null)
+                      Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(l10n.storeSettingsChooseStore)),
                   ],
                 ),
     );

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/services/api_service.dart';
 import '../models/dining_session_models.dart';
 import '../services/dining_session_service.dart';
 
@@ -49,6 +50,8 @@ class DiningSessionsNotifier extends StateNotifier<DiningSessionsState> {
     try {
       final sessions = await service.listOpen();
       state = state.copyWith(loading: false, sessions: sessions);
+    } on NetworkUnavailableException {
+      state = state.copyWith(loading: false, sessions: const [], error: null);
     } catch (e) {
       state = state.copyWith(loading: false, error: e.toString());
     }

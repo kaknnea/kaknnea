@@ -161,6 +161,15 @@ public class PolicyGate {
         }
     }
 
+    /** Non-throwing check for offline sale replay: reports whether an already-paid offline discount exceeded policy. */
+    public boolean isDiscountOverLimit(BigDecimal discount, BigDecimal gross, Long storeId) {
+        if (discount == null || discount.signum() <= 0 || mayDiscountOverLimit()) {
+            return false;
+        }
+        return !(mayDiscount() && gross != null && gross.signum() > 0
+                && discount.multiply(new BigDecimal("100")).compareTo(gross.multiply(policy.discountLimitPercent(storeId))) <= 0);
+    }
+
     /** True when violations are refused (ENFORCE mode). */
     public boolean enforcing() {
         return policy.mode() == SecurityPolicyService.Mode.ENFORCE;

@@ -1,6 +1,5 @@
 import 'dart:math';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/product_models.dart';
 import '../../../core/services/api_service.dart';
 

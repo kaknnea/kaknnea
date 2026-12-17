@@ -132,8 +132,18 @@ class DrawerPermissions {
   static const Set<String> everyone = <String>{'my-account', 'no-access'};
 
   /// May [user] open the drawer entry [routeName]? An entry not listed here is hidden (a new page must be mapped on purpose).
-  static bool canOpen(final User? user, final String routeName) {
+  static bool canOpen(
+    final User? user,
+    final String routeName, {
+    final bool showPosDeviceControls = true,
+  }) {
     if (everyone.contains(routeName)) return user != null;
+    if (!showPosDeviceControls) {
+      if (routeName == 'register-device' || routeName == 'devices') return false;
+      if (routeName == 'stores-registers' && !(user?.hasModule(ModuleKeys.selfServiceBranches) ?? false)) {
+        return false;
+      }
+    }
     if (routeName == 'stores-registers') {
       final bool allowed = (user?.hasModule(ModuleKeys.selfServiceTerminals) ?? false) ||
           (user?.hasModule(ModuleKeys.selfServiceBranches) ?? false);

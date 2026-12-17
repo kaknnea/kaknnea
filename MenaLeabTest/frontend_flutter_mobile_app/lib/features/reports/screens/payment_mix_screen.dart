@@ -146,6 +146,7 @@ class _PaymentMixScreenState extends ConsumerState<PaymentMixScreen> {
         pageLabel: l10n.reportPdfPageLabel,
       );
 
+      if (!mounted) return;
       await outputReportPdf(context, pdfBytes, 'sales_by_payment_type_report');
     } catch (e) {
       if (mounted) {

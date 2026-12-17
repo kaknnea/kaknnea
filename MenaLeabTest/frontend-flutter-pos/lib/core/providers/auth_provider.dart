@@ -40,22 +40,27 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
     try {
       final authResponse =
           await _authService.login(email, password, terminalId: terminalId);
+      isOfflineSession = false;
       state = AsyncValue.data(authResponse.user);
     } catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);
-      // Rethrow so callers (login_screen.dart's own try/catch) can tell a
-      // failed login apart from a successful one. Swallowing this here
-      // meant `await ref.read(authProvider.notifier).login(...)` always
-      // completed without throwing regardless of outcome, so the screen's
-      // `Navigator.pushReplacementNamed('/pos')` ran unconditionally right
-      // after it — a failed login (bad credentials, unreachable server,
-      // whatever) silently landed the cashier on PosScreen anyway, logged
-      // out, with no visible error at all.
       rethrow;
     }
   }
 
+  bool isOfflineSession = false;
+
+  /// Unlocks the local POS UI using a verified Offline Quick PIN when the
+  /// server is unreachable or the JWT has expired offline.
+  Future<void> unlockOffline(final User user) async {
+    isOfflineSession = true;
+    await _authService.restoreOfflineUser(user);
+    if (!mounted) return;
+    state = AsyncValue.data(user);
+  }
+
   Future<void> logout() async {
+    isOfflineSession = false;
     await _authService.logout();
     state = const AsyncValue.data(null);
   }

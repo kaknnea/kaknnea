@@ -33,9 +33,12 @@ class DashboardDates {
   }
 }
 
-/// True when an all-stores user is looking at every store together ("All stores" in the switcher): the Global Dashboard.
+/// True when an all-stores user with multiple stores is looking at every store together ("All stores" in the switcher): the Global Dashboard.
 final Provider<bool> dashboardAllStoresProvider = Provider<bool>(
-  (ref) => ref.watch(storePolicyProvider.select((p) => p.allStoresAccess)) && ref.watch(allStoresViewProvider),
+  (ref) =>
+      ref.watch(storePolicyProvider.select((p) => p.allStoresAccess)) &&
+      ref.watch(allStoresViewProvider) &&
+      ref.watch(storeContextProvider.select((c) => !c.isReady || c.stores.length > 1)),
 );
 
 void _followStore(Ref ref) {

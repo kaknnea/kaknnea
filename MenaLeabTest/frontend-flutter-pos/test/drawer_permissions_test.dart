@@ -656,5 +656,14 @@ void main() {
         expect(DrawerPermissions.route.containsKey(r) || DrawerPermissions.everyone.contains(r), isTrue, reason: r);
       }
     });
+
+    test('showPosDeviceControls=false hides register-device, devices, and terminal-only stores-registers', () {
+      final owner = _user('OWNER');
+      expect(DrawerPermissions.canOpen(owner, 'register-device', showPosDeviceControls: true), isTrue);
+      expect(DrawerPermissions.canOpen(owner, 'register-device', showPosDeviceControls: false), isFalse);
+      expect(DrawerPermissions.canOpen(owner, 'devices', showPosDeviceControls: false), isFalse);
+      expect(DrawerPermissions.canOpen(owner, 'shifts', showPosDeviceControls: false), isTrue);
+      expect(DrawerPermissions.canOpen(owner, 'pos', showPosDeviceControls: false), isTrue);
+    });
   });
 }

@@ -14,6 +14,10 @@ class User extends Equatable {
     required this.roles,
     this.permissions,
     this.enabledModules,
+    this.requireDevicePlacement,
+    this.requireDeviceRegisterBinding,
+    this.showPosDeviceControls,
+    this.requireDeviceSecret,
   });
 
   factory User.fromJson(final Map<String, dynamic> json) =>
@@ -25,6 +29,10 @@ class User extends Equatable {
   final List<String> roles;
   final List<String>? permissions;
   final List<String>? enabledModules;
+  final bool? requireDevicePlacement;
+  final bool? requireDeviceRegisterBinding;
+  final bool? showPosDeviceControls;
+  final bool? requireDeviceSecret;
 
   bool get isSuperAdmin => roles.contains('SUPER_ADMIN');
   bool hasModule(final String? moduleKey) =>
@@ -33,7 +41,19 @@ class User extends Equatable {
   Map<String, dynamic> toJson() => _$UserToJson(this);
 
   @override
-  List<Object?> get props => <Object?>[id, email, username, fullName, roles, permissions, enabledModules];
+  List<Object?> get props => <Object?>[
+        id,
+        email,
+        username,
+        fullName,
+        roles,
+        permissions,
+        enabledModules,
+        requireDevicePlacement,
+        requireDeviceRegisterBinding,
+        showPosDeviceControls,
+        requireDeviceSecret,
+      ];
 }
 
 @JsonSerializable()

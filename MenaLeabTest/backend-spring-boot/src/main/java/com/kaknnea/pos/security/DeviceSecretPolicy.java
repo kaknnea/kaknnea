@@ -4,6 +4,8 @@ import com.kaknnea.pos.domain.Device;
 import com.kaknnea.pos.exception.CodedApiException;
 import com.kaknnea.pos.repository.DeviceRepository;
 import com.kaknnea.pos.service.DeviceEnrollmentService;
+import com.kaknnea.pos.service.PlatformSecurityPolicyService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -29,6 +31,9 @@ public class DeviceSecretPolicy {
     private final DeviceRepository devices;
     private final boolean required;
 
+    @Autowired(required = false)
+    private PlatformSecurityPolicyService securityPolicyService;
+
     public DeviceSecretPolicy(DeviceRepository devices, @Value("${app.security.require-device-secret:false}") boolean required) {
         this.devices = devices;
         this.required = required;
@@ -46,7 +51,10 @@ public class DeviceSecretPolicy {
             }
             return;
         }
-        if (required) {
+        boolean enforceEnrollment = securityPolicyService != null
+                ? securityPolicyService.isRequireDeviceSecret()
+                : required;
+        if (enforceEnrollment) {
             throw new CodedApiException(NOT_ENROLLED, "This device is not enrolled. Ask a system administrator for an enrollment code.");
         }
     }

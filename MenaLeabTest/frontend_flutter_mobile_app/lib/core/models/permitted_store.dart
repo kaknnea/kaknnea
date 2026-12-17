@@ -52,6 +52,14 @@ class PermittedStore extends Equatable {
   StoreFeatures get effectiveFeatures =>
       features ?? StoreFeatures.forType(StoreType.parse(storeType));
 
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'name': name,
+    if (address != null) 'address': address,
+    if (storeType != null) 'storeType': storeType,
+    if (features != null) 'features': features!.toJson(),
+  };
+
   @override
   List<Object?> get props => <Object?>[id, name, address, storeType, features];
 }

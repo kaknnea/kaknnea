@@ -344,6 +344,25 @@ class _TicketCard extends ConsumerWidget {
                       visualDensity: VisualDensity.compact,
                       label: Text(l10n.heldTicketsUnpaidBadge),
                     ),
+                    if (ticket.localOnly || ticket.id < 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: PosTheme.warningAmber.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          l10n.offlineLocalBadge,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: PosTheme.warningTextOf(context),
+                          ),
+                        ),
+                      ),
                     if (kitchenStatus != null)
                       Chip(
                         visualDensity: VisualDensity.compact,
@@ -385,7 +404,10 @@ class _TicketCard extends ConsumerWidget {
                 ),
               ],
             ),
-            if (kitchenEnabled && kitchenStatus == null) ...[
+            if (kitchenEnabled &&
+                kitchenStatus == null &&
+                !ticket.localOnly &&
+                ticket.id > 0) ...[
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: onSendToKitchen,

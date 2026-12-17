@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/utils/financial_access.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../reports/models/report_models.dart';
@@ -43,9 +44,9 @@ class _FinanceEntriesScreenState extends ConsumerState<FinanceEntriesScreen> {
 
   bool get _isExpense => widget.kind == FinanceKind.expense;
 
-  /// Seeing the list is the report permission; changing it is separate, so an
-  /// accountant can read expenses without being offered add / edit / delete.
+  /// Seeing the list is the section's view right; changing it is separate, and "All stores" is read-only (a new entry needs one store).
   bool get _canManage {
+    if (ref.watch(allStoresViewProvider)) return false;
     final user = ref.watch(currentUserProvider);
     return _isExpense
         ? FinancialAccess.canManageExpenses(user)
@@ -166,6 +167,11 @@ class _FinanceEntriesScreenState extends ConsumerState<FinanceEntriesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool>(allStoresViewProvider, (_, __) {
+      Future.microtask(() {
+        if (mounted) _load();
+      });
+    });
     final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(

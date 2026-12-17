@@ -17,16 +17,20 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
       // app boot straight into PosScreen and only fail on the first API
       // call — checking the JWT's `exp` claim here catches it up front.
       final token = await _authService.getToken();
+      if (!mounted) return;
       if (token == null || isJwtExpired(token)) {
         if (token != null) {
           await _authService.logout();
         }
+        if (!mounted) return;
         state = const AsyncValue.data(null);
         return;
       }
       final user = await _authService.getCurrentUser();
+      if (!mounted) return;
       state = AsyncValue.data(user);
     } catch (error, stackTrace) {
+      if (!mounted) return;
       state = AsyncValue.error(error, stackTrace);
     }
   }
@@ -43,6 +47,7 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
         password,
         terminalId: terminalId,
       );
+      isOfflineSession = false;
       state = AsyncValue.data(authResponse.user);
     } catch (error, stackTrace) {
       state = AsyncValue.error(error, stackTrace);
@@ -58,7 +63,19 @@ class AuthNotifier extends StateNotifier<AsyncValue<User?>> {
     }
   }
 
+  bool isOfflineSession = false;
+
+  /// Unlocks the local POS UI using a verified Offline Quick PIN when the
+  /// server is unreachable or the JWT has expired offline.
+  Future<void> unlockOffline(final User user) async {
+    isOfflineSession = true;
+    await _authService.restoreOfflineUser(user);
+    if (!mounted) return;
+    state = AsyncValue.data(user);
+  }
+
   Future<void> logout() async {
+    isOfflineSession = false;
     await _authService.logout();
     state = const AsyncValue.data(null);
   }

@@ -140,6 +140,7 @@ class FeatureGate {
       case 'stores-branches':
         return ModuleKeys.selfServiceBranches;
       // Self-Service Terminal / Device Management
+      case 'register-device':
       case 'devices':
         return ModuleKeys.selfServiceTerminals;
       // Activity & Security Audit Logs (vendor-controlled)

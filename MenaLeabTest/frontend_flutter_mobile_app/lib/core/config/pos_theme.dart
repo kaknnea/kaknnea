@@ -63,6 +63,22 @@ class PosTheme {
   static const Color warningAmber = Color(0xFFFFA000);
   static const Color successGreen = Color(0xFF43A047);
 
+  /// High-contrast WCAG 2.2 AA fills (>= 4.5:1 against white) for badges,
+  /// status pills, and snackbars.
+  static const Color errorBannerFill = Color(0xFFB91C1C);
+  static const Color warningBannerFill = Color(0xFFB45309);
+  static const Color successBannerFill = Color(0xFF00695C);
+
+  /// High-contrast WCAG 2.2 AA foregrounds for text & icons on theme surfaces.
+  static Color warningTextOf(BuildContext context) =>
+      _isDark(context) ? const Color(0xFFFCD34D) : const Color(0xFF92400E);
+
+  static Color errorTextOf(BuildContext context) =>
+      _isDark(context) ? const Color(0xFFFCA5A5) : const Color(0xFFB91C1C);
+
+  static Color successTextOf(BuildContext context) =>
+      _isDark(context) ? const Color(0xFF5EEAD4) : const Color(0xFF00695C);
+
   // ── Theme-aware colors ──────────────────────────────────────────
   // The constants above are fixed to the light palette — every widget
   // that reads them directly ignores dark mode entirely. These `xOf`

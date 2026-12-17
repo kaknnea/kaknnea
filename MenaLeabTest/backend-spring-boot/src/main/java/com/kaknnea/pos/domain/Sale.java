@@ -468,4 +468,18 @@ public class Sale extends BaseEntity {
      */
     @Column(name = "exchange_rate_khr", precision = 18, scale = 6)
     private BigDecimal exchangeRateKhr;
+
+    // ── Offline-first sync audit fields (V223) ───────────────────────────────
+
+    @Column(name = "offline_receipt_ref", length = 64)
+    private String offlineReceiptRef;
+
+    @Column(name = "client_created_at")
+    private Instant clientCreatedAt;
+
+    @Column(name = "synced_from_offline", nullable = false)
+    private boolean syncedFromOffline = false;
+
+    @Column(name = "offline_sync_warning", length = 500)
+    private String offlineSyncWarning;
 }

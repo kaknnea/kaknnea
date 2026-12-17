@@ -193,7 +193,13 @@ final Map<String, WidgetBuilder> guardedShellRoutes = <String, WidgetBuilder>{
 Route<void>? generateShellRoute(final RouteSettings settings, final User? user) {
   final String? name = settings.name;
   if (name == null || !shellRoutes.containsKey(name)) return null;
-  final String initial = RouteAccess.canOpen(user, name) ? name : AppLanding.noAccess;
+  final String initial = RouteAccess.canOpen(
+    user,
+    name,
+    showPosDeviceControls: user?.showPosDeviceControls ?? true,
+  )
+      ? name
+      : AppLanding.noAccess;
   return PageRouteBuilder<void>(
     settings: settings,
     // No transition: the shell replaces the POS view instantly.

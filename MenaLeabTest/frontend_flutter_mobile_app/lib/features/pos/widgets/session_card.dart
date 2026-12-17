@@ -67,10 +67,6 @@ class SessionCard extends ConsumerWidget {
     if (context.mounted) showPrintResult(context, result);
   }
 
-  /// The bill ticket that belongs to [saleId], if the session bill has it.
-  BillTicketSummary? _ticketFor(int saleId) =>
-      session.openBill?.tickets.where((t) => t.saleId == saleId).firstOrNull;
-
   /// Pays the session's whole combined bill (all orders together).
   void _pay(BuildContext context) {
     final bill = session.openBill;

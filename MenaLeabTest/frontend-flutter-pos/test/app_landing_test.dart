@@ -126,6 +126,16 @@ void main() {
       expect(shellFor('/home', _user('CASHIER')).initialRoute, '/no-access');
       expect(shellFor('/home', _user('MANAGER')).initialRoute, '/home');
       expect(generateShellRoute(const RouteSettings(name: '/not-a-route'), _user('OWNER')), isNull);
+      final easyModeOwner = User(
+        id: 1,
+        email: 'owner@kaknnea.local',
+        fullName: 'Owner',
+        roles: const ['OWNER'],
+        permissions: kRolePermissions['OWNER'],
+        showPosDeviceControls: false,
+      );
+      expect(shellFor('/register-device', easyModeOwner).initialRoute, '/no-access');
+      expect(shellFor('/devices', easyModeOwner).initialRoute, '/no-access');
     });
   });
 
@@ -161,6 +171,31 @@ void main() {
       await pump(tester, _user('X', const ['POS_SALE']), '/report-cogs');
       expect(find.byType(NoAccessScreen), findsOneWidget);
       expect(find.byKey(const ValueKey('no-access-go-start')), findsNothing);
+    });
+
+    test('RouteAccess obeys module gates on setup routes', () {
+      const noModules = User(
+        id: 1,
+        email: 'o@k',
+        fullName: 'O',
+        roles: ['OWNER'],
+        permissions: ['SHIFTS_REGISTERS_VIEW', 'SHIFTS_REGISTERS_MANAGE', 'SHIFTS_REGISTERS_BIND_DEVICE'],
+        enabledModules: [],
+      );
+      expect(RouteAccess.canOpen(noModules, '/register-device', showPosDeviceControls: true), isFalse);
+      expect(RouteAccess.canOpen(noModules, '/devices', showPosDeviceControls: true), isFalse);
+      expect(RouteAccess.canOpen(noModules, '/stores-registers', showPosDeviceControls: true), isFalse);
+
+      const branchesOnly = User(
+        id: 1,
+        email: 'o@k',
+        fullName: 'O',
+        roles: ['OWNER'],
+        permissions: ['SHIFTS_REGISTERS_VIEW'],
+        enabledModules: ['SELF_SERVICE_BRANCHES'],
+      );
+      expect(RouteAccess.canOpen(branchesOnly, '/stores-registers', showPosDeviceControls: true), isTrue);
+      expect(RouteAccess.canOpen(branchesOnly, '/devices', showPosDeviceControls: true), isFalse);
     });
   });
 }

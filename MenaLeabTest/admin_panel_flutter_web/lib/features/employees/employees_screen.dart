@@ -134,7 +134,8 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
       if (_noStoreOnly) setState(() => _noStoreOnly = false);
     });
     final AdminUser? user = ref.watch(currentUserProvider);
-    final bool crossStore = ref.watch(canSwitchStoreProvider);
+    final List<StoreRef>? loadedStores = ref.watch(myStoresProvider).valueOrNull;
+    final bool crossStore = ref.watch(canSwitchStoreProvider) && (loadedStores == null || loadedStores.length > 1);
     final bool canSeeSalary = HrAccess.canSeeSalary(user);
     final bool canDelete = HrAccess.canDelete(user);
     final bool canEdit = HrAccess.canEdit(user);
@@ -142,7 +143,7 @@ class _EmployeesScreenState extends ConsumerState<EmployeesScreen> {
     final int? storeFilter = crossStore ? _storeFilter(selection) : null;
     final AsyncValue<List<Employee>> rows = ref.watch(employeesProvider(_query));
     final String currency = ref.watch(currencyCodeProvider).valueOrNull ?? 'KHR';
-    final List<StoreRef> stores = ref.watch(myStoresProvider).valueOrNull ?? const [];
+    final List<StoreRef> stores = loadedStores ?? const [];
 
     final filters = <Widget>[
       SizedBox(

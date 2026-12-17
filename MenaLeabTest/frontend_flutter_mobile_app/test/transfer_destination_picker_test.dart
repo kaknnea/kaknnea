@@ -30,11 +30,11 @@ class _Backend extends ScriptedBackend {
         {'id': 12, 'name': 'Warehouse Z'},
       ],
     ),
-    this.permitted = const [
-      {'id': 5, 'name': 'Store A', 'address': null},
-      {'id': 9, 'name': 'Store B', 'address': null},
-    ],
-  }) : super((call) => (200, <Object>[]));
+  }) : permitted = const [
+         {'id': 5, 'name': 'Store A', 'address': null},
+         {'id': 9, 'name': 'Store B', 'address': null},
+       ],
+       super((call) => (200, <Object>[]));
 
   (int, Object?) destinations;
   List<Map<String, Object?>> permitted;

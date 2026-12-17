@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,19 +11,26 @@ import 'core/config/pos_theme.dart';
 import 'core/models/auth_models.dart';
 import 'core/navigation/app_navigation_keys.dart';
 import 'core/providers/auth_provider.dart';
+import 'core/providers/connectivity_provider.dart';
 import 'core/providers/language_provider.dart';
 import 'core/providers/me_provider.dart';
 import 'core/services/approval_coordinator.dart';
+import 'core/services/offline_pin_store.dart';
+import 'core/sync/bootstrap_sync_service.dart';
+import 'core/sync/outbox_sync_worker.dart';
+import 'core/utils/pos_access.dart';
 import 'core/widgets/approval_dialog.dart';
 import 'core/providers/main_color_provider.dart';
 import 'core/providers/store_context_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/utils/khmer_text_scaler.dart';
+import 'core/utils/permissions.dart';
 import 'features/pos/providers/catalog_refresh_provider.dart';
 import 'features/pos/providers/order_notifications_provider.dart';
 import 'features/pos/providers/qr_order_events_provider.dart';
 import 'core/services/api_service.dart';
 import 'features/auth/screens/login_screen.dart';
+import 'features/pos/screens/offline_sync_screen.dart';
 import 'features/shell/app_shell.dart';
 import 'l10n/generated/app_localizations.dart';
 
@@ -47,10 +57,26 @@ class _MobilePosAppState extends ConsumerState<MobilePosApp> {
   @override
   void initState() {
     super.initState();
-    // A 401 from any request clears the session and pops back to the login screen.
+    // A 401 from any request clears the session and pops back to the login screen,
+    // except during an unlocked offline session (keep outbox intact & flag reauthRequired).
     ApiService.onUnauthorized = () {
+      final isOffline = ref.read(authProvider.notifier).isOfflineSession;
+      final forcedRevoke =
+          ref.read(sessionEndedNoticeProvider) ||
+          ref.read(deviceRevokedProvider);
+      if (isOffline && !forcedRevoke) {
+        ref
+            .read(connectivityStatusProvider.notifier)
+            .updateQueueCounts(reauthRequired: true);
+        return;
+      }
       ref.read(authProvider.notifier).logout();
       appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
+    };
+    ApiService.onDeferredUnauthorized = () {
+      ref
+          .read(connectivityStatusProvider.notifier)
+          .updateQueueCounts(reauthRequired: true);
     };
     // 401 SESSION_REVOKED: the server ended this session on purpose (role or password changed, account switched off).
     ApiService.onSessionRevoked = () {
@@ -60,6 +86,7 @@ class _MobilePosAppState extends ConsumerState<MobilePosApp> {
     // 401 DEVICE_TERMINATED: a manager removed this phone.
     ApiService.onDeviceTerminated = () {
       ref.read(deviceRevokedProvider.notifier).state = true;
+      unawaited(OfflinePinStore.instance.clearAll());
       appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
     };
     // 403 FORBIDDEN: the user's rights may have changed on the server: re-read them (GET /api/auth/me).
@@ -71,6 +98,7 @@ class _MobilePosAppState extends ConsumerState<MobilePosApp> {
   @override
   void dispose() {
     ApiService.onUnauthorized = null;
+    ApiService.onDeferredUnauthorized = null;
     ApiService.onSessionRevoked = null;
     ApiService.onDeviceTerminated = null;
     ApiService.onForbidden = null;
@@ -111,6 +139,9 @@ class _MobilePosAppState extends ConsumerState<MobilePosApp> {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      routes: <String, WidgetBuilder>{
+        '/offline-sync': (_) => const OfflineSyncScreen(),
+      },
       home: _home(authState),
     );
   }
@@ -137,6 +168,33 @@ class _MobileSessionKeepAlive extends ConsumerWidget {
     ref.watch(catalogRefreshProvider);
     ref.watch(storeContextProvider);
     ref.watch(permissionSyncLifecycleProvider);
+    final worker = ref.watch(outboxSyncWorkerProvider);
+    ref.listen<AsyncValue<User?>>(authProvider, (final prev, final next) {
+      final user = next.valueOrNull;
+      final canBootstrap =
+          !kIsWeb &&
+          user != null &&
+          Permissions.hasAny(user, PosAccess.register);
+      if (canBootstrap &&
+          prev?.valueOrNull?.id != user.id &&
+          !ref.read(authProvider.notifier).isOfflineSession) {
+        ref
+            .read(connectivityStatusProvider.notifier)
+            .updateQueueCounts(reauthRequired: false);
+        unawaited(
+          worker.drainNow().then(
+            (_) => ref.read(bootstrapSyncServiceProvider).syncNow(),
+          ),
+        );
+      } else if (!kIsWeb &&
+          user != null &&
+          !ref.read(authProvider.notifier).isOfflineSession &&
+          prev?.valueOrNull == null) {
+        ref
+            .read(connectivityStatusProvider.notifier)
+            .updateQueueCounts(reauthRequired: false);
+      }
+    });
     return child;
   }
 }

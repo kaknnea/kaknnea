@@ -117,6 +117,7 @@ class _StockMovementScreenState extends ConsumerState<StockMovementScreen> {
         pageLabel: l10n.reportPdfPageLabel,
       );
 
+      if (!mounted) return;
       await outputReportPdf(context, pdfBytes, 'stock_movements');
     } catch (e) {
       if (mounted) {

@@ -82,6 +82,9 @@ app:
     # TERMINAL_ID_REQUIRED unless the client declares itself the Flutter web admin panel (X-Client: web / clientType: web).
     # Always on: the Angular panel that needed it off is retired.
     require-terminal-id: true
+    require-device-register-binding: true
+    show-pos-device-controls: true
+    require-device-secret: false
   loyalty:
     # Currency units per 1 point earned on a paid sale's grand total — see
     # LoyaltyService#settlePoints. Override per-deployment with LOYALTY_EARN_RATE.

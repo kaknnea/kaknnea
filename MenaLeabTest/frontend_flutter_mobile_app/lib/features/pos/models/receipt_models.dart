@@ -184,6 +184,57 @@ class ReceiptResponse {
       customerLoyaltyPoints: json['customerLoyaltyPoints'] as int?,
     );
   }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    if (businessName != null) 'businessName': businessName,
+    if (address != null) 'address': address,
+    if (phone != null) 'phone': phone,
+    if (website != null) 'website': website,
+    if (currency != null) 'currency': currency,
+    if (footer != null) 'footer': footer,
+    if (taxIdLine != null) 'taxIdLine': taxIdLine,
+    'saleId': saleId,
+    if (saleNumber != null) 'saleNumber': saleNumber,
+    if (shiftId != null) 'shiftId': shiftId,
+    if (storeId != null) 'storeId': storeId,
+    if (createdAt != null) 'createdAt': createdAt,
+    if (cashierName != null) 'cashierName': cashierName,
+    if (storeName != null) 'storeName': storeName,
+    if (customerName != null) 'customerName': customerName,
+    if (customerPhone != null) 'customerPhone': customerPhone,
+    if (tableId != null) 'tableId': tableId,
+    if (tableNumber != null) 'tableNumber': tableNumber,
+    if (orderMode != null) 'orderMode': orderMode,
+    if (status != null) 'status': status,
+    'lines': lines.map((l) => l.toJson()).toList(),
+    'payments': payments.map((p) => p.toJson()).toList(),
+    'subtotal': subtotal,
+    'taxAmount': taxAmount,
+    'discountAmount': discountAmount,
+    'deliveryCharge': deliveryCharge,
+    'otherCharge': otherCharge,
+    'total': total,
+    'paidAmount': paidAmount,
+    'changeAmount': changeAmount,
+    'refundedAmount': refundedAmount,
+    'voided': voided,
+    if (voidedAt != null) 'voidedAt': voidedAt,
+    if (voidReason != null) 'voidReason': voidReason,
+    if (voidedBy != null) 'voidedBy': voidedBy,
+    if (voidApprover != null) 'voidApprover': voidApprover,
+    if (qrImageData != null) 'qrImageData': qrImageData,
+    if (logoUrl != null) 'logoUrl': logoUrl,
+    if (exchangeRateKhr != null) 'exchangeRateKhr': exchangeRateKhr,
+    if (creditDueAt != null) 'creditDueAt': creditDueAt,
+    if (creditExpiresAt != null) 'creditExpiresAt': creditExpiresAt,
+    if (creditStatus != null) 'creditStatus': creditStatus,
+    if (remainingBalance != null) 'remainingBalance': remainingBalance,
+    if (redeemedRewardName != null) 'redeemedRewardName': redeemedRewardName,
+    'pointsRedeemed': pointsRedeemed,
+    'pointsEarned': pointsEarned,
+    if (customerLoyaltyPoints != null)
+      'customerLoyaltyPoints': customerLoyaltyPoints,
+  };
 }
 
 /// A single line item on a receipt.
@@ -235,6 +286,19 @@ class ReceiptLine {
       modifierSummary: json['modifierSummary'] as String?,
     );
   }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    if (saleLineId != null) 'saleLineId': saleLineId,
+    if (nameEn != null) 'nameEn': nameEn,
+    if (nameKm != null) 'nameKm': nameKm,
+    'qty': qty,
+    if (unitSymbol != null) 'unitSymbol': unitSymbol,
+    'unitPrice': unitPrice,
+    'lineTotal': lineTotal,
+    'refundedQty': refundedQty,
+    'modifierAmount': modifierAmount,
+    if (modifierSummary != null) 'modifierSummary': modifierSummary,
+  };
 }
 
 /// A single payment on a receipt.
@@ -250,4 +314,9 @@ class ReceiptPayment {
       amount: (json['amount'] as num?)?.toDouble() ?? 0,
     );
   }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    if (method != null) 'method': method,
+    'amount': amount,
+  };
 }

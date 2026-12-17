@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/connectivity_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../pos/providers/qr_order_events_provider.dart';
@@ -101,6 +104,7 @@ class _ServerAddressSheetState extends ConsumerState<_ServerAddressSheet> {
     final String previousUrl = AppConfig.baseUrl;
     await AppConfig.setServerUrl(_ctl.text);
     apiService.refreshBaseUrl();
+    unawaited(ref.read(connectivityStatusProvider.notifier).probeNow());
     if (AppConfig.baseUrl != previousUrl && ref.read(isAuthenticatedProvider)) {
       await ref.read(qrOrderEventsProvider.notifier).disconnect();
       await ref.read(authProvider.notifier).logout();

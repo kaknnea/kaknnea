@@ -8,6 +8,7 @@ import '../../../core/config/app_version.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/company_provider.dart';
+import '../../../core/providers/connectivity_provider.dart';
 import '../../../core/providers/me_provider.dart';
 import '../../../core/navigation/register_navigation.dart';
 import '../../../core/providers/device_register_provider.dart';
@@ -119,7 +120,10 @@ class PosDrawer extends ConsumerWidget {
     // name is looked at.
     final user = ref.watch(currentUserProvider);
     final storeFeatures = ref.watch(activeStoreFeaturesProvider);
-    bool shows(String route) => DrawerPermissions.canOpen(user, route) && storeFeatures.allowsRoute(route);
+    final showDeviceControls = ref.watch(deviceControlPolicyProvider.select((p) => p.showPosDeviceControls));
+    bool shows(String route) =>
+        DrawerPermissions.canOpen(user, route, showPosDeviceControls: showDeviceControls) &&
+        storeFeatures.allowsRoute(route);
     final current = DrawerShellScope.maybeOf(context)?.route ?? RegisterNavigation.registerRoute;
 
     final sections = <Widget>[];
@@ -479,12 +483,35 @@ class _LogoutTile extends ConsumerWidget {
       onTap: () async {
         final authNotifier = ref.read(authProvider.notifier);
         final navigator = Navigator.of(context);
+        final conn = ref.read(connectivityStatusProvider);
+        final unsyncedCount = conn.pendingCount + conn.conflictCount;
 
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => HeaderedAlertDialog(
             title: Text(context.l10n.authLogout),
-            content: Text(context.l10n.posDrawerLogoutConfirm),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.l10n.posDrawerLogoutConfirm),
+                if (unsyncedCount > 0) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.shade50,
+                      border: Border.all(color: Colors.orange.shade300),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '$unsyncedCount offline sale(s) have not uploaded yet. They will remain safely in local SQLite on this terminal until an online login syncs them.',
+                      style: TextStyle(color: Colors.orange.shade900, fontSize: 13),
+                    ),
+                  ),
+                ],
+              ],
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),

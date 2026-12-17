@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pos_core_commons/pos_core_commons.dart';
@@ -9,7 +10,9 @@ import '../../../core/providers/auth_provider.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/utils/l10n_extensions.dart';
+import '../../../core/widgets/connectivity_status_chip.dart';
 import '../models/cart_models.dart';
+import '../models/product_models.dart';
 import '../providers/cart_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/order_notifications_provider.dart';
@@ -97,7 +100,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   }
 
   /// Long-press: choose modifiers before adding.
-  Future<void> _pickModifiers(product) async {
+  Future<void> _pickModifiers(Product product) async {
     final result = await showModalBottomSheet<CartItem>(
       context: context,
       isScrollControlled: true,
@@ -174,6 +177,11 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
           ),
         ),
         actions: [
+          if (!kIsWeb)
+            const Padding(
+              padding: EdgeInsets.only(right: 4),
+              child: Center(child: ConnectivityStatusChip()),
+            ),
           IconButton(
             key: const ValueKey('mobile-register-refresh-button'),
             tooltip: l10n.commonRetry,

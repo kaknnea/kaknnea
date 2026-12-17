@@ -95,5 +95,77 @@ void main() {
     expect(find.byKey(const ValueKey('preset-cafe-starter')), findsOneWidget);
     expect(find.byKey(const ValueKey('preset-cafe-inventory')), findsOneWidget);
     expect(find.byKey(const ValueKey('preset-full-restaurant')), findsOneWidget);
+
+    // When /api/platform/security-policy fails (404), it shows an explicit error + Retry instead of a misleading OFF switch
+    expect(find.byKey(const ValueKey('policy-error-require-device-placement')), findsOneWidget);
+    expect(find.byKey(const ValueKey('policy-switch-require-device-placement')), findsNothing);
+  });
+
+  testWidgets('PlatformModulesScreen loads and toggles POS Device & Register Control Policy via PUT /api/platform/security-policy', (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final superAdminUser = userJson(
+      permissions: const ['ROLES_VIEW', 'USERS_VIEW'],
+      roles: const ['SUPER_ADMIN'],
+    );
+    final routes = <String, Object>{
+      ...backendRoutes(permissions: const ['ROLES_VIEW', 'USERS_VIEW'], roles: const ['SUPER_ADMIN']),
+      'GET /api/platform/modules': const <Map<String, dynamic>>[],
+      'GET /api/platform/security-policy': {
+        'requireDevicePlacement': true,
+        'requireDeviceRegisterBinding': true,
+        'showPosDeviceControls': true,
+        'requireDeviceSecret': false,
+        'source': 'SUPER_ADMIN_OVERRIDE',
+      },
+      'PUT /api/platform/security-policy': {
+        'requireDevicePlacement': false,
+        'requireDeviceRegisterBinding': false,
+        'showPosDeviceControls': false,
+        'requireDeviceSecret': false,
+        'source': 'SUPER_ADMIN_OVERRIDE',
+      },
+    };
+    final backend = FakeBackend(routes);
+    final store = MemorySessionStore(SavedSession(validToken, superAdminUser));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        authServiceProvider.overrideWithValue(authWith(backend, store)),
+        currentRouteProvider.overrideWith((_) => 'platform-modules'),
+      ],
+      child: const MaterialApp(home: WebShell()),
+    ));
+    await tester.pumpAndSettle();
+
+    final switchTileFinder = find.byKey(const ValueKey('policy-switch-require-device-placement'));
+    expect(switchTileFinder, findsOneWidget);
+    expect(tester.widget<SwitchListTile>(switchTileFinder).value, isTrue);
+    expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('policy-switch-require-device-register-binding'))).value, isTrue);
+    expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('policy-switch-show-pos-device-controls'))).value, isTrue);
+    expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('policy-switch-require-device-secret'))).value, isFalse);
+
+    // Tap Simple / Easy Mode preset -> updates all 4 switches to false
+    routes['GET /api/platform/security-policy'] = {
+      'requireDevicePlacement': false,
+      'requireDeviceRegisterBinding': false,
+      'showPosDeviceControls': false,
+      'requireDeviceSecret': false,
+      'source': 'SUPER_ADMIN_OVERRIDE',
+    };
+    await tester.tap(find.byKey(const ValueKey('policy-preset-easy-mode')));
+    await tester.pumpAndSettle();
+
+    final putReqs = backend.requests.where((r) => r.method == 'PUT' && r.path == '/api/platform/security-policy').toList();
+    expect(putReqs, hasLength(1));
+    final body = putReqs.single.data as Map<String, dynamic>;
+    expect(body['requireDevicePlacement'], isFalse);
+    expect(body['requireDeviceRegisterBinding'], isFalse);
+    expect(body['showPosDeviceControls'], isFalse);
+    expect(body['requireDeviceSecret'], isFalse);
+    expect(tester.widget<SwitchListTile>(switchTileFinder).value, isFalse);
+    expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('policy-switch-require-device-register-binding'))).value, isFalse);
+    expect(tester.widget<SwitchListTile>(find.byKey(const ValueKey('policy-switch-show-pos-device-controls'))).value, isFalse);
   });
 }

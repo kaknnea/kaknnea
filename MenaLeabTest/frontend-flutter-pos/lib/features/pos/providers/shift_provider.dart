@@ -1,15 +1,85 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
+import '../../../core/services/api_service.dart';
+import '../../../core/services/store_scoped_reads.dart';
 import '../models/shift_model.dart';
 import '../services/shift_service.dart';
 
 class ShiftNotifier extends StateNotifier<ShiftState> {
+  static const String _cachedShiftKeyPrefix = 'cached_active_shift_v1';
+
   final ShiftService service;
-  ShiftNotifier(this.service) : super(ShiftState(isShiftOpen: false)) {
+  final int? _userId;
+  final int? Function()? _storeIdReader;
+  final bool Function()? _isOfflineSession;
+  ShiftNotifier(
+    this.service, {
+    int? userId,
+    int? Function()? storeIdReader,
+    bool Function()? isOfflineSession,
+  })  : _userId = userId,
+        _storeIdReader = storeIdReader,
+        _isOfflineSession = isOfflineSession,
+        super(ShiftState(isShiftOpen: false)) {
     loadCurrentShift();
   }
 
+  int? get _currentStoreId =>
+      _storeIdReader?.call() ?? StoreScopedReads.currentStoreId;
+
+  String _cachedShiftKeyFor(final int? storeId) =>
+      '${_cachedShiftKeyPrefix}_${_userId ?? 0}_${storeId ?? 0}';
+
+  Future<void> _saveCachedShift(final Shift? shift) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final storeId = shift?.storeId ?? _currentStoreId;
+      final key = _cachedShiftKeyFor(storeId);
+      if (shift == null || !shift.isOpen) {
+        await prefs.remove(key);
+        if (storeId == null) {
+          await prefs.remove('${_cachedShiftKeyPrefix}_${_userId ?? 0}');
+        }
+      } else {
+        await prefs.setString(key, jsonEncode(shift.toJson()));
+      }
+    } catch (_) {}
+  }
+
+  Future<Shift?> _loadCachedShift() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final storeId = _currentStoreId;
+      final raw = prefs.getString(_cachedShiftKeyFor(storeId));
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final shift = Shift.fromJson(Map<String, dynamic>.from(decoded));
+      if (!shift.isOpen) return null;
+      if (storeId != null && shift.storeId != null && shift.storeId != storeId) {
+        return null;
+      }
+      return shift;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> loadCurrentShift() async {
+    if (_isOfflineSession?.call() ?? false) {
+      final cached = await _loadCachedShift();
+      state = ShiftState(
+        isShiftOpen: cached != null && cached.status.toUpperCase() == 'OPEN',
+        currentShift: cached,
+      );
+      return;
+    }
     try {
       // The open shift, or the register's shift waiting for a manager.
       final current = await service.getActiveShift();
@@ -17,15 +87,33 @@ class ShiftNotifier extends StateNotifier<ShiftState> {
         isShiftOpen: current != null && current.status.toUpperCase() == 'OPEN',
         currentShift: current,
       );
+      unawaited(_saveCachedShift(current));
+    } on NetworkUnavailableException {
+      final cached = await _loadCachedShift();
+      state = ShiftState(
+        isShiftOpen: cached != null && cached.status.toUpperCase() == 'OPEN',
+        currentShift: cached,
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == 401 && (_isOfflineSession?.call() ?? false)) {
+        final cached = await _loadCachedShift();
+        state = ShiftState(
+          isShiftOpen: cached != null && cached.status.toUpperCase() == 'OPEN',
+          currentShift: cached,
+        );
+      } else {
+        state = ShiftState(isShiftOpen: false, currentShift: null);
+      }
     } catch (_) {
       state = ShiftState(isShiftOpen: false, currentShift: null);
     }
   }
 
   /// Open a new shift with optional opening float.
-  Future<void> openShift({double openingFloat = 0.0}) async {
-    final newShift = await service.openShift(openingFloat);
+  Future<void> openShift({double openingFloat = 0.0, int? storeId}) async {
+    final newShift = await service.openShiftInStore(openingFloat, storeId: storeId);
     state = ShiftState(isShiftOpen: true, currentShift: newShift);
+    unawaited(_saveCachedShift(newShift));
   }
 
   /// Close the current shift with the cash the cashier counted. The count is
@@ -39,6 +127,7 @@ class ShiftNotifier extends StateNotifier<ShiftState> {
       isShiftOpen: closed.status.toUpperCase() == 'OPEN',
       currentShift: closed,
     );
+    unawaited(_saveCachedShift(closed));
     return closed;
   }
 
@@ -60,6 +149,7 @@ class ShiftNotifier extends StateNotifier<ShiftState> {
         isShiftOpen: closed.status.toUpperCase() == 'OPEN',
         currentShift: closed,
       );
+      unawaited(_saveCachedShift(closed));
       return closed;
     } catch (_) {
       try {
@@ -68,6 +158,7 @@ class ShiftNotifier extends StateNotifier<ShiftState> {
           isShiftOpen: now != null && now.status.toUpperCase() == 'OPEN',
           currentShift: now,
         );
+        unawaited(_saveCachedShift(now));
       } catch (_) {/* keep what is shown; the pull-to-refresh button re-reads */}
       rethrow;
     }
@@ -89,8 +180,20 @@ class ShiftNotifier extends StateNotifier<ShiftState> {
 
 final StateNotifierProvider<ShiftNotifier, ShiftState> shiftProvider =
     StateNotifierProvider<ShiftNotifier, ShiftState>((final ref) {
+  final userId = ref.watch(sessionUserIdProvider);
   final ShiftService service = ref.watch(shiftServiceProvider);
-  return ShiftNotifier(service);
+  final notifier = ShiftNotifier(
+    service,
+    userId: userId,
+    storeIdReader: () => ref.read(activeStoreIdProvider),
+    isOfflineSession: () => ref.read(authProvider.notifier).isOfflineSession,
+  );
+  ref.listen<int?>(activeStoreIdProvider, (prev, next) {
+    if (next != null && prev != next) {
+      unawaited(notifier.loadCurrentShift());
+    }
+  });
+  return notifier;
 });
 
 /// State for the Shift History screen.
@@ -144,6 +247,7 @@ final StateNotifierProvider<ShiftHistoryNotifier, ShiftHistoryState>
     shiftHistoryProvider =
     StateNotifierProvider<ShiftHistoryNotifier, ShiftHistoryState>(
         (final ref) {
+  ref.watch(sessionUserIdProvider);
   final ShiftService service = ref.watch(shiftServiceProvider);
   return ShiftHistoryNotifier(service);
 });
@@ -230,5 +334,6 @@ class PendingApprovalNotifier extends StateNotifier<PendingApprovalState> {
 final StateNotifierProvider<PendingApprovalNotifier, PendingApprovalState>
     pendingApprovalProvider =
     StateNotifierProvider<PendingApprovalNotifier, PendingApprovalState>((final ref) {
+  ref.watch(sessionUserIdProvider);
   return PendingApprovalNotifier(ref.watch(shiftServiceProvider));
 });

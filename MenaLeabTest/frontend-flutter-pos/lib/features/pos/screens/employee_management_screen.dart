@@ -75,8 +75,8 @@ class _EmployeeManagementScreenState
     super.dispose();
   }
 
-  /// Top management (all-stores access) sees the Store column and the store filter. A branch manager's list is already only their own
-  /// store (the server scopes it), so the column would say the same thing on every row: they see neither.
+  /// Top management (all-stores access) sees the Store column and the store filter when more than one store is present. A single-store
+  /// shop or a branch manager's list is already only one store, so the column would say the same thing on every row: they see neither.
   bool get _crossStore => ref.watch(canSwitchStoreProvider);
 
   /// The badge for an employee: the store they work in (`employees.store_id`, as the server names it), else "No store" - top management
@@ -396,7 +396,10 @@ class _EmployeeManagementScreenState
     // that field's doc comment); the salary sort only re-orders on top of
     // that, client-side — so the count/paging/select-all below all follow
     // it too.
-    final inStore = _crossStore
+    final storeOptions =
+        StoreFilter.storesOf<EmployeeResponse>(loadedEmployees, (e) => e.storeId, (e) => e.storeName);
+    final crossStore = _crossStore && storeOptions.length > 1;
+    final inStore = crossStore
         ? loadedEmployees.where((e) => StoreFilter.matches(_storeFilter, [if (e.storeId != null) e.storeId!])).toList()
         : loadedEmployees;
     final allEmployees = _salarySort.apply(inStore);
@@ -506,10 +509,9 @@ class _EmployeeManagementScreenState
                           spacing: 12,
                           runSpacing: 12,
                           children: [
-                            if (_crossStore)
+                            if (crossStore)
                               StoreFilterDropdown(
-                                stores: StoreFilter.storesOf<EmployeeResponse>(
-                                    ref.watch(employeeProvider).employees, (e) => e.storeId, (e) => e.storeName),
+                                stores: storeOptions,
                                 value: _storeFilter,
                                 onChanged: (v) => setState(() {
                                   _storeFilter = v;
@@ -610,7 +612,7 @@ class _EmployeeManagementScreenState
                 if (pageEmployees.isEmpty)
                   _buildNoResultsRow(loading: loading)
                 else
-                  ...pageEmployees.map(_buildEmployeeRow),
+                  ...pageEmployees.map((e) => _buildEmployeeRow(e, showStore: crossStore)),
                 if (pageEmployees.isNotEmpty)
                   _buildPaginationControls(
                     currentPage: safeCurrentPage,
@@ -652,7 +654,7 @@ class _EmployeeManagementScreenState
     );
   }
 
-  Widget _buildEmployeeRow(EmployeeResponse employee) {
+  Widget _buildEmployeeRow(EmployeeResponse employee, {required bool showStore}) {
     final selected = _selectedEmployeeIds.contains(employee.id);
 
     final subtitleParts = [
@@ -719,7 +721,7 @@ class _EmployeeManagementScreenState
                                   color: Colors.black54,
                                 ),
                               ),
-                              if (_crossStore) ...[
+                              if (showStore) ...[
                                 const SizedBox(height: 6),
                                 Builder(builder: (context) {
                                   final (label, muted) = _storeBadge(employee);

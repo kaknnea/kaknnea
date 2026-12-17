@@ -11,9 +11,6 @@ import '../models/product_models.dart';
 import '../services/cart_service.dart';
 import 'held_ticket_provider.dart';
 import 'product_provider.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import '../models/cart_models.dart';
 import '../services/waiting_number_service.dart';
 
 final Provider<WaitingNumberService> waitingNumberServiceProvider =
@@ -46,6 +43,7 @@ class CartState {
     'tableId': tableId,
     'waitingNumber': waitingNumber,
     'heldTicketId': heldTicketId,
+    'taxInclusive': taxInclusive,
   };
 
   static CartState fromJson(Map<String, dynamic> json) {
@@ -72,6 +70,7 @@ class CartState {
       tableId: json['tableId'] as int?,
       waitingNumber: (json['waitingNumber'] as num?)?.toInt(),
       heldTicketId: (json['heldTicketId'] as num?)?.toInt(),
+      taxInclusive: json['taxInclusive'] as bool? ?? false,
     );
   }
 
@@ -91,6 +90,7 @@ class CartState {
     this.tableId,
     this.waitingNumber,
     this.heldTicketId,
+    this.taxInclusive = false,
     this.hasRestoredOnce = false,
   });
 
@@ -138,6 +138,7 @@ class CartState {
   /// Set by [CartNotifier.restoreItems] and used by the Hold button to
   /// update that same ticket in place instead of creating a new one.
   final int? heldTicketId;
+  final bool taxInclusive;
 
   /// Whether [CartNotifier.restoreCart] has completed at least once this
   /// session — `false` only during the brief window right after app
@@ -173,6 +174,7 @@ class CartState {
     bool clearTable = false,
     int? heldTicketId,
     bool clearHeldTicketId = false,
+    bool? taxInclusive,
     bool? hasRestoredOnce,
   }) {
     return CartState(
@@ -223,6 +225,7 @@ class CartState {
       heldTicketId: clearHeldTicketId
           ? null
           : heldTicketId ?? this.heldTicketId,
+      taxInclusive: taxInclusive ?? this.taxInclusive,
     );
   }
 
@@ -240,12 +243,14 @@ class CartState {
         sum + Money.toMinor((item.discountAmount ?? 0) * item.qty),
   );
 
-  /// Cart-level discount in integer minor units, never more than the subtotal.
+  /// Cart-level discount in integer minor units, never more than the net subtotal after item discounts.
   int get _discountMinor {
+    final int subtotalAfterItemDiscounts =
+        (_subtotalMinor - _itemDiscountsMinor).clamp(0, _subtotalMinor);
     final int raw = discountType == DiscountType.fixed
         ? Money.toMinor(discount)
         : Money.percentOfMinor(_subtotalMinor, discount);
-    return raw.clamp(0, _subtotalMinor);
+    return raw.clamp(0, subtotalAfterItemDiscounts);
   }
 
   /// Subtotal after per-item discounts.
@@ -271,13 +276,17 @@ class CartState {
   /// `TaxCalculator`, so the on-screen total during checkout is what gets
   /// charged.
   double get taxAmount {
-    final result = TaxCalculator.compute([
-      for (final item in items)
-        TaxLine(
-          netMinor: _itemNetMinor(item),
-          rate: item.product.effectiveTaxRate,
-        ),
-    ], discountMinor: _discountBeforeTaxMinor);
+    final result = TaxCalculator.compute(
+      [
+        for (final item in items)
+          TaxLine(
+            netMinor: _itemNetMinor(item),
+            rate: item.product.effectiveTaxRate,
+          ),
+      ],
+      discountMinor: _discountBeforeTaxMinor,
+      inclusive: taxInclusive,
+    );
     return Money.toMajor(result.taxMinor);
   }
 
@@ -296,7 +305,7 @@ class CartState {
         (subtotalAfterItemDiscounts - _discountMinor - Money.toMinor(loyalty))
             .clamp(0, subtotalAfterItemDiscounts);
     final double netMajor = Money.toMajor(net);
-    return netMajor + taxAmount;
+    return taxInclusive ? netMajor : (netMajor + taxAmount);
   }
 }
 
@@ -368,12 +377,19 @@ class CartNotifier extends StateNotifier<CartState> {
 
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      final bool resolvedTaxInclusive =
+          prefs.getBool('cached_tax_inclusive') ?? false;
 
       final String? jsonString = prefs.getString(_cartPrefsKey);
 
       // No saved cart.
       if (jsonString == null || jsonString.isEmpty) {
-        state = CartState.initial().copyWith(loading: true);
+        if (!mounted) return;
+        state = CartState.initial().copyWith(
+          loading: true,
+          taxInclusive: resolvedTaxInclusive,
+        );
         return;
       }
 
@@ -384,18 +400,23 @@ class CartNotifier extends StateNotifier<CartState> {
 
       // Keep loading true until finally executes.
       // Remove an old waiting number when the restored cart is empty.
+      if (!mounted) return;
       state = restored.copyWith(
         loading: true,
+        taxInclusive: resolvedTaxInclusive,
         clearWaitingNumber: restored.items.isEmpty,
       );
     } catch (error, stackTrace) {
       debugPrint('Cart restore failed: $error');
       debugPrintStack(stackTrace: stackTrace);
 
+      if (!mounted) return;
       state = CartState.initial().copyWith(loading: true);
     } finally {
       // This always executes, including after return or error.
-      state = state.copyWith(loading: false, hasRestoredOnce: true);
+      if (mounted) {
+        state = state.copyWith(loading: false, hasRestoredOnce: true);
+      }
     }
   }
 
@@ -519,6 +540,7 @@ class CartNotifier extends StateNotifier<CartState> {
         // next hold would write that back over the ticket's real order type
         // — silently turning a takeaway order into a dine-in one.
         orderMode: orderMode,
+        taxInclusive: state.taxInclusive,
       );
       await persistCart();
       await _syncService(() => service.saveCartItems(items), 'restore');
@@ -1043,7 +1065,7 @@ class CartNotifier extends StateNotifier<CartState> {
     // failure below (e.g. a network blip clearing the remote cart) can
     // never leave the SharedPreferences snapshot stuck with stale items
     // that `restoreCart()` would bring back on the next refresh.
-    state = CartState.initial();
+    state = CartState.initial().copyWith(taxInclusive: state.taxInclusive);
     await persistCart();
     await _syncService(() => service.clearCart(), 'clear');
     state = state.copyWith(loading: false);
@@ -1063,6 +1085,14 @@ class CartNotifier extends StateNotifier<CartState> {
       discountReason: reason,
       clearDiscountReason: reason == null,
     );
+    persistCart();
+  }
+
+  /// Updates [CartState.taxInclusive] when store/bootstrap settings change
+  /// during an active session so PaymentPage and OfflineCheckoutService agree.
+  void syncTaxInclusive(final bool taxInclusive) {
+    if (state.taxInclusive == taxInclusive) return;
+    state = state.copyWith(taxInclusive: taxInclusive);
     persistCart();
   }
 

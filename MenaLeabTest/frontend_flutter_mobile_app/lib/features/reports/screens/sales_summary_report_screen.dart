@@ -199,6 +199,7 @@ class _SalesSummaryReportScreenState
         pageLabel: l10n.reportPdfPageLabel,
       );
 
+      if (!mounted) return;
       await outputReportPdf(context, pdfBytes, 'sales_summary_report');
     } catch (e) {
       if (mounted) {

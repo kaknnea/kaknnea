@@ -11,6 +11,7 @@ class Shift {
   final double? closingCash;
   final double? expectedCash;
   final double? variance;
+  final int? storeId;
   final String? storeName;
   final double? salesTotal;
 
@@ -37,6 +38,7 @@ class Shift {
     this.closingCash,
     this.expectedCash,
     this.variance,
+    this.storeId,
     this.storeName,
     this.salesTotal,
     this.registerId,
@@ -81,6 +83,7 @@ class Shift {
         variance: json['variance'] != null
             ? (json['variance'] as num).toDouble()
             : null,
+        storeId: (json['storeId'] as num?)?.toInt(),
         storeName: json['storeName'] as String?,
         salesTotal: json['salesTotal'] != null
             ? (json['salesTotal'] as num).toDouble()
@@ -106,6 +109,7 @@ class Shift {
         'closingCash': closingCash,
         'expectedCash': expectedCash,
         'variance': variance,
+        if (storeId != null) 'storeId': storeId,
         'storeName': storeName,
         'salesTotal': salesTotal,
         'registerId': registerId,
@@ -128,6 +132,7 @@ class Shift {
     double? closingCash,
     double? expectedCash,
     double? variance,
+    int? storeId,
     String? storeName,
     double? salesTotal,
     int? registerId,
@@ -148,6 +153,7 @@ class Shift {
       closingCash: closingCash ?? this.closingCash,
       expectedCash: expectedCash ?? this.expectedCash,
       variance: variance ?? this.variance,
+      storeId: storeId ?? this.storeId,
       storeName: storeName ?? this.storeName,
       salesTotal: salesTotal ?? this.salesTotal,
       registerId: registerId ?? this.registerId,

@@ -1,9 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/auth_provider.dart';
+import '../../../core/services/api_service.dart';
+import '../../../core/services/store_scoped_reads.dart';
+import '../../../core/storage/offline_database.dart';
 import '../models/dining_session_models.dart';
 import '../models/receipt_models.dart';
+import '../services/offline_checkout_service.dart';
 import '../services/sale_service.dart';
 
 /// Which shape the Receipts list/search renders in — every individual
@@ -271,9 +278,177 @@ class ReceiptState {
 }
 
 class ReceiptNotifier extends StateNotifier<ReceiptState> {
-  ReceiptNotifier(this._service) : super(ReceiptState.initial());
+  ReceiptNotifier(
+    this._service, [
+    OfflineDatabase? database,
+    String Function()? cashierNameReader,
+  ]) : _database = database ?? OfflineDatabase.instance,
+       _cashierNameReader = cashierNameReader,
+       super(ReceiptState.initial());
 
   final SaleService _service;
+  final OfflineDatabase _database;
+  final String Function()? _cashierNameReader;
+  final Map<int, OfflineSaleRecord> _offlineRecordsById =
+      <int, OfflineSaleRecord>{};
+
+  Future<List<SaleResponse>> _loadOfflineSalesFallback({
+    bool includeSynced = true,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+    String? status,
+  }) async {
+    try {
+      final records = await _database.listOfflineSales(
+        limit: 200,
+        storeId: StoreScopedReads.currentStoreId,
+      );
+      _offlineRecordsById.clear();
+      final out = <SaleResponse>[];
+      Map<int, String>? cachedCustomerNames;
+      for (int i = 0; i < records.length; i++) {
+        final rec = records[i];
+        if (!includeSynced && rec.syncStatus == SyncOutboxStatus.synced) {
+          continue;
+        }
+        if (status != null && !saleMatchesStatusFilter(rec.status, status)) {
+          continue;
+        }
+        if (dateFrom != null || dateTo != null) {
+          final createdLocal = rec.createdAt.toLocal();
+          if (dateFrom != null && createdLocal.isBefore(dateFrom)) continue;
+          if (dateTo != null && !createdLocal.isBefore(dateTo)) continue;
+        }
+        final syntheticId = rec.serverSaleId ?? -(i + 1);
+        _offlineRecordsById[syntheticId] = rec;
+        String? currency;
+        int? customerId;
+        String? customerName;
+        List<PaymentSummary> payments = const <PaymentSummary>[];
+        try {
+          final payload = jsonDecode(rec.payloadJson);
+          if (payload is Map) {
+            customerId = (payload['customerId'] as num?)?.toInt();
+            if (payload['payments'] is List) {
+              payments = (payload['payments'] as List)
+                  .whereType<Map>()
+                  .map(
+                    (p) => PaymentSummary(
+                      method: p['method']?.toString() ?? 'CASH',
+                      amount: (p['amount'] as num?)?.toDouble() ?? 0.0,
+                      status: 'COMPLETED',
+                    ),
+                  )
+                  .toList();
+            }
+          }
+          final snapRaw = await _database.getMetadata(
+            'receipt_snap_${rec.clientRef}',
+          );
+          if (snapRaw != null && snapRaw.isNotEmpty) {
+            final snap = jsonDecode(snapRaw);
+            if (snap is Map) {
+              customerName = snap['customerName']?.toString();
+              currency ??= snap['currency']?.toString();
+            }
+          }
+          if (customerId != null &&
+              (customerName == null || customerName.isEmpty)) {
+            if (cachedCustomerNames == null) {
+              final rows = await _database.queryCachedCustomers();
+              cachedCustomerNames = <int, String>{
+                for (final c in rows)
+                  if (c['id'] is num)
+                    (c['id'] as num).toInt():
+                        (c['displayName']?.toString() ??
+                            c['nameEn']?.toString() ??
+                            ''),
+              };
+            }
+            final matched = cachedCustomerNames[customerId];
+            if (matched != null && matched.isNotEmpty) {
+              customerName = matched;
+            }
+          }
+          if (currency == null && rec.storeId != null) {
+            final settings = await _database.getCachedSettings(rec.storeId!);
+            currency = settings?['currency']?.toString();
+          }
+        } catch (_) {}
+        out.add(
+          SaleResponse(
+            id: syntheticId,
+            invoiceNumber: rec.serverInvoiceNumber ?? rec.offlineReceiptRef,
+            status: rec.status,
+            grandTotal: rec.grandTotal,
+            paidAmount: rec.paidAmount,
+            customerId: customerId,
+            customerName: customerName,
+            createdAt: rec.createdAt.toIso8601String(),
+            currency: currency,
+            payments: payments,
+          ),
+        );
+      }
+      return out;
+    } catch (_) {
+      return const <SaleResponse>[];
+    }
+  }
+
+  Future<void> _applyOfflineSalesFallback(
+    int requestId,
+    NetworkUnavailableException error, {
+    bool resetPaging = false,
+    DateTime? dateFrom,
+    DateTime? dateTo,
+  }) async {
+    if (kIsWeb) {
+      state = state.copyWith(
+        loading: false,
+        error: error.toString(),
+        clearSelectedReceipt: true,
+      );
+      return;
+    }
+    final offlineSales = await _loadOfflineSalesFallback(
+      dateFrom: dateFrom,
+      dateTo: dateTo,
+    );
+    if (requestId != _requestId) return;
+    state = state.copyWith(
+      loading: false,
+      sales: offlineSales,
+      hasMore: resetPaging ? false : null,
+      currentPage: resetPaging ? 0 : null,
+      clearSelectedReceipt: true,
+    );
+  }
+
+  String _resolveCashierName(OfflineSaleRecord rec) {
+    final active = _cashierNameReader?.call().trim();
+    if (active != null && active.isNotEmpty) return active;
+    try {
+      final decoded = jsonDecode(rec.payloadJson);
+      if (decoded is Map) {
+        final email = decoded['offlineCashierEmail']?.toString().trim();
+        if (email != null && email.isNotEmpty) return email;
+      }
+    } catch (_) {}
+    return 'Staff';
+  }
+
+  Future<ReceiptResponse?> buildOfflineReceiptResponse(int saleId) async {
+    final rec = _offlineRecordsById[saleId];
+    if (rec == null) return null;
+    return OfflineCheckoutService.buildReceiptFromRecord(
+      sale: rec,
+      database: _database,
+      cashierName: _resolveCashierName(rec),
+      fallbackStoreId: StoreScopedReads.currentStoreId,
+      overrideSaleId: saleId,
+    );
+  }
 
   /// Page size of the receipts list's own load-a-little-then-more-on-scroll
   /// mode ([loadActiveShiftSales] with `paged: true`).
@@ -313,13 +488,21 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
         size: paged ? _pageSize : null,
       );
       if (requestId != _requestId) return;
+      final pendingOffline = kIsWeb
+          ? const <SaleResponse>[]
+          : await _loadOfflineSalesFallback(includeSynced: false);
+      if (requestId != _requestId) return;
+      final merged = <SaleResponse>[...pendingOffline, ...sales];
       state = state.copyWith(
         loading: false,
-        sales: sales,
+        sales: merged,
         hasMore: paged && sales.length == _pageSize,
         currentPage: 0,
-        clearSelectedReceipt: sales.isEmpty,
+        clearSelectedReceipt: merged.isEmpty,
       );
+    } on NetworkUnavailableException catch (e) {
+      if (requestId != _requestId) return;
+      await _applyOfflineSalesFallback(requestId, e, resetPaging: true);
     } catch (e) {
       if (requestId != _requestId) return;
       state = state.copyWith(
@@ -389,11 +572,22 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
     try {
       final sales = await _service.listSales(status: status);
       if (requestId != _requestId) return;
+      final pendingOffline = kIsWeb
+          ? const <SaleResponse>[]
+          : await _loadOfflineSalesFallback(
+              includeSynced: false,
+              status: status,
+            );
+      if (requestId != _requestId) return;
+      final merged = <SaleResponse>[...pendingOffline, ...sales];
       state = state.copyWith(
         loading: false,
-        sales: sales,
-        clearSelectedReceipt: sales.isEmpty,
+        sales: merged,
+        clearSelectedReceipt: merged.isEmpty,
       );
+    } on NetworkUnavailableException catch (e) {
+      if (requestId != _requestId) return;
+      await _applyOfflineSalesFallback(requestId, e);
     } catch (e) {
       if (requestId != _requestId) return;
       state = state.copyWith(
@@ -425,10 +619,27 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
     try {
       final sales = await _service.listSales(dateFrom: from, dateTo: to);
       if (requestId != _requestId) return;
+      final pendingOffline = kIsWeb
+          ? const <SaleResponse>[]
+          : await _loadOfflineSalesFallback(
+              includeSynced: false,
+              dateFrom: from,
+              dateTo: to,
+            );
+      if (requestId != _requestId) return;
+      final merged = <SaleResponse>[...pendingOffline, ...sales];
       state = state.copyWith(
         loading: false,
-        sales: sales,
-        clearSelectedReceipt: sales.isEmpty,
+        sales: merged,
+        clearSelectedReceipt: merged.isEmpty,
+      );
+    } on NetworkUnavailableException catch (e) {
+      if (requestId != _requestId) return;
+      await _applyOfflineSalesFallback(
+        requestId,
+        e,
+        dateFrom: from,
+        dateTo: to,
       );
     } catch (e) {
       if (requestId != _requestId) return;
@@ -492,13 +703,18 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
     try {
       final sales = await _service.getActiveShiftSales();
       if (requestId != _requestId) return;
+      final pendingOffline = kIsWeb
+          ? const <SaleResponse>[]
+          : await _loadOfflineSalesFallback(includeSynced: false);
+      if (requestId != _requestId) return;
       _pagedMode = false;
+      final merged = <SaleResponse>[...pendingOffline, ...sales];
       state = state.copyWith(
-        sales: sales,
+        sales: merged,
         hasMore: false,
         currentPage: 0,
         isLoadingMore: false,
-        clearSelectedReceipt: sales.isEmpty,
+        clearSelectedReceipt: merged.isEmpty,
       );
     } catch (_) {
       if (requestId != _requestId) return;
@@ -535,10 +751,28 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
       clearError: true,
       clearSelectedBill: true,
     );
+    if (saleId < 0) {
+      final offlineReceipt = await buildOfflineReceiptResponse(saleId);
+      if (offlineReceipt != null) {
+        state = state.copyWith(loading: false, selectedReceipt: offlineReceipt);
+        return;
+      }
+    }
     try {
       final raw = await _service.getReceipt(saleId);
       final receipt = ReceiptResponse.fromJson(raw);
       state = state.copyWith(loading: false, selectedReceipt: receipt);
+    } on NetworkUnavailableException catch (e) {
+      final offlineReceipt = await buildOfflineReceiptResponse(saleId);
+      if (offlineReceipt != null) {
+        state = state.copyWith(loading: false, selectedReceipt: offlineReceipt);
+        return;
+      }
+      state = state.copyWith(
+        loading: false,
+        error: e.toString(),
+        clearSelectedReceipt: true,
+      );
     } catch (e) {
       state = state.copyWith(
         loading: false,
@@ -602,5 +836,9 @@ class ReceiptNotifier extends StateNotifier<ReceiptState> {
 final receiptProvider = StateNotifierProvider<ReceiptNotifier, ReceiptState>((
   ref,
 ) {
-  return ReceiptNotifier(ref.watch(saleServiceProvider));
+  return ReceiptNotifier(
+    ref.watch(saleServiceProvider),
+    ref.watch(offlineDatabaseProvider),
+    () => ref.read(currentUserProvider)?.fullName ?? '',
+  );
 });

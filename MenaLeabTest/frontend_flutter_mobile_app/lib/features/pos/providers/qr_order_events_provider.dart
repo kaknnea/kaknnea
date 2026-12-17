@@ -160,8 +160,8 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
-    if (lifecycleState == AppLifecycleState.resumed) {
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
       unawaited(reconnectIfNeeded());
     }
   }

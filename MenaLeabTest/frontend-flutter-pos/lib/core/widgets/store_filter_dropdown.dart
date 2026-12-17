@@ -57,6 +57,7 @@ class StoreFilterDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (stores.length < 2) return const SizedBox.shrink();
     final l10n = context.l10n;
     return PosFilterDropdown<int>(
       key: const ValueKey('store-filter'),

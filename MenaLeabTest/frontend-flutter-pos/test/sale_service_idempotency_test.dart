@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_pos/core/services/api_service.dart';
+import 'package:frontend_flutter_pos/core/services/store_scoped_reads.dart';
 import 'package:frontend_flutter_pos/features/pos/services/sale_service.dart';
 
 /// Captures the body posted to the sale endpoint so we can assert the
@@ -58,5 +59,17 @@ void main() {
     final second = (api.lastPostData as Map<String, dynamic>)['clientRef'];
 
     expect(first, second);
+  });
+
+  test('createSale injects StoreScopedReads.currentStoreId when unbound multi-store', () async {
+    addTearDown(StoreScopedReads.reset);
+    StoreScopedReads.switcherStoreId = 2;
+    final api = CapturingApiService();
+    final service = SaleService(api);
+
+    await service.createSale(<String, dynamic>{'lines': <dynamic>[], 'clientRef': 'store-2-ref'});
+
+    final body = api.lastPostData as Map<String, dynamic>;
+    expect(body['storeId'], 2);
   });
 }

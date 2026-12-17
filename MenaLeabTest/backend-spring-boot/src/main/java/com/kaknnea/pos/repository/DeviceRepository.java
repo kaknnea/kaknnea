@@ -5,6 +5,7 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface DeviceRepository extends JpaRepository<Device, Long> {
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"store", "register", "register.store"})
     Optional<Device> findByTerminalId(String terminalId);
 
     Optional<Device> findByRegisterId(Long registerId);

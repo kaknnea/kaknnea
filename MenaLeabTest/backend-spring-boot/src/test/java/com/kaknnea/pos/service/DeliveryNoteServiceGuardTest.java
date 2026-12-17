@@ -55,8 +55,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  * a refused delivery writes nothing. What it CANNOT prove: that two real transactions serialise on the row locks, or
  * that the database rolls back. Those need a disposable database and were not run.
  *
- * <p>Not covered, on purpose (Phase 64C): the delivery still deducts raw sale units without unit conversion and reads the
- * stock row without a lock.
+ * <p>Not covered, on purpose (Phase 64C): the delivery still deducts raw sale units without unit conversion.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -147,7 +146,7 @@ class DeliveryNoteServiceGuardTest {
         item.setProduct(product);
         item.setStore(store);
         item.setQuantity(new BigDecimal(quantity));
-        lenient().when(stockItemRepository.findByProductIdAndStoreId(product.getId(), store.getId()))
+        lenient().when(stockItemRepository.findByProductIdAndStoreIdForUpdate(product.getId(), store.getId()))
                 .thenReturn(Optional.of(item));
         return item;
     }
@@ -314,6 +313,7 @@ class DeliveryNoteServiceGuardTest {
 
         assertTrue(e.getMessage().contains("Cannot determine which store"), e.getMessage());
         assertNothingWritten(sale, note, row, "10");
+        verify(stockItemRepository, never()).findByProductIdAndStoreIdForUpdate(any(), any());
         verify(stockItemRepository, never()).findByProductIdAndStoreId(any(), any());
     }
 

@@ -45,12 +45,13 @@ class StoreAssignmentField extends ConsumerWidget {
     }
     final AsyncValue<List<StoreRef>> stores = ref.watch(storesForAssignmentProvider);
     final List<StoreRef> list = stores.valueOrNull ?? const [];
-    final Set<int> selectable = {for (final s in list) s.id, kAllStores};
+    final bool showAll = list.length > 1;
+    final Set<int> selectable = {for (final s in list) s.id, if (showAll) kAllStores};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DropdownButtonFormField<int>(
-          key: ValueKey('store-assignment-${value}_${list.length}'),
+          key: ValueKey('store-assignment-${value}_${list.length}_$showAll'),
           initialValue: selectable.contains(value) ? value : null,
           isExpanded: true,
           decoration: InputDecoration(
@@ -61,7 +62,7 @@ class StoreAssignmentField extends ConsumerWidget {
           ),
           items: [
             for (final s in list) DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis)),
-            const DropdownMenuItem(value: kAllStores, child: Text('All stores')),
+            if (showAll) const DropdownMenuItem(value: kAllStores, child: Text('All stores')),
           ],
           onChanged: stores.isLoading ? null : (id) => id == null ? null : onChanged(id),
         ),

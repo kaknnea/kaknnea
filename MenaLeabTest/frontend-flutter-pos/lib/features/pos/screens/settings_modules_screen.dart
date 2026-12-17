@@ -17,6 +17,7 @@ import '../../../core/providers/currency_provider.dart';
 import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/providers/main_color_provider.dart';
+import '../../../core/providers/me_provider.dart';
 import '../../../core/providers/my_stores_provider.dart';
 import '../../../core/providers/store_context_provider.dart';
 import '../../../core/providers/theme_provider.dart';
@@ -1126,6 +1127,31 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     final user = ref.watch(currentUserProvider);
     final viewStore = SettingsAccess.canViewStore(user);
     final manageStore = SettingsAccess.canManageStore(user);
+    final showDeviceControls = ref.watch(deviceControlPolicyProvider.select((p) => p.showPosDeviceControls));
+    final terminalsEnabled = user?.hasModule(ModuleKeys.selfServiceTerminals) ?? false;
+    final canViewRegisters = RegisterAccess.canViewRegisters(user);
+    final deviceTiles = <Widget>[
+      if (showDeviceControls && terminalsEnabled && canViewRegisters)
+        ListTile(
+          key: const ValueKey('settings-register-device'),
+          contentPadding: EdgeInsets.zero,
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: PosTheme.primaryGreen.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(Icons.devices_other_outlined, color: PosTheme.primaryGreen, size: 20),
+          ),
+          title: Text(l10n.registerDeviceTitle),
+          subtitle: Text(l10n.registerDeviceSettingsSubtitle),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _openSubPage('/register-device'),
+        ),
+      if (showDeviceControls && terminalsEnabled && canViewRegisters)
+        _devicesTile(l10n),
+    ];
     return {
       _SettingsCategory.account: all[_SettingsCategory.account]!,
       _SettingsCategory.general: _if(viewStore,
@@ -1182,29 +1208,10 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       ],
       _SettingsCategory.network: all[_SettingsCategory.network]!,
       _SettingsCategory.pos: [
-        ..._if(RegisterAccess.canViewRegisters(user), _SectionCard(
+        ..._if(deviceTiles.isNotEmpty, _SectionCard(
           title: l10n.registerDeviceTitle,
           icon: Icons.point_of_sale_outlined,
-          children: [
-            ListTile(
-              key: const ValueKey('settings-register-device'),
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: PosTheme.primaryGreen.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(Icons.devices_other_outlined, color: PosTheme.primaryGreen, size: 20),
-              ),
-              title: Text(l10n.registerDeviceTitle),
-              subtitle: Text(l10n.registerDeviceSettingsSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _openSubPage('/register-device'),
-            ),
-            _devicesTile(l10n),
-          ],
+          children: deviceTiles,
         )),
       ],
     };
@@ -1238,6 +1245,58 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     final managePayments = SettingsAccess.canManagePaymentMethods(user);
     final manageCurrencies = SettingsAccess.canManageCurrencies(user);
     final managePrinters = SettingsAccess.canManagePrinters(user);
+    final showDeviceControls = ref.watch(deviceControlPolicyProvider.select((p) => p.showPosDeviceControls));
+    final terminalsEnabled = user?.hasModule(ModuleKeys.selfServiceTerminals) ?? false;
+    final branchesEnabled = user?.hasModule(ModuleKeys.selfServiceBranches) ?? false;
+    final canViewRegisters = RegisterAccess.canViewRegisters(user);
+    final kingDeviceTiles = <Widget>[
+      if (showDeviceControls && terminalsEnabled && canViewRegisters)
+        ListTile(
+          key: const ValueKey('settings-register-device'),
+          contentPadding: EdgeInsets.zero,
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: PosTheme.primaryGreen.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              Icons.devices_other_outlined,
+              color: PosTheme.primaryGreen,
+              size: 20,
+            ),
+          ),
+          title: Text(l10n.registerDeviceTitle),
+          subtitle: Text(l10n.registerDeviceSettingsSubtitle),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _openSubPage('/register-device'),
+        ),
+      if (canViewRegisters && ((showDeviceControls && terminalsEnabled) || branchesEnabled))
+        ListTile(
+          key: const ValueKey('settings-stores-registers'),
+          contentPadding: EdgeInsets.zero,
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: PosTheme.primaryGreen.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              Icons.add_business_outlined,
+              color: PosTheme.primaryGreen,
+              size: 20,
+            ),
+          ),
+          title: Text(l10n.storesRegistersTitle),
+          subtitle: Text(l10n.storesRegistersSettingsSubtitle),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _openSubPage('/stores-registers'),
+        ),
+      if (showDeviceControls && terminalsEnabled && canViewRegisters)
+        _devicesTile(l10n),
+    ];
     return {
       _SettingsCategory.account: [
         _accountCard(l10n),
@@ -1571,54 +1630,10 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
             ),
           ],
         )),
-        ..._if(RegisterAccess.canViewRegisters(user), _SectionCard(
+        ..._if(kingDeviceTiles.isNotEmpty, _SectionCard(
           title: l10n.registerDeviceTitle,
           icon: Icons.point_of_sale_outlined,
-          children: [
-            ListTile(
-              key: const ValueKey('settings-register-device'),
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: PosTheme.primaryGreen.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  Icons.devices_other_outlined,
-                  color: PosTheme.primaryGreen,
-                  size: 20,
-                ),
-              ),
-              title: Text(l10n.registerDeviceTitle),
-              subtitle: Text(l10n.registerDeviceSettingsSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _openSubPage('/register-device'),
-            ),
-            ListTile(
-              key: const ValueKey('settings-stores-registers'),
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: PosTheme.primaryGreen.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  Icons.add_business_outlined,
-                  color: PosTheme.primaryGreen,
-                  size: 20,
-                ),
-              ),
-              title: Text(l10n.storesRegistersTitle),
-              subtitle: Text(l10n.storesRegistersSettingsSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _openSubPage('/stores-registers'),
-            ),
-            _devicesTile(l10n),
-          ],
+          children: kingDeviceTiles,
         )),
         ..._if(CustomersAccess.canViewRewards(user), _SectionCard(
           title: l10n.rewardsManagementTitle,

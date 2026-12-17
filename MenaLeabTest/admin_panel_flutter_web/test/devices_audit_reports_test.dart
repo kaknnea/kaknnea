@@ -18,16 +18,19 @@ void main() {
     required String route,
     required List<String> permissions,
     Map<String, Object> extraRoutes = const {},
+    Map<String, dynamic> userExtras = const {},
   }) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
+    final me = {...userJson(permissions: permissions), ...userExtras};
     final backend = FakeBackend({
       ...backendRoutes(permissions: permissions),
+      '/api/auth/me': me,
       ...extraRoutes,
     });
-    final store = MemorySessionStore(SavedSession(validToken, userJson(permissions: permissions)));
+    final store = MemorySessionStore(SavedSession(validToken, me));
     await tester.pumpWidget(ProviderScope(
       overrides: [
         authServiceProvider.overrideWithValue(authWith(backend, store)),
@@ -216,5 +219,41 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('eod-run-snapshot')));
     await tester.pumpAndSettle();
     expect(backend.requests.where((r) => r.method == 'POST' && r.path == '/api/owner/eod/run'), hasLength(1));
+  });
+
+  testWidgets('DevicesScreen hides secret & single-store controls when requireDeviceSecret is false and 1 store exists',
+      (tester) async {
+    await pumpRoute(
+      tester,
+      route: 'devices',
+      permissions: const ['SHIFTS_REGISTERS_VIEW', 'SHIFTS_REGISTERS_BIND_DEVICE'],
+      userExtras: const {'requireDeviceSecret': false, 'showPosDeviceControls': true},
+      extraRoutes: {
+        'GET /api/stores': [
+          {'id': 1, 'name': 'Central', 'storeType': 'RESTAURANT'},
+        ],
+        'GET /api/registers': [
+          {'id': 10, 'storeId': 1, 'code': 'REG-1', 'name': 'Front', 'active': true},
+        ],
+        'GET /api/devices': [
+          {
+            'deviceId': 101,
+            'terminalId': 'POS-AAA',
+            'name': 'Front iPad',
+            'status': 'ACTIVE',
+            'inUse': false,
+            'enrolled': false,
+            'storeId': 1,
+            'storeName': 'Central',
+          },
+        ],
+      },
+    );
+
+    expect(find.text('Front iPad'), findsOneWidget);
+    expect(find.byKey(const ValueKey('device-enrollment-code')), findsNothing);
+    expect(find.text('Enrolled'), findsNothing);
+    expect(find.text('Store'), findsNothing);
+    expect(find.byKey(const ValueKey('device-assign-store-101')), findsNothing);
   });
 }

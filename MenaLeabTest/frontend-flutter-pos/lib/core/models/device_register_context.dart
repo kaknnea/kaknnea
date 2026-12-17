@@ -10,6 +10,7 @@ class DeviceRegisterContext {
     this.deviceId,
     this.deviceKnown = false,
     this.deviceBound = false,
+    this.requireRegisterBinding = true,
     this.registerId,
     this.registerCode,
     this.registerName,
@@ -24,6 +25,7 @@ class DeviceRegisterContext {
   final int? deviceId;
   final bool deviceKnown;
   final bool deviceBound;
+  final bool requireRegisterBinding;
   final int? registerId;
   final String? registerCode;
   final String? registerName;
@@ -54,6 +56,7 @@ class DeviceRegisterContext {
       deviceId: device is Map ? (device['deviceId'] as num?)?.toInt() : null,
       deviceKnown: json['knownDevice'] as bool? ?? false,
       deviceBound: bound,
+      requireRegisterBinding: json['requireRegisterBinding'] as bool? ?? true,
       registerId: bound ? (register['id'] as num).toInt() : null,
       registerCode: bound ? register['code'] as String? : null,
       registerName: bound ? register['name'] as String? : null,
@@ -62,4 +65,23 @@ class DeviceRegisterContext {
       storeName: bound ? register['storeName'] as String? : null,
     );
   }
+
+  Map<String, dynamic> toCacheJson() => <String, dynamic>{
+        'terminalId': terminalId,
+        'knownDevice': deviceKnown,
+        'bound': deviceBound,
+        'requireRegisterBinding': requireRegisterBinding,
+        'device': <String, dynamic>{
+          'deviceId': deviceId,
+          if (registerId != null)
+            'register': <String, dynamic>{
+              'id': registerId,
+              'code': registerCode,
+              'name': registerName,
+              'active': registerActive,
+              'storeId': storeId,
+              'storeName': storeName,
+            },
+        },
+      };
 }

@@ -107,6 +107,43 @@ public class RegisterService {
         return register;
     }
 
+    /**
+     * Flexible / Easy Mode (V222): resolves an available active register in {@code store} (preferring {@code MAIN})
+     * or auto-provisions {@code MAIN} / {@code POS-N} when none is free, so non-technical clients can open shifts
+     * without manually creating or binding registers.
+     */
+    @Transactional
+    public Register resolveOrProvisionDefaultForOpen(Store store) {
+        List<Register> active = registerRepository.findByStoreIdAndActiveTrueOrderByCodeAsc(store.getId());
+        for (Register r : active) {
+            if ("MAIN".equalsIgnoreCase(r.getCode()) && !isInUse(r.getId())) {
+                return r;
+            }
+        }
+        for (Register r : active) {
+            if (!isInUse(r.getId())) {
+                return r;
+            }
+        }
+        String code = registerRepository.findByStoreIdAndCodeIgnoreCase(store.getId(), "MAIN").isEmpty()
+                ? "MAIN"
+                : nextAutoRegisterCode(store.getId());
+        Register created = new Register();
+        created.setStore(store);
+        created.setCode(code);
+        created.setName("MAIN".equals(code) ? "Main Counter" : "POS Counter " + code.substring(4));
+        created.setActive(true);
+        return registerRepository.saveAndFlush(created);
+    }
+
+    private String nextAutoRegisterCode(Long storeId) {
+        int n = 2;
+        while (registerRepository.findByStoreIdAndCodeIgnoreCase(storeId, "POS-" + n).isPresent()) {
+            n++;
+        }
+        return "POS-" + n;
+    }
+
     /** The store a register belongs to. */
     @Transactional(readOnly = true)
     /** The register's store id, or null when there is no such register (never throws, so callers can authorize first). */

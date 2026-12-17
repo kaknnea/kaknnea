@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_mobile_app/core/services/printing/khmer_text_rasterizer.dart';
 import 'package:frontend_flutter_mobile_app/features/inventory/models/daily_purchase_models.dart';
-import 'package:frontend_flutter_mobile_app/features/inventory/models/purchase_totals.dart';
 import 'package:frontend_flutter_mobile_app/features/inventory/services/inventory_report_pdfs.dart';
 import 'package:frontend_flutter_mobile_app/features/reports/models/report_models.dart';
 import 'package:frontend_flutter_mobile_app/l10n/generated/app_localizations.dart';

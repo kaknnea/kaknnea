@@ -1,12 +1,24 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers/auth_provider.dart';
+import '../../core/providers/company_provider.dart';
+import '../../core/providers/currency_provider.dart';
+import '../../core/providers/me_provider.dart';
 import '../../core/providers/store_context_provider.dart';
+import '../../core/storage/offline_database.dart';
 import '../../core/utils/l10n_extensions.dart';
+import '../pos/providers/cart_provider.dart';
+import '../pos/providers/category_provider.dart';
 import '../pos/providers/dining_session_provider.dart';
 import '../pos/providers/held_ticket_provider.dart';
+import '../pos/providers/product_provider.dart';
 import '../pos/providers/receipt_provider.dart';
+import '../pos/providers/shift_provider.dart';
+import '../pos/providers/table_selection_provider.dart';
 import '../pos/screens/drawer_permissions.dart';
 import '../pos/screens/held_tickets_page.dart';
 import '../pos/screens/receipts_page.dart';
@@ -42,6 +54,10 @@ class _AppShellState extends ConsumerState<AppShell> {
       };
 
   void _open(_Tab tab) {
+    // Selling always works in one selected store: leave "All stores" before opening the Register.
+    if (tab == _Tab.register && ref.read(allStoresViewProvider)) {
+      ref.read(allStoresViewProvider.notifier).state = false;
+    }
     setState(() => _current = tab);
     _reloadTab(tab);
   }
@@ -64,11 +80,49 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<bool>(storeContextProvider.select((c) => c.isReady && c.stores.length < 2), (_, singleStore) {
+      if (singleStore && ref.read(allStoresViewProvider)) {
+        Future.microtask(() {
+          if (mounted) ref.read(allStoresViewProvider.notifier).state = false;
+        });
+      }
+    });
+    ref.listen<int?>(selectedStoreIdProvider, (previous, next) {
+      if (previous == null || next == null || previous == next) return;
+      Future.microtask(() {
+        if (!mounted) return;
+        ref.read(cartProvider.notifier).clear();
+        ref.read(tableSelectionProvider.notifier).select(null);
+        ref.read(categoriesProvider.notifier).loadCategories();
+        ref.read(productsProvider.notifier).loadProducts(paged: true);
+        ref.read(heldTicketProvider.notifier).loadHeldTickets();
+        ref.read(diningSessionsProvider.notifier).loadOpenSessions();
+        ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true);
+        ref.read(shiftProvider.notifier).loadCurrentShift();
+        ref.invalidate(companyProfileProvider);
+        ref.invalidate(currencyCodeProvider);
+        if (!kIsWeb) {
+          unawaited(
+            ref.read(offlineDatabaseProvider).getCachedSettings(next).then((
+              settings,
+            ) {
+              if (!mounted || settings == null) return;
+              if (settings['taxInclusive'] is bool) {
+                ref
+                    .read(cartProvider.notifier)
+                    .syncTaxInclusive(settings['taxInclusive'] as bool);
+              }
+            }),
+          );
+        }
+      });
+    });
     final l10n = context.l10n;
     final user = ref.watch(currentUserProvider);
     final storeFeatures = ref.watch(selectedStoreFeaturesProvider);
+    final showDeviceControls = ref.watch(deviceControlPolicyProvider.select((p) => p.showPosDeviceControls));
     bool shows(String route) =>
-        DrawerPermissions.canOpen(user, route) &&
+        DrawerPermissions.canOpen(user, route, showPosDeviceControls: showDeviceControls) &&
         storeFeatures.allowsRoute(route);
     final tabs = <_Tab>[
       if (shows('home')) _Tab.home,

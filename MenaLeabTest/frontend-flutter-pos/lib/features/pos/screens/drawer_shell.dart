@@ -6,6 +6,7 @@ import '../../../core/models/auth_models.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/my_stores_provider.dart';
 import '../../../core/providers/store_context_provider.dart';
+import '../../../core/services/store_scoped_reads.dart';
 import '../../../core/utils/pos_access.dart';
 import '../../../core/widgets/store_context_badge.dart';
 import '../../../core/widgets/store_context_bar.dart';
@@ -209,15 +210,25 @@ class _DrawerShellState extends State<DrawerShell>
     return Consumer(
       builder: (context, ref, _) {
         final epoch = ref.watch(storeContextProvider.select((c) => c.epoch));
-        // Top management starts on their first store when none was chosen or remembered. (The drawer's store chip used to apply this, but
-        // only once the drawer had been opened.)
-        if (ref.watch(canSwitchStoreProvider) &&
-            ref.watch(storeContextProvider.select((c) => c.selectedId == null && !c.allStores))) {
+        // Top management starts on their first store (or recovers from a deleted/stale remembered store or single-store allStores).
+        if (ref.watch(canSwitchStoreProvider)) {
           final stores = ref.watch(myStoresProvider).valueOrNull;
-          if (stores != null && stores.isNotEmpty) {
+          final ctx = ref.watch(storeContextProvider);
+          final bool needsDefault = stores != null &&
+              stores.isNotEmpty &&
+              (stores.length == 1
+                  ? (ctx.allStores || ctx.selectedId != stores.single.id)
+                  : (!ctx.allStores && (ctx.selectedId == null || !stores.any((s) => s.id == ctx.selectedId))));
+          if (needsDefault) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) ref.read(storeContextProvider.notifier).ensureDefault(stores);
             });
+          }
+        } else {
+          final stores = ref.watch(myStoresProvider).valueOrNull;
+          final chosen = StoreScopedReads.chosenStoreId;
+          if (stores != null && chosen != null && !stores.any((s) => s.id == chosen)) {
+            StoreScopedReads.chosenStoreId = null;
           }
         }
         // "All stores" is only for report screens: leaving them returns to the one selected store.
@@ -227,8 +238,11 @@ class _DrawerShellState extends State<DrawerShell>
             if (mounted) ref.read(storeContextProvider.notifier).leaveAllStores();
           });
         }
-        // The store bar: top management only (a branch manager's layout is exactly as before), and only on the pages that depend on a store.
-        final barMode = ref.watch(canSwitchStoreProvider) && DrawerShell.storeSwitcherAllowed(_route, ref.watch(currentUserProvider))
+        // The store bar: top management with multiple stores only (single-store accounts hide store bars/badges).
+        final hasMultipleStores = ref.watch(hasMultipleStoresProvider);
+        final barMode = hasMultipleStores &&
+                ref.watch(canSwitchStoreProvider) &&
+                DrawerShell.storeSwitcherAllowed(_route, ref.watch(currentUserProvider))
             ? DrawerShell.storeBarMode(_route)
             : StoreBarMode.none;
         // Someone who cannot switch (a branch manager, a cashier) is locked to one store: a slim read-only strip names it on every page.

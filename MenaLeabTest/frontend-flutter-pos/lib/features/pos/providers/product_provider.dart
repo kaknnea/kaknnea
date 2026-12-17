@@ -239,6 +239,26 @@ class ProductNotifier extends StateNotifier<ProductState> {
     return _service.findByBarcode(barcode);
   }
 
+  /// Updates in-memory tracked stock counts immediately after an offline sale
+  /// so the register grid and cart cap enforcement stay accurate without a
+  /// network round-trip.
+  void decrementLocalStock(Map<int, double> soldQtyByProduct) {
+    if (soldQtyByProduct.isEmpty || state.products.isEmpty) return;
+    final updated = state.products.map((p) {
+      final sold = soldQtyByProduct[p.id];
+      if (sold == null || sold <= 0 || !p.trackInventory) return p;
+      final current = p.availableSaleQty ?? p.stock;
+      final next = (current - sold).clamp(0.0, double.infinity);
+      return p.copyWith(
+        stock: next,
+        availableSaleQty: next,
+        outOfStock: next <= 0,
+        lowStock: next > 0 && next <= p.lowStockThreshold,
+      );
+    }).toList();
+    state = state.copyWith(products: updated);
+  }
+
   /// Category filter helper. [paged]: see [loadProducts].
   Future<void> filterByCategory(int? categoryId, {bool paged = false}) async {
     await loadProducts(categoryId: categoryId, paged: paged);

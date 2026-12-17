@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
 
 const _cachedCurrencyCodeKey = 'cached_currency_code';
+const _cachedTaxInclusiveKey = 'cached_tax_inclusive';
+const _cachedExchangeRateKhrKey = 'cached_exchange_rate_khr';
 
 /// Fetches the store's currency code from the backend settings
 /// (e.g., "KHR", "USD") once and caches it for the lifetime of the app.
@@ -23,6 +25,9 @@ final currencyCodeProvider = FutureProvider<String>((ref) async {
     final data = await api.get<Map<String, dynamic>>('/api/settings/general');
     final code = (data['currency'] as String?) ?? cached ?? 'KHR';
     await prefs.setString(_cachedCurrencyCodeKey, code);
+    if (data['taxInclusive'] is bool) {
+      await prefs.setBool(_cachedTaxInclusiveKey, data['taxInclusive'] as bool);
+    }
     return code;
   } catch (_) {
     return cached ?? 'KHR';
@@ -58,7 +63,7 @@ final tenderCurrenciesProvider =
         .cast<Map<String, dynamic>>()
         .where((c) => c['active'] == true);
     if (content.isEmpty) throw Exception('no active currencies');
-    return {
+    final rates = <String, TenderCurrency>{
       for (final c in content)
         '${c['code']}': TenderCurrency(
           code: '${c['code']}',
@@ -66,10 +71,24 @@ final tenderCurrenciesProvider =
           ratePerUsd: (c['exchangeRate'] as num?)?.toDouble() ?? 1,
         ),
     };
+    final khr = rates['KHR']?.ratePerUsd;
+    if (khr != null && khr > 0) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setDouble(_cachedExchangeRateKhrKey, khr);
+      } catch (_) {}
+    }
+    return rates;
   } catch (_) {
-    return const {
-      'USD': TenderCurrency(code: 'USD', symbol: r'$', ratePerUsd: 1),
-      'KHR': TenderCurrency(code: 'KHR', symbol: '៛', ratePerUsd: 4100),
+    double khrRate = 4100;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final cachedKhr = prefs.getDouble(_cachedExchangeRateKhrKey);
+      if (cachedKhr != null && cachedKhr > 0) khrRate = cachedKhr;
+    } catch (_) {}
+    return <String, TenderCurrency>{
+      'USD': const TenderCurrency(code: 'USD', symbol: r'$', ratePerUsd: 1),
+      'KHR': TenderCurrency(code: 'KHR', symbol: '៛', ratePerUsd: khrRate),
     };
   }
 });

@@ -21,13 +21,14 @@ class StoresRegistersScreen extends ConsumerWidget {
   Widget build(final BuildContext context, final WidgetRef ref) {
     final AdminUser? me = ref.watch(currentUserProvider);
     final bool branchesEnabled = me?.hasModule(ModuleKeys.selfServiceBranches) ?? true;
-    final bool terminalsEnabled = me?.hasModule(ModuleKeys.selfServiceTerminals) ?? true;
+    final bool showDeviceControls = me?.showPosDeviceControls ?? true;
+    final bool terminalsEnabled = showDeviceControls && (me?.hasModule(ModuleKeys.selfServiceTerminals) ?? true);
     final bool canManageStores = branchesEnabled && (me?.can('STORE_MANAGE') ?? false);
     final bool canManageRegisters = terminalsEnabled && (me?.can('SHIFTS_REGISTERS_MANAGE') ?? false);
     final bool canUnbind = terminalsEnabled && (me?.canAny(const ['DEVICE_TERMINATE', 'DEVICE_TERMINATE_ALL']) ?? false);
 
     final AsyncValue<List<AdminStore>> stores = ref.watch(adminStoresProvider);
-    final AsyncValue<List<AdminRegister>> registers = ref.watch(adminRegistersProvider);
+    final AsyncValue<List<AdminRegister>>? registers = terminalsEnabled ? ref.watch(adminRegistersProvider) : null;
 
     void refreshAll() {
       ref
@@ -124,7 +125,7 @@ class StoresRegistersScreen extends ConsumerWidget {
     return DataView(
       filters: filters,
       actions: actions,
-      refreshing: stores.isRefreshing || registers.isRefreshing,
+      refreshing: stores.isRefreshing || (registers?.isRefreshing ?? false),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -169,75 +170,77 @@ class StoresRegistersScreen extends ConsumerWidget {
                     ),
             ),
           ),
-          const SizedBox(height: 16),
-          FormSection(
-            key: const ValueKey('registers-section'),
-            title: 'Registers (Cash Drawers)',
-            icon: Icons.point_of_sale_outlined,
-            child: registers.when(
-              loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-              error: (e, _) => DataViewMessage(icon: Icons.cloud_off_outlined, title: 'Could not load registers', body: apiErrorText(e), onRetry: () => ref.invalidate(adminRegistersProvider)),
-              data: (all) => all.isEmpty
-                  ? const ReportEmpty('No registers in this scope')
-                  : SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: DataTable(
-                        key: const ValueKey('registers-table'),
-                        horizontalMargin: 0,
-                        columnSpacing: 24,
-                        columns: [
-                          const DataColumn(label: Text('Code')),
-                          const DataColumn(label: Text('Name')),
-                          const DataColumn(label: Text('Store')),
-                          const DataColumn(label: Text('Bound Device')),
-                          const DataColumn(label: Text('Status')),
-                          const DataColumn(label: Text('Active')),
-                          if (canManageRegisters || canUnbind) const DataColumn(label: Text('')),
-                        ],
-                        rows: [
-                          for (final r in all)
-                            DataRow(cells: [
-                              DataCell(Text(r.code, style: const TextStyle(fontWeight: FontWeight.w600))),
-                              DataCell(Text(r.name)),
-                              DataCell(Text(r.storeName ?? '#${r.storeId}')),
-                              DataCell(Text(
-                                r.boundDeviceName != null && r.boundDeviceName!.isNotEmpty
-                                    ? r.boundDeviceName!
-                                    : (r.boundTerminalId ?? '—'),
-                              )),
-                              DataCell(Chip(
-                                visualDensity: VisualDensity.compact,
-                                avatar: Icon(r.inUse ? Icons.lock_clock : Icons.check_circle_outline, size: 15),
-                                label: Text(r.inUse ? 'Shift open' : 'Idle', style: const TextStyle(fontSize: 12)),
-                              )),
-                              DataCell(Switch(
-                                key: ValueKey('register-active-${r.id}'),
-                                value: r.active,
-                                onChanged: canManageRegisters ? (v) => toggleRegisterActive(r, v) : null,
-                              )),
-                              if (canManageRegisters || canUnbind)
-                                DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
-                                  if (canManageRegisters)
-                                    IconButton(
-                                      key: ValueKey('register-edit-${r.id}'),
-                                      tooltip: 'Edit ${r.code}',
-                                      icon: const Icon(Icons.edit_outlined, size: 20),
-                                      onPressed: () => openRegisterDialog(stores.valueOrNull ?? const [], r),
-                                    ),
-                                  if (canUnbind)
-                                    IconButton(
-                                      key: ValueKey('register-unbind-${r.id}'),
-                                      tooltip: 'Force-unbind device',
-                                      icon: const Icon(Icons.link_off, size: 20),
-                                      onPressed: r.inUse ? null : () => unbindRegister(r),
-                                    ),
-                                ])),
-                            ]),
-                        ],
+          if (terminalsEnabled && registers != null) ...[
+            const SizedBox(height: 16),
+            FormSection(
+              key: const ValueKey('registers-section'),
+              title: 'Registers (Cash Drawers)',
+              icon: Icons.point_of_sale_outlined,
+              child: registers.when(
+                loading: () => const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+                error: (e, _) => DataViewMessage(icon: Icons.cloud_off_outlined, title: 'Could not load registers', body: apiErrorText(e), onRetry: () => ref.invalidate(adminRegistersProvider)),
+                data: (all) => all.isEmpty
+                    ? const ReportEmpty('No registers in this scope')
+                    : SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: DataTable(
+                          key: const ValueKey('registers-table'),
+                          horizontalMargin: 0,
+                          columnSpacing: 24,
+                          columns: [
+                            const DataColumn(label: Text('Code')),
+                            const DataColumn(label: Text('Name')),
+                            const DataColumn(label: Text('Store')),
+                            const DataColumn(label: Text('Bound Device')),
+                            const DataColumn(label: Text('Status')),
+                            const DataColumn(label: Text('Active')),
+                            if (canManageRegisters || canUnbind) const DataColumn(label: Text('')),
+                          ],
+                          rows: [
+                            for (final r in all)
+                              DataRow(cells: [
+                                DataCell(Text(r.code, style: const TextStyle(fontWeight: FontWeight.w600))),
+                                DataCell(Text(r.name)),
+                                DataCell(Text(r.storeName ?? '#${r.storeId}')),
+                                DataCell(Text(
+                                  r.boundDeviceName != null && r.boundDeviceName!.isNotEmpty
+                                      ? r.boundDeviceName!
+                                      : (r.boundTerminalId ?? '—'),
+                                )),
+                                DataCell(Chip(
+                                  visualDensity: VisualDensity.compact,
+                                  avatar: Icon(r.inUse ? Icons.lock_clock : Icons.check_circle_outline, size: 15),
+                                  label: Text(r.inUse ? 'Shift open' : 'Idle', style: const TextStyle(fontSize: 12)),
+                                )),
+                                DataCell(Switch(
+                                  key: ValueKey('register-active-${r.id}'),
+                                  value: r.active,
+                                  onChanged: canManageRegisters ? (v) => toggleRegisterActive(r, v) : null,
+                                )),
+                                if (canManageRegisters || canUnbind)
+                                  DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
+                                    if (canManageRegisters)
+                                      IconButton(
+                                        key: ValueKey('register-edit-${r.id}'),
+                                        tooltip: 'Edit ${r.code}',
+                                        icon: const Icon(Icons.edit_outlined, size: 20),
+                                        onPressed: () => openRegisterDialog(stores.valueOrNull ?? const [], r),
+                                      ),
+                                    if (canUnbind)
+                                      IconButton(
+                                        key: ValueKey('register-unbind-${r.id}'),
+                                        tooltip: 'Force-unbind device',
+                                        icon: const Icon(Icons.link_off, size: 20),
+                                        onPressed: r.inUse ? null : () => unbindRegister(r),
+                                      ),
+                                  ])),
+                              ]),
+                          ],
+                        ),
                       ),
-                    ),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

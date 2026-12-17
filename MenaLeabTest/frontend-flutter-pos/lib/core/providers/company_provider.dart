@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/pos/services/settings_service.dart';
 import '../services/api_service.dart';
 import '../services/store_scoped_reads.dart';
+import '../storage/offline_database.dart';
 
 /// The store's company profile (business name, address, phone, receipt
 /// footer) — fetched once per app session and cached, mirroring
@@ -59,6 +60,10 @@ final companyProfileProvider =
   final service = ref.read(settingsServiceProvider);
   try {
     return await _withStoreHeader(service, await service.getCompanyProfile());
+  } on NetworkUnavailableException {
+    final cached = await _offlineCompanyProfileFallback(ref.read(offlineDatabaseProvider));
+    if (cached != null) return cached;
+    rethrow;
   } on ApiException catch (e) {
     // ONLY a permission denial falls back. A cashier genuinely cannot read the
     // manage-only endpoint (403, or 401 for an expired token), and without the
@@ -71,9 +76,35 @@ final companyProfileProvider =
     // screen instead of blanking it. Swallowing those here would replace a
     // good name with a fallback one on a transient blip.
     if (e.statusCode != 401 && e.statusCode != 403) rethrow;
-    return _withStoreHeader(service, await service.getBusinessSettings());
+    try {
+      return await _withStoreHeader(service, await service.getBusinessSettings());
+    } on NetworkUnavailableException {
+      final cached = await _offlineCompanyProfileFallback(ref.read(offlineDatabaseProvider));
+      if (cached != null) return cached;
+      rethrow;
+    }
   }
 });
+
+Future<Map<String, dynamic>?> _offlineCompanyProfileFallback(OfflineDatabase db) async {
+  try {
+    final storeId = StoreScopedReads.currentStoreId ??
+        int.tryParse(await db.getMetadata('last_bootstrap_store_id') ?? '') ??
+        1;
+    final s = await db.getCachedSettings(storeId);
+    if (s == null) return null;
+    return <String, dynamic>{
+      if (s['businessName'] != null) 'businessName': s['businessName'],
+      if (s['businessAddress'] != null) 'address': s['businessAddress'],
+      if (s['businessPhone'] != null) 'phone': s['businessPhone'],
+      if (s['receiptFooter'] != null) 'receiptFooter': s['receiptFooter'],
+      if (s['taxId'] != null) 'taxIdLine': s['taxId'],
+      if (s['receiptLogoUrl'] != null) 'logoUrl': s['receiptLogoUrl'],
+    };
+  } catch (_) {
+    return null;
+  }
+}
 
 /// Convenience helper for read-only display widgets (POS AppBar, POS
 /// drawer header): the live business name, or [fallback] while the first

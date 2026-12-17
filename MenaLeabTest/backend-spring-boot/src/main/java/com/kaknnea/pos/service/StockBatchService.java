@@ -34,6 +34,21 @@ public class StockBatchService {
 
     @Transactional
     public void deductFefo(Store store, Product product, BigDecimal quantity, LocalDate today) {
+        deductFefoInternal(store, product, quantity, today, false, null);
+    }
+
+    /**
+     * Offline sync variant: deducts unexpired batches first and records a shortage warning instead of
+     * aborting a transaction that already completed offline.
+     */
+    @Transactional
+    public void deductFefoAllowNegative(Store store, Product product, BigDecimal quantity, LocalDate today,
+            List<String> warnings) {
+        deductFefoInternal(store, product, quantity, today, true, warnings);
+    }
+
+    private void deductFefoInternal(Store store, Product product, BigDecimal quantity, LocalDate today,
+            boolean allowShortage, List<String> warnings) {
         if (store == null || product == null || quantity == null || quantity.compareTo(BigDecimal.ZERO) <= 0) {
             return;
         }
@@ -58,6 +73,13 @@ public class StockBatchService {
             remaining = remaining.subtract(take);
         }
         if (remaining.compareTo(BigDecimal.ZERO) > 0) {
+            if (allowShortage) {
+                if (warnings != null) {
+                    String sku = product.getSku() != null ? product.getSku() : String.valueOf(product.getId());
+                    warnings.add((sawExpired ? "OFFLINE_EXPIRED_OR_SHORT_BATCH:" : "OFFLINE_BATCH_SHORTAGE:") + sku);
+                }
+                return;
+            }
             if (sawExpired) {
                 throw new CodedApiException(EXPIRED_STOCK_BLOCKED,
                         "Cannot sell expired stock for " + product.getNameEn() + " (insufficient unexpired batch quantity)");

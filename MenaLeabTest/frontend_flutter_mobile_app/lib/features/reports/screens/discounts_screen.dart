@@ -153,6 +153,7 @@ class _DiscountsScreenState extends ConsumerState<DiscountsScreen> {
         pageLabel: l10n.reportPdfPageLabel,
       );
 
+      if (!mounted) return;
       await outputReportPdf(context, pdfBytes, 'discounts_report');
     } catch (e) {
       if (mounted) {

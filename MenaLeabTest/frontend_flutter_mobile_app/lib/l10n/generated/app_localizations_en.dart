@@ -6846,4 +6846,246 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get enrollCodeInvalid =>
       'That code is not valid (unknown, already used or expired).';
+
+  @override
+  String get authShowPassword => 'Show password';
+
+  @override
+  String get authHidePassword => 'Hide password';
+
+  @override
+  String get offlineStatusOnline => 'Online';
+
+  @override
+  String get offlineStatusOffline => 'Offline';
+
+  @override
+  String offlineStatusOfflinePending(int count) {
+    return 'Offline · $count';
+  }
+
+  @override
+  String offlineStatusSyncing(int count) {
+    return 'Syncing ($count)';
+  }
+
+  @override
+  String offlineStatusReLogin(int count) {
+    return 'Re-Login · $count';
+  }
+
+  @override
+  String offlineStatusConflict(int count) {
+    return 'Conflict · $count';
+  }
+
+  @override
+  String offlineStatusPending(int count) {
+    return 'Pending · $count';
+  }
+
+  @override
+  String offlineStatusChipTooltip(String label) {
+    return 'Offline sync & cache status: $label';
+  }
+
+  @override
+  String get offlineLocalBadge => 'Offline Local';
+
+  @override
+  String get offlineSyncTitle => 'Offline Sync & Cache';
+
+  @override
+  String get offlinePinUnlockTitle => 'Offline PIN Unlock';
+
+  @override
+  String get offlinePinUnlockDescription =>
+      'Unlock with your saved Quick PIN to keep selling offline. Queued sales will sync automatically when internet returns.';
+
+  @override
+  String get offlinePinStaffAccount => 'Staff Account';
+
+  @override
+  String get offlinePinInputLabel => 'Quick PIN (4-8 digits)';
+
+  @override
+  String get offlinePinHelper => 'Enter 4 to 8 digits';
+
+  @override
+  String get offlinePinUnlockAction => 'Unlock';
+
+  @override
+  String get offlinePinExpiredError =>
+      'Offline PIN expired after 7 days — sign in online to refresh.';
+
+  @override
+  String get offlinePinLockedOutError =>
+      'Too many wrong attempts. Try again later or sign in online.';
+
+  @override
+  String offlinePinInvalidError(int attempts) {
+    return 'Invalid PIN ($attempts attempts left)';
+  }
+
+  @override
+  String get offlinePinSetTitle => 'Set Offline Quick PIN';
+
+  @override
+  String get offlinePinUpdateTitle => 'Update Offline Quick PIN';
+
+  @override
+  String get offlinePinNewLabel => 'New PIN (4-8 digits)';
+
+  @override
+  String get offlinePinConfirmLabel => 'Confirm PIN';
+
+  @override
+  String get offlinePinRangeError => 'PIN must be 4 to 8 digits';
+
+  @override
+  String get offlinePinMismatchError => 'PINs do not match';
+
+  @override
+  String get offlinePinSaveAction => 'Save PIN';
+
+  @override
+  String get offlinePinSavedSnackbar => 'Offline Quick PIN saved securely.';
+
+  @override
+  String get offlineReauthBanner =>
+      'Your sign-in session expired while offline. Your queued sales are safely preserved — sign in online to resume syncing.';
+
+  @override
+  String get offlineReLoginAction => 'Re-Login';
+
+  @override
+  String get offlineServerReachable => 'Server Reachable';
+
+  @override
+  String get offlineModeLabel => 'Offline Mode';
+
+  @override
+  String offlinePendingSummary(int count, String total) {
+    return 'Pending: $count ($total)';
+  }
+
+  @override
+  String offlineConflictsSummary(int count) {
+    return 'Conflicts: $count';
+  }
+
+  @override
+  String get offlinePinConfiguredSummary => 'Offline PIN Configured';
+
+  @override
+  String get offlinePinMissingSummary => 'No Offline PIN Set';
+
+  @override
+  String offlineLastCatalogSync(String timestamp) {
+    return 'Last catalog sync: $timestamp';
+  }
+
+  @override
+  String get offlineNeverSynced => 'Never synced for offline yet';
+
+  @override
+  String get offlineSyncNow => 'Sync Now';
+
+  @override
+  String get offlineWarmCatalog => 'Warm Offline Catalog';
+
+  @override
+  String get offlineSetPinButton => 'Set Offline PIN';
+
+  @override
+  String get offlineChangePinButton => 'Change Offline PIN';
+
+  @override
+  String get offlineExportUnsyncedJson => 'Export Unsynced JSON';
+
+  @override
+  String offlineCopiedUnsyncedSnackbar(int count) {
+    return 'Copied $count unsynced receipt(s) JSON to clipboard.';
+  }
+
+  @override
+  String get offlineCatalogUpdatedSnackbar =>
+      'Offline catalog & settings cache updated.';
+
+  @override
+  String get offlineCatalogFailedSnackbar =>
+      'Could not reach server to refresh offline cache.';
+
+  @override
+  String get offlineLedgerHeading => 'Offline Checkout Ledger';
+
+  @override
+  String get offlineNoReceipts =>
+      'No offline receipts recorded on this device yet.';
+
+  @override
+  String get offlineStatusSyncedLabel => 'Synced';
+
+  @override
+  String get offlineStatusPendingLabel => 'Pending sync';
+
+  @override
+  String get offlineStatusSyncingLabel => 'Syncing';
+
+  @override
+  String get offlineStatusConflictLabel => 'Sync conflict';
+
+  @override
+  String get offlineRetryAction => 'Retry';
+
+  @override
+  String offlineLogoutUnsyncedWarning(int total, int pending, int conflict) {
+    return 'Warning: $total offline sale(s) have not finished syncing to the server yet ($pending pending, $conflict conflict). They stay safely on this device and will sync on next sign-in.';
+  }
+
+  @override
+  String get offlineCheckoutBanner =>
+      'Offline mode: sale will be saved locally and synced when online.';
+
+  @override
+  String get offlineTableBillBlocked =>
+      'Online connection required to settle table bill.';
+
+  @override
+  String offlineServerTicketBlocked(int ticketId) {
+    return 'Server held ticket #$ticketId requires an internet connection to settle.';
+  }
+
+  @override
+  String get offlineLoyaltyBlocked =>
+      'Loyalty reward redemption requires internet. Tap \"Clear\" on the reward or reconnect to finish checkout.';
+
+  @override
+  String get offlineStatusReLoginNoCount => 'Re-Login';
+
+  @override
+  String get offlineNoStoreSelected =>
+      'No active store selected for offline checkout. Reconnect and select a store.';
+
+  @override
+  String shiftUnsyncedWarning(int pending, int conflict) {
+    return 'Warning: $pending pending and $conflict conflicted offline sale(s) have not synced yet. Sync them before closing if possible.';
+  }
+
+  @override
+  String get offlineDiscountApprovalBlocked =>
+      'Discount exceeds your offline limit. Connect to the internet for manager approval or lower the discount.';
+
+  @override
+  String offlineServerSalePendingPayment(String invoice) {
+    return 'Sale $invoice was already created on the server before the connection dropped. Reconnect and tap Retry to finish payment.';
+  }
+
+  @override
+  String get offlineTableSelectionBlocked =>
+      'Table selection requires an internet connection.';
+
+  @override
+  String get offlineShiftRequiredBlocked =>
+      'An open shift is required before selling offline. Connect to open a shift.';
 }

@@ -57,6 +57,11 @@ public class AuthDtos {
         private boolean refundApprovalExempt;
         /** Vendor-enabled licensed feature module keys (zero-execution client gating). */
         private List<String> enabledModules;
+        /** Vendor-controlled flexible POS device & register policies (V221/V222). */
+        private Boolean requireDevicePlacement;
+        private Boolean requireDeviceRegisterBinding;
+        private Boolean showPosDeviceControls;
+        private Boolean requireDeviceSecret;
     }
 
     @Data
@@ -69,5 +74,10 @@ public class AuthDtos {
         private List<String> permissions;
         /** Vendor-enabled licensed feature module keys (zero-execution client gating). */
         private List<String> enabledModules;
+        /** Vendor-controlled flexible POS device & register policies (V221/V222). */
+        private Boolean requireDevicePlacement;
+        private Boolean requireDeviceRegisterBinding;
+        private Boolean showPosDeviceControls;
+        private Boolean requireDeviceSecret;
     }
 }

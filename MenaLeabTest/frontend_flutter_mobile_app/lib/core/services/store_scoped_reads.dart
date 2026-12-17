@@ -31,6 +31,7 @@ class StoreScopedReads {
 
   static const Set<String> _lists = <String>{
     '/api/pos/sales',
+    '/api/pos/sales/active-shift',
     '/api/tables',
     '/api/tables/active',
     '/api/tables/stats',
@@ -41,8 +42,11 @@ class StoreScopedReads {
     '/api/pos/predefined-tickets',
     '/api/pos/predefined-tickets/occupancy',
     '/api/shifts',
+    '/api/shifts/active',
+    '/api/shifts/current',
     '/api/shifts/history',
     '/api/shifts/pending-approval',
+    '/api/shifts/x-report/current',
     '/api/purchase-orders',
     '/api/purchase-returns',
     '/api/purchase-rfqs',
@@ -51,6 +55,8 @@ class StoreScopedReads {
     '/api/supplier-invoices',
     // step 11: the Z Report list, the supplier / customer balance summaries and the finance month totals follow the store too
     '/api/shifts/z-report/history',
+    '/api/expenses',
+    '/api/other-incomes',
     '/api/finance/ap-summary',
     '/api/finance/ar-summary',
     '/api/finance/ap-ledger',
@@ -59,7 +65,7 @@ class StoreScopedReads {
     '/api/daily-purchases/summary',
   };
 
-  /// The reports whose rows belong to a store (the finance reports - expenses, income, profit and loss, ... - do not yet).
+  /// The reports whose rows belong to a store.
   static const Set<String> _reports = <String>{
     '/api/reports/daily',
     '/api/reports/sales',
@@ -78,11 +84,21 @@ class StoreScopedReads {
     '/api/reports/cashier-performance',
     '/api/reports/category-performance',
     '/api/reports/stock-movements',
+    '/api/reports/profit-loss',
+    '/api/reports/income',
+    '/api/reports/purchase-cost',
+    '/api/reports/inventory-valuation',
+  };
+
+  /// The lists that may also be read for every store together (top management's "All stores").
+  static const Set<String> _alsoCombinable = <String>{
+    '/api/expenses',
+    '/api/other-incomes',
   };
 
   /// What to add is decided the same way in every staff app ([StoreScopeRules] in `packages/pos_core_commons`); the endpoints are this
   /// app's own.
-  static const StoreScopeRules _rules = StoreScopeRules(lists: _lists, reports: _reports);
+  static const StoreScopeRules _rules = StoreScopeRules(lists: _lists, reports: _reports, alsoCombinable: _alsoCombinable);
 
   /// True for a GET of one of the store-scoped lists / reports.
   static bool appliesTo(String method, String path) => _rules.appliesTo(method, path);

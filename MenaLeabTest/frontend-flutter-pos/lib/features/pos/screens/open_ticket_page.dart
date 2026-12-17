@@ -763,6 +763,24 @@ class _TicketCard extends ConsumerWidget {
               const SizedBox(width: 8),
               const QrOrderBadge(),
             ],
+            if (ticket.id < 0) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: PosTheme.warningAmber.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text(
+                  'Offline Local',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: PosTheme.warningAmber,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
         subtitle: Padding(

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/me_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/services/device_enrollment_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -95,7 +96,14 @@ class _DeviceSecurityCardState extends ConsumerState<DeviceSecurityCard> {
     final l10n = context.l10n;
     final enrolled = ref.watch(deviceEnrolledProvider).valueOrNull;
     final canEnroll = RegisterAccess.canManageDeviceRegister(ref.watch(currentUserProvider));
-    final color = enrolled == true ? PosTheme.successGreen : Colors.orange.shade800;
+    final requireDeviceSecret =
+        ref.watch(deviceControlPolicyProvider.select((p) => p.requireDeviceSecret));
+    final Color color = enrolled == true
+        ? PosTheme.successGreen
+        : (requireDeviceSecret ? Colors.orange.shade800 : PosTheme.textSecondaryOf(context));
+    final IconData statusIcon = enrolled == true
+        ? Icons.verified_user_outlined
+        : (requireDeviceSecret ? Icons.gpp_maybe_outlined : Icons.shield_outlined);
     return Card(
       key: const ValueKey('device-security-card'),
       margin: const EdgeInsets.only(top: 16),
@@ -106,7 +114,7 @@ class _DeviceSecurityCardState extends ConsumerState<DeviceSecurityCard> {
           children: [
             Row(
               children: [
-                Icon(enrolled == true ? Icons.verified_user_outlined : Icons.gpp_maybe_outlined, color: color),
+                Icon(statusIcon, color: color),
                 const SizedBox(width: 8),
                 Text(l10n.deviceSecurityTitle, style: Theme.of(context).textTheme.titleMedium),
               ],

@@ -245,7 +245,7 @@ class CartTotals extends ConsumerWidget {
                                                   .toString()
                                                   .padLeft(3, '0'),
                                             )
-                                          : 'Ticket held (#$heldTicketId)',
+                                          : 'Ticket held (${heldTicketId < 0 ? "Local #${heldTicketId.abs()}" : "#$heldTicketId"})',
                                     ),
                                   ),
                                 );

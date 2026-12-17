@@ -105,5 +105,43 @@ void main() {
       expect(find.text('Sub 1'), findsOneWidget);
       expect(find.textContaining('No Register'), findsNothing);
     });
+
+    test('Easy Mode (showNoRegister=false) shows store alone even when unbound', () {
+      expect(
+        StoreRegisterBadge.labelFor(
+          activeStoreId: 1,
+          activeStoreName: 'Sub 1',
+          device: _unbound,
+          noRegister: 'No Register',
+          showNoRegister: false,
+        ),
+        'Sub 1',
+      );
+    });
+
+    testWidgets('single-store user omits store name on StoreRegisterBadge (shows register only or nothing in Easy Mode)', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      StoreScopedReads.deviceStoreId = 1;
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          deviceRegisterProvider.overrideWith((ref) {
+            final n = DeviceRegisterNotifier(DeviceRegisterService(ApiService()));
+            // ignore: invalid_use_of_protected_member
+            n.state = const AsyncValue.data(_bound);
+            return n;
+          }),
+          myStoresProvider.overrideWith((ref) async => const [PermittedStore(id: 1, name: 'Main Store')]),
+          storeContextProvider.overrideWith((ref) => StoreContextNotifier(userId: 7, canSwitch: false)),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
+          home: Scaffold(body: Row(children: [StoreRegisterBadge()])),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Front Counter'), findsOneWidget);
+      expect(find.textContaining('Main Store'), findsNothing);
+    });
   });
 }

@@ -10,7 +10,6 @@ import 'package:dio/dio.dart';
 import 'package:pos_core_commons/pos_core_commons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 import '../config/app_version.dart';
 import 'auth_token_store.dart';
@@ -117,31 +116,59 @@ class ApiService {
               StoreScopedReads.addTo(options);
               handler.next(options);
             },
+        onResponse:
+            (
+              final Response<dynamic> response,
+              final ResponseInterceptorHandler handler,
+            ) {
+              onNetworkReachable?.call();
+              handler.next(response);
+            },
         onError:
             (
               final DioException error,
               final ErrorInterceptorHandler handler,
             ) async {
+              if (error.response != null) {
+                onNetworkReachable?.call();
+              }
               final String path = error.requestOptions.path;
               final bool isCredentialCheck =
                   path.endsWith('/api/auth/login') ||
+                  path.endsWith('/auth/login') ||
                   path.endsWith('/api/approvals') ||
-                  path.endsWith('/api/auth/change-password');
+                  path.endsWith('/api/auth/change-password') ||
+                  path.endsWith('/auth/change-password');
               if (error.response?.statusCode == 401 && !isCredentialCheck) {
+                final String? bodyCode = _bodyCode(error.response?.data);
+                final bool forcedTerminate =
+                    bodyCode == 'SESSION_REVOKED' ||
+                    bodyCode == deviceTerminatedCode;
+                final bool deferUnauthorized =
+                    error.requestOptions.extra[deferUnauthorizedExtraKey] ==
+                        true &&
+                    !forcedTerminate;
                 // Session is no longer valid: clear the stored token and notify
-                // the app so it can route back to login. Without this the app
-                // keeps a dead token and every request fails silently.
+                // the app so it can route back to login (unless a background sync
+                // worker requested deferred re-auth on plain session expiry).
                 await _clearAuthToken();
                 // SESSION_REVOKED = the server ended this session on purpose (role or password change, account switched off):
                 // tell the app first, so the login screen can say why.
-                if (_bodyCode(error.response?.data) == 'SESSION_REVOKED') {
+                if (bodyCode == 'SESSION_REVOKED') {
                   onSessionRevoked?.call();
                 }
                 // DEVICE_TERMINATED = a manager removed this phone: the login screen says "Device Revoked".
-                if (_bodyCode(error.response?.data) == deviceTerminatedCode) {
+                if (bodyCode == deviceTerminatedCode) {
                   onDeviceTerminated?.call();
                 }
-                onUnauthorized?.call();
+                if (deferUnauthorized) {
+                  onDeferredUnauthorized?.call();
+                } else {
+                  onUnauthorized?.call();
+                }
+              } else if (error.response == null &&
+                  _isReachabilityError(error)) {
+                onNetworkUnreachable?.call();
               } else if (error.response?.statusCode == 403 &&
                   _bodyCode(error.response?.data) == 'FORBIDDEN') {
                 // The server says this user may not do that: the app re-reads its permissions (GET /api/auth/me).
@@ -203,9 +230,15 @@ class ApiService {
     ]);
   }
 
+  static const String deferUnauthorizedExtraKey = 'deferUnauthorized';
+
   /// Optional callback invoked when the backend rejects the session (HTTP 401).
   /// Set this from app startup (e.g. to trigger logout / navigate to login).
   static void Function()? onUnauthorized;
+
+  /// Invoked instead of [onUnauthorized] for background sync 401s (non-revoked),
+  /// so an active cashier checkout is not aborted mid-screen.
+  static void Function()? onDeferredUnauthorized;
 
   /// Called (before [onUnauthorized]) when the 401 carries `code: SESSION_REVOKED`.
   static void Function()? onSessionRevoked;
@@ -218,6 +251,34 @@ class ApiService {
 
   /// Called when a 403 carries `code: FORBIDDEN`, so the app can refresh the user's permissions.
   static void Function()? onForbidden;
+
+  /// Notifies live reachability tracking whenever a request succeeds or fails
+  /// due to transport/server unreachability.
+  static void Function()? onNetworkUnreachable;
+  static void Function()? onNetworkReachable;
+
+  static bool _isReachabilityError(final DioException error) {
+    return error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.connectionError ||
+        (error.type == DioExceptionType.unknown && error.response == null);
+  }
+
+  /// Lightweight reachability check against the permitAll Spring Boot health endpoint.
+  Future<bool> checkHealth({
+    final Duration timeout = const Duration(seconds: 3),
+  }) async {
+    try {
+      final response = await _dio.get<dynamic>(
+        '/actuator/health',
+        options: Options(sendTimeout: timeout, receiveTimeout: timeout),
+      );
+      return response.statusCode != null && response.statusCode! < 500;
+    } catch (_) {
+      return false;
+    }
+  }
 
   /// The `code` field of an error body, if it has one.
   static String? _bodyCode(final Object? data) {
@@ -256,6 +317,27 @@ class ApiService {
     }
   }
 
+  /// Background GET whose plain 401 expiry triggers [onDeferredUnauthorized]
+  /// instead of interrupting an active cashier session via [onUnauthorized].
+  Future<T> getBackground<T>(
+    final String path, {
+    final Map<String, dynamic>? queryParameters,
+    final T Function(Object? data)? fromJson,
+  }) async {
+    try {
+      final response = await _dio.get(
+        path,
+        queryParameters: queryParameters,
+        options: Options(
+          extra: const <String, dynamic>{deferUnauthorizedExtraKey: true},
+        ),
+      );
+      return fromJson != null ? fromJson(response.data) : response.data as T;
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
   Future<T> post<T>(
     final String path, {
     final Object? data,
@@ -270,6 +352,31 @@ class ApiService {
         data: data,
         queryParameters: queryParameters,
         options: headers == null ? null : Options(headers: headers),
+      );
+      return fromJson != null ? fromJson(response.data) : response.data as T;
+    } on DioException catch (e) {
+      throw _handleError(e);
+    }
+  }
+
+  /// Background POST whose plain 401 expiry triggers [onDeferredUnauthorized]
+  /// instead of interrupting an active cashier session via [onUnauthorized].
+  Future<T> postBackground<T>(
+    final String path, {
+    final Object? data,
+    final Map<String, dynamic>? queryParameters,
+    final T Function(Object? data)? fromJson,
+    final Map<String, dynamic>? headers,
+  }) async {
+    try {
+      final response = await _dio.post(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+        options: Options(
+          headers: headers,
+          extra: const <String, dynamic>{deferUnauthorizedExtraKey: true},
+        ),
       );
       return fromJson != null ? fromJson(response.data) : response.data as T;
     } on DioException catch (e) {
@@ -397,6 +504,12 @@ class ApiService {
     }
 
     final body = error.response == null ? null : _bodyMap(error.response!.data);
+    if (error.response == null && _isReachabilityError(error)) {
+      return NetworkUnavailableException(
+        message,
+        causeType: error.type,
+      );
+    }
     return ApiException(
       message,
       statusCode: error.response?.statusCode,
@@ -407,7 +520,7 @@ class ApiService {
     );
   }
 
-  String? _extractMessage(final data) {
+  String? _extractMessage(final dynamic data) {
     try {
       if (data == null) return null;
       if (data is String) {
@@ -459,8 +572,23 @@ class ApiException implements Exception {
   /// 401 + `SESSION_REVOKED`.
   bool get isSessionRevoked => statusCode == 401 && code == 'SESSION_REVOKED';
 
+  /// Transport/timeout error indicating the server cannot currently be reached.
+  bool get isNetworkUnavailable => this is NetworkUnavailableException;
+
   @override
   String toString() => message;
+}
+
+/// Raised when HTTP transport fails before any server response is received
+/// (offline Wi-Fi, server down, DNS/socket timeout). Callers use this to trigger
+/// local offline fallbacks instead of treating the failure as a 4xx business rejection.
+class NetworkUnavailableException extends ApiException {
+  NetworkUnavailableException(
+    super.message, {
+    required this.causeType,
+  });
+
+  final DioExceptionType causeType;
 }
 
 // Singleton instance

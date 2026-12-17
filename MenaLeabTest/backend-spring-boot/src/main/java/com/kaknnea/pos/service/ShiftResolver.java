@@ -167,8 +167,8 @@ public final class ShiftResolver {
                         .toList();
             }
             if (open.isEmpty()) {
-                if (strict && expectedStoreId == null
-                        && !shifts.findByOpenedByIdAndStatus(actor.getId(), "PENDING_APPROVAL").isEmpty()) {
+                if (strict && shifts.findByOpenedByIdAndStatus(actor.getId(), "PENDING_APPROVAL").stream()
+                        .anyMatch(s -> expectedStoreId == null || expectedStoreId.equals(storeIdOfShift(s)))) {
                     throw new ApiException("Your register is locked: its shift is waiting for manager approval");
                 }
                 return null;
@@ -189,5 +189,14 @@ public final class ShiftResolver {
             return null;
         }
         return shift;
+    }
+
+    private static Long storeIdOfShift(Shift shift) {
+        if (shift.getStore() != null) {
+            return shift.getStore().getId();
+        }
+        return shift.getRegister() != null && shift.getRegister().getStore() != null
+                ? shift.getRegister().getStore().getId()
+                : null;
     }
 }

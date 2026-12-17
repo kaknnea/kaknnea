@@ -186,6 +186,7 @@ class _SalesByItemScreenState extends ConsumerState<SalesByItemScreen> {
         pageLabel: l10n.reportPdfPageLabel,
       );
 
+      if (!mounted) return;
       await outputReportPdf(context, pdfBytes, 'sales_by_item_report');
     } catch (e) {
       if (mounted) {

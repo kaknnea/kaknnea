@@ -5,6 +5,9 @@
 // at worst produce a 403 - it can never grant access. The selection lives exactly as long as the session it was made
 // in: the notifier below is rebuilt (empty) whenever the signed-in user changes or signs out, and every store-dependent
 // provider watches [selectedStoreIdProvider] / [sessionUserIdProvider], so nothing of a previous user or store survives.
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -105,13 +108,17 @@ class StoreNotSelectedException implements Exception {
 }
 
 class StoreContextNotifier extends StateNotifier<StoreContextState> {
-  StoreContextNotifier(this._service, {required int? userId})
-    : _userId = userId,
-      super(
-        userId == null
-            ? const StoreContextState.signedOut()
-            : const StoreContextState(status: StoreContextStatus.loading),
-      ) {
+  StoreContextNotifier(
+    this._service, {
+    required int? userId,
+    bool Function()? isOfflineSession,
+  }) : _userId = userId,
+       _isOfflineSession = isOfflineSession,
+       super(
+         userId == null
+             ? const StoreContextState.signedOut()
+             : const StoreContextState(status: StoreContextStatus.loading),
+       ) {
     if (userId != null) load();
   }
 
@@ -124,8 +131,25 @@ class StoreContextNotifier extends StateNotifier<StoreContextState> {
 
   final StoreContextService _service;
   final int? _userId;
+  final bool Function()? _isOfflineSession;
   Future<StoreRevalidation>? _revalidating;
   Future<void>? _loading;
+
+  Future<bool> _applyCachedFallback() async {
+    final cached = await _loadCachedStores();
+    if (!mounted) return true;
+    if (cached != null) {
+      var prefer = state.selectedId;
+      if (prefer == null && cached.length > 1) {
+        final last = await _lastUsedStoreId();
+        if (!mounted) return true;
+        if (last != null && cached.any((s) => s.id == last)) prefer = last;
+      }
+      _apply(cached, preferId: prefer);
+      return true;
+    }
+    return false;
+  }
 
   /// (Re)loads the permitted stores. A ready context stays ready while it reloads, so dependent screens keep their
   /// data. A call made while a load is already running joins it instead of sending a second request.
@@ -137,9 +161,13 @@ class StoreContextNotifier extends StateNotifier<StoreContextState> {
     if (!state.isReady) {
       state = const StoreContextState(status: StoreContextStatus.loading);
     }
+    if ((_isOfflineSession?.call() ?? false) && await _applyCachedFallback()) {
+      return;
+    }
     try {
       final stores = await _service.fetchMyStores();
       if (!mounted) return;
+      unawaited(_saveCachedStores(stores));
       // the store chosen in this session, else the one used last time (when it is still one of the user's stores)
       var prefer = state.selectedId;
       if (prefer == null && stores.length > 1) {
@@ -148,6 +176,18 @@ class StoreContextNotifier extends StateNotifier<StoreContextState> {
         if (last != null && stores.any((s) => s.id == last)) prefer = last;
       }
       _apply(stores, preferId: prefer);
+    } on NetworkUnavailableException catch (error) {
+      if (!mounted) return;
+      if (await _applyCachedFallback()) return;
+      _fail(error);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      if (error.statusCode == 401 &&
+          (_isOfflineSession?.call() ?? false) &&
+          await _applyCachedFallback()) {
+        return;
+      }
+      _fail(error);
     } catch (error) {
       if (!mounted) return;
       _fail(error);
@@ -168,6 +208,35 @@ class StoreContextNotifier extends StateNotifier<StoreContextState> {
 
   // per user: another account on the same device never inherits this one's store
   String get _lastStoreKey => 'last_used_store_id_${_userId ?? 0}';
+  String get _cachedStoresKey => 'cached_store_context_v1_${_userId ?? 0}';
+
+  Future<void> _saveCachedStores(final List<PermittedStore> stores) async {
+    if (_userId == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _cachedStoresKey,
+        jsonEncode(stores.map((s) => s.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  Future<List<PermittedStore>?> _loadCachedStores() async {
+    if (_userId == null) return null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cachedStoresKey);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      return decoded
+          .whereType<Map<dynamic, dynamic>>()
+          .map((e) => PermittedStore.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<int?> _lastUsedStoreId() async {
     try {
@@ -298,6 +367,7 @@ storeContextProvider =
       return StoreContextNotifier(
         ref.watch(storeContextServiceProvider),
         userId: userId,
+        isOfflineSession: () => ref.read(authProvider.notifier).isOfflineSession,
       );
     });
 

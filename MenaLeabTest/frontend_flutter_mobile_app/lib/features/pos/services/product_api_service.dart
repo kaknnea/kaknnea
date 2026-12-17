@@ -1,5 +1,4 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 import '../models/product.dart';
 
 class ProductApiService {
@@ -7,10 +6,11 @@ class ProductApiService {
   ProductApiService({required this.baseUrl});
 
   Future<List<Product>> fetchProducts() async {
-    final response = await http.get(Uri.parse('$baseUrl/products'));
-    if (response.statusCode == 200) {
-      final List<dynamic> data = json.decode(response.body);
-      return data.map((json) => Product.fromJson(json)).toList();
+    final response = await Dio().get<List<dynamic>>('$baseUrl/products');
+    if (response.statusCode == 200 && response.data != null) {
+      return response.data!
+          .map((json) => Product.fromJson(json as Map<String, dynamic>))
+          .toList();
     } else {
       throw Exception('Failed to load products');
     }

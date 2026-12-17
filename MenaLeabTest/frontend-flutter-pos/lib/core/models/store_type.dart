@@ -93,6 +93,17 @@ class StoreFeatures extends Equatable {
   final bool openTickets;
   final bool barcodeFirst;
 
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'diningTables': diningTables,
+        'kitchenDisplay': kitchenDisplay,
+        'waiterApp': waiterApp,
+        'qrMenu': qrMenu,
+        'modifiers': modifiers,
+        'waitingNumber': waitingNumber,
+        'openTickets': openTickets,
+        'barcodeFirst': barcodeFirst,
+      };
+
   /// Whether a drawer/shell [route] (with or without leading `/`) applies to this store type.
   bool allowsRoute(final String route) {
     final name = route.startsWith('/') ? route.substring(1) : route;

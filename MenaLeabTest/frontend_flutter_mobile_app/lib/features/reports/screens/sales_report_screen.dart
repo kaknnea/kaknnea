@@ -204,6 +204,7 @@ class _SalesReportScreenState extends ConsumerState<SalesReportScreen> {
         fontScaleOffset: ref.read(printFontScaleOffsetProvider),
       );
 
+      if (!mounted) return;
       await outputReportPdf(context, pdfBytes, 'sales_report');
     } catch (e) {
       if (mounted) {

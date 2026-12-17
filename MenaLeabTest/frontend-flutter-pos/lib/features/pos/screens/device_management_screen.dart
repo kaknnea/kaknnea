@@ -168,7 +168,8 @@ class _DeviceManagementScreenState extends ConsumerState<DeviceManagementScreen>
     final user = ref.watch(currentUserProvider);
     // The store context changed (another account's session, a rebound device): read the list again.
     ref.listen<int>(storeContextProvider.select((c) => c.epoch), (_, __) => _load());
-    final crossStore = _crossStore;
+    final storeOptions = StoreFilter.storesOf<ManagedDevice>(_devices, (d) => d.storeId, (d) => d.storeName);
+    final crossStore = _crossStore && storeOptions.length > 1;
     final shown = crossStore
         ? _devices.where((d) => StoreFilter.matches(_storeFilter, [if (d.storeId != null) d.storeId!])).toList()
         : _devices;
@@ -226,7 +227,7 @@ class _DeviceManagementScreenState extends ConsumerState<DeviceManagementScreen>
                                 child: Align(
                                   alignment: Alignment.centerLeft,
                                   child: StoreFilterDropdown(
-                                    stores: StoreFilter.storesOf<ManagedDevice>(_devices, (d) => d.storeId, (d) => d.storeName),
+                                    stores: storeOptions,
                                     value: _storeFilter,
                                     onChanged: (v) => setState(() => _storeFilter = v),
                                   ),

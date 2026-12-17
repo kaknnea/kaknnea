@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_mobile_app/core/providers/currency_provider.dart';
-import 'package:frontend_flutter_mobile_app/core/services/api_service.dart';
 import 'package:frontend_flutter_mobile_app/features/pos/models/product_models.dart';
 import 'package:frontend_flutter_mobile_app/features/pos/providers/cart_provider.dart';
 import 'package:frontend_flutter_mobile_app/features/pos/screens/cart_page.dart';

@@ -78,6 +78,10 @@ public class DeviceDtos {
         /** True when the request carries a terminal id that matches an active device. */
         private boolean knownDevice;
         private boolean bound;
+        /** Super-Admin policy flag (V222): whether new unplaced tablets must wait for branch assignment. */
+        private boolean requireDevicePlacement = false;
+        /** Super-Admin policy flag (V222): whether POS devices must bind to a register before selling/opening shifts. */
+        private boolean requireRegisterBinding = true;
         private DeviceResponse device;
     }
 

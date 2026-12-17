@@ -46,6 +46,9 @@ public class DeviceContextFilter extends OncePerRequestFilter {
     @org.springframework.beans.factory.annotation.Value("${app.security.require-device-placement:false}")
     private boolean requireDevicePlacement = false;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.kaknnea.pos.service.PlatformSecurityPolicyService securityPolicyService;
+
     public DeviceContextFilter(DeviceRepository deviceRepository) {
         this.deviceRepository = deviceRepository;
     }
@@ -79,10 +82,13 @@ public class DeviceContextFilter extends OncePerRequestFilter {
                     placed = true;
                 }
             }
-            // Optional strict placement mode (default OFF for smooth onboarding UX):
+            // Optional strict placement mode (toggleable live by SUPER_ADMIN via /api/platform/security-policy):
             // when false, active unplaced devices are auto-allowed and fall back to the signed-in user's own store membership,
             // while TERMINATED devices are still immediately rejected above with 401 DEVICE_TERMINATED.
-            if (requireDevicePlacement && !placed && !isSignIn(request) && !mayRunUnplaced(request)) {
+            boolean strictPlacement = securityPolicyService != null
+                    ? securityPolicyService.isRequireDevicePlacement()
+                    : requireDevicePlacement;
+            if (strictPlacement && !placed && !isSignIn(request) && !mayRunUnplaced(request)) {
                 response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 response.setContentType("application/json");
                 response.getWriter().write("{\"message\":\"This device has not been assigned to a branch yet.\",\"code\":\"" + UNASSIGNED_CODE + "\"}");

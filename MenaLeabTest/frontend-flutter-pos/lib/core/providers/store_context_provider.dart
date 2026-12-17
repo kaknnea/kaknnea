@@ -57,17 +57,24 @@ final Provider<bool> canAssignUserStoresProvider = Provider<bool>(
   (final Ref ref) => ref.watch(canSwitchStoreProvider) && ref.watch(currentUserProvider.select(UserAccess.canAssignStores)),
 );
 
-/// The name of the store a user who cannot switch is locked to: the register's store, else the one they picked, else their only store.
-/// Null for top management (they have the switcher) and while it is unknown.
+/// True when the signed-in user has access to more than one store (multi-store).
+/// Single-store users (<= 1 store) hide store switcher / locked-store badges on app bars.
+final Provider<bool> hasMultipleStoresProvider = Provider<bool>((final Ref ref) {
+  final stores = ref.watch(myStoresProvider).valueOrNull;
+  return stores != null && stores.length > 1;
+});
+
+/// The name of the store a user who cannot switch is locked to (only when they have > 1 store).
+/// Returns null for top management (they have the switcher), for single-store users, and while unknown.
 final Provider<String?> lockedStoreNameProvider = Provider<String?>((final Ref ref) {
   if (ref.watch(canSwitchStoreProvider)) return null;
   final stores = ref.watch(myStoresProvider).valueOrNull;
-  if (stores == null || stores.isEmpty) return null;
-  final id = StoreScopedReads.deviceStoreId ?? ref.watch(pickedStoreIdProvider) ?? (stores.length == 1 ? stores.single.id : null);
+  if (stores == null || stores.length <= 1) return null;
+  final id = StoreScopedReads.deviceStoreId ?? ref.watch(pickedStoreIdProvider);
   for (final s in stores) {
     if (s.id == id) return s.name;
   }
-  return stores.length == 1 ? stores.single.name : null;
+  return null;
 });
 
 class StoreContextState {
@@ -113,10 +120,18 @@ class StoreContextNotifier extends StateNotifier<StoreContextState> {
     }
   }
 
-  /// Applies the owner's first store when nothing was chosen or remembered, once the permitted stores are known.
+  /// Applies the owner's first store when nothing was chosen, remembered, or when the remembered store is no longer permitted;
+  /// when the user only belongs to a single store, exits "All stores" and pins to that sole store (since the switcher is hidden).
   void ensureDefault(final List<PermittedStore> stores) {
     if (!_canSwitch || stores.isEmpty) return;
     final id = state.selectedId;
+    if (stores.length == 1) {
+      final soleId = stores.single.id;
+      if (state.allStores || id != soleId) {
+        _apply(selectedId: soleId, remember: false);
+      }
+      return;
+    }
     if (state.allStores) return;
     if (id == null || !stores.any((s) => s.id == id)) {
       _apply(selectedId: stores.first.id, remember: false);
@@ -182,7 +197,16 @@ final Provider<int?> activeStoreIdProvider = Provider<int?>((final Ref ref) {
   // watching it recomputes this, so every screen that follows the active store reloads without an app restart.
   ref.watch(deviceRegisterProvider);
   if (ctx.allStores) return null;
-  return ctx.selectedId ?? StoreScopedReads.deviceStoreId ?? ref.watch(pickedStoreIdProvider);
+  if (ctx.selectedId != null) return ctx.selectedId;
+  if (StoreScopedReads.deviceStoreId != null) return StoreScopedReads.deviceStoreId;
+  final picked = ref.watch(pickedStoreIdProvider);
+  final stores = ref.watch(myStoresProvider).valueOrNull;
+  if (stores != null) {
+    if (stores.length == 1) return stores.single.id;
+    if (picked != null && stores.any((s) => s.id == picked)) return picked;
+    return null;
+  }
+  return picked;
 });
 
 /// The currently active [PermittedStore], or null when in "All stores" view or before stores load.

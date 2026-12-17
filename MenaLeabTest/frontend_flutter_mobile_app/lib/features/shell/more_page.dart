@@ -6,7 +6,9 @@ import 'package:pos_core_commons/pos_core_commons.dart';
 import '../../core/config/pos_theme.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/providers/company_provider.dart';
+import '../../core/providers/connectivity_provider.dart';
 import '../../core/providers/language_provider.dart';
+import '../../core/providers/me_provider.dart';
 import '../../core/providers/store_context_provider.dart';
 import '../../core/providers/theme_provider.dart';
 import '../../core/services/terminal_id_service.dart';
@@ -14,6 +16,7 @@ import '../../core/utils/l10n_extensions.dart';
 import '../../core/widgets/store_switcher.dart';
 import '../auth/widgets/server_address_sheet.dart';
 import '../pos/screens/drawer_permissions.dart';
+import '../pos/screens/offline_sync_screen.dart';
 import '../pos/screens/printer_settings_page.dart';
 import '../pos/screens/audit_log_screen.dart';
 import '../pos/widgets/change_password_dialog.dart';
@@ -39,11 +42,16 @@ class MorePage extends ConsumerWidget {
 
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
     final l10n = context.l10n;
+    final conn = ref.read(connectivityStatusProvider);
+    final unsyncedTotal = conn.pendingCount + conn.conflictCount;
+    final message = unsyncedTotal > 0
+        ? '${l10n.mobileLogoutConfirm}\n\n${l10n.offlineLogoutUnsyncedWarning(unsyncedTotal, conn.pendingCount, conn.conflictCount)}'
+        : l10n.mobileLogoutConfirm;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.authLogout),
-        content: Text(l10n.mobileLogoutConfirm),
+        content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -68,8 +76,9 @@ class MorePage extends ConsumerWidget {
     final company = watchCompanyName(ref, fallback: l10n.appName);
     final roles = user?.roles ?? const <String>[];
     final storeFeatures = ref.watch(selectedStoreFeaturesProvider);
+    final showDeviceControls = ref.watch(deviceControlPolicyProvider.select((p) => p.showPosDeviceControls));
     bool shows(String route) =>
-        DrawerPermissions.canOpen(user, route) &&
+        DrawerPermissions.canOpen(user, route, showPosDeviceControls: showDeviceControls) &&
         storeFeatures.allowsRoute(route);
 
     final lastRoute = ref.watch(moreLastRouteProvider);
@@ -192,6 +201,7 @@ class MorePage extends ConsumerWidget {
               title: Text(l10n.myAccountDeviceTitle),
               children: [
                 sub(l10n.mobilePrinterTitle, const PrinterSettingsPage()),
+                sub(l10n.offlineSyncTitle, const OfflineSyncScreen()),
                 FutureBuilder<String>(
                   future: TerminalIdService.getOrCreate(),
                   builder: (context, snapshot) {

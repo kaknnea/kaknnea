@@ -14,7 +14,12 @@ import 'core/config/pos_theme.dart';
 import 'core/models/auth_models.dart';
 import 'core/navigation/app_navigation_keys.dart';
 import 'core/providers/auth_provider.dart';
+import 'core/providers/connectivity_provider.dart';
 import 'core/providers/device_register_provider.dart';
+import 'core/utils/permissions.dart';
+import 'core/utils/pos_access.dart';
+import 'core/sync/bootstrap_sync_service.dart';
+import 'core/sync/outbox_sync_worker.dart';
 import 'core/providers/language_provider.dart';
 import 'core/providers/main_color_provider.dart';
 import 'core/providers/me_provider.dart';
@@ -23,6 +28,7 @@ import 'core/widgets/approval_dialog.dart';
 import 'core/providers/store_theme_provider.dart';
 import 'core/providers/theme_provider.dart';
 import 'core/services/api_service.dart';
+import 'core/services/offline_pin_store.dart';
 import 'core/startup/startup_bootstrap.dart';
 import 'core/utils/khmer_text_scaler.dart';
 import 'features/auth/screens/login_screen.dart';
@@ -30,6 +36,7 @@ import 'features/home/widgets/route_guard.dart';
 import 'features/pos/providers/catalog_refresh_provider.dart';
 import 'features/pos/providers/order_notifications_provider.dart';
 import 'features/pos/providers/qr_order_events_provider.dart';
+import 'features/pos/screens/offline_sync_screen.dart';
 import 'features/pos/screens/pos_screen.dart';
 import 'features/pos/services/printing/khmer_pdf_font.dart';
 import 'features/pos/widgets/device_binding_gate.dart';
@@ -96,8 +103,17 @@ class _PosAppState extends ConsumerState<PosApp> {
     super.initState();
     // Wire global ApiService & ApprovalCoordinator callbacks once at mount (not on every build()).
     ApiService.onUnauthorized = () {
+      final isOffline = ref.read(authProvider.notifier).isOfflineSession;
+      final forcedRevoke = ref.read(sessionEndedNoticeProvider) || ref.read(deviceRevokedProvider);
+      if (isOffline && !forcedRevoke) {
+        ref.read(connectivityStatusProvider.notifier).updateQueueCounts(reauthRequired: true);
+        return;
+      }
       ref.read(authProvider.notifier).logout();
       appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
+    };
+    ApiService.onDeferredUnauthorized = () {
+      ref.read(connectivityStatusProvider.notifier).updateQueueCounts(reauthRequired: true);
     };
     ApiService.onSessionRevoked = () {
       ref.read(sessionEndedNoticeProvider.notifier).state = true;
@@ -105,6 +121,7 @@ class _PosAppState extends ConsumerState<PosApp> {
     };
     ApiService.onDeviceTerminated = () {
       ref.read(deviceRevokedProvider.notifier).state = true;
+      unawaited(OfflinePinStore.instance.clearAll());
       appNavigatorKey.currentState?.popUntil((final Route<dynamic> r) => r.isFirst);
     };
     ApiService.onForbidden = () => ref.read(permissionSyncProvider).refreshNow();
@@ -116,6 +133,7 @@ class _PosAppState extends ConsumerState<PosApp> {
   @override
   void dispose() {
     ApiService.onUnauthorized = null;
+    ApiService.onDeferredUnauthorized = null;
     ApiService.onSessionRevoked = null;
     ApiService.onDeviceTerminated = null;
     ApiService.onForbidden = null;
@@ -178,6 +196,7 @@ class _PosAppState extends ConsumerState<PosApp> {
       ],
       routes: <String, WidgetBuilder>{
         '/login': (context) => const LoginScreen(),
+        '/offline-sync': (context) => const OfflineSyncScreen(),
         // The cart and the shift controls stay closed to a device that is not bound to a register (see DeviceBindingGate). A manager opens
         // it over the Dashboard; who may not use the Register at all gets "No access".
         '/pos': (final BuildContext context) =>
@@ -207,6 +226,28 @@ class _PosSessionKeepAlive extends ConsumerWidget {
     ref.watch(qrOrderEventsProvider);
     ref.watch(orderNotificationsProvider);
     ref.watch(catalogRefreshProvider);
+    final worker = ref.watch(outboxSyncWorkerProvider);
+    ref.listen<AsyncValue<User?>>(authProvider, (final prev, final next) {
+      final user = next.valueOrNull;
+      final canBootstrap = !kIsWeb &&
+          user != null &&
+          Permissions.hasAny(
+            user,
+            const <String>[
+              PosAccess.registerView,
+              PosAccess.registerSell,
+              PosAccess.registerPay,
+            ],
+          );
+      if (canBootstrap && prev?.valueOrNull?.id != user.id && !ref.read(authProvider.notifier).isOfflineSession) {
+        ref.read(connectivityStatusProvider.notifier).updateQueueCounts(reauthRequired: false);
+        unawaited(
+          worker.drainNow().then((_) => ref.read(bootstrapSyncServiceProvider).syncNow()),
+        );
+      } else if (!kIsWeb && user != null && !ref.read(authProvider.notifier).isOfflineSession && prev?.valueOrNull == null) {
+        ref.read(connectivityStatusProvider.notifier).updateQueueCounts(reauthRequired: false);
+      }
+    });
     return child;
   }
 }

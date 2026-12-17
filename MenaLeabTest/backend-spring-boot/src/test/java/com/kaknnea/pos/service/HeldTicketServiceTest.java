@@ -299,9 +299,11 @@ class HeldTicketServiceTest {
         req.setShiftId(123L);
         req.setCart(List.of(line));
 
+        Product catalogProduct = new Product();
+        catalogProduct.setPrice(BigDecimal.valueOf(2.25));
         when(shiftRepository.findById(123L)).thenReturn(Optional.of(openShift()));
         when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
-        when(productRepository.findById(5L)).thenReturn(Optional.of(new Product()));
+        when(productRepository.findById(5L)).thenReturn(Optional.of(catalogProduct));
         when(saleRepository.save(any(Sale.class)))
                 .thenAnswer(invocation -> {
                     Sale s = invocation.getArgument(0);
@@ -356,9 +358,11 @@ class HeldTicketServiceTest {
         req.setCart(List.of(line));
         req.setInvoiceDiscount(BigDecimal.valueOf(0.25));
 
+        Product catalogProduct = new Product();
+        catalogProduct.setPrice(BigDecimal.valueOf(2.25));
         when(shiftRepository.findById(123L)).thenReturn(Optional.of(openShift()));
         when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
-        when(productRepository.findById(5L)).thenReturn(Optional.of(new Product()));
+        when(productRepository.findById(5L)).thenReturn(Optional.of(catalogProduct));
         when(saleRepository.save(any(Sale.class)))
                 .thenAnswer(invocation -> {
                     Sale s = invocation.getArgument(0);
@@ -414,9 +418,11 @@ class HeldTicketServiceTest {
         req.setShiftId(123L);
         req.setItems(List.of(line));
 
+        Product catalogProduct = new Product();
+        catalogProduct.setPrice(BigDecimal.valueOf(2.25));
         when(shiftRepository.findById(123L)).thenReturn(Optional.of(openShift()));
         when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
-        when(productRepository.findById(5L)).thenReturn(Optional.of(new Product()));
+        when(productRepository.findById(5L)).thenReturn(Optional.of(catalogProduct));
         doThrow(new ApiException("Insufficient stock for Grilled Meat. Available: 1, requested: 2"))
                 .when(saleService).validateStockAvailableConsideringOpenOrders(any(Sale.class));
 
@@ -448,9 +454,11 @@ class HeldTicketServiceTest {
         req.setShiftId(123L);
         req.setItems(List.of(line));
 
+        Product catalogProduct = new Product();
+        catalogProduct.setPrice(BigDecimal.valueOf(2.25));
         when(shiftRepository.findById(123L)).thenReturn(Optional.of(openShift()));
         when(userRepository.findById(99L)).thenReturn(Optional.of(new com.kaknnea.pos.domain.User()));
-        when(productRepository.findById(5L)).thenReturn(Optional.of(new Product()));
+        when(productRepository.findById(5L)).thenReturn(Optional.of(catalogProduct));
         when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> {
             Sale s = invocation.getArgument(0);
             s.setId(88L);

@@ -27,12 +27,13 @@ class StoreAssignmentField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final selectable = {for (final s in stores) s.id, if (allowAll) kAllStores};
+    final showAll = allowAll && stores.length > 1;
+    final selectable = {for (final s in stores) s.id, if (showAll) kAllStores};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<int>(
-          key: ValueKey('store-assignment-${value}_${stores.length}_$allowAll'),
+          key: ValueKey('store-assignment-${value}_${stores.length}_$showAll'),
           initialValue: selectable.contains(value) ? value : null,
           isExpanded: true,
           decoration: InputDecoration(
@@ -43,7 +44,7 @@ class StoreAssignmentField extends StatelessWidget {
           ),
           items: [
             for (final s in stores) DropdownMenuItem(value: s.id, child: Text(s.name, overflow: TextOverflow.ellipsis)),
-            if (allowAll) DropdownMenuItem(value: kAllStores, child: Text(l10n.storeSwitcherAllStores)),
+            if (showAll) DropdownMenuItem(value: kAllStores, child: Text(l10n.storeSwitcherAllStores)),
           ],
           onChanged: loading ? null : (id) => id == null ? null : onChanged(id),
         ),

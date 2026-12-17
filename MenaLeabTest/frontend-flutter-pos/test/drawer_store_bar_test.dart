@@ -19,6 +19,7 @@ import 'package:frontend_flutter_pos/features/reports/screens/reports_hub_screen
 import 'package:frontend_flutter_pos/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fixtures/idle_device_register.dart';
 import 'fixtures/role_permissions.dart';
 
 const _stores = [PermittedStore(id: 1, name: 'Store 1'), PermittedStore(id: 2, name: 'Store 2')];
@@ -247,8 +248,9 @@ void main() {
       });
     }
 
-    testWidgets('shows the name of their only store when no register or pick tells otherwise', (tester) async {
+    testWidgets('hides the locked-store strip when the user only has 1 store while resolving activeStoreId', (tester) async {
       final c = ProviderContainer(overrides: [
+        idleDeviceRegister,
         companyProfileProvider.overrideWith((ref) async => {}),
         myStoresProvider.overrideWith((ref) async => const [PermittedStore(id: 3, name: 'Solo')]),
         currentUserProvider.overrideWithValue(User(id: 1, email: 'u@k', fullName: 'U', roles: const ['MANAGER'], permissions: kManagerPermissions)),
@@ -256,7 +258,56 @@ void main() {
       addTearDown(c.dispose);
       addTearDown(StoreScopedReads.reset);
       await _pump(tester, c, '/pos');
-      expect(find.descendant(of: find.byKey(const ValueKey('store-badge-fixed')), matching: find.text('Solo')), findsOneWidget);
+      expect(find.byKey(const ValueKey('shell-locked-store-bar')), findsNothing);
+      expect(find.byKey(const ValueKey('store-badge-fixed')), findsNothing);
+      expect(c.read(activeStoreIdProvider), 3);
+    });
+
+    testWidgets('single-store non-OWNER ignores stale last_used_store_id in prefs', (tester) async {
+      SharedPreferences.setMockInitialValues({'last_used_store_id_1': 999});
+      final c = ProviderContainer(overrides: [
+        idleDeviceRegister,
+        companyProfileProvider.overrideWith((ref) async => {}),
+        myStoresProvider.overrideWith((ref) async => const [PermittedStore(id: 3, name: 'Solo')]),
+        currentUserProvider.overrideWithValue(User(id: 1, email: 'u@k', fullName: 'U', roles: const ['MANAGER'], permissions: kManagerPermissions)),
+      ]);
+      addTearDown(c.dispose);
+      addTearDown(StoreScopedReads.reset);
+      await _pump(tester, c, '/pos');
+      expect(c.read(activeStoreIdProvider), 3);
+      expect(StoreScopedReads.chosenStoreId, isNull);
+    });
+
+    testWidgets('hides the store-switcher bar for a single-store OWNER while still defaulting to their store', (tester) async {
+      final c = ProviderContainer(overrides: [
+        companyProfileProvider.overrideWith((ref) async => {}),
+        myStoresProvider.overrideWith((ref) async => const [PermittedStore(id: 3, name: 'Solo')]),
+        storePolicyProvider.overrideWith((ref) => const StorePolicy(allStoresAccess: true)),
+        currentUserProvider.overrideWithValue(User(id: 1, email: 'u@k', fullName: 'U', roles: const ['OWNER'], permissions: kOwnerPermissions)),
+      ]);
+      addTearDown(c.dispose);
+      addTearDown(StoreScopedReads.reset);
+      await _pump(tester, c, '/pos');
+      expect(find.byKey(const ValueKey('shell-store-bar')), findsNothing);
+      expect(find.byKey(const ValueKey('store-switcher')), findsNothing);
+      expect(StoreScopedReads.switcherStoreId, 3);
+    });
+
+    testWidgets('single-store OWNER recovers from stale deleted storeId or allStores in prefs', (tester) async {
+      SharedPreferences.setMockInitialValues({'owner_active_store_1': '999'});
+      final c = ProviderContainer(overrides: [
+        idleDeviceRegister,
+        companyProfileProvider.overrideWith((ref) async => {}),
+        myStoresProvider.overrideWith((ref) async => const [PermittedStore(id: 3, name: 'Solo')]),
+        storePolicyProvider.overrideWith((ref) => const StorePolicy(allStoresAccess: true)),
+        currentUserProvider.overrideWithValue(User(id: 1, email: 'u@k', fullName: 'U', roles: const ['OWNER'], permissions: kOwnerPermissions)),
+      ]);
+      addTearDown(c.dispose);
+      addTearDown(StoreScopedReads.reset);
+      await _pump(tester, c, '/pos');
+      expect(c.read(storeContextProvider).selectedId, 3);
+      expect(c.read(activeStoreIdProvider), 3);
+      expect(StoreScopedReads.switcherStoreId, 3);
     });
 
     testWidgets('no strip while the store is unknown (several stores, none picked, no register)', (tester) async {

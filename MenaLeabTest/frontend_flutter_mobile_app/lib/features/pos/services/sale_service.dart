@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/services/api_service.dart';
+import '../../../core/services/store_scoped_reads.dart';
+import '../../../core/storage/offline_database.dart';
 import '../models/dining_session_models.dart';
 
 // ═══════════════════════════════════════════════════════════════════
@@ -216,13 +218,24 @@ class SaleService {
           .toList();
     } catch (e) {
       debugPrint('Failed to fetch payment methods: $e');
+      try {
+        final cached =
+            await OfflineDatabase.instance.queryCachedPaymentMethods();
+        if (cached.isNotEmpty) {
+          return cached.map(PaymentMethodDto.fromJson).toList();
+        }
+      } catch (_) {}
       return _fallbackMethods();
     }
   }
 
   Future<SaleResponse> createSale(Map<String, dynamic> request) async {
+    final Map<String, dynamic> payload = Map<String, dynamic>.from(request);
+    if (!payload.containsKey('storeId') && StoreScopedReads.currentStoreId != null) {
+      payload['storeId'] = StoreScopedReads.currentStoreId;
+    }
     final data =
-        await _api.post('/api/pos/sales', data: request)
+        await _api.post('/api/pos/sales', data: payload)
             as Map<String, dynamic>;
     return SaleResponse.fromJson(data);
   }
@@ -524,6 +537,21 @@ class SaleService {
         .cast<Map<String, dynamic>>()
         .map(SaleResponse.fromJson)
         .toList();
+  }
+
+  /// Replays an offline sale idempotently to the backend via `clientRef` /
+  /// `Idempotency-Key`.
+  Future<Map<String, dynamic>> syncOfflineSale(
+    Map<String, dynamic> payload,
+  ) async {
+    final clientRef = payload['clientRef']?.toString();
+    return _api.postBackground<Map<String, dynamic>>(
+      '/api/pos/offline-sync/sales',
+      data: payload,
+      headers: (clientRef != null && clientRef.isNotEmpty)
+          ? <String, dynamic>{'Idempotency-Key': clientRef}
+          : null,
+    );
   }
 
   List<PaymentMethodDto> _fallbackMethods() {

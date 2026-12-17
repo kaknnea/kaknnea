@@ -14,7 +14,17 @@ import '../../../core/services/approval_coordinator.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/company_provider.dart';
+import '../../../core/providers/connectivity_provider.dart';
 import '../../../core/providers/currency_provider.dart';
+import '../../../core/providers/me_provider.dart';
+import '../../../core/storage/offline_database.dart';
+import '../../../core/sync/outbox_sync_worker.dart';
+import '../../../core/services/store_scoped_reads.dart';
+import '../../../core/services/terminal_id_service.dart';
+import '../providers/product_provider.dart';
+import '../providers/receipt_provider.dart';
+import '../providers/shift_provider.dart';
+import '../services/offline_checkout_service.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/services/printing/print_typography.dart';
@@ -354,7 +364,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
   // Holds the completed sale response from backend
   SaleResponse? _completedSale;
+  SaleResponse? _pendingServerSale;
   ReceiptResponse? _completedReceipt;
+  bool _requireShiftForSales = false;
 
   /// Set only for a session-level payment/credit (`widget.sessionId !=
   /// null`) — the combined bill's line items/subtotal/tax from the
@@ -642,6 +654,24 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
     _broadcastAmountDue();
     if (_isSessionMode) _refreshSessionBill();
+    unawaited(_loadOfflinePolicy());
+  }
+
+  Future<void> _loadOfflinePolicy() async {
+    try {
+      final db = ref.read(offlineDatabaseProvider);
+      final storeId =
+          StoreScopedReads.currentStoreId ??
+          ref.read(activeStoreIdProvider) ??
+          int.tryParse(await db.getMetadata('last_bootstrap_store_id') ?? '');
+      if (storeId == null || storeId <= 0) return;
+      final cachedSettings = await db.getCachedSettings(storeId);
+      final requireShift =
+          cachedSettings?['requireShiftForSales'] as bool? ?? false;
+      if (mounted && requireShift != _requireShiftForSales) {
+        setState(() => _requireShiftForSales = requireShift);
+      }
+    } catch (_) {}
   }
 
   /// Session/combined mode has no local cart to price from, so the bill's
@@ -826,6 +856,15 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// prompt) — see `cart_panel.dart`'s `_CustomerPickerDialog`, which is
   /// where `widget.customerId` actually gets set before this screen opens.
   Future<void> _startCreditSale() async {
+    if (!ref.read(connectivityStatusProvider).online) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Pay Later (Credit) requires an internet connection.'),
+          backgroundColor: PosTheme.warningAmber,
+        ),
+      );
+      return;
+    }
     if (_effectiveCustomerId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -978,6 +1017,52 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     _submitSaleToBackend();
   }
 
+  void _throwIfNotOfflineEligible(
+    CartState cart,
+    bool isLocalHeldTicket, {
+    bool? requireShiftOverride,
+  }) {
+    if (widget.sessionId != null ||
+        widget.sessionIds != null ||
+        widget.tableId != null ||
+        cart.tableId != null) {
+      throw ApiException('Online connection required to settle table order.');
+    }
+    if (cart.redeemedRewardId != null) {
+      throw ApiException(
+        'Loyalty reward redemption requires internet. Tap "Clear" on the reward or reconnect to finish checkout.',
+      );
+    }
+    if (widget.heldTicketId != null && !isLocalHeldTicket) {
+      throw ApiException(
+        'Server held ticket #${widget.heldTicketId} requires an internet connection to settle.',
+      );
+    }
+    final user = ref.read(currentUserProvider);
+    if (user != null) {
+      final t = SaleApprovals.totals(<String, dynamic>{
+        'lines': widget.saleLines ?? const <Map<String, dynamic>>[],
+        'invoiceDiscount': cart.discountAmount,
+      });
+      if (ApprovalRules.discountNeedsApproval(
+        user,
+        ref.read(storePolicyProvider),
+        t.discount,
+        t.gross,
+      )) {
+        throw ApiException(
+          'Discount exceeds your offline limit. Connect to the internet for manager approval or lower the discount.',
+        );
+      }
+    }
+    final requireShift = requireShiftOverride ?? _requireShiftForSales;
+    if (requireShift && ref.read(shiftProvider).currentShift == null) {
+      throw ApiException(
+        'An open shift is required before selling offline. Connect to open a shift.',
+      );
+    }
+  }
+
   /// Submit the sale and all payments to the backend API.
   Future<void> _submitSaleToBackend() async {
     if (_isSubmitting) return;
@@ -1040,9 +1125,44 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       // SaleService.updateSale's doc comment (frontend) and
       // SaleService.update (backend) — both leave table/dining-session
       // untouched, so this never disturbs the ticket's session.
-      final SaleResponse saleResponse = widget.heldTicketId != null
-          ? await updateSaleApproved(ref, widget.heldTicketId!, request)
-          : await createSaleApproved(ref, request);
+      final bool isLocalHeldTicket = (widget.heldTicketId ?? 0) < 0;
+      final SaleResponse saleResponse;
+      try {
+        if (!ref.read(connectivityStatusProvider).online &&
+            _pendingServerSale == null) {
+          _throwIfNotOfflineEligible(cartSnapshot, isLocalHeldTicket);
+          await _completeOfflineCheckout(
+            cartSnapshot: cartSnapshot,
+            saleItems: saleItems,
+            saleOrderMode: saleOrderMode,
+            payments: payments,
+            localHeldTicketId: isLocalHeldTicket ? widget.heldTicketId.toString() : null,
+          );
+          return;
+        }
+        saleResponse = _pendingServerSale ??
+            ((widget.heldTicketId != null && !isLocalHeldTicket)
+                ? await updateSaleApproved(ref, widget.heldTicketId!, request)
+                : await createSaleApproved(ref, request));
+        _pendingServerSale = saleResponse;
+      } on NetworkUnavailableException {
+        if (_pendingServerSale != null) {
+          final refLabel = _pendingServerSale!.invoiceNumber ??
+              '#${_pendingServerSale!.id}';
+          throw ApiException(
+            'Sale $refLabel was already created on the server before the connection dropped. Reconnect and tap Retry to finish payment.',
+          );
+        }
+        _throwIfNotOfflineEligible(cartSnapshot, isLocalHeldTicket);
+        await _completeOfflineCheckout(
+          cartSnapshot: cartSnapshot,
+          saleItems: saleItems,
+          saleOrderMode: saleOrderMode,
+          payments: payments,
+          localHeldTicketId: isLocalHeldTicket ? widget.heldTicketId.toString() : null,
+        );
+        return;
+      }
       final saleId = saleResponse.id;
 
       // The backend has now priced the sale. If its total differs from the
@@ -1077,10 +1197,18 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
       // Process payments if any.
       if (payments.isNotEmpty) {
-        payResponse = await saleService.paySale(saleId, payments);
+        try {
+          payResponse = await saleService.paySale(saleId, payments);
+        } on NetworkUnavailableException {
+          final refLabel = saleResponse.invoiceNumber ?? '#$saleId';
+          throw ApiException(
+            'Sale $refLabel was already created on the server before the connection dropped. Reconnect and tap Retry to finish payment.',
+          );
+        }
       } else {
         payResponse = saleResponse;
       }
+      _pendingServerSale = null;
 
       if (!mounted) return;
 
@@ -1203,6 +1331,140 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }
   }
 
+  Future<void> _completeOfflineCheckout({
+    required final CartState cartSnapshot,
+    required final List<CartItem> saleItems,
+    required final OrderMode saleOrderMode,
+    required final List<Map<String, dynamic>> payments,
+    final String? localHeldTicketId,
+  }) async {
+    _throwIfNotOfflineEligible(cartSnapshot, (widget.heldTicketId ?? 0) < 0);
+    final db = ref.read(offlineDatabaseProvider);
+    final storeId = StoreScopedReads.currentStoreId ??
+        ref.read(activeStoreIdProvider) ??
+        int.tryParse(await db.getMetadata('last_bootstrap_store_id') ?? '');
+    if (storeId == null || storeId <= 0) {
+      throw ApiException(
+        'No active store selected for offline checkout. Reconnect and select a store.',
+      );
+    }
+    final cachedSettings = await db.getCachedSettings(storeId);
+    final requireShift =
+        cachedSettings?['requireShiftForSales'] as bool? ?? false;
+    _throwIfNotOfflineEligible(
+      cartSnapshot,
+      (widget.heldTicketId ?? 0) < 0,
+      requireShiftOverride: requireShift,
+    );
+    final shiftId = ref.read(shiftProvider).currentShift?.id;
+    final terminalId = await TerminalIdService.getOrCreate();
+    final currentUser = ref.read(currentUserProvider);
+    final cashierName = currentUser?.fullName ?? 'Staff';
+    final offlineCashierEmail = currentUser?.email;
+    final effectiveCustomerId = _effectiveCustomerId;
+    String? customerName = effectiveCustomerId != null
+        ? ref.read(customerByIdProvider(effectiveCustomerId)).valueOrNull?.displayName
+        : null;
+    if (effectiveCustomerId != null && (customerName == null || customerName.isEmpty)) {
+      final loadedCustomer = ref
+          .read(customerProvider)
+          .customers
+          .where((c) => c.id == effectiveCustomerId)
+          .firstOrNull;
+      customerName = loadedCustomer?.displayName;
+      if (customerName == null || customerName.isEmpty) {
+        try {
+          final cachedCustomers = await ref.read(offlineDatabaseProvider).queryCachedCustomers();
+          for (final row in cachedCustomers) {
+            if ((row['id'] as num?)?.toInt() == effectiveCustomerId) {
+              customerName = row['displayName']?.toString() ?? row['nameEn']?.toString();
+              break;
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    final service = OfflineCheckoutService(
+      database: ref.read(offlineDatabaseProvider),
+    );
+    final result = await service.completeOfflineCheckout(
+      clientRef: _clientRef,
+      terminalId: terminalId,
+      storeId: storeId,
+      shiftId: shiftId,
+      cashierName: cashierName,
+      offlineCashierEmail: offlineCashierEmail,
+      cart: cartSnapshot,
+      saleLinesPayload: widget.saleLines ?? const <Map<String, dynamic>>[],
+      paymentsPayload: payments,
+      customerId: effectiveCustomerId,
+      customerName: customerName,
+      localHeldTicketId: localHeldTicketId,
+    );
+
+    if (!mounted) return;
+    final soldByProduct = <int, double>{};
+    for (final item in cartSnapshot.items) {
+      soldByProduct[item.product.id] =
+          (soldByProduct[item.product.id] ?? 0) + item.qty.toDouble();
+    }
+    ref.read(productsProvider.notifier).decrementLocalStock(soldByProduct);
+    _savedSaleItems = saleItems;
+    if (localHeldTicketId != null) {
+      unawaited(ref.read(heldTicketProvider.notifier).loadHeldTickets());
+    }
+
+    if (ref.read(activeStoreFeaturesProvider).waitingNumber &&
+        widget.waitingNumber > 0) {
+      try {
+        await ref.read(waiting.waitingNumberServiceProvider).saveWaitingTicket(
+              waitingNumber: widget.waitingNumber,
+              items: saleItems,
+              orderMode: saleOrderMode,
+              status: WaitingTicketStatus.paid,
+              total: result.saleResponse.grandTotal,
+              orderId: 0,
+            );
+        ref.invalidate(waitingTicketsProvider);
+      } catch (_) {}
+    }
+
+    await ref.read(cartProvider.notifier).clear(releaseWaitingNumber: false);
+    await ref.read(outboxSyncWorkerProvider).refreshQueueCounts();
+
+    if (!mounted) return;
+    setState(() {
+      _completedSale = result.saleResponse;
+      _completedReceipt = result.receiptResponse;
+      _paymentState = PaymentState.completed;
+      _isSubmitting = false;
+    });
+    unawaited(
+      ref.read(receiptProvider.notifier).loadActiveShiftSales(paged: true),
+    );
+
+    ref.read(customerDisplayProvider.notifier).broadcastPaymentCompleted(
+          receiptNumber: result.record.offlineReceiptRef,
+          total: result.saleResponse.grandTotal,
+          amountPaid: result.saleResponse.paidAmount,
+          change: _changeDue,
+          currencySymbol: currencySymbol(_currency),
+        );
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Saved offline (${result.record.offlineReceiptRef}). Will sync automatically when back online.',
+          ),
+          backgroundColor: PosTheme.warningAmber,
+        ),
+      );
+      unawaited(_autoPrintOfflineReceipt(context, result.receiptResponse));
+    }
+  }
+
   /// Settles a whole table session's open bill in one shot — `POST
   /// /api/pos/dining-sessions/{id}/pay` — instead of the normal create-
   /// Sale -> pay -> release-held-ticket dance [_submitSaleToBackend] runs
@@ -1213,6 +1475,15 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// session-level response already carries the combined items/totals
   /// (see [_completedSessionItems]).
   Future<void> _submitSessionPayment() async {
+    if (!ref.read(connectivityStatusProvider).online) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Table session settlement requires an internet connection.'),
+          backgroundColor: PosTheme.warningAmber,
+        ),
+      );
+      return;
+    }
     setState(() => _isSubmitting = true);
     try {
       final payments = _splits
@@ -1461,7 +1732,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       // See the matching block in `_submitSaleToBackend` above for why a
       // resumed held ticket is updated-then-credited on its own existing
       // Sale row instead of creating a second Sale and voiding the first.
-      final SaleResponse saleResponse = widget.heldTicketId != null
+      final bool isLocalHeldTicket = (widget.heldTicketId ?? 0) < 0;
+      final SaleResponse saleResponse;
+      saleResponse = (widget.heldTicketId != null && !isLocalHeldTicket)
           ? await updateSaleApproved(ref, widget.heldTicketId!, request)
           : await createSaleApproved(ref, request);
       final saleId = saleResponse.id;
@@ -1774,6 +2047,16 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     try {
       final pos = await ref.read(settingsServiceProvider).getPosSettings();
       return pos['autoPrintReceipt'] as bool? ?? false;
+    } on NetworkUnavailableException {
+      try {
+        final storeId =
+            StoreScopedReads.currentStoreId ?? ref.read(activeStoreIdProvider) ?? 1;
+        final cached =
+            await ref.read(offlineDatabaseProvider).getCachedSettings(storeId);
+        return cached?['autoPrintReceipt'] as bool? ?? false;
+      } catch (_) {
+        return false;
+      }
     } catch (e) {
       debugPrint('Auto-print setting check failed (non-fatal): $e');
       return null;
@@ -1833,6 +2116,29 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   Future<void> _autoPrintIfEnabled(BuildContext context, int saleId) =>
       _runAutoPrint(context,
           () => ref.read(printServiceProvider).printReceipt(context, saleId));
+
+  /// Local counterpart of [_autoPrintIfEnabled] for offline checkouts: uses the
+  /// already-built [ReceiptResponse] instead of calling `GET /sales/0/receipt`.
+  Future<void> _autoPrintOfflineReceipt(
+    BuildContext context,
+    ReceiptResponse receipt,
+  ) =>
+      _runAutoPrint(context, () {
+        final language = ref.read(appLanguageProvider);
+        final l10n = AppLocalizations.of(context);
+        final viewModel = ReceiptViewModel.fromReceiptResponse(
+          receipt,
+          language,
+          l10n,
+          exchangeRateKhrFallback: _rates['KHR']?.ratePerUsd,
+          localKhrUsdRate: ref.read(khrUsdExchangeRateProvider),
+        );
+        return ref.read(printServiceProvider).printReceiptViewModel(
+              context,
+              viewModel,
+              jobName: 'offline_${receipt.saleNumber ?? 'receipt'}',
+            );
+      });
 
   /// Session-settlement counterpart to [_autoPrintIfEnabled] — same
   /// Settings gate, but prints straight from [_completedSessionItems] via
@@ -2463,6 +2769,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// [displaySubtotal] (not `cart.total`) is what a PERCENT reward's
   /// discount must be resolved against for this bill.
   Widget _buildLoyaltySection(CartState cart, double displaySubtotal) {
+    final isOnline = ref.watch(connectivityStatusProvider).online;
     final customerAsync =
         ref.watch(customerByIdProvider(_effectiveCustomerId!));
     final points = customerAsync.valueOrNull?.loyaltyPoints;
@@ -2505,7 +2812,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             )
           else
             TextButton(
-              onPressed: () async {
+              onPressed: !isOnline
+                  ? null
+                  : () async {
                 final result = await showRewardPickerDialog(
                   context,
                   customerId: _effectiveCustomerId!,
@@ -3518,12 +3827,14 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: _emailCtl,
-                      enabled: !_sendingEmail && _completedSale?.id != null,
+                      enabled: !_sendingEmail && (_completedSale?.id ?? 0) > 0,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _sendCompletedReceiptEmail(),
                       decoration: InputDecoration(
-                        hintText: 'customer@example.com',
+                        hintText: (_completedSale?.id ?? 0) > 0
+                            ? 'customer@example.com'
+                            : 'Email available after offline sale syncs',
                         suffixIcon: _sendingEmail
                             ? const Padding(
                                 padding: EdgeInsets.all(12),
@@ -3537,7 +3848,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                             : IconButton(
                                 tooltip: context.l10n.paymentScreenEmailReceipt,
                                 icon: const Icon(Icons.send, size: 20),
-                                onPressed: _completedSale?.id == null
+                                onPressed: (_completedSale?.id ?? 0) <= 0
                                     ? null
                                     : _sendCompletedReceiptEmail,
                               ),
@@ -3688,7 +3999,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   Future<void> _sendCompletedReceiptEmail() async {
     final int? saleId = _completedSale?.id;
     final String email = _emailCtl.text.trim();
-    if (saleId == null) return;
+    if (saleId == null || saleId <= 0) return;
     if (email.isEmpty || !email.contains('@')) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

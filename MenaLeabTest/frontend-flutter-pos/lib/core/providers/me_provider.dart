@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/auth_models.dart';
 import '../services/api_service.dart';
@@ -18,6 +20,10 @@ class StorePolicy {
     this.refundApprovalExempt = false,
     this.allStoresAccess = false,
     this.backofficeAccess = false,
+    this.requireDevicePlacement,
+    this.requireDeviceRegisterBinding,
+    this.showPosDeviceControls,
+    this.requireDeviceSecret,
   });
 
   /// A till user may discount up to this % of the bill without approval.
@@ -41,6 +47,12 @@ class StorePolicy {
   /// True for Back Office General Staff (and Top Management): may open Back Office screens without a bound POS register.
   final bool backofficeAccess;
 
+  /// Vendor-controlled device & register flexibility policies (V221/V222); null = not reported yet.
+  final bool? requireDevicePlacement;
+  final bool? requireDeviceRegisterBinding;
+  final bool? showPosDeviceControls;
+  final bool? requireDeviceSecret;
+
   static StorePolicy fromMe(final Map<String, dynamic> json) => StorePolicy(
         discountLimitPercent: (json['discountLimitPercent'] as num?)?.toDouble(),
         cashEventLimit: (json['cashEventLimit'] as num?)?.toDouble(),
@@ -49,8 +61,54 @@ class StorePolicy {
         refundApprovalExempt: json['refundApprovalExempt'] == true,
         allStoresAccess: json['allStoresAccess'] == true,
         backofficeAccess: json['backofficeAccess'] == true,
+        requireDevicePlacement: json['requireDevicePlacement'] as bool?,
+        requireDeviceRegisterBinding: json['requireDeviceRegisterBinding'] as bool?,
+        showPosDeviceControls: json['showPosDeviceControls'] as bool?,
+        requireDeviceSecret: json['requireDeviceSecret'] as bool?,
       );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'discountLimitPercent': discountLimitPercent,
+        'cashEventLimit': cashEventLimit,
+        'enforcementMode': enforcementMode,
+        'refundApprovalLimit': refundApprovalLimit,
+        'refundApprovalExempt': refundApprovalExempt,
+        'allStoresAccess': allStoresAccess,
+        'backofficeAccess': backofficeAccess,
+        'requireDevicePlacement': requireDevicePlacement,
+        'requireDeviceRegisterBinding': requireDeviceRegisterBinding,
+        'showPosDeviceControls': showPosDeviceControls,
+        'requireDeviceSecret': requireDeviceSecret,
+      };
 }
+
+/// Effective POS device & register control flags resolved from [storePolicyProvider] with [currentUserProvider] fallback
+/// (preserving safe defaults `requireRegisterBinding=true`, `showPosDeviceControls=true` when omitted by older servers/tests).
+@immutable
+class DeviceControlPolicy {
+  const DeviceControlPolicy({
+    this.requireDevicePlacement = false,
+    this.requireDeviceRegisterBinding = true,
+    this.showPosDeviceControls = true,
+    this.requireDeviceSecret = false,
+  });
+
+  final bool requireDevicePlacement;
+  final bool requireDeviceRegisterBinding;
+  final bool showPosDeviceControls;
+  final bool requireDeviceSecret;
+}
+
+final Provider<DeviceControlPolicy> deviceControlPolicyProvider = Provider<DeviceControlPolicy>((final Ref ref) {
+  final StorePolicy policy = ref.watch(storePolicyProvider);
+  final User? user = ref.watch(currentUserProvider);
+  return DeviceControlPolicy(
+    requireDevicePlacement: policy.requireDevicePlacement ?? user?.requireDevicePlacement ?? false,
+    requireDeviceRegisterBinding: policy.requireDeviceRegisterBinding ?? user?.requireDeviceRegisterBinding ?? true,
+    showPosDeviceControls: policy.showPosDeviceControls ?? user?.showPosDeviceControls ?? true,
+    requireDeviceSecret: policy.requireDeviceSecret ?? user?.requireDeviceSecret ?? false,
+  );
+});
 
 final StateProvider<StorePolicy> storePolicyProvider =
     StateProvider<StorePolicy>((final Ref ref) => const StorePolicy());
@@ -101,13 +159,41 @@ class PermissionSync {
         'roles': me['roles'] ?? const <String>[],
         'permissions': me['permissions'] ?? me['effectivePermissions'] ?? const <String>[],
         if (me['enabledModules'] is List) 'enabledModules': me['enabledModules'],
+        if (me['requireDevicePlacement'] is bool) 'requireDevicePlacement': me['requireDevicePlacement'],
+        if (me['requireDeviceRegisterBinding'] is bool) 'requireDeviceRegisterBinding': me['requireDeviceRegisterBinding'],
+        if (me['showPosDeviceControls'] is bool) 'showPosDeviceControls': me['showPosDeviceControls'],
+        if (me['requireDeviceSecret'] is bool) 'requireDeviceSecret': me['requireDeviceSecret'],
       });
-      _ref.read(storePolicyProvider.notifier).state = StorePolicy.fromMe(me);
+      final policy = StorePolicy.fromMe(me);
+      _ref.read(storePolicyProvider.notifier).state = policy;
+      await _saveCachedPolicy(fresh.id, policy);
       await _ref.read(authProvider.notifier).updateUser(fresh);
     } catch (_) {
       // offline, or the session ended (the 401 handler deals with that): keep what we have
     } finally {
       _busy = false;
+    }
+  }
+
+  static String _policyCacheKey(final int userId) => 'cached_store_policy_v1_$userId';
+
+  static Future<void> _saveCachedPolicy(final int userId, final StorePolicy policy) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_policyCacheKey(userId), jsonEncode(policy.toJson()));
+    } catch (_) {}
+  }
+
+  static Future<StorePolicy?> loadCachedPolicy(final int userId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_policyCacheKey(userId));
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return StorePolicy.fromMe(Map<String, dynamic>.from(decoded));
+    } catch (_) {
+      return null;
     }
   }
 }
@@ -135,6 +221,15 @@ final Provider<void> permissionSyncLifecycleProvider = Provider<void>((final Ref
           if (disposed) return;
           if (ref.read(currentUserProvider)?.id != next) return;
           ref.read(storePolicyProvider.notifier).state = const StorePolicy();
+          if (next != null) {
+            unawaited(PermissionSync.loadCachedPolicy(next).then((cached) {
+              if (cached == null || disposed) return;
+              if (ref.read(currentUserProvider)?.id != next) return;
+              if (ref.read(storePolicyProvider).discountLimitPercent == null) {
+                ref.read(storePolicyProvider.notifier).state = cached;
+              }
+            }));
+          }
         });
       }
       if (next != null) {

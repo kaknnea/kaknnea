@@ -25,8 +25,15 @@ class NavEntry extends NavItem {
 
   bool visibleTo(final AdminUser? user) {
     if (superAdminOnly) return user?.isSuperAdmin ?? false;
+    final bool showDeviceControls = user?.showPosDeviceControls ?? true;
+    if (!showDeviceControls) {
+      if (route == 'devices') return false;
+      if (route == 'stores-registers' && !(user?.hasModule(ModuleKeys.selfServiceBranches) ?? false)) {
+        return false;
+      }
+    }
     if (route == 'stores-registers') {
-      final bool allowed = (user?.hasModule(ModuleKeys.selfServiceTerminals) ?? false) ||
+      final bool allowed = (showDeviceControls && (user?.hasModule(ModuleKeys.selfServiceTerminals) ?? false)) ||
           (user?.hasModule(ModuleKeys.selfServiceBranches) ?? false);
       if (!allowed) return false;
     }

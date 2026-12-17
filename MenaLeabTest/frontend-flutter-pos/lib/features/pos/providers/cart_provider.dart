@@ -50,6 +50,7 @@ class CartState {
         'tableId': tableId,
         'waitingNumber': waitingNumber,
         'heldTicketId': heldTicketId,
+        'taxInclusive': taxInclusive,
       };
 
   static CartState fromJson(Map<String, dynamic> json) {
@@ -75,6 +76,7 @@ class CartState {
       tableId: json['tableId'] as int?,
       waitingNumber: (json['waitingNumber'] as num?)?.toInt(),
       heldTicketId: (json['heldTicketId'] as num?)?.toInt(),
+      taxInclusive: json['taxInclusive'] as bool? ?? false,
     );
   }
 
@@ -94,6 +96,7 @@ class CartState {
     this.tableId,
     this.waitingNumber,
     this.heldTicketId,
+    this.taxInclusive = false,
     this.hasRestoredOnce = false,
   });
 
@@ -148,7 +151,9 @@ class CartState {
   /// `cart_panel.dart` tell that startup window apart from a genuine
   /// "adding the first item" mutation: both set [loading] true with
   /// [items] still empty, but only the latter should show
-  /// `CartItemsListSkeleton` — during startup the empty-cart view (with its
+  final bool taxInclusive;
+
+  /// True once [CartNotifier.restoreCart] has completed its initial read from
   /// always-available "Open Held Tickets" button) must stay visible and
   /// tappable immediately, not hidden behind a skeleton for content that
   /// isn't actually arriving.
@@ -176,6 +181,7 @@ class CartState {
     bool clearTable = false,
     int? heldTicketId,
     bool clearHeldTicketId = false,
+    bool? taxInclusive,
     bool? hasRestoredOnce,
   }) {
     return CartState(
@@ -223,6 +229,7 @@ class CartState {
       hasRestoredOnce: hasRestoredOnce ?? this.hasRestoredOnce,
       heldTicketId:
           clearHeldTicketId ? null : heldTicketId ?? this.heldTicketId,
+      taxInclusive: taxInclusive ?? this.taxInclusive,
     );
   }
 
@@ -240,12 +247,14 @@ class CartState {
             sum + Money.toMinor((item.discountAmount ?? 0) * item.qty),
       );
 
-  /// Cart-level discount in integer minor units, never more than the subtotal.
+  /// Cart-level discount in integer minor units, never more than the net subtotal after item discounts.
   int get _discountMinor {
+    final int subtotalAfterItemDiscounts =
+        (_subtotalMinor - _itemDiscountsMinor).clamp(0, _subtotalMinor);
     final int raw = discountType == DiscountType.fixed
         ? Money.toMinor(discount)
         : Money.percentOfMinor(_subtotalMinor, discount);
-    return raw.clamp(0, _subtotalMinor);
+    return raw.clamp(0, subtotalAfterItemDiscounts);
   }
 
   /// Subtotal after per-item discounts.
@@ -280,6 +289,7 @@ class CartState {
           ),
       ],
       discountMinor: _discountBeforeTaxMinor,
+      inclusive: taxInclusive,
     );
     return Money.toMajor(result.taxMinor);
   }
@@ -299,7 +309,7 @@ class CartState {
         (subtotalAfterItemDiscounts - _discountMinor - Money.toMinor(loyalty))
             .clamp(0, subtotalAfterItemDiscounts);
     final double netMajor = Money.toMajor(net);
-    return netMajor + taxAmount;
+    return taxInclusive ? netMajor : (netMajor + taxAmount);
   }
 }
 
@@ -384,11 +394,13 @@ class CartNotifier extends StateNotifier<CartState> {
       if (!mounted || _hasExplicitMutation) return;
 
       final String? jsonString = prefs.getString(_prefsKey);
+      final bool resolvedTaxInclusive = prefs.getBool('cached_tax_inclusive') ?? false;
 
       // No saved cart.
       if (jsonString == null || jsonString.isEmpty) {
         state = CartState.initial(orderMode: _defaultOrderMode).copyWith(
           loading: true,
+          taxInclusive: resolvedTaxInclusive,
         );
         return;
       }
@@ -408,14 +420,17 @@ class CartNotifier extends StateNotifier<CartState> {
             ? OrderMode.takeaway
             : restored.orderMode,
         clearWaitingNumber: restored.items.isEmpty,
+        taxInclusive: resolvedTaxInclusive,
       );
     } catch (error, stackTrace) {
       debugPrint('Cart restore failed: $error');
       debugPrintStack(stackTrace: stackTrace);
 
-      state = CartState.initial(orderMode: _defaultOrderMode).copyWith(
-        loading: true,
-      );
+      if (mounted && !_hasExplicitMutation) {
+        state = CartState.initial(orderMode: _defaultOrderMode).copyWith(
+          loading: true,
+        );
+      }
     } finally {
       // This always executes, including after return or error.
       if (mounted) {
@@ -556,6 +571,7 @@ class CartNotifier extends StateNotifier<CartState> {
         // next hold would write that back over the ticket's real order type
         // — silently turning a takeaway order into a dine-in one.
         orderMode: orderMode,
+        taxInclusive: state.taxInclusive,
       );
       await persistCart();
       await _syncService(() => service.saveCartItems(items), 'restore');
@@ -1068,7 +1084,9 @@ class CartNotifier extends StateNotifier<CartState> {
     // failure below (e.g. a network blip clearing the remote cart) can
     // never leave the SharedPreferences snapshot stuck with stale items
     // that `restoreCart()` would bring back on the next refresh.
-    state = CartState.initial(orderMode: _defaultOrderMode);
+    state = CartState.initial(orderMode: _defaultOrderMode).copyWith(
+      taxInclusive: state.taxInclusive,
+    );
     await persistCart();
     await _syncService(() => service.clearCart(), 'clear');
     state = state.copyWith(loading: false);
@@ -1101,6 +1119,13 @@ class CartNotifier extends StateNotifier<CartState> {
   /// Set the order mode (Dine-in / Takeaway / Delivery).
   void setOrderMode(OrderMode mode) {
     state = state.copyWith(orderMode: mode);
+    persistCart();
+  }
+
+  /// Synchronizes store tax-inclusive setting after bootstrap refresh.
+  void syncTaxInclusive(bool taxInclusive) {
+    if (state.taxInclusive == taxInclusive) return;
+    state = state.copyWith(taxInclusive: taxInclusive);
     persistCart();
   }
 

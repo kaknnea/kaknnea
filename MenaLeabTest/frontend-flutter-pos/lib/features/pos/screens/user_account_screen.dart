@@ -48,9 +48,9 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
   /// when the server flags the account `allStoresAccess`. Null = every store.
   int? _storeFilter;
 
-  /// The Store column and the store filter: top management only, and only when the memberships could be read. A branch manager's list
-  /// is already only their own store.
-  bool get _crossStore => ref.watch(canSwitchStoreProvider) && _storesAvailable;
+  /// The Store column and the store filter: top management only, when memberships could be read, and only when the company has > 1 store.
+  /// A single-store shop or branch manager's list is already only one store.
+  bool get _crossStore => ref.watch(canSwitchStoreProvider) && _storesAvailable && _stores.length > 1;
 
   @override
   void initState() {

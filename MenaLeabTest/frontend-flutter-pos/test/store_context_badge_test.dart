@@ -136,14 +136,28 @@ void main() {
     expect(find.byKey(const ValueKey('store-switcher')), findsOneWidget);
   });
 
-  testWidgets('a non-owner sees a fixed badge, never the switcher, and cannot change store', (tester) async {
-    final container = await _pump(tester, roles: ['CASHIER'], stores: const [PermittedStore(id: 2, name: 'Store 2')]);
+  testWidgets('a non-owner in multi-store sees a fixed badge, never the switcher, and cannot change store', (tester) async {
+    StoreScopedReads.deviceStoreId = 2;
+    final container = await _pump(tester, roles: ['CASHIER'], stores: _stores);
     expect(find.byKey(const ValueKey('store-switcher')), findsNothing);
     expect(find.byKey(const ValueKey('store-badge-fixed')), findsOneWidget);
     expect(find.text('Store 2'), findsOneWidget);
 
     container.read(storeContextProvider.notifier).select(3); // ignored: not an owner
     expect(StoreScopedReads.switcherStoreId, isNull);
+  });
+
+  testWidgets('single-store users (staff or owner) hide store badge and switcher completely', (tester) async {
+    await _pump(tester, roles: ['CASHIER'], stores: const [PermittedStore(id: 2, name: 'Solo Store')]);
+    expect(find.byKey(const ValueKey('store-switcher')), findsNothing);
+    expect(find.byKey(const ValueKey('store-badge-fixed')), findsNothing);
+    expect(find.text('Solo Store'), findsNothing);
+
+    final ownerContainer = await _pump(tester, roles: ['OWNER'], stores: const [PermittedStore(id: 2, name: 'Solo Store')]);
+    expect(find.byKey(const ValueKey('store-switcher')), findsNothing);
+    expect(find.byKey(const ValueKey('store-badge-fixed')), findsNothing);
+    expect(find.text('Solo Store'), findsNothing);
+    expect(ownerContainer.read(activeStoreIdProvider), 2);
   });
 
   testWidgets('a device-bound cashier is locked to the register\'s store', (tester) async {

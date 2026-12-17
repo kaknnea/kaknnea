@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/models/register_option.dart';
@@ -37,6 +38,10 @@ class DeviceBindingGate extends ConsumerWidget {
     final user = ref.watch(currentUserProvider);
     if (user == null) return child; // signed out: the login flow owns the screen
     if (allowTopManagement && ref.watch(hasBackofficeAccessProvider)) return child;
+    // Flexible / Easy Mode (V222): when Super Admin turns register binding OFF, POS & Shifts open immediately.
+    final bool requireRegisterBinding =
+        ref.watch(deviceControlPolicyProvider.select((p) => p.requireDeviceRegisterBinding));
+    if (!requireRegisterBinding) return child;
     final device = ref.watch(deviceRegisterProvider);
     final mgmt = ref.watch(registerManagementProvider);
     return device.when(
@@ -55,10 +60,16 @@ class DeviceBindingGate extends ConsumerWidget {
           // not asked yet (the provider loads right after sign-in)
           return const _GateScaffold(key: ValueKey('device-gate-loading'), child: CircularProgressIndicator());
         }
-        if (context0.deviceBound) return child;
+        if (context0.deviceBound || !context0.requireRegisterBinding) return child;
         final l10n = context.l10n;
         if (RegisterAccess.canSelfRegisterDevice(user)) {
           final bool canFullSetup = RegisterAccess.canManageDeviceRegister(user);
+          final bool showDeviceControls =
+              ref.watch(deviceControlPolicyProvider.select((p) => p.showPosDeviceControls));
+          final bool terminalsEnabled = user.hasModule(ModuleKeys.selfServiceTerminals);
+          final bool branchesEnabled = user.hasModule(ModuleKeys.selfServiceBranches);
+          final bool canOpenSetup = canFullSetup && showDeviceControls && terminalsEnabled;
+          final bool canOpenStores = canFullSetup && ((showDeviceControls && terminalsEnabled) || branchesEnabled);
           final String? tid = context0.terminalId;
           return _GateScaffold(
             key: const ValueKey('device-gate-unbound-manager'),
@@ -87,9 +98,10 @@ class DeviceBindingGate extends ConsumerWidget {
                               context0.deviceId,
                               useSelfRegister: !canFullSetup || context0.deviceId == null,
                               canFullSetup: canFullSetup,
+                              canOpenStores: canOpenStores,
                             ),
                   ),
-                if (canFullSetup)
+                if (canOpenSetup)
                   OutlinedButton.icon(
                     key: const ValueKey('device-gate-open-setup'),
                     icon: const Icon(Icons.settings_outlined),
@@ -142,6 +154,7 @@ class DeviceBindingGate extends ConsumerWidget {
     int? deviceId, {
     bool useSelfRegister = false,
     bool canFullSetup = true,
+    bool canOpenStores = true,
   }) async {
     final notifier = ref.read(registerManagementProvider.notifier);
     notifier.clearFailure();
@@ -161,18 +174,18 @@ class DeviceBindingGate extends ConsumerWidget {
         builder: (ctx) => AlertDialog(
           title: const Text('No Active Registers'),
           content: Text(
-            canFullSetup
+            canOpenStores
                 ? 'No active registers were found. Create or activate a register in Stores & Registers first.'
                 : 'No active registers are available for your store yet. Please ask an administrator to create one.',
           ),
           actions: [
             TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(ctx.l10n.commonCancel)),
-            if (canFullSetup)
+            if (canOpenStores)
               FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Open Stores & Registers')),
           ],
         ),
       );
-      if (openStores == true && canFullSetup && context.mounted) {
+      if (openStores == true && canOpenStores && context.mounted) {
         await Navigator.of(context).pushNamed('/stores-registers');
         if (context.mounted) await ref.read(deviceRegisterProvider.notifier).refresh();
       }

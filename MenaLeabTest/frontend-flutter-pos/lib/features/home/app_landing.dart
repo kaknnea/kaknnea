@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../core/models/auth_models.dart';
 import '../../core/providers/auth_provider.dart';
@@ -52,7 +53,14 @@ class AppLanding {
       case AppTier.none:
         if (user == null) return noAccess;
         for (final String route in DrawerRegistry.routes) {
-          if (!DrawerPermissions.everyone.contains(route) && DrawerPermissions.canOpen(user, route)) return '/$route';
+          if (!DrawerPermissions.everyone.contains(route) &&
+              DrawerPermissions.canOpen(
+                user,
+                route,
+                showPosDeviceControls: user.showPosDeviceControls ?? true,
+              )) {
+            return '/$route';
+          }
         }
         return noAccess;
     }
@@ -78,9 +86,18 @@ class RouteAccess {
   static const Set<String> _setupRoutes = <String>{'register-device', 'stores-registers', 'devices'};
 
   /// [route] with or without the leading slash.
-  static bool canOpen(final User? user, final String route) {
+  static bool canOpen(
+    final User? user,
+    final String route, {
+    final bool showPosDeviceControls = true,
+  }) {
     final String name = route.startsWith('/') ? route.substring(1) : route;
-    if (DrawerPermissions.canOpen(user, name)) return true;
-    return _setupRoutes.contains(name) && RegisterAccess.canViewRegisters(user);
+    if (DrawerPermissions.canOpen(user, name, showPosDeviceControls: showPosDeviceControls)) return true;
+    if (!_setupRoutes.contains(name) || !RegisterAccess.canViewRegisters(user)) return false;
+    final bool terminalsEnabled = showPosDeviceControls && (user?.hasModule(ModuleKeys.selfServiceTerminals) ?? false);
+    if (name == 'stores-registers') {
+      return terminalsEnabled || (user?.hasModule(ModuleKeys.selfServiceBranches) ?? false);
+    }
+    return terminalsEnabled;
   }
 }

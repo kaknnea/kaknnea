@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/models/x_report_model.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../reports/widgets/report_skeleton.dart';
@@ -58,6 +59,11 @@ class _XReportScreenState extends ConsumerState<XReportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<int>(storeContextProvider.select((c) => c.epoch), (_, __) {
+      Future.microtask(() {
+        if (mounted) ref.read(xReportProvider.notifier).load();
+      });
+    });
     final state = ref.watch(xReportProvider);
     final l10n = context.l10n;
     return Scaffold(

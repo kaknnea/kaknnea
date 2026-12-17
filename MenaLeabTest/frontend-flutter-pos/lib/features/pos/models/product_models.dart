@@ -231,6 +231,28 @@ class Product {
         if (stockUnitId != null) 'stockUnitId': stockUnitId,
       };
 
+  /// Full local snapshot used when persisting carts and held tickets, retaining
+  /// display units, modifier groups, and stock quantities omitted by [toJson].
+  Map<String, dynamic> toCacheJson() => {
+        ...toJson(),
+        'stock': stock,
+        if (availableSaleQty != null) 'availableSaleQty': availableSaleQty,
+        if (resolvedPrice != null) 'resolvedPrice': resolvedPrice,
+        'outOfStock': outOfStock,
+        'lowStock': lowStock,
+        if (categoryNameEn != null) 'categoryNameEn': categoryNameEn,
+        if (categoryNameKm != null) 'categoryNameKm': categoryNameKm,
+        if (parentProductNameEn != null)
+          'parentProductNameEn': parentProductNameEn,
+        if (saleUnitCode != null) 'saleUnitCode': saleUnitCode,
+        if (purchaseUnitCode != null) 'purchaseUnitCode': purchaseUnitCode,
+        if (stockUnitCode != null) 'stockUnitCode': stockUnitCode,
+        'stockUnitAllowsFraction': stockUnitAllowsFraction,
+        'saleUnitAllowsFraction': saleUnitAllowsFraction,
+        if (modifierGroups.isNotEmpty)
+          'modifierGroups': modifierGroups.map((g) => g.toJson()).toList(),
+      };
+
   static Product sample() => Product(
         id: 1,
         sku: 'SKU001',

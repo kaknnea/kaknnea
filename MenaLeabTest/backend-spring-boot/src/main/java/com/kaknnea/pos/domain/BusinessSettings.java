@@ -94,6 +94,41 @@ public class BusinessSettings extends BaseEntity {
     @Column(name = "require_shift_for_sales", nullable = false)
     private boolean requireShiftForSales = true;
 
+    /**
+     * Super Admin platform policy override (V221):
+     * <ul>
+     *   <li>{@code null}: inherit {@code app.security.require-device-placement} ({@code true} in prod, {@code false} in dev);</li>
+     *   <li>{@code true}: strict multi-store mode — new devices stay unplaced until Admin/Owner assigns their branch;</li>
+     *   <li>{@code false}: flexible mode — new devices auto-place into an assigned store (or primary store for global roles).</li>
+     * </ul>
+     */
+    @Column(name = "require_device_placement")
+    private Boolean requireDevicePlacement;
+
+    /**
+     * Super Admin platform policy override (V222):
+     * {@code null} inherits {@code app.security.require-device-register-binding} ({@code true} default);
+     * {@code false} enables Zero-Setup Easy Mode (POS and Shifts work without manual device-register binding).
+     */
+    @Column(name = "require_device_register_binding")
+    private Boolean requireDeviceRegisterBinding;
+
+    /**
+     * Super Admin platform policy override (V222):
+     * {@code null} inherits {@code app.security.show-pos-device-controls} ({@code true} default);
+     * {@code false} hides device/register setup screens from the POS app drawer and settings.
+     */
+    @Column(name = "show_pos_device_controls")
+    private Boolean showPosDeviceControls;
+
+    /**
+     * Super Admin platform policy override (V222):
+     * {@code null} inherits {@code app.security.require-device-secret} ({@code false} default);
+     * {@code true} requires new devices to enroll with a one-time code before signing in.
+     */
+    @Column(name = "require_device_secret")
+    private Boolean requireDeviceSecret;
+
     @Column(name = "show_demo_account", nullable = false)
     private boolean showDemoAccount = true;
 

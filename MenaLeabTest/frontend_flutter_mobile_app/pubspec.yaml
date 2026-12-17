@@ -49,7 +49,11 @@ dependencies:
   shared_preferences: ^2.2.2
   # the device secret of an enrolled device (anti-spoofing): Android Keystore / iOS keychain / Windows Credential Manager
   flutter_secure_storage: ^10.0.0
+  path_provider: ^2.1.5
   path: ^1.8.3
+  sqflite: ^2.4.2+1
+  sqflite_common_ffi: ^2.4.0+3
+  sqlite3_flutter_libs: ^0.6.0+eol
 
   # UI
   flutter_svg: ^2.0.9
@@ -67,6 +71,7 @@ dependencies:
   collection: ^1.18.0
   equatable: ^2.0.5
   image: ^4.3.0
+  crypto: ^3.0.8
 
   # Printing: A4 PDF reports / system printer
   pdf: ^3.10.4
@@ -98,7 +103,6 @@ flutter:
   uses-material-design: true
   generate: true
   assets:
-    - assets/images/
     - assets/icons/
     - assets/fonts/
     - assets/sounds/

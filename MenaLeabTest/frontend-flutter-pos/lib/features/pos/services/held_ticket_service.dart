@@ -1,10 +1,13 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/services/store_scoped_reads.dart';
+import '../../../core/storage/offline_database.dart';
 import 'cart_service.dart';
 
 /// Abstract service for held ticket operations in POS.
@@ -159,23 +162,67 @@ class ApiHeldTicketService extends HeldTicketService {
 
   @override
   Future<List<Map<String, dynamic>>> fetchHeldTickets() async {
-    final resp = await api.get<List<dynamic>>(HeldTicketService.endpoint);
-    return resp.cast<Map<String, dynamic>>();
+    List<Map<String, dynamic>> local = const <Map<String, dynamic>>[];
+    try {
+      local = await OfflineDatabase.instance.listHeldTickets(
+        storeId: StoreScopedReads.currentStoreId,
+      );
+    } catch (_) {}
+    try {
+      final resp = await api.get<List<dynamic>>(HeldTicketService.endpoint);
+      final remote = resp.cast<Map<String, dynamic>>();
+      if (local.isEmpty) return remote;
+      return <Map<String, dynamic>>[...local, ...remote];
+    } on NetworkUnavailableException {
+      if (!kIsWeb) return local;
+      rethrow;
+    }
+  }
+
+  static bool _isLocalTicketId(final Object? raw) {
+    if (raw == null) return false;
+    final s = raw.toString();
+    if (s.startsWith('local-')) return true;
+    final parsed = int.tryParse(s);
+    return parsed != null && parsed < 0;
   }
 
   @override
   Future<Map<String, dynamic>?> holdTicket(
       {required Map<String, dynamic> ticketData}) async {
-    return api.post<Map<String, dynamic>>(
-      HeldTicketService.endpoint,
-      data: ticketData,
-    );
+    final Map<String, dynamic> payload = Map<String, dynamic>.from(ticketData);
+    if (!payload.containsKey('storeId') && StoreScopedReads.currentStoreId != null) {
+      payload['storeId'] = StoreScopedReads.currentStoreId;
+    }
+    if (_isLocalTicketId(payload['id'])) {
+      return OfflineDatabase.instance.upsertHeldTicket(payload);
+    }
+    try {
+      return await api.post<Map<String, dynamic>>(
+        HeldTicketService.endpoint,
+        data: payload,
+      );
+    } on NetworkUnavailableException {
+      return OfflineDatabase.instance.upsertHeldTicket(payload);
+    }
   }
 
   @override
   Future<bool> releaseTicket({required String ticketId}) async {
-    await api.delete<void>('${HeldTicketService.endpoint}/$ticketId');
-    return true;
+    if (_isLocalTicketId(ticketId)) {
+      await OfflineDatabase.instance.deleteHeldTicket(ticketId);
+      return true;
+    }
+    try {
+      await api.delete<void>('${HeldTicketService.endpoint}/$ticketId');
+      return true;
+    } on NetworkUnavailableException {
+      if (_isLocalTicketId(ticketId)) {
+        await OfflineDatabase.instance.deleteHeldTicket(ticketId);
+        return true;
+      }
+      rethrow;
+    }
   }
 
   @override
@@ -184,6 +231,10 @@ class ApiHeldTicketService extends HeldTicketService {
     String? reason,
     String? approvalToken,
   }) async {
+    if (_isLocalTicketId(ticketId)) {
+      await OfflineDatabase.instance.deleteHeldTicket(ticketId);
+      return true;
+    }
     await api.post<dynamic>(
       '${HeldTicketService.endpoint}/$ticketId/void',
       data: {
@@ -199,6 +250,9 @@ class ApiHeldTicketService extends HeldTicketService {
     required String ticketId,
     String? reason,
   }) async {
+    if (_isLocalTicketId(ticketId)) {
+      return OfflineDatabase.instance.releaseLocalInProgressTicket(ticketId);
+    }
     return api.post<Map<String, dynamic>>(
       '${HeldTicketService.endpoint}/$ticketId/release',
       data: {if (reason != null && reason.isNotEmpty) 'reason': reason},

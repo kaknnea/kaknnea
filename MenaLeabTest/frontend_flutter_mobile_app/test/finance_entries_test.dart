@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_mobile_app/core/models/auth_models.dart';
 import 'package:frontend_flutter_mobile_app/core/providers/auth_provider.dart';
+import 'package:frontend_flutter_mobile_app/core/providers/store_context_provider.dart';
 import 'package:frontend_flutter_mobile_app/features/finance/models/finance_models.dart';
 import 'package:frontend_flutter_mobile_app/features/finance/screens/finance_entries_screen.dart';
 import 'package:frontend_flutter_mobile_app/features/finance/services/finance_service.dart';
@@ -294,6 +295,27 @@ void main() {
       await _pump(tester, FinanceKind.expense, _FakeFinance());
       expect(find.byKey(const ValueKey('finance-add')), findsOneWidget);
       expect(find.byType(PopupMenuButton<String>), findsWidgets);
+    });
+
+    testWidgets('"All stores" disables add, edit and delete even for a manager', (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            financeServiceProvider.overrideWithValue(_FakeFinance()),
+            currentUserProvider.overrideWithValue(_manager),
+            allStoresViewProvider.overrideWith((ref) => true),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: FinanceEntriesScreen(kind: FinanceKind.expense),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('October rent'), findsOneWidget);
+      expect(find.byKey(const ValueKey('finance-add')), findsNothing);
+      expect(find.byType(PopupMenuButton<String>), findsNothing);
     });
   });
 }

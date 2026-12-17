@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend_flutter_mobile_app/core/providers/currency_provider.dart';
 import 'package:frontend_flutter_mobile_app/core/services/api_service.dart';
-import 'package:frontend_flutter_mobile_app/features/pos/models/product_models.dart';
-import 'package:frontend_flutter_mobile_app/features/pos/providers/cart_provider.dart';
 import 'package:frontend_flutter_mobile_app/features/pos/screens/payment_page.dart';
 import 'package:frontend_flutter_mobile_app/features/pos/services/cart_service.dart';
 import 'package:frontend_flutter_mobile_app/features/pos/services/sale_service.dart';

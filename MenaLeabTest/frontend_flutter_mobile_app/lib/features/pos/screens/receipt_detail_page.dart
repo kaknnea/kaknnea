@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/connectivity_provider.dart';
 import '../../../core/providers/me_provider.dart';
 import '../../../core/utils/api_error_text.dart';
 import '../../../core/utils/receipt_date_format.dart';
@@ -214,9 +215,11 @@ class _ReceiptDetailPageState extends ConsumerState<ReceiptDetailPage> {
                         ),
                         label: Text(l10n.receiptsScreenSavePdf),
                       ),
-                      if (status == 'PAID' ||
-                          status == 'CREDIT' ||
-                          status == 'PARTIALLY_REFUNDED')
+                      if (receipt.saleId > 0 &&
+                          ref.watch(connectivityStatusProvider).online &&
+                          (status == 'PAID' ||
+                              status == 'CREDIT' ||
+                              status == 'PARTIALLY_REFUNDED'))
                         TextButton.icon(
                           onPressed: () => _refund(receipt),
                           icon: const Icon(Icons.replay, size: 18),
@@ -226,7 +229,9 @@ class _ReceiptDetailPageState extends ConsumerState<ReceiptDetailPage> {
                           ),
                         ),
                       // Void of a completed sale = a full refund of everything paid, with a reason and VOID_SALE or a manager's approval.
-                      if (status == 'PAID')
+                      if (receipt.saleId > 0 &&
+                          ref.watch(connectivityStatusProvider).online &&
+                          status == 'PAID')
                         TextButton.icon(
                           key: const ValueKey('receipt-void'),
                           onPressed: () => _voidSale(receipt),
@@ -236,7 +241,9 @@ class _ReceiptDetailPageState extends ConsumerState<ReceiptDetailPage> {
                             foregroundColor: Colors.redAccent,
                           ),
                         ),
-                      if (status == 'VOID')
+                      if (receipt.saleId > 0 &&
+                          ref.watch(connectivityStatusProvider).online &&
+                          status == 'VOID')
                         TextButton.icon(
                           onPressed: () => _restore(receipt),
                           icon: const Icon(Icons.restore, size: 18),

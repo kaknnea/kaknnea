@@ -23,9 +23,10 @@ Color? parseHexColor(final String? hex) {
 
 /// The store whose colour the panel paints, or null for none: "All stores", or a locked user with no single store of their own.
 final Provider<int?> themeStoreIdProvider = Provider<int?>((ref) {
-  if (ref.watch(canSwitchStoreProvider)) return ref.watch(storeSelectionProvider).storeId;
   final List<StoreRef>? stores = ref.watch(myStoresProvider).valueOrNull;
-  return stores != null && stores.length == 1 ? stores.single.id : null;
+  if (stores != null && stores.length == 1) return stores.single.id;
+  if (ref.watch(canSwitchStoreProvider)) return ref.watch(storeSelectionProvider).storeId;
+  return null;
 });
 
 /// The active store's colour (null = none set), from `GET /api/settings/stores/{id}/theme`. While another store's colour loads the current

@@ -49,6 +49,12 @@ public class AuthService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.kaknnea.pos.repository.StoreRepository storeRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PlatformSecurityPolicyService platformSecurityPolicyService;
+
+    @org.springframework.beans.factory.annotation.Value("${app.security.require-device-placement:false}")
+    private boolean requireDevicePlacement = false;
+
     @org.springframework.beans.factory.annotation.Value("${app.security.require-terminal-id:true}")
     private boolean requireTerminalId = true;
 
@@ -122,10 +128,7 @@ public class AuthService {
                         ? existingDevice.getRegister().getStore().getId()
                         : (existingDevice.getStore() != null ? existingDevice.getStore().getId() : null);
                 if (deviceStoreId != null && userStoreRepository != null && user.getId() != null) {
-                    boolean globalAccess = user.getRoles().stream().anyMatch(r ->
-                            "OWNER".equals(r.getName()) || "SUPER_ADMIN".equals(r.getName())
-                                    || r.getPermissions().stream().anyMatch(p -> "SYSTEM_GLOBAL_ACCESS".equals(p.getName())));
-                    if (!globalAccess) {
+                    if (!hasGlobalStoreAccess(user)) {
                         var assignedStores = userStoreRepository.findActiveStoreIdsByUserId(user.getId());
                         if (!assignedStores.isEmpty() && !assignedStores.contains(deviceStoreId)) {
                             logLogin(user, user.getEmail(), false, ip, userAgent);
@@ -181,6 +184,22 @@ public class AuthService {
         if (featureModuleService != null) {
             userResponse.setEnabledModules(featureModuleService.enabledModuleKeys());
         }
+        if (platformSecurityPolicyService != null) {
+            var snap = platformSecurityPolicyService.currentSnapshot();
+            if (snap != null) {
+                userResponse.setRequireDevicePlacement(snap.requireDevicePlacement());
+                userResponse.setRequireDeviceRegisterBinding(snap.requireDeviceRegisterBinding());
+                userResponse.setShowPosDeviceControls(snap.showPosDeviceControls());
+                userResponse.setRequireDeviceSecret(snap.requireDeviceSecret());
+            } else {
+                userResponse.setRequireDevicePlacement(platformSecurityPolicyService.isRequireDevicePlacement());
+                userResponse.setRequireDeviceRegisterBinding(platformSecurityPolicyService.isRequireDeviceRegisterBinding());
+                userResponse.setShowPosDeviceControls(platformSecurityPolicyService.isShowPosDeviceControls());
+                userResponse.setRequireDeviceSecret(platformSecurityPolicyService.isRequireDeviceSecret());
+            }
+        } else {
+            userResponse.setRequireDevicePlacement(requireDevicePlacement);
+        }
         response.setUser(userResponse);
         logLogin(user, user.getEmail(), true, ip, userAgent);
         return response;
@@ -192,6 +211,20 @@ public class AuthService {
                 com.kaknnea.pos.websocket.LiveSessionRevocationEvent.forUserSessionsBefore(user.getId(), user.getTokenVersion(), reason));
     }
 
+    private boolean hasGlobalStoreAccess(User user) {
+        boolean byRole = user.getRoles().stream()
+                .anyMatch(r -> "OWNER".equals(r.getName()) || "SUPER_ADMIN".equals(r.getName()));
+        if (byRole) {
+            return true;
+        }
+        if (authorityService != null) {
+            return authorityService.snapshot(user.getEmail()).permissions().contains("SYSTEM_GLOBAL_ACCESS");
+        }
+        return user.getRoles().stream()
+                .anyMatch(r -> r.getPermissions().stream()
+                        .anyMatch(p -> "SYSTEM_GLOBAL_ACCESS".equals(p.getName())));
+    }
+
     private void upsertDevice(User user, String terminalId) {
         Device device = deviceRepository.findByTerminalId(terminalId).orElseGet(Device::new);
         device.setTerminalId(terminalId);
@@ -201,23 +234,37 @@ public class AuthService {
         if (device.getName() == null) {
             device.setName("Terminal " + terminalId);
         }
-        // Auto-place unplaced active devices into the user's single store (or the company's only store)
-        // so Waiter/Kitchen/POS apps work smoothly on first login without blocking on manual admin placement.
+        // Device auto-placement policy (V221 / V222):
+        // - Single-store deployment: auto-place into that sole store (if permitted for the user).
+        // - Multi-store with strictPlacement OFF (flexible): auto-place non-global assigned staff into one of their own
+        //   assigned stores (preventing DEVICE_STORE_MISMATCH self-lockout). Keep global-access accounts (OWNER /
+        //   SUPER_ADMIN) unplaced so they can freely switch stores without being locked to Store 1 by hasTrustedDevice().
+        // - Multi-store with strictPlacement ON: leave device.store null until Admin/Owner assigns its branch.
         if (device.getRegister() == null && device.getStore() == null && storeRepository != null) {
-            Long autoStoreId = null;
-            if (userStoreRepository != null && user.getId() != null) {
-                var assigned = userStoreRepository.findActiveStoreIdsByUserId(user.getId());
-                if (assigned.size() == 1) {
-                    autoStoreId = assigned.get(0);
+            boolean strictPlacement = platformSecurityPolicyService != null
+                    ? platformSecurityPolicyService.isRequireDevicePlacement()
+                    : requireDevicePlacement;
+            var allStores = storeRepository.findAll().stream()
+                    .sorted(java.util.Comparator.comparing(
+                            com.kaknnea.pos.domain.Store::getId,
+                            java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                    .toList();
+            List<Long> assigned = (userStoreRepository != null && user.getId() != null)
+                    ? userStoreRepository.findActiveStoreIdsByUserId(user.getId())
+                    : List.of();
+            boolean globalAccess = hasGlobalStoreAccess(user);
+
+            if (allStores.size() == 1) {
+                var soleStore = allStores.get(0);
+                if (globalAccess || assigned.isEmpty() || assigned.contains(soleStore.getId())) {
+                    device.setStore(soleStore);
                 }
-            }
-            if (autoStoreId != null) {
-                storeRepository.findById(autoStoreId).ifPresent(device::setStore);
-            } else {
-                var allStores = storeRepository.findAll();
-                if (allStores.size() == 1) {
-                    device.setStore(allStores.get(0));
-                }
+            } else if (!strictPlacement && !globalAccess && !assigned.isEmpty()) {
+                var matched = allStores.stream()
+                        .filter(s -> s.getId() != null && assigned.contains(s.getId()))
+                        .findFirst()
+                        .or(() -> storeRepository.findById(assigned.get(0)));
+                matched.ifPresent(device::setStore);
             }
         }
         deviceRepository.save(device);

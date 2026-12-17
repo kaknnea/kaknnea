@@ -33,6 +33,7 @@ class StoreFilterBar extends ConsumerWidget {
         if (context.mounted) ref.read(storeContextProvider.notifier).ensureDefault(stores);
       });
     }
+    if (stores.length <= 1) return const SizedBox.shrink();
     final value = all ? _all : (stores.any((final s) => s.id == selected) ? selected : null);
 
     Future<void> onChanged(final int? id) async {

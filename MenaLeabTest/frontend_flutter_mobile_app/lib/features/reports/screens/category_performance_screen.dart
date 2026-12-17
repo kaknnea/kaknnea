@@ -161,6 +161,7 @@ class _CategoryPerformanceScreenState
         pageLabel: l10n.reportPdfPageLabel,
       );
 
+      if (!mounted) return;
       await outputReportPdf(context, pdfBytes, 'sales_by_category_report');
     } catch (e) {
       if (mounted) {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pos_core_commons/pos_core_commons.dart';
@@ -5,6 +6,7 @@ import 'package:pos_core_commons/pos_core_commons.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/connectivity_provider.dart';
 import '../../../core/providers/store_context_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/utils/bilingual.dart';
@@ -46,7 +48,11 @@ class CartPage extends ConsumerWidget {
       ),
     );
     if (ok == true) {
-      await ref.read(cartProvider.notifier).clear();
+      if (ref.read(cartProvider).heldTicketId != null) {
+        await ref.read(heldTicketProvider.notifier).cancelResume();
+      } else {
+        await ref.read(cartProvider.notifier).clear();
+      }
       if (context.mounted) Navigator.of(context).pop();
     }
   }
@@ -377,18 +383,23 @@ class _CustomerAndDiscountRow extends ConsumerWidget {
                 )
               else
                 TextButton(
-                  onPressed: () async {
-                    final result = await showRewardPickerDialog(
-                      context,
-                      customerId: customerId,
-                      subtotal: cart.total,
-                    );
-                    if (result != null) {
-                      ref
-                          .read(cartProvider.notifier)
-                          .applyReward(result.reward, result.discountAmount);
-                    }
-                  },
+                  onPressed: ref.watch(connectivityStatusProvider).online
+                      ? () async {
+                          final result = await showRewardPickerDialog(
+                            context,
+                            customerId: customerId,
+                            subtotal: cart.total,
+                          );
+                          if (result != null) {
+                            ref
+                                .read(cartProvider.notifier)
+                                .applyReward(
+                                  result.reward,
+                                  result.discountAmount,
+                                );
+                          }
+                        }
+                      : null,
                   child: Text(l10n.loyaltyRedeemRewardButton),
                 ),
             ],
@@ -403,12 +414,20 @@ class _TableButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final table = ref.watch(tableSelectionProvider);
-    return TextButton.icon(
-      onPressed: () => Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => const TablePickerPage())),
+    final online = kIsWeb || ref.watch(connectivityStatusProvider).online;
+    final btn = TextButton.icon(
+      onPressed: online
+          ? () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const TablePickerPage()),
+              )
+          : null,
       icon: const Icon(Icons.table_restaurant_outlined, size: 18),
       label: Text(table?.displayText ?? context.l10n.cartPanelWalkIn),
+    );
+    if (online) return btn;
+    return Tooltip(
+      message: context.l10n.offlineTableSelectionBlocked,
+      child: btn,
     );
   }
 }
@@ -528,8 +547,11 @@ class _CartLine extends ConsumerWidget {
                 IconButton.outlined(
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.add),
-                  onPressed: () async =>
-                      _blocked(context, await notifier.incrementItem(item.id)),
+                  onPressed: () async {
+                    final result = await notifier.incrementItem(item.id);
+                    if (!context.mounted) return;
+                    _blocked(context, result);
+                  },
                 ),
                 const Spacer(),
                 IconButton(

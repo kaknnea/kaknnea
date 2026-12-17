@@ -7,7 +7,9 @@ import '../../../core/models/device_register_context.dart';
 import '../../../core/models/register_option.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/device_register_provider.dart';
+import '../../../core/providers/me_provider.dart';
 import '../../../core/providers/register_management_provider.dart';
+import '../../../core/services/device_enrollment_service.dart';
 import '../../../core/services/register_binding_errors.dart';
 import '../../../core/services/terminal_id_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -48,6 +50,8 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
     final user = ref.watch(currentUserProvider);
     final canManage = RegisterAccess.canManageDeviceRegister(user);
     final canForceUnbind = RegisterAccess.canForceUnbindDevice(user);
+    final policy = ref.watch(deviceControlPolicyProvider);
+    final enrolled = ref.watch(deviceEnrolledProvider).valueOrNull;
 
     return Scaffold(
       appBar: AppBar(
@@ -64,6 +68,14 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (!policy.requireDeviceRegisterBinding)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: _MessageCard(
+                key: ValueKey('register-device-flexible-notice'),
+                text: 'Flexible Mode: Register binding is optional. POS sales and shifts work without assigning a register.',
+              ),
+            ),
           device.when(
             loading: () => const Padding(
               padding: EdgeInsets.all(32),
@@ -84,7 +96,8 @@ class _RegisterDeviceScreenState extends ConsumerState<RegisterDeviceScreen> {
             ),
           ),
           // whether this POS is enrolled (a device secret, so a copied terminal id cannot sign in as it), and how to enroll
-          const DeviceSecurityCard(),
+          if (policy.requireDeviceSecret || enrolled == true)
+            const DeviceSecurityCard(),
           if (mgmt.failure != null)
             _MessageCard(
               key: const ValueKey('register-device-failure'),

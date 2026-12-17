@@ -20,14 +20,18 @@ class DeviceAssignment {
   });
 
   /// `GET /api/devices/current`: `knownDevice` is true for an active device row, and `device.storeId` is the register's store or the
-  /// assigned store (null when the device belongs to none).
+  /// assigned store (null when the device belongs to none). When `requireDevicePlacement` is `false` (flexible mode), an active
+  /// known device enters without blocking on "Waiting for assignment".
   factory DeviceAssignment.fromJson(final Map<String, dynamic> json) {
     final Object? device = json['device'];
     final bool known = json['knownDevice'] == true;
     final Object? storeId = device is Map ? device['storeId'] : null;
+    final bool requirePlacement = json.containsKey('requireDevicePlacement')
+        ? json['requireDevicePlacement'] == true
+        : true;
     return DeviceAssignment(
       terminalId: json['terminalId'] as String?,
-      assigned: known && storeId != null,
+      assigned: known && (storeId != null || !requirePlacement),
       storeName: device is Map ? device['storeName'] as String? : null,
     );
   }

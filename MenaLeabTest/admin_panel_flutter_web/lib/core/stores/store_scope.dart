@@ -91,8 +91,16 @@ class StoreSelectionNotifier extends StateNotifier<StoreSelection> {
 
   void selectAllStores() => _apply(const StoreSelection.allStores());
 
-  /// A remembered store the user may no longer use falls back to "All stores".
+  /// When only 1 store is available, pin to it so hidden-switcher UI still resolves store context/theme; otherwise
+  /// a remembered store the user may no longer use falls back to "All stores".
   void ensureValid(final List<StoreRef> stores) {
+    if (stores.length == 1) {
+      final int soleId = stores.single.id;
+      if (state.allStores || state.storeId != soleId) {
+        state = StoreSelection.store(soleId);
+      }
+      return;
+    }
     final int? id = state.storeId;
     if (id != null && stores.isNotEmpty && !stores.any((s) => s.id == id)) _apply(const StoreSelection.allStores());
   }

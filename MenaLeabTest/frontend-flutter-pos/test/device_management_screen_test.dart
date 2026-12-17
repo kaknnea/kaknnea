@@ -376,6 +376,23 @@ void main() {
       expect(_k('device-store-2'), findsNothing);
     });
 
+    testWidgets('single-store top management: no store filter and no store line, still reads allStores for unbound devices',
+        (tester) async {
+      final fake = _FakeDevices([_devices().first, _devices()[1]]);
+      await _pump(
+        tester,
+        fake,
+        _user(_owner),
+        allStores: true,
+      );
+      expect(fake.calls, ['list all']);
+      expect(_k('store-filter'), findsNothing);
+      expect(_k('device-1'), findsOneWidget);
+      expect(_k('device-2'), findsOneWidget);
+      expect(_k('device-store-1'), findsNothing);
+      expect(_k('device-store-2'), findsNothing);
+    });
+
     test('StoreFilter.matches: a store, "No store", and every store', () {
       expect(StoreFilter.matches(null, const []), isTrue);
       expect(StoreFilter.matches(2, const [2]), isTrue);

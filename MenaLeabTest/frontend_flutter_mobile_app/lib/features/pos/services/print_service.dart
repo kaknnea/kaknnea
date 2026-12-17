@@ -241,6 +241,7 @@ class PrintService {
         );
         if (windowsResult != null) return windowsResult;
 
+        if (!context.mounted) return false;
         final pdfBytes = await buildReceiptPdf(
           receipt,
           config.paperSize,
@@ -443,7 +444,7 @@ class PrintService {
     var bytes = <int>[];
     bytes += generator.reset();
 
-    if (hasKhmer) {
+    if (hasKhmer && context.mounted) {
       final image = await bitmapRenderer.renderWidget(
         context,
         WaitingNumberTicketContent(
@@ -580,6 +581,7 @@ class PrintService {
         );
         if (windowsResult != null) return windowsResult;
 
+        if (!context.mounted) return false;
         final pdfBytes = await _buildCreditPaymentPdf(
           context,
           config.paperSize,
@@ -770,7 +772,7 @@ class PrintService {
     var bytes = <int>[];
     bytes += generator.reset();
 
-    if (hasKhmer) {
+    if (hasKhmer && context.mounted) {
       final image = await bitmapRenderer.renderWidget(
         context,
         CreditPaymentReceiptContent(
@@ -907,7 +909,7 @@ class PrintService {
     }
 
     final rawContent = await _pageContent(
-      context,
+      context != null && context.mounted ? context : null,
       r,
       paperSize,
       format,

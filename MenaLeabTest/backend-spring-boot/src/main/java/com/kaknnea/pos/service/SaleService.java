@@ -30,6 +30,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kaknnea.pos.domain.*;
 import com.kaknnea.pos.dto.DiningSessionDtos;
+import com.kaknnea.pos.dto.OfflineSyncDtos;
 import com.kaknnea.pos.dto.SaleDtos;
 import com.kaknnea.pos.exception.ApiException;
 import com.kaknnea.pos.repository.*;
@@ -187,25 +188,11 @@ public class SaleService {
         sale.setClientRef(effectiveClientRef);
         sale.setDisplayName(trimToNull(request.getDisplayName()));
 
-        // Set current shift
+        // Set store first (table -> request storeId -> single permitted store / device store) so multi-store Easy Mode
+        // immediately resolves both the sale's store and the actor's store-matching shift.
         User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
         sale.setCreatedBy(actor);
-        // The shift the ticket was CREATED on (informational; the paying shift is resolved at payment time).
-        sale.setShift(ShiftResolver.resolveReceivingShift(shiftRepository, actor, null, false));
         sale.setTerminalId(request.getTerminalId());
-        assignStoreIfMissing(sale);
-
-        if (request.getCustomerId() != null) {
-            sale.setCustomer(customerRepository.findById(request.getCustomerId()).orElse(null));
-        }
-
-        sale.setOrderDate(parseDateOrDefault(request.getOrderDate(), BusinessTime.today()));
-        sale.setDeliveryDate(parseDate(request.getDeliveryDate()));
-        sale.setPaymentTerms(resolvePaymentTerms(request.getPaymentTerms(), sale.getCustomer()));
-        sale.setDeliveryCharge(safeAmount(request.getDeliveryCharge()));
-        sale.setOtherCharge(safeAmount(request.getOtherCharge()));
-        sale.setDepositAmount(safeAmount(request.getDepositAmount()));
-
         if (request.getTableId() != null) {
             RestaurantTable saleTable = tableRepository.findById(request.getTableId()).orElse(null);
             sale.setTable(saleTable);
@@ -231,6 +218,22 @@ public class SaleService {
                 }
             }
         }
+        assignStoreIfMissing(sale, request.getStoreId());
+        // The shift the ticket was CREATED on (informational; the paying shift is resolved at payment time).
+        sale.setShift(ShiftResolver.resolveReceivingShift(
+                shiftRepository, actor, sale.getStore() != null ? sale.getStore().getId() : null, false));
+        assignStoreIfMissing(sale, request.getStoreId());
+
+        if (request.getCustomerId() != null) {
+            sale.setCustomer(customerRepository.findById(request.getCustomerId()).orElse(null));
+        }
+
+        sale.setOrderDate(parseDateOrDefault(request.getOrderDate(), BusinessTime.today()));
+        sale.setDeliveryDate(parseDate(request.getDeliveryDate()));
+        sale.setPaymentTerms(resolvePaymentTerms(request.getPaymentTerms(), sale.getCustomer()));
+        sale.setDeliveryCharge(safeAmount(request.getDeliveryCharge()));
+        sale.setOtherCharge(safeAmount(request.getOtherCharge()));
+        sale.setDepositAmount(safeAmount(request.getDepositAmount()));
 
         // Read once per sale: every line is stamped with, and the sale freezes,
         // the Global Tax switch as it is right now.
@@ -239,8 +242,7 @@ public class SaleService {
             Product product = productRepository.findById(lineReq.getProductId())
                 .orElseThrow(() -> new ApiException("Product not found"));
             QuantityMath.requireUnitQuantity(lineReq.getQuantity(), "Line quantity", ProductUnitRules.saleAllowsFraction(product));
-            BigDecimal unitPrice = resolveUnitPrice(lineReq, product, sale.getCustomer())
-                .add(modifierPriceDelta(lineReq.getModifierData()));
+            BigDecimal unitPrice = resolveUnitPriceWithModifiers(lineReq, product, sale.getCustomer());
             SaleLine line = new SaleLine();
             line.setSale(sale);
             line.setProduct(product);
@@ -305,6 +307,292 @@ public class SaleService {
         persistInvoiceDiscount(saved, discount, request.getDiscountReason());
         orderAuditLogService.record(saved, saved.getDiningSession(), actor, OrderAuditLogService.SOURCE_POS_APP);
         return toResponse(saved);
+    }
+
+    /**
+     * Replays an offline-completed POS checkout in a single idempotent transaction (V223):
+     * deduplicates by {@code clientRef}, avoids mutating closed Z-report shifts, deducts stock allowing
+     * flagged negative variances so already-paid revenue is never lost, and records offline audit fields.
+     */
+    @Transactional
+    public OfflineSyncDtos.OfflineSaleSyncResponse syncOfflineSale(OfflineSyncDtos.OfflineSaleSyncRequest request) {
+        String effectiveClientRef = trimToNull(request.getClientRef());
+        if (effectiveClientRef == null) {
+            throw new ApiException("clientRef is required for offline sale sync");
+        }
+        Sale existing = saleRepository.findByClientRef(effectiveClientRef).orElse(null);
+        Sale orphanedDraft = null;
+        if (existing != null) {
+            if (isFinanciallyCompleted(existing) || existing.isSyncedFromOffline()) {
+                return deduplicatedOfflineResponse(existing);
+            }
+            boolean isOrphanedDraft = "DRAFT".equalsIgnoreCase(existing.getStatus())
+                    && existing.getTable() == null
+                    && existing.getPayments().isEmpty()
+                    && !hasStockOrDeliveryHistory(existing.getLines());
+            if (!isOrphanedDraft) {
+                throw new ApiException("OFFLINE_CLIENT_REF_CONFLICT: existing sale #"
+                        + existing.getId() + " has status " + existing.getStatus());
+            }
+            orphanedDraft = existing;
+        }
+        if (request.getLines() == null || request.getLines().isEmpty()) {
+            throw new ApiException("Offline sale must contain at least one line item");
+        }
+        int lineNum = 0;
+        for (SaleDtos.SaleLineRequest lineReq : request.getLines()) {
+            lineNum++;
+            QuantityMath.requireEntryQuantity(lineReq.getQuantity(), "Line " + lineNum + " quantity", true, null);
+        }
+
+        User actor = userRepository.findByEmail(SecurityUtil.currentUsername()).orElseThrow();
+        List<String> warnings = new ArrayList<>();
+        String offlineCashier = trimToNull(request.getOfflineCashierEmail());
+        boolean diffOfflineCashier = offlineCashier != null && actor.getEmail() != null
+                && !offlineCashier.equalsIgnoreCase(actor.getEmail());
+        if (diffOfflineCashier) {
+            warnings.add("OFFLINE_CASHIER:" + offlineCashier);
+        }
+
+        Sale sale = orphanedDraft != null ? orphanedDraft : new Sale();
+        if (orphanedDraft != null) {
+            sale.getDiscounts().clear();
+            sale.setCustomer(null);
+        }
+        sale.setClientRef(effectiveClientRef);
+        sale.setOfflineReceiptRef(trimToNull(request.getOfflineReceiptRef()));
+        sale.setSyncedFromOffline(true);
+        Instant clientCreated = parseOfflineInstant(request.getClientCreatedAt());
+        sale.setClientCreatedAt(clientCreated);
+        sale.setDisplayName(trimToNull(request.getDisplayName()));
+        sale.setCreatedBy(actor);
+        sale.setTerminalId(trimToNull(request.getTerminalId()));
+        assignStoreIfMissing(sale, request.getStoreId());
+
+        if (request.getCustomerId() != null) {
+            sale.setCustomer(customerRepository.findById(request.getCustomerId()).orElse(null));
+        }
+
+        Shift paymentShift = resolveShiftForOfflineSync(actor, request.getShiftId(), sale, warnings);
+        sale.setShift(paymentShift);
+        assignStoreIfMissing(sale, request.getStoreId());
+
+        sale.setOrderDate(clientCreated != null ? BusinessTime.dateOf(clientCreated) : BusinessTime.today());
+        sale.setDeliveryCharge(BigDecimal.ZERO);
+        sale.setOtherCharge(BigDecimal.ZERO);
+        sale.setDepositAmount(BigDecimal.ZERO);
+
+        final TaxCalculator.TaxContext taxContext = TaxCalculator.TaxContext.resolve(businessSettingsRepository);
+        List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
+            Product product = productRepository.findById(lineReq.getProductId())
+                    .orElseThrow(() -> new ApiException("Product not found: " + lineReq.getProductId()));
+            QuantityMath.requireUnitQuantity(lineReq.getQuantity(), "Line quantity", ProductUnitRules.saleAllowsFraction(product));
+            BigDecimal catalogUnit = catalogPriceOrZero(lineReq, product, sale.getCustomer())
+                    .add(modifierPriceDelta(lineReq.getModifierData()));
+            BigDecimal requestedUnit = lineReq.getUnitPrice() != null ? lineReq.getUnitPrice().max(BigDecimal.ZERO) : null;
+            BigDecimal unitPrice = requestedUnit != null ? requestedUnit : catalogUnit;
+            if (requestedUnit != null && requestedUnit.compareTo(catalogUnit) != 0) {
+                boolean actorCanOverride = com.kaknnea.pos.util.RoleUtil.hasRole("OWNER")
+                        || ShiftPermissions.callerHoldsAny(List.of("POS_PRICE_OVERRIDE"));
+                if (diffOfflineCashier || !actorCanOverride) {
+                    String sku = product.getSku() != null ? product.getSku() : String.valueOf(product.getId());
+                    warnings.add("OFFLINE_PRICE_DIFF:" + sku);
+                }
+            }
+            SaleLine line = new SaleLine();
+            line.setSale(sale);
+            line.setProduct(product);
+            line.setQuantity(lineReq.getQuantity());
+            line.setUnitPrice(unitPrice);
+            line.setLineDiscount(lineReq.getLineDiscount() == null ? BigDecimal.ZERO : lineReq.getLineDiscount().max(BigDecimal.ZERO));
+            TaxCalculator.stampFromProduct(line, product, taxContext);
+            line.setLineNote(lineReq.getNote());
+            line.setModifierSummary(lineReq.getModifierSummary());
+            line.setModifierData(lineReq.getModifierData());
+            line.setLineTotal(unitPrice.multiply(lineReq.getQuantity()).subtract(line.getLineDiscount()).max(BigDecimal.ZERO));
+            return line;
+        }).collect(Collectors.toList());
+
+        sale.getLines().clear();
+        sale.getLines().addAll(lines);
+
+        BigDecimal subtotal = lines.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal discount = request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount().max(BigDecimal.ZERO);
+        if (discount.compareTo(subtotal) > 0) {
+            discount = subtotal;
+        }
+        if (discount.signum() > 0 && policyGate != null && policyGate.isDiscountOverLimit(discount, subtotal, storeIdOf(sale))) {
+            warnings.add("OFFLINE_DISCOUNT_OVER_LIMIT:" + discount.setScale(2, RoundingMode.HALF_UP).toPlainString());
+        }
+        BigDecimal taxable = subtotal.subtract(discount);
+        BigDecimal taxAmount = TaxCalculator.applyLineTaxes(lines, discount, taxContext.inclusive());
+        BigDecimal grandTotal = (taxContext.inclusive() ? taxable : taxable.add(taxAmount)).setScale(2, RoundingMode.HALF_UP);
+
+        if (request.getClientGrandTotal() != null
+                && request.getClientGrandTotal().subtract(grandTotal).abs().compareTo(new BigDecimal("0.01")) > 0) {
+            warnings.add("OFFLINE_TOTAL_DIFF:client=" + request.getClientGrandTotal().toPlainString()
+                    + ",server=" + grandTotal.toPlainString());
+        }
+
+        List<SaleDtos.PaymentRequest> reqPayments = request.getPayments() == null ? List.of() : request.getPayments();
+        boolean positiveTotal = grandTotal.compareTo(BigDecimal.ZERO) > 0;
+        if (positiveTotal && reqPayments.isEmpty()) {
+            throw new ApiException("Offline sale must contain at least one payment");
+        }
+        BigDecimal requestTotal = BigDecimal.ZERO;
+        BigDecimal cashPaid = BigDecimal.ZERO;
+        for (SaleDtos.PaymentRequest pr : reqPayments) {
+            BigDecimal amt = pr.getAmount() == null ? BigDecimal.ZERO : pr.getAmount();
+            if (amt.compareTo(BigDecimal.ZERO) < 0 || (positiveTotal && amt.compareTo(BigDecimal.ZERO) == 0)) {
+                throw new ApiException("Payment amount must be greater than zero");
+            }
+            if (amt.compareTo(BigDecimal.ZERO) == 0) {
+                continue;
+            }
+            String method = normalizePaymentMethod(pr.getMethod());
+            requestTotal = requestTotal.add(amt);
+            if ("CASH".equalsIgnoreCase(method)) {
+                cashPaid = cashPaid.add(amt);
+            }
+        }
+        if (positiveTotal && requestTotal.compareTo(grandTotal) < 0) {
+            throw new ApiException("OFFLINE_UNDERPAID: collected "
+                    + requestTotal.setScale(2, RoundingMode.HALF_UP)
+                    + " is less than sale total " + grandTotal.setScale(2, RoundingMode.HALF_UP));
+        }
+        BigDecimal appliedAmount = requestTotal.min(grandTotal);
+        BigDecimal changeAmount = requestTotal.subtract(appliedAmount).max(BigDecimal.ZERO);
+        BigDecimal netCash = cashPaid.subtract(changeAmount);
+
+        sale.setSubtotal(subtotal.setScale(2, RoundingMode.HALF_UP));
+        sale.setDiscountAmount(discount.setScale(2, RoundingMode.HALF_UP));
+        sale.setTaxRate(TaxCalculator.blendedTaxRate(taxable, taxAmount));
+        sale.setTaxAmount(taxAmount.setScale(2, RoundingMode.HALF_UP));
+        sale.setGlobalTaxEnabled(taxContext.mode() != TaxCalculator.TaxMode.NONE);
+        sale.setTaxMode(taxContext.mode().name());
+        sale.setGrandTotal(grandTotal);
+        sale.setTotalAmount(grandTotal);
+        sale.setPaidAmount(appliedAmount.setScale(2, RoundingMode.HALF_UP));
+        sale.setChangeAmount(changeAmount.setScale(2, RoundingMode.HALF_UP));
+        sale.setNote(request.getNote());
+        sale.setOrderMode(request.getOrderMode());
+        sale.setExchangeRateKhr(currentKhrExchangeRate());
+        Instant effectivePaidAt = clientCreated != null ? clientCreated : Instant.now();
+        sale.setStatus("PAID");
+        sale.setPaidAt(effectivePaidAt);
+        sale.markCompleted(effectivePaidAt);
+
+        applyStockForSale(sale, true, warnings);
+        if (!warnings.isEmpty()) {
+            String joined = String.join(";", warnings);
+            sale.setOfflineSyncWarning(joined.length() > 500 ? joined.substring(0, 500) : joined);
+        }
+
+        Sale saved;
+        try {
+            saved = saleRepository.saveAndFlush(sale);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            Sale raced = saleRepository.findByClientRef(effectiveClientRef).orElse(null);
+            if (raced != null) {
+                return deduplicatedOfflineResponse(raced);
+            }
+            throw ex;
+        }
+        if (saved.getSaleNumber() == null) {
+            final Sale numberedSale = saved;
+            numberedSale.setSaleNumber(documentNumbers == null
+                    ? DocumentNumberUtil.saleReceiptNumber(numberedSale)
+                    : documentNumbers.saleNumber(numberedSale, () -> DocumentNumberUtil.saleReceiptNumber(numberedSale)));
+            saved = saleRepository.save(numberedSale);
+        }
+
+        int payIdx = 0;
+        for (SaleDtos.PaymentRequest pr : reqPayments) {
+            BigDecimal amt = pr.getAmount() == null ? BigDecimal.ZERO : pr.getAmount();
+            if (amt.compareTo(BigDecimal.ZERO) <= 0) {
+                continue;
+            }
+            Payment payment = new Payment();
+            payment.setSale(saved);
+            payment.setShift(paymentShift);
+            payment.setStore(paymentStore(paymentShift, saved));
+            payment.setMethod(normalizePaymentMethod(pr.getMethod()));
+            payment.setPaymentMethod(toPaymentEnum(pr.getMethod()));
+            payment.setAmount(amt);
+            payment.setStatus(Payment.PaymentStatus.COMPLETED);
+            String ref = payIdx == 0 ? effectiveClientRef : effectiveClientRef + "#" + payIdx;
+            payment.setClientRef(ref.length() > 64 ? ref.substring(0, 64) : ref);
+            payIdx++;
+            Payment savedPayment = paymentRepository.save(payment);
+            if (savedPayment.getReferenceNumber() == null || savedPayment.getReferenceNumber().isBlank()) {
+                savedPayment.setReferenceNumber(DocumentNumberUtil.paymentReference(savedPayment));
+                paymentRepository.save(savedPayment);
+            }
+        }
+
+        persistInvoiceDiscount(saved, discount, request.getDiscountReason());
+        if (isModuleEnabled(FeatureModuleService.CUSTOMERS_LOYALTY)) {
+            loyaltyService.settlePoints(saved);
+        }
+        if (paymentShift != null && netCash.compareTo(BigDecimal.ZERO) > 0) {
+            cashEventService.recordInternal(
+                    paymentShift,
+                    "SALE_CASH",
+                    netCash,
+                    "Offline cash sale sync",
+                    saved,
+                    actor);
+        }
+        auditService.log(actor, "OFFLINE_SALE_SYNC", "Sale", String.valueOf(saved.getId()), null, saved);
+        orderAuditLogService.record(saved, saved.getDiningSession(), actor, OrderAuditLogService.SOURCE_POS_APP);
+
+        OfflineSyncDtos.OfflineSaleSyncResponse resp = new OfflineSyncDtos.OfflineSaleSyncResponse();
+        resp.setSale(toResponse(saved));
+        resp.setDeduplicated(false);
+        resp.setWarnings(warnings);
+        return resp;
+    }
+
+    private OfflineSyncDtos.OfflineSaleSyncResponse deduplicatedOfflineResponse(Sale existing) {
+        OfflineSyncDtos.OfflineSaleSyncResponse resp = new OfflineSyncDtos.OfflineSaleSyncResponse();
+        resp.setSale(toResponse(existing));
+        resp.setDeduplicated(true);
+        String raw = existing.getOfflineSyncWarning();
+        resp.setWarnings(raw == null || raw.isBlank() ? List.of() : List.of(raw.split(";")));
+        return resp;
+    }
+
+    private Shift resolveShiftForOfflineSync(User actor, Long requestedShiftId, Sale sale, List<String> warnings) {
+        Long storeId = storeIdOf(sale);
+        if (requestedShiftId != null) {
+            Shift requested = shiftRepository.findById(requestedShiftId).orElse(null);
+            Long shiftStoreId = requested == null ? null
+                    : (requested.getStore() != null ? requested.getStore().getId()
+                    : (requested.getRegister() != null && requested.getRegister().getStore() != null
+                    ? requested.getRegister().getStore().getId() : null));
+            boolean storeMatches = storeId == null || shiftStoreId == null || storeId.equals(shiftStoreId);
+            if (requested != null && "OPEN".equals(requested.getStatus()) && storeMatches) {
+                return ShiftResolver.lockForReceiving(shiftRepository, requested);
+            }
+            warnings.add("SHIFT_REATTRIBUTED_FROM:" + requestedShiftId);
+        }
+        Shift fallback = ShiftResolver.resolveReceivingShift(shiftRepository, actor, storeId, false);
+        if (fallback != null && "OPEN".equals(fallback.getStatus())) {
+            return ShiftResolver.lockForReceiving(shiftRepository, fallback);
+        }
+        warnings.add("OFFLINE_NO_OPEN_SHIFT");
+        return null;
+    }
+
+    private static Instant parseOfflineInstant(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return Instant.parse(raw.trim());
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     @Transactional
@@ -480,8 +768,7 @@ public class SaleService {
             Product product = productRepository.findById(lineReq.getProductId())
                     .orElseThrow(() -> new ApiException("Product not found"));
             QuantityMath.requireUnitQuantity(lineReq.getQuantity(), "Line quantity", ProductUnitRules.saleAllowsFraction(product));
-            BigDecimal unitPrice = resolveUnitPrice(lineReq, product, sale.getCustomer())
-                .add(modifierPriceDelta(lineReq.getModifierData()));
+            BigDecimal unitPrice = resolveUnitPriceWithModifiers(lineReq, product, sale.getCustomer());
             SaleLine line = new SaleLine();
             line.setSale(sale);
             line.setProduct(product);
@@ -2687,6 +2974,10 @@ public class SaleService {
     }
 
     private void applyStockForSale(Sale sale) {
+        applyStockForSale(sale, false, null);
+    }
+
+    private void applyStockForSale(Sale sale, boolean allowNegativeStock, List<String> offlineWarnings) {
         if (!isModuleEnabled(FeatureModuleService.INVENTORY)) {
             return;
         }
@@ -2714,7 +3005,8 @@ public class SaleService {
                         continue;
                     }
                     applyStockMovement(sale, component.getComponentProduct(),
-                            remainingToDeduct.multiply(component.getComponentQuantity()), "SALE", "Bundle sale");
+                            remainingToDeduct.multiply(component.getComponentQuantity()), "SALE", "Bundle sale",
+                            allowNegativeStock, offlineWarnings);
                 }
                 line.setStockDeductedQuantity(safeLineQuantity(line.getStockDeductedQuantity()).add(remainingToDeduct));
                 continue;
@@ -2724,7 +3016,8 @@ public class SaleService {
                 line.setStockDeductedQuantity(safeLineQuantity(line.getStockDeductedQuantity()).add(remainingToDeduct));
                 continue;
             }
-            applyStockMovement(sale, line.getProduct(), remainingToDeduct, "SALE", "Sale");
+            applyStockMovement(sale, line.getProduct(), remainingToDeduct, "SALE", "Sale",
+                    allowNegativeStock, offlineWarnings);
             line.setStockDeductedQuantity(safeLineQuantity(line.getStockDeductedQuantity()).add(remainingToDeduct));
         }
         sale.setStockApplied(isStockFullyDeducted(sale));
@@ -3175,20 +3468,45 @@ public class SaleService {
     }
 
     private void applyStockMovement(Sale sale, Product product, BigDecimal quantity, String type, String reason) {
+        applyStockMovement(sale, product, quantity, type, reason, false, null);
+    }
+
+    private void applyStockMovement(Sale sale, Product product, BigDecimal quantity, String type, String reason,
+            boolean allowNegativeStock, List<String> offlineWarnings) {
         Store store = resolveSaleInventoryStore(sale);
         lockProductBeforeStock(product);
         StockItem item = stockItemRepository.findByProductIdAndStoreIdForUpdate(product.getId(), store.getId())
-                .orElseThrow(() -> new ApiException(insufficientStockMessage(product, BigDecimal.ZERO, quantity)));
+                .orElseGet(() -> {
+                    if (!allowNegativeStock) {
+                        throw new ApiException(insufficientStockMessage(product, BigDecimal.ZERO, quantity));
+                    }
+                    StockItem created = new StockItem();
+                    created.setProduct(product);
+                    created.setStore(store);
+                    created.setQuantity(BigDecimal.ZERO);
+                    created.setLowStockThreshold(product.getLowStockThreshold());
+                    return stockItemRepository.save(created);
+                });
         // One exact stock-unit quantity, used for the sufficiency check, the stock row and the movement record below.
         BigDecimal stockQuantity = toExactStockUnitQuantity(product, quantity);
         BigDecimal newQty = item.getQuantity().subtract(stockQuantity);
         if (newQty.compareTo(BigDecimal.ZERO) < 0) {
-            throw new ApiException(insufficientStockMessage(product, item.getQuantity(), quantity));
+            if (!allowNegativeStock) {
+                throw new ApiException(insufficientStockMessage(product, item.getQuantity(), quantity));
+            }
+            if (offlineWarnings != null) {
+                String sku = product.getSku() != null ? product.getSku() : String.valueOf(product.getId());
+                offlineWarnings.add("OFFLINE_STOCK_NEGATIVE:" + sku + "=" + newQty.stripTrailingZeros().toPlainString());
+            }
         }
         item.setQuantity(newQty);
         stockItemRepository.save(item);
         if (stockBatchService != null) {
-            stockBatchService.deductFefo(store, product, stockQuantity, BusinessTime.today());
+            if (allowNegativeStock) {
+                stockBatchService.deductFefoAllowNegative(store, product, stockQuantity, BusinessTime.today(), offlineWarnings);
+            } else {
+                stockBatchService.deductFefo(store, product, stockQuantity, BusinessTime.today());
+            }
         }
         StockMovement movement = new StockMovement();
         movement.setProduct(product);
@@ -3423,8 +3741,7 @@ public class SaleService {
             Product product = productRepository.findById(lineReq.getProductId())
                 .orElseThrow(() -> new ApiException("Product not found"));
             QuantityMath.requireUnitQuantity(lineReq.getQuantity(), "Line quantity", ProductUnitRules.saleAllowsFraction(product));
-            BigDecimal unitPrice = resolveUnitPrice(lineReq, product, sale.getCustomer())
-                .add(modifierPriceDelta(lineReq.getModifierData()));
+            BigDecimal unitPrice = resolveUnitPriceWithModifiers(lineReq, product, sale.getCustomer());
             SaleLine line = new SaleLine();
             line.setSale(sale);
             line.setProduct(product);
@@ -3875,6 +4192,10 @@ public class SaleService {
         resp.setEstimateDeclineReason(sale.getEstimateDeclineReason());
         resp.setConvertedFromEstimateId(sale.getConvertedFromEstimateId());
         resp.setIsEstimate(isEstimateStatus(sale.getStatus()));
+        resp.setOfflineReceiptRef(sale.getOfflineReceiptRef());
+        resp.setClientCreatedAt(sale.getClientCreatedAt() != null ? sale.getClientCreatedAt().toString() : null);
+        resp.setSyncedFromOffline(sale.isSyncedFromOffline());
+        resp.setOfflineSyncWarning(sale.getOfflineSyncWarning());
         resp.setLines(sale.getLines().stream().map(line -> {
             SaleDtos.SaleLineResponse lr = new SaleDtos.SaleLineResponse();
             lr.setId(line.getId());
@@ -4028,6 +4349,19 @@ public class SaleService {
         return resolveCatalogPrice(lineReq, product, customer);
     }
 
+    /**
+     * Resolves a line's final unit price (base + modifiers). When {@code lineReq.getUnitPrice()} is explicitly sent
+     * (e.g. POS carts where {@code item.unitPrice = product.price + modifierPriceDelta}), modifiers are not added twice;
+     * when omitted, server catalog price + modifier deltas are computed.
+     */
+    private BigDecimal resolveUnitPriceWithModifiers(SaleDtos.SaleLineRequest lineReq, Product product, Customer customer) {
+        if (lineReq.getUnitPrice() != null) {
+            return lineReq.getUnitPrice().max(BigDecimal.ZERO);
+        }
+        return resolveCatalogPrice(lineReq, product, customer)
+                .add(modifierPriceDelta(lineReq.getModifierData()));
+    }
+
     /** The price the server itself would charge: the customer's price list, else the product's price. */
     private BigDecimal resolveCatalogPrice(SaleDtos.SaleLineRequest lineReq, Product product, Customer customer) {
         if (customer != null) {
@@ -4111,10 +4445,14 @@ public class SaleService {
      * store, then the only store), else its shift's store; it may stay without one when nobody can say (see HeldTicketService).
      */
     private void assignStoreIfMissing(Sale sale) {
+        assignStoreIfMissing(sale, null);
+    }
+
+    private void assignStoreIfMissing(Sale sale, Long sentStoreId) {
         if (sale.getStore() != null || storeScope == null) {
             return;
         }
-        Store store = storeScope.storeForNewTicket(null, "sale");
+        Store store = storeScope.storeForNewTicket(sentStoreId, "sale");
         if (store == null && sale.getShift() != null) {
             store = sale.getShift().getStore() != null ? sale.getShift().getStore()
                     : sale.getShift().getRegister() == null ? null : sale.getShift().getRegister().getStore();
@@ -4173,7 +4511,8 @@ public class SaleService {
         BigDecimal lineDiscounts = BigDecimal.ZERO;
         for (SaleDtos.SaleLineRequest lr : request.getLines()) {
             Product product = productRepository.findById(lr.getProductId()).orElseThrow(() -> new ApiException("Product not found"));
-            BigDecimal catalog = catalogPriceOrZero(lr, product, sale.getCustomer());
+            BigDecimal catalog = catalogPriceOrZero(lr, product, sale.getCustomer())
+                    .add(modifierPriceDelta(lr.getModifierData()));
             BigDecimal effective = lr.getUnitPrice() != null ? lr.getUnitPrice().max(BigDecimal.ZERO) : catalog;
             if (lr.getUnitPrice() != null && effective.compareTo(catalog) != 0) {
                 priceDifference = priceDifference.add(effective.subtract(catalog).abs().multiply(lr.getQuantity()));

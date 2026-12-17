@@ -323,6 +323,9 @@ public class HeldTicketService {
                 freeTableIfUnused(previousTable, sale.getId());
             }
         }
+        if (request.getShiftId() == null && sale.getShift() == null && currentActor != null && sale.getStore() != null) {
+            sale.setShift(ShiftResolver.resolveReceivingShift(shiftRepository, currentActor, sale.getStore().getId(), false));
+        }
 
         if (request.getAssignedEmployeeId() != null) {
             sale.setAssignedEmployee(userRepository.findById(request.getAssignedEmployeeId())

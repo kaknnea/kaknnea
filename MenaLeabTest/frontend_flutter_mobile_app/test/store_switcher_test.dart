@@ -99,4 +99,25 @@ void main() {
     expect(find.text('Store B'), findsWidgets, reason: 'the menu is open');
     expect(find.byKey(const ValueKey('store-switcher-all')), findsNothing);
   });
+
+  testWidgets('dropping to a single store hides the switcher and clears "All stores"', (tester) async {
+    var stores = [_row(5, 'Store A'), _row(9, 'Store B')];
+    final backend = ScriptedBackend((call) {
+      if (call.path == '/api/users/me/stores') return (200, stores);
+      return (200, <Object>[]);
+    });
+    final c = await _pump(tester, backend, allStores: true, includeAll: true, prefs: {'last_used_store_id_${testUser.id}': 5});
+    await tester.tap(find.byKey(const ValueKey('store-switcher')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('store-switcher-all')));
+    await tester.pumpAndSettle();
+    expect(c.read(allStoresViewProvider), isTrue);
+
+    stores = [_row(5, 'Store A')];
+    await tester.runAsync(() => c.read(storeContextProvider.notifier).load());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('store-switcher')), findsNothing);
+    expect(c.read(allStoresViewProvider), isFalse);
+    expect(StoreScopedReads.allStoresView, isFalse);
+  });
 }

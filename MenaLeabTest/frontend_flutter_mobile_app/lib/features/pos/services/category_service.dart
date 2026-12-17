@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../models/product_models.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/storage/offline_database.dart';
+import '../models/product_models.dart';
 
 /// Service for category CRUD operations.
 /// Matches the backend CategoryController REST API.
@@ -11,11 +12,19 @@ class CategoryService {
 
   /// List all categories (active + inactive).
   Future<List<Category>> list() async {
-    final resp = await _api.get<List<dynamic>>('/api/categories');
-    return resp
-        .cast<Map<String, dynamic>>()
-        .map((e) => Category.fromJson(e))
-        .toList();
+    try {
+      final resp = await _api.get<List<dynamic>>('/api/categories');
+      return resp
+          .cast<Map<String, dynamic>>()
+          .map((e) => Category.fromJson(e))
+          .toList();
+    } on NetworkUnavailableException {
+      final cached = await OfflineDatabase.instance.queryCachedCategories();
+      if (cached.isNotEmpty) {
+        return cached.map(Category.fromJson).toList();
+      }
+      rethrow;
+    }
   }
 
   /// Create a new category.

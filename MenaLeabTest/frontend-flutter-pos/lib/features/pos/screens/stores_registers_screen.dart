@@ -6,6 +6,7 @@ import '../../../core/config/pos_theme.dart';
 import '../../../core/models/register_option.dart';
 import '../../../core/models/store_type.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/me_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/services/store_admin_service.dart';
 import '../../../core/utils/l10n_extensions.dart';
@@ -280,12 +281,14 @@ class _StoresRegistersScreenState extends ConsumerState<StoresRegistersScreen> {
     final user = ref.watch(currentUserProvider);
     // seeing the list needs the registers view (or any right that works on registers); Add / Edit register and the active switch need
     // SHIFTS_REGISTERS_MANAGE; editing a store is STORE_MANAGE; unbinding every device of a store is DEVICE_TERMINATE_ALL
-    final terminalsEnabled = user?.hasModule(ModuleKeys.selfServiceTerminals) ?? true;
-    final branchesEnabled = user?.hasModule(ModuleKeys.selfServiceBranches) ?? true;
-    final canManageRegisters = terminalsEnabled && RegisterAccess.canManageRegisters(user);
+    final showDeviceControls = ref.watch(deviceControlPolicyProvider.select((p) => p.showPosDeviceControls));
+    final terminalsEnabled = user?.hasModule(ModuleKeys.selfServiceTerminals) ?? false;
+    final branchesEnabled = user?.hasModule(ModuleKeys.selfServiceBranches) ?? false;
+    final bool showRegisterControls = showDeviceControls && terminalsEnabled;
+    final canManageRegisters = showRegisterControls && RegisterAccess.canManageRegisters(user);
     final canManageStores = branchesEnabled && RegisterAccess.canManageStores(user);
-    final canUnbindAll = terminalsEnabled && RegisterAccess.canUnbindAllDevices(user);
-    final canView = (terminalsEnabled || branchesEnabled) && (RegisterAccess.canViewRegisters(user) || canUnbindAll);
+    final canUnbindAll = showRegisterControls && RegisterAccess.canUnbindAllDevices(user);
+    final canView = (showRegisterControls || branchesEnabled) && (RegisterAccess.canViewRegisters(user) || canUnbindAll);
 
     return Scaffold(
       appBar: AppBar(
@@ -339,13 +342,13 @@ class _StoresRegistersScreenState extends ConsumerState<StoresRegistersScreen> {
                             padding: const EdgeInsets.all(24),
                             child: Text(l10n.storesRegistersNoStores, key: const ValueKey('stores-empty')),
                           ),
-                        for (final s in _stores) _storeCard(s, canManageStores, canUnbindAll, canManageRegisters),
+                        for (final s in _stores) _storeCard(s, canManageStores, canUnbindAll, canManageRegisters, showRegisterControls),
                       ],
                     ),
     );
   }
 
-  Widget _storeCard(StoreRecord s, bool canEditStore, bool canUnbindAll, bool canManageRegisters) {
+  Widget _storeCard(StoreRecord s, bool canEditStore, bool canUnbindAll, bool canManageRegisters, bool showRegisterControls) {
     final l10n = context.l10n;
     final registers = _registers.where((r) => r.storeId == s.id).toList();
     final details = [if ((s.address ?? '').isNotEmpty) s.address!, if ((s.phone ?? '').isNotEmpty) s.phone!].join(' · ');
@@ -401,62 +404,64 @@ class _StoresRegistersScreenState extends ConsumerState<StoresRegistersScreen> {
                   ),
               ],
             ),
-            const Divider(),
-            if (registers.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(l10n.storesRegistersNoRegisters, key: ValueKey('store-no-registers-${s.id}')),
-              ),
-            for (final r in registers)
-              ListTile(
-                key: ValueKey('register-${r.id}'),
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.point_of_sale_outlined),
-                title: Text(r.label),
-                subtitle: r.inUse ? Text(l10n.storesRegistersInUse) : null,
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (canManageRegisters) ...[
-                      Text(l10n.storesRegistersActive),
-                      Switch(
-                        key: ValueKey('register-active-${r.id}'),
-                        value: r.active,
-                        onChanged: _busy ? null : (v) => _setActive(r, v),
-                      ),
-                      IconButton(
-                        key: ValueKey('register-edit-${r.id}'),
-                        icon: const Icon(Icons.edit_outlined),
-                        tooltip: l10n.storesRegistersEditRegister,
-                        onPressed: _busy ? null : () => _editRegister(r),
-                      ),
-                    ] else
-                      // read only: what the register is, without the switch
-                      Text(r.active ? l10n.commonActive : l10n.commonInactive, key: ValueKey('register-status-${r.id}')),
-                  ],
+            if (showRegisterControls) ...[
+              const Divider(),
+              if (registers.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(l10n.storesRegistersNoRegisters, key: ValueKey('store-no-registers-${s.id}')),
                 ),
-              ),
-            if (canManageRegisters)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: ValueKey('store-add-register-${s.id}'),
-                onPressed: _busy ? null : () => _addRegister(s),
-                icon: const Icon(Icons.add),
-                label: Text(l10n.storesRegistersAddRegister),
-              ),
-            ),
-            if (canUnbindAll)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  key: ValueKey('store-unbind-all-${s.id}'),
-                  style: TextButton.styleFrom(foregroundColor: PosTheme.errorRed),
-                  onPressed: _busy ? null : () => _unbindAll(s),
-                  icon: const Icon(Icons.link_off),
-                  label: Text(l10n.storesRegistersUnbindAll),
+              for (final r in registers)
+                ListTile(
+                  key: ValueKey('register-${r.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.point_of_sale_outlined),
+                  title: Text(r.label),
+                  subtitle: r.inUse ? Text(l10n.storesRegistersInUse) : null,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (canManageRegisters) ...[
+                        Text(l10n.storesRegistersActive),
+                        Switch(
+                          key: ValueKey('register-active-${r.id}'),
+                          value: r.active,
+                          onChanged: _busy ? null : (v) => _setActive(r, v),
+                        ),
+                        IconButton(
+                          key: ValueKey('register-edit-${r.id}'),
+                          icon: const Icon(Icons.edit_outlined),
+                          tooltip: l10n.storesRegistersEditRegister,
+                          onPressed: _busy ? null : () => _editRegister(r),
+                        ),
+                      ] else
+                        // read only: what the register is, without the switch
+                        Text(r.active ? l10n.commonActive : l10n.commonInactive, key: ValueKey('register-status-${r.id}')),
+                    ],
+                  ),
                 ),
-              ),
+              if (canManageRegisters)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: ValueKey('store-add-register-${s.id}'),
+                    onPressed: _busy ? null : () => _addRegister(s),
+                    icon: const Icon(Icons.add),
+                    label: Text(l10n.storesRegistersAddRegister),
+                  ),
+                ),
+              if (canUnbindAll)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: ValueKey('store-unbind-all-${s.id}'),
+                    style: TextButton.styleFrom(foregroundColor: PosTheme.errorRed),
+                    onPressed: _busy ? null : () => _unbindAll(s),
+                    icon: const Icon(Icons.link_off),
+                    label: Text(l10n.storesRegistersUnbindAll),
+                  ),
+                ),
+            ],
           ],
         ),
       ),

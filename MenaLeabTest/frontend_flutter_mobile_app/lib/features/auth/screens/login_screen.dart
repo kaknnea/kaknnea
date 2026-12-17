@@ -1,11 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pos_core_commons/pos_core_commons.dart';
 
 import '../../../core/config/pos_theme.dart';
+import '../../../core/models/auth_models.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/connectivity_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/services/offline_pin_store.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../widgets/enrollment_dialog.dart';
 import '../widgets/server_address_sheet.dart';
@@ -26,6 +32,152 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _password = TextEditingController();
   bool _obscure = true;
   bool _busy = false;
+  List<CachedOfflineProfile> _offlineProfiles = const <CachedOfflineProfile>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOfflineProfiles();
+  }
+
+  Future<void> _loadOfflineProfiles() async {
+    try {
+      final all = await OfflinePinStore.instance.listCachedProfiles();
+      final configured = all.where((p) => p.hasPin).toList();
+      if (mounted && configured.isNotEmpty) {
+        setState(() => _offlineProfiles = configured);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _showOfflinePinUnlockDialog() async {
+    if (_offlineProfiles.isEmpty || ref.read(deviceRevokedProvider)) return;
+    CachedOfflineProfile selected = _offlineProfiles.first;
+    final pinCtl = TextEditingController();
+    String? errorMsg;
+    var verifying = false;
+
+    final unlocked = await showDialog<User>(
+      context: context,
+      builder: (final BuildContext ctx) => StatefulBuilder(
+        builder: (final BuildContext ctx, final StateSetter setLocalState) {
+          Future<void> submitPin() async {
+            if (verifying) return;
+            setLocalState(() => verifying = true);
+            final res = await OfflinePinStore.instance.verifyPin(
+              userId: selected.user.id,
+              pin: pinCtl.text,
+            );
+            if (!ctx.mounted) return;
+            if (res.status == OfflinePinVerifyStatus.valid) {
+              Navigator.of(ctx).pop(selected.user);
+            } else {
+              final l10n = ctx.l10n;
+              setLocalState(() {
+                verifying = false;
+                errorMsg = res.status == OfflinePinVerifyStatus.lockedOut
+                    ? l10n.offlinePinLockedOutError
+                    : res.status == OfflinePinVerifyStatus.expired
+                        ? l10n.offlinePinExpiredError
+                        : l10n.offlinePinInvalidError(res.remainingAttempts);
+              });
+            }
+          }
+
+          final l10n = ctx.l10n;
+          return AlertDialog(
+            title: Row(
+              children: [
+                const ExcludeSemantics(child: Icon(Icons.pin, size: 22)),
+                const SizedBox(width: 8),
+                Flexible(child: Text(l10n.offlinePinUnlockTitle)),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.offlinePinUnlockDescription,
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: selected.user.id,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: l10n.offlinePinStaffAccount,
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    items: _offlineProfiles
+                        .map(
+                          (p) => DropdownMenuItem<int>(
+                            value: p.user.id,
+                            child: Text(
+                              '${p.user.fullName} (${p.user.email})',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (final int? id) {
+                      final match =
+                          _offlineProfiles.where((p) => p.user.id == id).firstOrNull;
+                      if (match != null) {
+                        setLocalState(() {
+                          selected = match;
+                          errorMsg = null;
+                        });
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const ValueKey('offline-pin-input'),
+                    controller: pinCtl,
+                    obscureText: true,
+                    keyboardType: TextInputType.number,
+                    autofillHints: const [AutofillHints.password],
+                    maxLength: 8,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      labelText: l10n.offlinePinInputLabel,
+                      helperText: l10n.offlinePinHelper,
+                      border: const OutlineInputBorder(),
+                      errorText: errorMsg,
+                    ),
+                    onSubmitted: (_) => submitPin(),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(l10n.commonCancel),
+              ),
+              FilledButton(
+                key: const ValueKey('offline-pin-unlock-confirm'),
+                onPressed: verifying ? null : submitPin,
+                child: Text(l10n.offlinePinUnlockAction),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    pinCtl.dispose();
+
+    if (unlocked != null) {
+      final conn = ref.read(connectivityStatusProvider.notifier);
+      final auth = ref.read(authProvider.notifier);
+      conn.markOffline();
+      await auth.unlockOffline(unlocked);
+      unawaited(conn.probeNow());
+    }
+  }
 
   @override
   void dispose() {
@@ -71,7 +223,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           content: Text(
             '${context.l10n.authLoginFailed}: ${_messageFor(error)}',
           ),
-          backgroundColor: PosTheme.errorRed,
+          backgroundColor: PosTheme.errorBannerFill,
         ),
       );
     } finally {
@@ -146,7 +298,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.info_outline, color: PosTheme.warningAmber),
+                            Icon(Icons.info_outline, color: PosTheme.warningTextOf(context)),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -217,6 +369,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         prefixIcon: const Icon(Icons.lock_outline),
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
+                          tooltip: _obscure
+                              ? l10n.authShowPassword
+                              : l10n.authHidePassword,
                           icon: Icon(
                             _obscure
                                 ? Icons.visibility_outlined
@@ -246,6 +401,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             : Text(l10n.authLogin),
                       ),
                     ),
+                    if (_offlineProfiles.isNotEmpty &&
+                        !ref.watch(deviceRevokedProvider)) ...[
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 48,
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('offline-pin-unlock-btn'),
+                          onPressed: _showOfflinePinUnlockDialog,
+                          icon: const Icon(Icons.pin_outlined),
+                          label: Text(l10n.offlinePinUnlockTitle),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     TextButton.icon(
                       onPressed: () => showServerAddressSheet(context),

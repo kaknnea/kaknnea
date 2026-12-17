@@ -12250,6 +12250,402 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That code is not valid (unknown, already used or expired).'**
   String get enrollCodeInvalid;
+
+  /// No description provided for @authShowPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get authShowPassword;
+
+  /// No description provided for @authHidePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get authHidePassword;
+
+  /// No description provided for @offlineStatusOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get offlineStatusOnline;
+
+  /// No description provided for @offlineStatusOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get offlineStatusOffline;
+
+  /// No description provided for @offlineStatusOfflinePending.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline · {count}'**
+  String offlineStatusOfflinePending(int count);
+
+  /// No description provided for @offlineStatusSyncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing ({count})'**
+  String offlineStatusSyncing(int count);
+
+  /// No description provided for @offlineStatusReLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-Login · {count}'**
+  String offlineStatusReLogin(int count);
+
+  /// No description provided for @offlineStatusConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflict · {count}'**
+  String offlineStatusConflict(int count);
+
+  /// No description provided for @offlineStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending · {count}'**
+  String offlineStatusPending(int count);
+
+  /// No description provided for @offlineStatusChipTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline sync & cache status: {label}'**
+  String offlineStatusChipTooltip(String label);
+
+  /// No description provided for @offlineLocalBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline Local'**
+  String get offlineLocalBadge;
+
+  /// No description provided for @offlineSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline Sync & Cache'**
+  String get offlineSyncTitle;
+
+  /// No description provided for @offlinePinUnlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline PIN Unlock'**
+  String get offlinePinUnlockTitle;
+
+  /// No description provided for @offlinePinUnlockDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with your saved Quick PIN to keep selling offline. Queued sales will sync automatically when internet returns.'**
+  String get offlinePinUnlockDescription;
+
+  /// No description provided for @offlinePinStaffAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Staff Account'**
+  String get offlinePinStaffAccount;
+
+  /// No description provided for @offlinePinInputLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick PIN (4-8 digits)'**
+  String get offlinePinInputLabel;
+
+  /// No description provided for @offlinePinHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 4 to 8 digits'**
+  String get offlinePinHelper;
+
+  /// No description provided for @offlinePinUnlockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get offlinePinUnlockAction;
+
+  /// No description provided for @offlinePinExpiredError.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline PIN expired after 7 days — sign in online to refresh.'**
+  String get offlinePinExpiredError;
+
+  /// No description provided for @offlinePinLockedOutError.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many wrong attempts. Try again later or sign in online.'**
+  String get offlinePinLockedOutError;
+
+  /// No description provided for @offlinePinInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid PIN ({attempts} attempts left)'**
+  String offlinePinInvalidError(int attempts);
+
+  /// No description provided for @offlinePinSetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Offline Quick PIN'**
+  String get offlinePinSetTitle;
+
+  /// No description provided for @offlinePinUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Offline Quick PIN'**
+  String get offlinePinUpdateTitle;
+
+  /// No description provided for @offlinePinNewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New PIN (4-8 digits)'**
+  String get offlinePinNewLabel;
+
+  /// No description provided for @offlinePinConfirmLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm PIN'**
+  String get offlinePinConfirmLabel;
+
+  /// No description provided for @offlinePinRangeError.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN must be 4 to 8 digits'**
+  String get offlinePinRangeError;
+
+  /// No description provided for @offlinePinMismatchError.
+  ///
+  /// In en, this message translates to:
+  /// **'PINs do not match'**
+  String get offlinePinMismatchError;
+
+  /// No description provided for @offlinePinSaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save PIN'**
+  String get offlinePinSaveAction;
+
+  /// No description provided for @offlinePinSavedSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline Quick PIN saved securely.'**
+  String get offlinePinSavedSnackbar;
+
+  /// No description provided for @offlineReauthBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sign-in session expired while offline. Your queued sales are safely preserved — sign in online to resume syncing.'**
+  String get offlineReauthBanner;
+
+  /// No description provided for @offlineReLoginAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-Login'**
+  String get offlineReLoginAction;
+
+  /// No description provided for @offlineServerReachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Server Reachable'**
+  String get offlineServerReachable;
+
+  /// No description provided for @offlineModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline Mode'**
+  String get offlineModeLabel;
+
+  /// No description provided for @offlinePendingSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending: {count} ({total})'**
+  String offlinePendingSummary(int count, String total);
+
+  /// No description provided for @offlineConflictsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Conflicts: {count}'**
+  String offlineConflictsSummary(int count);
+
+  /// No description provided for @offlinePinConfiguredSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline PIN Configured'**
+  String get offlinePinConfiguredSummary;
+
+  /// No description provided for @offlinePinMissingSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'No Offline PIN Set'**
+  String get offlinePinMissingSummary;
+
+  /// No description provided for @offlineLastCatalogSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Last catalog sync: {timestamp}'**
+  String offlineLastCatalogSync(String timestamp);
+
+  /// No description provided for @offlineNeverSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Never synced for offline yet'**
+  String get offlineNeverSynced;
+
+  /// No description provided for @offlineSyncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Now'**
+  String get offlineSyncNow;
+
+  /// No description provided for @offlineWarmCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm Offline Catalog'**
+  String get offlineWarmCatalog;
+
+  /// No description provided for @offlineSetPinButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Offline PIN'**
+  String get offlineSetPinButton;
+
+  /// No description provided for @offlineChangePinButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Offline PIN'**
+  String get offlineChangePinButton;
+
+  /// No description provided for @offlineExportUnsyncedJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Unsynced JSON'**
+  String get offlineExportUnsyncedJson;
+
+  /// No description provided for @offlineCopiedUnsyncedSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied {count} unsynced receipt(s) JSON to clipboard.'**
+  String offlineCopiedUnsyncedSnackbar(int count);
+
+  /// No description provided for @offlineCatalogUpdatedSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline catalog & settings cache updated.'**
+  String get offlineCatalogUpdatedSnackbar;
+
+  /// No description provided for @offlineCatalogFailedSnackbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach server to refresh offline cache.'**
+  String get offlineCatalogFailedSnackbar;
+
+  /// No description provided for @offlineLedgerHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline Checkout Ledger'**
+  String get offlineLedgerHeading;
+
+  /// No description provided for @offlineNoReceipts.
+  ///
+  /// In en, this message translates to:
+  /// **'No offline receipts recorded on this device yet.'**
+  String get offlineNoReceipts;
+
+  /// No description provided for @offlineStatusSyncedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced'**
+  String get offlineStatusSyncedLabel;
+
+  /// No description provided for @offlineStatusPendingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending sync'**
+  String get offlineStatusPendingLabel;
+
+  /// No description provided for @offlineStatusSyncingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get offlineStatusSyncingLabel;
+
+  /// No description provided for @offlineStatusConflictLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync conflict'**
+  String get offlineStatusConflictLabel;
+
+  /// No description provided for @offlineRetryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get offlineRetryAction;
+
+  /// No description provided for @offlineLogoutUnsyncedWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: {total} offline sale(s) have not finished syncing to the server yet ({pending} pending, {conflict} conflict). They stay safely on this device and will sync on next sign-in.'**
+  String offlineLogoutUnsyncedWarning(int total, int pending, int conflict);
+
+  /// No description provided for @offlineCheckoutBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline mode: sale will be saved locally and synced when online.'**
+  String get offlineCheckoutBanner;
+
+  /// No description provided for @offlineTableBillBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Online connection required to settle table bill.'**
+  String get offlineTableBillBlocked;
+
+  /// No description provided for @offlineServerTicketBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Server held ticket #{ticketId} requires an internet connection to settle.'**
+  String offlineServerTicketBlocked(int ticketId);
+
+  /// No description provided for @offlineLoyaltyBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Loyalty reward redemption requires internet. Tap \"Clear\" on the reward or reconnect to finish checkout.'**
+  String get offlineLoyaltyBlocked;
+
+  /// No description provided for @offlineStatusReLoginNoCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-Login'**
+  String get offlineStatusReLoginNoCount;
+
+  /// No description provided for @offlineNoStoreSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'No active store selected for offline checkout. Reconnect and select a store.'**
+  String get offlineNoStoreSelected;
+
+  /// No description provided for @shiftUnsyncedWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: {pending} pending and {conflict} conflicted offline sale(s) have not synced yet. Sync them before closing if possible.'**
+  String shiftUnsyncedWarning(int pending, int conflict);
+
+  /// No description provided for @offlineDiscountApprovalBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount exceeds your offline limit. Connect to the internet for manager approval or lower the discount.'**
+  String get offlineDiscountApprovalBlocked;
+
+  /// No description provided for @offlineServerSalePendingPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Sale {invoice} was already created on the server before the connection dropped. Reconnect and tap Retry to finish payment.'**
+  String offlineServerSalePendingPayment(String invoice);
+
+  /// No description provided for @offlineTableSelectionBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Table selection requires an internet connection.'**
+  String get offlineTableSelectionBlocked;
+
+  /// No description provided for @offlineShiftRequiredBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'An open shift is required before selling offline. Connect to open a shift.'**
+  String get offlineShiftRequiredBlocked;
 }
 
 class _AppLocalizationsDelegate

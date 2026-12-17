@@ -34,9 +34,10 @@ const _all = [_s1, _s2, _s3];
 
 /// Scripted memberships; records the membership calls.
 class _FakeApi extends ApiService {
-  _FakeApi(this.active);
+  _FakeApi(this.active, {this.stores = _all});
 
   final Map<int, Set<int>> active;
+  final List<StoreRecord> stores;
   final List<String> calls = [];
 
   @override
@@ -50,7 +51,7 @@ class _FakeApi extends ApiService {
         {'storeId': 99, 'storeName': 'Old', 'active': false}, // revoked: ignored
       ] as T;
     }
-    if (path == '/api/stores') return [for (final s in _all) {'id': s.id, 'name': s.name}] as T;
+    if (path == '/api/stores') return [for (final s in stores) {'id': s.id, 'name': s.name}] as T;
     return <dynamic>[] as T;
   }
 
@@ -495,6 +496,31 @@ void main() {
       expect(find.byKey(const ValueKey('store-badge-5')), findsNothing);
       expect(find.byKey(const ValueKey('store-filter')), findsNothing);
     });
+
+    testWidgets('employees, single-store owner: no Store badge and no filter', (tester) async {
+      await _pump(tester, const EmployeeManagementScreen(), [
+        employeeServiceProvider.overrideWithValue(_FakeEmployees([
+          EmployeeResponse(
+              id: 1, fullName: 'Ann', baseSalary: 1, payType: 'MONTHLY', status: 'ACTIVE', storeId: 1, storeName: 'Store 1'),
+        ])),
+        userAccountServiceProvider.overrideWithValue(_FakeUsers(const [])),
+        userStoreServiceProvider.overrideWithValue(UserStoreService(_FakeApi({}, stores: const [_s1]))),
+      ]);
+      expect(find.text('Ann'), findsOneWidget);
+      expect(find.byKey(const ValueKey('employee-store-badge-1')), findsNothing);
+      expect(find.byKey(const ValueKey('store-filter')), findsNothing);
+    });
+
+    testWidgets('user accounts, single-store owner: no Store badge and no filter', (tester) async {
+      await _pump(tester, const UserAccountScreen(), [
+        userAccountServiceProvider.overrideWithValue(_FakeUsers([_user(5, 'Ann', 'CASHIER')])),
+        roleServiceProvider.overrideWithValue(_FakeRoles()),
+        userStoreServiceProvider.overrideWithValue(UserStoreService(_FakeApi({5: {1}}, stores: const [_s1]))),
+      ]);
+      expect(find.text('Ann'), findsOneWidget);
+      expect(find.byKey(const ValueKey('store-badge-5')), findsNothing);
+      expect(find.byKey(const ValueKey('store-filter')), findsNothing);
+    });
   });
 
   group('King vs General', () {
@@ -766,6 +792,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(_storeField, findsOneWidget);
     expect(find.byKey(const ValueKey('store-assignment-locked')), findsNothing);
+  });
+
+  testWidgets('a one-store shop does not offer "All stores" in Store Assignment', (tester) async {
+    await _pump(tester, const UserAccountScreen(), [
+      userAccountServiceProvider.overrideWithValue(_FakeUsers([_user(5, 'Ann', 'CASHIER')])),
+      roleServiceProvider.overrideWithValue(_FakeRoles()),
+      userStoreServiceProvider.overrideWithValue(UserStoreService(_FakeApi({5: {1}}, stores: const [_s1]))),
+    ]);
+    await tester.tap(find.byType(ElevatedButton).first);
+    await tester.pumpAndSettle();
+    await tester.tap(_storeField);
+    await tester.pumpAndSettle();
+    expect(find.text('Store 1'), findsWidgets);
+    expect(find.text('All stores'), findsNothing);
   });
 }
 

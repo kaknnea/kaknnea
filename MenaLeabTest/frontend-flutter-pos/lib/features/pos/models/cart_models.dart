@@ -622,7 +622,7 @@ class CartItem {
   /// sending data to the API we only need `productId` and `quantity`.
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
-        'product': product.toJson(),
+        'product': product.toCacheJson(),
         'qty': qty,
         'addedAt': addedAt,
         if (note != null) 'note': note,

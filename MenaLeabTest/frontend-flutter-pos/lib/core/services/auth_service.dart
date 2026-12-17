@@ -15,6 +15,7 @@ import 'package:pos_core_commons/pos_core_commons.dart';
 
 import 'auth_token_store.dart';
 import 'device_secret_store.dart';
+import 'offline_pin_store.dart';
 import 'terminal_id_service.dart';
 
 class AuthService {
@@ -51,6 +52,7 @@ class AuthService {
 
     final authResponse = AuthResponse.fromJson(response);
     await _saveAuthData(authResponse);
+    await OfflinePinStore.instance.cacheUserProfile(authResponse.user);
     return authResponse;
   }
 
@@ -96,6 +98,10 @@ class AuthService {
         roles: existing.roles,
         permissions: existing.permissions,
         enabledModules: existing.enabledModules,
+        requireDevicePlacement: existing.requireDevicePlacement,
+        requireDeviceRegisterBinding: existing.requireDeviceRegisterBinding,
+        showPosDeviceControls: existing.showPosDeviceControls,
+        requireDeviceSecret: existing.requireDeviceSecret,
       ));
     }
     return updated;
@@ -145,6 +151,12 @@ class AuthService {
   Future<void> saveUser(final User user) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(AppConfig.userKey, json.encode(user.toJson()));
+    await OfflinePinStore.instance.cacheUserProfile(user);
+  }
+
+  /// Restores a locally unlocked offline session without a fresh network login.
+  Future<void> restoreOfflineUser(final User user) async {
+    await saveUser(user);
   }
 
   /// Persists the token in secure storage and the non-authoritative user cache in SharedPreferences.

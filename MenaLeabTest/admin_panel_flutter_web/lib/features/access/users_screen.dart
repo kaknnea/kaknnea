@@ -103,10 +103,12 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     final AdminUser? me = ref.watch(currentUserProvider);
     final AsyncValue<List<UserAccount>> users = ref.watch(usersProvider);
     final Map<int, Set<int>>? memberships = ref.watch(userMembershipsProvider).valueOrNull;
-    final bool crossStore = ref.watch(canSwitchStoreProvider) && memberships != null;
+    final bool canSwitch = ref.watch(canSwitchStoreProvider);
+    final List<StoreRef>? assignmentStores = canSwitch ? ref.watch(storesForAssignmentProvider).valueOrNull : null;
+    final bool crossStore = canSwitch && memberships != null && (assignmentStores == null || assignmentStores.length > 1);
     final bool canAssignStores = ref.watch(canAssignUserStoresProvider);
     final RoleAccess access = ref.watch(roleAccessProvider).valueOrNull ?? const RoleAccess();
-    final List<StoreRef> stores = crossStore ? (ref.watch(storesForAssignmentProvider).valueOrNull ?? const []) : const [];
+    final List<StoreRef> stores = assignmentStores ?? const [];
     final StoreSelection selection = ref.watch(storeSelectionProvider);
     final int? storeFilter = !crossStore ? null : (_noStoreOnly ? StoreFilter.noStore : selection.storeId);
 

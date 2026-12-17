@@ -6,8 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/connectivity_provider.dart';
 import '../../../core/providers/device_register_provider.dart';
+import '../../../core/providers/store_context_provider.dart';
 import '../../../core/services/api_service.dart';
+import '../../../core/sync/outbox_sync_worker.dart';
 import '../../../core/utils/shift_access.dart';
 import '../../../core/providers/me_provider.dart';
 import '../../../core/services/approval_coordinator.dart';
@@ -80,6 +83,21 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
 
   @override
   Widget build(BuildContext context) {
+    void reloadShiftContext() {
+      Future.microtask(() {
+        if (!mounted) return;
+        ref.read(shiftProvider.notifier).loadCurrentShift();
+        if (ShiftAccess.canDecideShifts(ref.read(currentUserProvider))) {
+          ref.read(pendingApprovalProvider.notifier).load();
+        }
+      });
+    }
+
+    // Re-read the active shift whenever the owner switches store or the device's binding changes.
+    ref.listen<int>(storeContextProvider.select((c) => c.epoch), (_, __) => reloadShiftContext());
+    ref.listen<int?>(deviceRegisterProvider.select((d) => d.valueOrNull?.storeId), (prev, next) {
+      if (prev != null && prev != next) reloadShiftContext();
+    });
     final shiftState = ref.watch(shiftProvider);
     final currentShift = shiftState.currentShift;
     // `currentShift` stays populated with the closed shift's data right
@@ -112,11 +130,14 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
         ShiftAccess.isOthersShift(me, currentShift.openedById) &&
         ShiftAccess.canForceClose(me);
     final deviceRegister = ref.watch(deviceRegisterProvider).valueOrNull;
+    final requireRegisterBinding =
+        ref.watch(deviceControlPolicyProvider.select((p) => p.requireDeviceRegisterBinding));
     // The open shift's own register wins; otherwise what this device is bound to.
     final registerLabel = (!shiftIsInactive
             ? (currentShift.registerCode ?? currentShift.registerName)
             : null) ??
         deviceRegister?.registerLabel;
+    final showUnassignedRegisterLine = requireRegisterBinding && (deviceRegister?.isUnassigned ?? false);
     final showEventRows = !shiftIsInactive &&
         !cashState.loading &&
         cashState.events.isNotEmpty;
@@ -145,7 +166,7 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
         children: [
           // Small, read-only: which register this POS is working on. Only shown
           // once the backend has answered (never a guess).
-          if (registerLabel != null || (deviceRegister?.isUnassigned ?? false))
+          if (registerLabel != null || showUnassignedRegisterLine)
             Padding(
               key: const ValueKey('shift-register-line'),
               padding: const EdgeInsets.only(bottom: 8),
@@ -326,8 +347,11 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                   : () async {
                       setDialogState(() => submitting = true);
                       try {
+                        final deviceBound = ref.read(deviceRegisterProvider).valueOrNull?.deviceBound ?? false;
+                        final selectedStoreId = deviceBound ? null : ref.read(activeStoreIdProvider);
                         await ref.read(shiftProvider.notifier).openShift(
                               openingFloat: double.tryParse(controller.text) ?? 0,
+                              storeId: selectedStoreId,
                             );
                         if (mounted) Navigator.of(context).pop();
                       } catch (e) {
@@ -357,22 +381,28 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
   }
 
   Future<void> _showCloseShiftDialog(BuildContext context, {bool force = false}) async {
+    final preDrainConn = ref.read(connectivityStatusProvider);
+    if (preDrainConn.online && preDrainConn.pendingCount > 0) {
+      await ref.read(outboxSyncWorkerProvider).drainNow();
+    }
+    if (!mounted) return;
     final shiftNotifier = ref.read(shiftProvider.notifier);
     Map<String, dynamic> precheck = const {};
     try {
       precheck = await shiftNotifier.getClosePrecheck();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        ScaffoldMessenger.of(this.context).showSnackBar(
           SnackBar(
             content: Text(
-              context.l10n.shiftScreenPrecheckFailed(e.toString()),
+              this.context.l10n.shiftScreenPrecheckFailed(e.toString()),
             ),
           ),
         );
       }
     }
     if (!mounted) return;
+    final offlineQueue = ref.read(connectivityStatusProvider);
     final shift = ref.read(shiftProvider).currentShift;
     // No default: the cashier must type what they actually counted.
     final controller = TextEditingController();
@@ -431,6 +461,39 @@ class _ShiftScreenState extends ConsumerState<ShiftScreen> {
                         key: const ValueKey('force-close-body')),
                     const SizedBox(height: 12),
                   ],
+                  if (offlineQueue.pendingCount > 0 || offlineQueue.conflictCount > 0)
+                    Container(
+                      key: const ValueKey('close-shift-offline-warning'),
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade50,
+                        border: Border.all(color: Colors.orange.shade300),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Unsynced offline sales (${offlineQueue.pendingCount} pending, ${offlineQueue.conflictCount} conflict) have not reached the server yet. Closing now excludes them from this Z-report.',
+                            style: TextStyle(color: Colors.orange.shade900, fontSize: 13),
+                          ),
+                          const SizedBox(height: 6),
+                          TextButton.icon(
+                            onPressed: submitting
+                                ? null
+                                : () {
+                                    Navigator.of(context).pop();
+                                    Navigator.of(this.context).pushNamed('/offline-sync');
+                                  },
+                            icon: const Icon(Icons.sync, size: 16),
+                            label: const Text('Review & Sync Offline Sales'),
+                            style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                          ),
+                        ],
+                      ),
+                    ),
                   if ((precheck['blockers'] as List<dynamic>? ?? const [])
                       .isNotEmpty)
                     Container(

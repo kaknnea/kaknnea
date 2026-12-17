@@ -63,9 +63,12 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
     final bool canRename = canBind || (terminalsEnabled && (me?.can(PermissionNames.shiftsRegistersManage) ?? false));
     final bool canTerminate = terminalsEnabled && (me?.canAny(const [PermissionNames.deviceTerminate, PermissionNames.deviceTerminateAll]) ?? false);
     final bool canReinstate = terminalsEnabled && (me?.can(PermissionNames.deviceTerminateAll) ?? false);
+    final bool showSecretControls = me?.requireDeviceSecret ?? true;
 
     final AsyncValue<List<AdminDevice>> devices = ref.watch(adminDevicesProvider);
-    final List<AdminStore> stores = ref.watch(adminStoresProvider).valueOrNull ?? const [];
+    final List<AdminStore>? loadedStores = ref.watch(adminStoresProvider).valueOrNull;
+    final List<AdminStore> stores = loadedStores ?? const [];
+    final bool showStoreColumn = loadedStores == null || loadedStores.length > 1;
     final List<AdminRegister> registers = ref.watch(adminRegistersProvider).valueOrNull ?? const [];
 
     void refreshAll() {
@@ -340,7 +343,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
         ),
     ];
     final actions = <Widget>[
-      if (canBind)
+      if (canBind && showSecretControls)
         FilledButton.icon(
           key: const ValueKey('device-enrollment-code'),
           onPressed: createEnrollmentCode,
@@ -372,10 +375,10 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                   key: const ValueKey('devices-table'),
                   columns: [
                     const DataColumn(label: Text('Device')),
-                    const DataColumn(label: Text('Store')),
+                    if (showStoreColumn) const DataColumn(label: Text('Store')),
                     const DataColumn(label: Text('Register')),
                     const DataColumn(label: Text('Status')),
-                    const DataColumn(label: Text('Enrolled')),
+                    if (showSecretControls) const DataColumn(label: Text('Enrolled')),
                     const DataColumn(label: Text('Last seen')),
                     if (canRename || canBind || canTerminate || canReinstate) const DataColumn(label: Text('Actions')),
                   ],
@@ -405,7 +408,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                             ),
                           ],
                         )),
-                        DataCell(Text(d.storeName ?? 'Unassigned')),
+                        if (showStoreColumn) DataCell(Text(d.storeName ?? 'Unassigned')),
                         DataCell(Text(d.register == null ? '—' : '${d.register!.code} (${d.register!.name})')),
                         DataCell(Chip(
                           visualDensity: VisualDensity.compact,
@@ -422,11 +425,12 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                             ),
                           ),
                         )),
-                        DataCell(Tooltip(
-                          message: d.enrolled ? 'Enrolled (device secret active)' : 'Not enrolled',
-                          child: Icon(d.enrolled ? Icons.verified_user_outlined : Icons.shield_outlined,
-                              size: 18, color: d.enrolled ? Colors.green.shade700 : Theme.of(context).colorScheme.onSurfaceVariant),
-                        )),
+                        if (showSecretControls)
+                          DataCell(Tooltip(
+                            message: d.enrolled ? 'Enrolled (device secret active)' : 'Not enrolled',
+                            child: Icon(d.enrolled ? Icons.verified_user_outlined : Icons.shield_outlined,
+                                size: 18, color: d.enrolled ? Colors.green.shade700 : Theme.of(context).colorScheme.onSurfaceVariant),
+                          )),
                         DataCell(Text(
                           d.lastUserName != null ? '${d.lastUserName} · ${_when(d.lastSeenAt)}' : _when(d.lastSeenAt),
                           style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
@@ -435,7 +439,7 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                           DataCell(Row(mainAxisSize: MainAxisSize.min, children: [
                             if (canRename && !d.isTerminated)
                               IconButton(key: ValueKey('device-rename-${d.deviceId}'), tooltip: 'Rename', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => openRename(d)),
-                            if (canBind && !d.isTerminated && stores.isNotEmpty)
+                            if (canBind && !d.isTerminated && stores.length > 1)
                               IconButton(
                                 key: ValueKey('device-assign-store-${d.deviceId}'),
                                 tooltip: d.register != null ? 'Unbind from register first' : 'Assign store',

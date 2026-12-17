@@ -158,8 +158,9 @@ class CartPanel extends ConsumerWidget {
       builder: (dialogContext) => HeaderedAlertDialog(
         title: Text(dialogContext.l10n.cartPanelCancelTicketTitle),
         content: Text(
-          dialogContext.l10n
-              .cartPanelCancelTicketMessage('${cart.heldTicketId}'),
+          dialogContext.l10n.cartPanelCancelTicketMessage(
+            cart.heldTicketId! < 0 ? 'Local #${cart.heldTicketId!.abs()}' : '${cart.heldTicketId}',
+          ),
         ),
         actions: [
           TextButton(

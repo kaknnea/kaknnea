@@ -44,6 +44,9 @@ public class DeviceService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.context.ApplicationEventPublisher events;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PlatformSecurityPolicyService platformSecurityPolicyService;
+
     public DeviceService(DeviceRepository deviceRepository, RegisterRepository registerRepository,
             ShiftRepository shiftRepository, UserRepository userRepository, AuditService auditService,
             StoreAccessService storeAccessService, StoreRepository storeRepository) {
@@ -268,6 +271,10 @@ public class DeviceService {
         DeviceDtos.CurrentDeviceResponse response = new DeviceDtos.CurrentDeviceResponse();
         String terminalId = currentTerminalId();
         response.setTerminalId(terminalId);
+        response.setRequireDevicePlacement(platformSecurityPolicyService != null
+                && platformSecurityPolicyService.isRequireDevicePlacement());
+        response.setRequireRegisterBinding(platformSecurityPolicyService == null
+                || platformSecurityPolicyService.isRequireDeviceRegisterBinding());
         if (terminalId != null) {
             deviceRepository.findByTerminalId(terminalId).filter(Device::isActive).ifPresent(device -> {
                 response.setKnownDevice(true);

@@ -16,21 +16,15 @@ class StoreSwitcher extends ConsumerWidget {
   Widget build(final BuildContext context, final WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final List<StoreRef>? stores = ref.watch(myStoresProvider).valueOrNull;
-    if (!ref.watch(canSwitchStoreProvider)) {
-      if (stores == null || stores.length != 1) return const SizedBox.shrink();
-      return Chip(
-        key: const ValueKey('store-locked-badge'),
-        backgroundColor: scheme.surface,
-        avatar: Icon(Icons.store_outlined, size: 18, color: scheme.onSurface),
-        label: Text(stores.single.name),
-      );
-    }
-
-    final StoreSelection selection = ref.watch(storeSelectionProvider);
-    if (stores != null) {
+    final bool canSwitch = ref.watch(canSwitchStoreProvider);
+    if (canSwitch && stores != null) {
       // a remembered store this user may no longer use falls back to "All stores" (after this frame: no state change while building)
       WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(storeSelectionProvider.notifier).ensureValid(stores));
     }
+    // Single-store accounts (<= 1 store) and non-switching users hide store badges/switchers on the App Bar.
+    if (!canSwitch || stores == null || stores.length <= 1) return const SizedBox.shrink();
+
+    final StoreSelection selection = ref.watch(storeSelectionProvider);
     final String value = selection.allStores ? _all : '${selection.storeId}';
     final List<DropdownMenuItem<String>> items = [
       const DropdownMenuItem(

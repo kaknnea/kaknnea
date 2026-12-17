@@ -46,6 +46,16 @@ class _Badge extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final stores = ref.watch(myStoresProvider).valueOrNull;
     if (stores == null || stores.isEmpty) return const SizedBox.shrink();
+    final canSwitch = ref.watch(canSwitchStoreProvider);
+    final ctx = ref.watch(storeContextProvider);
+    // Applies the default (first store) once, after the frame, so no state is changed during build.
+    if (canSwitch && ctx.selectedId == null && !ctx.allStores) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) ref.read(storeContextProvider.notifier).ensureDefault(stores);
+      });
+    }
+    // Single-store users (<= 1 store) never show a store chip/switcher on app bars.
+    if (stores.length <= 1) return const SizedBox.shrink();
     final l10n = context.l10n;
     final color = foreground ?? IconTheme.of(context).color ?? Colors.white;
 
@@ -71,9 +81,9 @@ class _Badge extends ConsumerWidget {
           ),
         );
 
-    if (!ref.watch(canSwitchStoreProvider)) {
+    if (!canSwitch) {
       if (!showFixedBadge) return const SizedBox.shrink();
-      // Locked: the register's store, else the picked one, else their only one.
+      // Locked: the register's store, else the picked one.
       final name = ref.watch(lockedStoreNameProvider);
       if (name == null) return const SizedBox.shrink();
       return Tooltip(
@@ -81,14 +91,6 @@ class _Badge extends ConsumerWidget {
         message: l10n.storeBadgeFixedTooltip,
         child: chip(name, icon: Icons.store_outlined),
       );
-    }
-
-    final ctx = ref.watch(storeContextProvider);
-    // Applies the default (first store) once, after the frame, so no state is changed during build.
-    if (ctx.selectedId == null && !ctx.allStores) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) ref.read(storeContextProvider.notifier).ensureDefault(stores);
-      });
     }
     final label = ctx.allStores
         ? l10n.storeSwitcherAllStores

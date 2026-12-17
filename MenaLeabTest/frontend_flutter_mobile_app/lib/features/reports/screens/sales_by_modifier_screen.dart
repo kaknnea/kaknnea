@@ -154,6 +154,7 @@ class _SalesByModifierScreenState extends ConsumerState<SalesByModifierScreen> {
         pageLabel: l10n.reportPdfPageLabel,
       );
 
+      if (!mounted) return;
       await outputReportPdf(context, pdfBytes, 'sales_by_modifier_report');
     } catch (e) {
       if (mounted) {

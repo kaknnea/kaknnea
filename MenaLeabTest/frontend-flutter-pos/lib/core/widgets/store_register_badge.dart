@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/device_register_context.dart';
 import '../providers/device_register_provider.dart';
+import '../providers/me_provider.dart';
 import '../providers/my_stores_provider.dart';
 import '../providers/store_context_provider.dart';
 import '../utils/l10n_extensions.dart';
@@ -28,18 +29,22 @@ class StoreRegisterBadge extends ConsumerWidget {
     required final String? activeStoreName,
     required final DeviceRegisterContext? device,
     required final String noRegister,
+    final bool showNoRegister = true,
+    final bool showStoreName = true,
   }) {
     final deviceStore = _clean(device?.storeName);
     // The device's store is the active one when nothing else is chosen, or when the switcher points at it.
     final onDeviceStore = activeStoreId == null || activeStoreId == device?.storeId;
-    final store = _clean(activeStoreName) ?? (onDeviceStore ? deviceStore : null);
+    final store = showStoreName ? (_clean(activeStoreName) ?? (onDeviceStore ? deviceStore : null)) : null;
 
     String? register;
     if (device != null) {
       if (device.deviceBound) {
         register = _clean(device.registerName) ?? _clean(device.registerLabel);
-        if (register != null && !onDeviceStore && deviceStore != null) register = '$register ($deviceStore)';
-      } else {
+        if (showStoreName && register != null && !onDeviceStore && deviceStore != null) {
+          register = '$register ($deviceStore)';
+        }
+      } else if (showNoRegister && device.requireRegisterBinding) {
         register = noRegister;
       }
     }
@@ -57,6 +62,7 @@ class StoreRegisterBadge extends ConsumerWidget {
     final activeId = ref.watch(activeStoreIdProvider);
     final stores = ref.watch(myStoresProvider).valueOrNull;
     final device = ref.watch(deviceRegisterProvider).valueOrNull;
+    final requireBinding = ref.watch(deviceControlPolicyProvider.select((p) => p.requireDeviceRegisterBinding));
     String? activeName;
     for (final s in stores ?? const []) {
       if (s.id == activeId) activeName = s.name;
@@ -66,6 +72,8 @@ class StoreRegisterBadge extends ConsumerWidget {
       activeStoreName: activeName,
       device: device,
       noRegister: context.l10n.storeRegisterBadgeNoRegister,
+      showNoRegister: requireBinding,
+      showStoreName: stores == null || stores.length > 1,
     );
     if (label == null) return const SizedBox.shrink();
     final color = (foreground ?? IconTheme.of(context).color ?? Colors.white).withValues(alpha: 0.85);

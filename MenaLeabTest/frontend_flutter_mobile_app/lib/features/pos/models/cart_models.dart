@@ -127,11 +127,15 @@ class HeldOrder {
     this.serverTaxAmount,
     this.serverTotal,
     this.voidNeedsApproval = false,
+    this.localOnly = false,
   });
 
   /// True when deleting this ticket needs VOID_SALE or a manager's approval and a reason: the server says so when it was sent to the
   /// kitchen or has a payment.
   final bool voidNeedsApproval;
+
+  /// True when this held draft lives only in on-device SQLite (`id < 0`).
+  final bool localOnly;
 
   /// The unique identifier of the held order.
   final int id;
@@ -242,6 +246,7 @@ class HeldOrder {
       serverTaxAmount: (json['taxAmount'] as num?)?.toDouble(),
       serverTotal: (json['total'] as num?)?.toDouble(),
       voidNeedsApproval: json['voidNeedsApproval'] as bool? ?? false,
+      localOnly: (json['localOnly'] as bool? ?? false) || id < 0,
     );
   }
 
@@ -624,7 +629,7 @@ class CartItem {
   /// sending data to the API we only need `productId` and `quantity`.
   Map<String, dynamic> toJson() => <String, dynamic>{
     'id': id,
-    'product': product.toJson(),
+    'product': product.toCacheJson(),
     'qty': qty,
     'addedAt': addedAt,
     if (note != null) 'note': note,

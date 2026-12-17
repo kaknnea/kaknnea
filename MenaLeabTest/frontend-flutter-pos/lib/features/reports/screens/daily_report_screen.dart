@@ -126,12 +126,15 @@ class _DailyReportScreenState extends ConsumerState<DailyReportScreen> {
     final state = ref.watch(dailyReportProvider);
     final l10n = context.l10n;
     // The store comes from the shell store bar (top management): another store, or "All stores", starts the report over for that scope.
+    final canSwitch = ref.watch(canSwitchStoreProvider);
     void storeChanged(Object? prev, Object? next) {
-      if (prev != next && ref.read(canSwitchStoreProvider)) ref.read(dailyReportProvider.notifier).storeChanged();
+      if (prev != next) ref.read(dailyReportProvider.notifier).storeChanged();
     }
 
-    ref.listen<int?>(activeStoreIdProvider, storeChanged);
-    ref.listen<bool>(storeContextProvider.select((c) => c.allStores), storeChanged);
+    if (canSwitch) {
+      ref.listen<int?>(activeStoreIdProvider, storeChanged);
+      ref.listen<bool>(storeContextProvider.select((c) => c.allStores), storeChanged);
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.reportsHubDailyReportTitle),

@@ -112,21 +112,42 @@ public class AuditService {
 
     /** Existing domain audit entry point — enriched with scope & actor metadata automatically. */
     public void log(User actor, String action, String entity, String entityId, Object before, Object after) {
+        boolean isSuperAdmin = actor != null
+                ? actor.getRoles().stream().anyMatch(r -> RoleConstants.SUPER_ADMIN.equals(r.getName()))
+                : RoleUtil.hasRole(RoleConstants.SUPER_ADMIN);
+        writeEntry(actor, action, entity, entityId, before, after,
+                isSuperAdmin ? SCOPE_PLATFORM : SCOPE_CLIENT,
+                isSuperAdmin ? null : resolveCurrentStoreId());
+    }
+
+    /** Vendor-only audit entry point — unconditionally isolated in {@code PLATFORM} tier so tenants never see it. */
+    public void logPlatform(User actor, String action, String entity, String entityId, Object before, Object after) {
+        writeEntry(actor, action, entity, entityId, before, after, SCOPE_PLATFORM, null);
+    }
+
+    private void writeEntry(User actor, String action, String entity, String entityId,
+                            Object before, Object after, String scope, Long storeId) {
         AuditLog entry = new AuditLog();
         entry.setActor(actor);
         if (actor != null) {
             entry.setActorEmail(actor.getEmail());
-            String primaryRole = actor.getRoles().stream().map(r -> r.getName()).findFirst().orElse(null);
+            boolean hasSuperAdmin = actor.getRoles().stream()
+                    .anyMatch(r -> RoleConstants.SUPER_ADMIN.equals(r.getName()));
+            String primaryRole = hasSuperAdmin
+                    ? RoleConstants.SUPER_ADMIN
+                    : actor.getRoles().stream().map(r -> r.getName()).findFirst().orElse(null);
             entry.setActorRole(primaryRole);
-            entry.setScope(RoleConstants.SUPER_ADMIN.equals(primaryRole) ? SCOPE_PLATFORM : SCOPE_CLIENT);
         } else {
             entry.setActorEmail(SecurityUtil.currentUsername());
-            entry.setScope(RoleUtil.hasRole(RoleConstants.SUPER_ADMIN) ? SCOPE_PLATFORM : SCOPE_CLIENT);
+            if (SCOPE_PLATFORM.equals(scope) || RoleUtil.hasRole(RoleConstants.SUPER_ADMIN)) {
+                entry.setActorRole(RoleConstants.SUPER_ADMIN);
+            }
         }
+        entry.setScope(scope);
         entry.setAction(truncate(action, 50));
         entry.setEntity(truncate(entity, 60));
         entry.setEntityId(truncate(entityId, 60));
-        entry.setStoreId(resolveCurrentStoreId());
+        entry.setStoreId(storeId);
         entry.setBeforeJson(toJson(before));
         entry.setAfterJson(toJson(after));
         auditLogRepository.save(entry);

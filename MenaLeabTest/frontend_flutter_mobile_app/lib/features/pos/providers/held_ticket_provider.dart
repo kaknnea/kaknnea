@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/auth_provider.dart';
+import '../../../core/providers/connectivity_provider.dart';
 import '../../../core/providers/me_provider.dart';
+import '../../../core/services/api_service.dart';
 import '../../../core/services/approval_coordinator.dart';
 import '../models/cart_models.dart';
 import '../models/table_models.dart';
@@ -91,7 +93,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
     try {
       final raw = await service.fetchHeldTickets();
       if (loadId != _loadId) return;
-      final all = raw.map((e) => HeldOrder.fromJson(e as Map<String, dynamic>));
+      final all = raw.map(HeldOrder.fromJson);
       final tickets = all
           .where((t) => t.status.toLowerCase() != _inProgressStatus)
           .toList();
@@ -158,6 +160,14 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
         ApprovalRules.round2(invoiceDiscount),
         ApprovalRules.round2(gross),
       );
+      if (needsApproval &&
+          invoiceDiscount > _alreadyApprovedDiscount(ticketId) &&
+          !kIsWeb &&
+          !ref.read(connectivityStatusProvider).online) {
+        throw ApiException(
+          'Discount exceeds your offline limit. Connect to the internet for manager approval or lower the discount.',
+        );
+      }
       final Map<String, dynamic>? created = await ApprovalCoordinator.run<Map<String, dynamic>?>(
         (tokens) => service.holdTicket(
           ticketData: tokens.isEmpty ? data : {...data, 'approvalTokens': tokens},
@@ -317,6 +327,7 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
             'status': 'open',
             'cart': cartState.items.map((e) => e.toHeldTicketJson()).toList(),
             'invoiceDiscount': cartState.discountAmount,
+            'orderMode': cartState.orderMode.backendValue,
             if (cartState.discountReason != null)
               'discountReason': cartState.discountReason,
             // "Unchanged" per this method's doc comment — must resend
@@ -372,16 +383,20 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
     final ticketId = ref.read(cartProvider).heldTicketId;
     if (ticketId != null) {
       try {
-        // A ticket already sent to the kitchen or paid on needs a manager's approval and a reason; the server answers
-        // 403 APPROVAL_REQUIRED (naming the ticket and its total) and the shared dialog asks. Cancelling from the till
-        // records this fixed reason.
-        await ApprovalCoordinator.run<bool>(
-          (tokens) => service.voidTicket(
-            ticketId: ticketId.toString(),
-            reason: 'Cancelled from the till',
-            approvalToken: tokens.isEmpty ? null : tokens.first,
-          ),
-        );
+        if (ticketId < 0) {
+          await service.releaseTicket(ticketId: ticketId.toString());
+        } else {
+          // A ticket already sent to the kitchen or paid on needs a manager's approval and a reason; the server answers
+          // 403 APPROVAL_REQUIRED (naming the ticket and its total) and the shared dialog asks. Cancelling from the till
+          // records this fixed reason.
+          await ApprovalCoordinator.run<bool>(
+            (tokens) => service.voidTicket(
+              ticketId: ticketId.toString(),
+              reason: 'Cancelled from the till',
+              approvalToken: tokens.isEmpty ? null : tokens.first,
+            ),
+          );
+        }
         await loadHeldTickets();
       } catch (e) {
         state = state.copyWith(error: e.toString());
@@ -395,6 +410,12 @@ class HeldTicketNotifier extends StateNotifier<HeldTicketState> {
   /// (asked up front when the server said so, and on a 403 APPROVAL_REQUIRED). Throws on failure or cancellation so the screen can
   /// show why; reloads the list on success.
   Future<void> voidTicket(HeldOrder ticket, {String? reason}) async {
+    if (ticket.localOnly || ticket.id < 0) {
+      await service.releaseTicket(ticketId: ticket.id.toString());
+      await ref.read(billPrintStatusProvider.notifier).clear(ticket.id);
+      await loadHeldTickets();
+      return;
+    }
     final user = ref.read(currentUserProvider);
     await ApprovalCoordinator.run<bool>(
       (tokens) => service.voidTicket(

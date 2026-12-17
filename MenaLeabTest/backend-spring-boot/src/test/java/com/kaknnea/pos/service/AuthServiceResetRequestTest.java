@@ -104,6 +104,7 @@ class AuthServiceResetRequestTest {
         AuthDtos.LoginRequest request = new AuthDtos.LoginRequest();
         request.setEmail("cashier@example.com");
         request.setPassword("pw");
+        request.setTerminalId("TEST-TERMINAL-1");
         AuthDtos.LoginResponse response = service.login(request, "127.0.0.1", "test-agent");
 
         assertEquals("signed-jwt", response.getToken());

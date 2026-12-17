@@ -69,7 +69,7 @@ class _TablePickerPageState extends ConsumerState<TablePickerPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(l10n.tableSelectorInUse(table.displayText)),
-          backgroundColor: PosTheme.errorRed,
+          backgroundColor: PosTheme.errorBannerFill,
         ),
       );
       return;
@@ -189,7 +189,7 @@ class _TablePickerPageState extends ConsumerState<TablePickerPage> {
                                         tables[i].displayText,
                                       ),
                                     ),
-                                    backgroundColor: PosTheme.errorRed,
+                                    backgroundColor: PosTheme.errorBannerFill,
                                   ),
                                 ),
                         ),

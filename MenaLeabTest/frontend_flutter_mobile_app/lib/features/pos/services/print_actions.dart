@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/providers/company_provider.dart';
@@ -13,6 +12,8 @@ import '../../../core/providers/khr_usd_exchange_rate_provider.dart';
 import '../../../core/providers/language_provider.dart';
 import '../../../core/services/api_service.dart';
 import '../../../core/services/printing/print_typography.dart';
+import '../../../core/services/store_scoped_reads.dart';
+import '../../../core/storage/offline_database.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/utils/receipt_date_format.dart';
 import '../../../l10n/generated/app_localizations.dart';
@@ -20,9 +21,11 @@ import '../models/cart_models.dart';
 import '../models/dining_session_models.dart';
 import '../models/receipt_models.dart';
 import '../providers/cart_provider.dart';
+import '../providers/receipt_provider.dart';
 import '../providers/table_selection_provider.dart';
 import '../screens/printer_settings_page.dart';
 import '../utils/held_order_totals.dart';
+import 'offline_checkout_service.dart';
 import 'print_service.dart';
 import 'settings_service.dart';
 import 'printing/printer_profile.dart';
@@ -135,29 +138,97 @@ class PrintActions {
 
   // ── What to print ───────────────────────────────────────────────────
 
-  /// A finished sale, fetched from the server so the numbers are the server's.
+  /// Prints a pre-built [ReceiptResponse] locally (used for offline receipts
+  /// and offline reprints without hitting `/api/pos/sales/{id}/receipt`).
+  Future<PrintResult> printReceiptResponse(
+    BuildContext context,
+    ReceiptResponse receipt, {
+    required String jobName,
+  }) async {
+    double? liveKhrRate;
+    try {
+      liveKhrRate = (await _ref.read(
+        tenderCurrenciesProvider.future,
+      ))['KHR']?.ratePerUsd;
+    } catch (_) {}
+    if (!context.mounted) return const PrintResult.failed(PrintFailure.other);
+    final vm = ReceiptViewModel.fromReceiptResponse(
+      receipt,
+      _ref.read(appLanguageProvider),
+      AppLocalizations.of(context),
+      exchangeRateKhrFallback: liveKhrRate,
+      localKhrUsdRate: _ref.read(khrUsdExchangeRateProvider),
+    );
+    return printViewModel(context, vm, jobName: jobName);
+  }
+
+  /// A finished sale, fetched from the server when online/synced, or built
+  /// locally from SQLite when [saleId] <= 0 or offline.
   Future<PrintResult> printSale(BuildContext context, int saleId) async {
     try {
+      if (saleId <= 0) {
+        final localReceipt = await _ref
+            .read(receiptProvider.notifier)
+            .buildOfflineReceiptResponse(saleId);
+        if (localReceipt != null && context.mounted) {
+          return printReceiptResponse(
+            context,
+            localReceipt,
+            jobName: 'offline_receipt_$saleId',
+          );
+        }
+        return const PrintResult.failed(
+          PrintFailure.other,
+          'Offline receipt not found',
+        );
+      }
       final json = await _ref
           .read(apiServiceProvider)
           .get<Map<String, dynamic>>('/api/pos/sales/$saleId/receipt');
       if (!context.mounted) return const PrintResult.failed(PrintFailure.other);
       final receipt = ReceiptResponse.fromJson(json);
-      double? liveKhrRate;
-      try {
-        liveKhrRate = (await _ref.read(
-          tenderCurrenciesProvider.future,
-        ))['KHR']?.ratePerUsd;
-      } catch (_) {}
+      return printReceiptResponse(context, receipt, jobName: 'receipt_$saleId');
+    } on NetworkUnavailableException {
       if (!context.mounted) return const PrintResult.failed(PrintFailure.other);
-      final vm = ReceiptViewModel.fromReceiptResponse(
-        receipt,
-        _ref.read(appLanguageProvider),
-        AppLocalizations.of(context),
-        exchangeRateKhrFallback: liveKhrRate,
-        localKhrUsdRate: _ref.read(khrUsdExchangeRateProvider),
+      final localReceipt = await _ref
+          .read(receiptProvider.notifier)
+          .buildOfflineReceiptResponse(saleId);
+      if (localReceipt != null && context.mounted) {
+        return printReceiptResponse(
+          context,
+          localReceipt,
+          jobName: 'offline_receipt_$saleId',
+        );
+      }
+      final matches = await _ref
+          .read(offlineDatabaseProvider)
+          .listOfflineSales(
+            limit: 200,
+            storeId: StoreScopedReads.currentStoreId,
+          );
+      for (final rec in matches) {
+        if (rec.serverSaleId == saleId) {
+          final rebuilt = await OfflineCheckoutService.buildReceiptFromRecord(
+            sale: rec,
+            database: _ref.read(offlineDatabaseProvider),
+            cashierName: _ref.read(currentUserProvider)?.fullName ?? 'Staff',
+            fallbackStoreId: StoreScopedReads.currentStoreId,
+            overrideSaleId: saleId,
+          );
+          if (!context.mounted) {
+            return const PrintResult.failed(PrintFailure.other);
+          }
+          return printReceiptResponse(
+            context,
+            rebuilt,
+            jobName: 'offline_receipt_$saleId',
+          );
+        }
+      }
+      return const PrintResult.failed(
+        PrintFailure.other,
+        'Receipt unavailable offline',
       );
-      return printViewModel(context, vm, jobName: 'receipt_$saleId');
     } catch (e) {
       return PrintResult.failed(PrintFailure.other, e.toString());
     }

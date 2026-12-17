@@ -1,5 +1,8 @@
 // The stores the signed-in user may use (`GET /api/users/me/stores`), and the one they picked when a POS device has no store of
 // its own (no register) and the user has several. A POS device bound to a register never asks: its store is the register's.
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,10 +17,52 @@ final FutureProvider<List<PermittedStore>> myStoresProvider =
     FutureProvider<List<PermittedStore>>((final Ref ref) async {
   final int? userId = ref.watch(currentUserProvider.select((final user) => user?.id));
   if (userId == null) return const <PermittedStore>[];
-  final rows =
-      await ref.watch(apiServiceProvider).get<List<dynamic>>('/api/users/me/stores');
-  return rows.map(PermittedStore.fromJson).toList(growable: false);
+  final isOffline = ref.read(authProvider.notifier).isOfflineSession;
+  if (isOffline) {
+    final cached = await _loadCachedStores(userId);
+    if (cached != null) return cached;
+  }
+  try {
+    final rows =
+        await ref.watch(apiServiceProvider).get<List<dynamic>>('/api/users/me/stores');
+    final stores = rows.map(PermittedStore.fromJson).toList(growable: false);
+    unawaited(_saveCachedStores(userId, stores));
+    return stores;
+  } on NetworkUnavailableException {
+    final cached = await _loadCachedStores(userId);
+    if (cached != null) return cached;
+    rethrow;
+  } on ApiException catch (e) {
+    if (e.statusCode == 401 && ref.read(authProvider.notifier).isOfflineSession) {
+      final cached = await _loadCachedStores(userId);
+      if (cached != null) return cached;
+    }
+    rethrow;
+  }
 });
+
+Future<void> _saveCachedStores(final int userId, final List<PermittedStore> stores) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'cached_my_stores_v1_$userId',
+      jsonEncode(stores.map((s) => s.toJson()).toList()),
+    );
+  } catch (_) {}
+}
+
+Future<List<PermittedStore>?> _loadCachedStores(final int userId) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('cached_my_stores_v1_$userId');
+    if (raw == null || raw.isEmpty) return null;
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return null;
+    return decoded.map(PermittedStore.fromJson).toList(growable: false);
+  } catch (_) {
+    return null;
+  }
+}
 
 /// The store the user picked on this device (only used when the device has no store of its own). Remembers the last one used.
 class PickedStoreNotifier extends StateNotifier<int?> {

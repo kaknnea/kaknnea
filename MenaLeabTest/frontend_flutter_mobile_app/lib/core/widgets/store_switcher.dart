@@ -30,7 +30,16 @@ class _Switcher extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ctx = ref.watch(storeContextProvider);
-    if (ctx.stores.length < 2) return const SizedBox.shrink();
+    if (ctx.stores.length < 2) {
+      if (ctx.isReady && ref.read(allStoresViewProvider)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) {
+            ref.read(allStoresViewProvider.notifier).state = false;
+          }
+        });
+      }
+      return const SizedBox.shrink();
+    }
     final l10n = context.l10n;
     final all = includeAllStores && ref.watch(storePolicyProvider).allStoresAccess;
     final inAll = all && ref.watch(allStoresViewProvider);

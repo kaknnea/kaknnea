@@ -23,6 +23,7 @@ public class SaleDtos {
 
     @Data
     public static class SaleCreateRequest {
+        private Long storeId;
         private Long customerId;
         private Long tableId;
         private Long heldTicketId;
@@ -128,6 +129,10 @@ public class SaleDtos {
         private String estimateDeclineReason;
         private Long convertedFromEstimateId;
         private Boolean isEstimate;
+        private String offlineReceiptRef;
+        private String clientCreatedAt;
+        private Boolean syncedFromOffline;
+        private String offlineSyncWarning;
     }
 
     @Data

@@ -4936,6 +4936,12 @@ abstract class AppLocalizations {
   /// **'All statuses'**
   String get itemManagementStatusFilterAll;
 
+  /// No description provided for @itemManagementCategoryFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All categories'**
+  String get itemManagementCategoryFilterAll;
+
   /// No description provided for @itemManagementShowingCount.
   ///
   /// In en, this message translates to:

@@ -2656,6 +2656,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get itemManagementStatusFilterAll => 'All statuses';
 
   @override
+  String get itemManagementCategoryFilterAll => 'All categories';
+
+  @override
   String itemManagementShowingCount(Object shown, Object total) {
     return 'Showing $shown of $total';
   }

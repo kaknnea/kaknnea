@@ -1359,6 +1359,7 @@
   "itemManagementSortStock": "Stock",
   "itemManagementSortName": "Name",
   "itemManagementStatusFilterAll": "All statuses",
+  "itemManagementCategoryFilterAll": "All categories",
   "itemManagementShowingCount": "Showing {shown} of {total}",
   "@itemManagementShowingCount": {
     "placeholders": {

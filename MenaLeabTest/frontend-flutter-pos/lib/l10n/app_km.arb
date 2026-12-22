@@ -889,6 +889,7 @@
   "itemManagementSortStock": "ស្តុក",
   "itemManagementSortName": "ឈ្មោះ",
   "itemManagementStatusFilterAll": "គ្រប់ស្ថានភាព",
+  "itemManagementCategoryFilterAll": "គ្រប់ប្រភេទ",
   "itemManagementShowingCount": "បង្ហាញ {shown} នៃ {total}",
   "itemManagementNoItemsFound": "រកមិនឃើញទំនិញទេ",
   "itemManagementNoCategorySet": "មិនទាន់កំណត់ប្រភេទទេ",

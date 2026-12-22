@@ -54,6 +54,7 @@ class _CapturingThermalPrinter extends ThermalPrinterService {
     ReceiptViewModel receipt,
     PrinterConfig config, {
     double scaleOffset = 0,
+    bool openCashDrawer = false,
   }) async {
     printed = receipt;
   }

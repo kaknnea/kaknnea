@@ -2648,6 +2648,9 @@ class AppLocalizationsKm extends AppLocalizations {
   String get itemManagementStatusFilterAll => 'គ្រប់ស្ថានភាព';
 
   @override
+  String get itemManagementCategoryFilterAll => 'គ្រប់ប្រភេទ';
+
+  @override
   String itemManagementShowingCount(Object shown, Object total) {
     return 'បង្ហាញ $shown នៃ $total';
   }

@@ -354,7 +354,22 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
       appBar: AppBar(
         backgroundColor: ref.watch(mainColorProvider),
         foregroundColor: Colors.white,
-        title: Text(strings.scannerTitle),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipOval(
+              child: Image.asset(
+                'assets/icons/brand_logo.png',
+                width: 28,
+                height: 28,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(strings.scannerTitle),
+          ],
+        ),
         actions: [
           if (connected && _cameraController != null)
             IconButton(

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:image/image.dart' as img;
 
+import '../../../../core/services/printing/brand_print_logo.dart';
 import '../../models/kitchen_ticket.dart';
 import 'printer_profile.dart';
 
@@ -97,6 +98,14 @@ class KitchenTicketEscPosBuilder {
     final generator = Generator(paperSize.escPosPaperSize, profile);
     var bytes = <int>[];
     bytes += generator.reset();
+    final logoImage = await BrandPrintLogo.loadThermalRaster();
+    if (logoImage != null) {
+      bytes += generator.imageRaster(
+        logoImage,
+        align: PosAlign.center,
+        imageFn: PosImageFn.bitImageRaster,
+      );
+    }
 
     bytes += generator.text(
       'KITCHEN TICKET',

@@ -53,7 +53,15 @@ class TableHeader extends ConsumerWidget implements PreferredSizeWidget {
       title: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.table_bar, size: 20),
+          ClipOval(
+            child: Image.asset(
+              'assets/icons/brand_logo.png',
+              width: 28,
+              height: 28,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Icon(Icons.table_bar, size: 20),
+            ),
+          ),
           const SizedBox(width: 8),
           Flexible(
             child: Column(

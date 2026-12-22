@@ -9,8 +9,9 @@ set -euo pipefail
 # project "menaleab-test":
 #   - menaleab-mysql      (internal 3306, volume menaleab_db_data)
 #   - menaleab-backend    (internal 8081, volume menaleab_uploads, -Xmx768m)
-#   - menaleab-admin-web  (host port 8092 -> 80)
-#   - menaleab-pos-web    (host port 8093 -> 80)
+#   - menaleab-admin-web   (host port 8092 -> 80)
+#   - menaleab-pos-web     (host port 8093 -> 80)
+#   - menaleab-qr-menu-web (host port 8096 -> 80)
 ###############################################################################
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,6 +22,7 @@ VPS_IP="${VPS_HOST#*@}"
 REMOTE_DIR="${REMOTE_DIR:-/opt/menaleab-test}"
 ADMIN_PORT="${ADMIN_PORT:-8092}"
 POS_PORT="${POS_PORT:-8093}"
+QR_MENU_PORT="${QR_MENU_PORT:-8096}"
 SKIP_BUILD="${SKIP_BUILD:-0}"
 
 # Locate Flutter SDK
@@ -90,29 +92,41 @@ if [[ "$SKIP_BUILD" != "1" ]]; then
   cp "$SCRIPT_DIR/nginx-web.conf" "$STAGE_DIR/pos/nginx-web.conf"
   cp "$SCRIPT_DIR/Dockerfile.web" "$STAGE_DIR/pos/Dockerfile"
   docker build -t menaleab-pos-web:test "$STAGE_DIR/pos"
+  echo "==> [4/6] Building QR Order Menu Flutter Web (USE_SAME_ORIGIN=true)..."
+  (
+    cd "$MENALEAB_DIR/frontend_flutter_qr_menu"
+    "$FLUTTER" pub get
+    "$FLUTTER" build web --release --dart-define=USE_SAME_ORIGIN=true
+  )
+  mkdir -p "$STAGE_DIR/qrmenu/web"
+  cp -a "$MENALEAB_DIR/frontend_flutter_qr_menu/build/web/." "$STAGE_DIR/qrmenu/web/"
+  cp "$SCRIPT_DIR/nginx-web.conf" "$STAGE_DIR/qrmenu/nginx-web.conf"
+  cp "$SCRIPT_DIR/Dockerfile.web" "$STAGE_DIR/qrmenu/Dockerfile"
+  docker build -t menaleab-qr-menu-web:test "$STAGE_DIR/qrmenu"
 fi
 
-echo "==> [4/5] Exporting images & uploading to $VPS_HOST:$REMOTE_DIR..."
+echo "==> [5/6] Exporting images & uploading to $VPS_HOST:$REMOTE_DIR..."
 TAR_PATH="$STAGE_DIR/menaleab-test-images.tar.gz"
-docker save menaleab-backend:test menaleab-admin-web:test menaleab-pos-web:test | gzip -1 > "$TAR_PATH"
+docker save menaleab-backend:test menaleab-admin-web:test menaleab-pos-web:test menaleab-qr-menu-web:test | gzip -1 > "$TAR_PATH"
 
 ssh "$VPS_HOST" "mkdir -p '$REMOTE_DIR'"
 scp "$TAR_PATH" "$SCRIPT_DIR/docker-compose.test.yml" "$SCRIPT_DIR/.env.test.example" "$VPS_HOST:$REMOTE_DIR/"
 
-echo "==> [5/5] Starting isolated menaleab-test stack on VPS (existing containers untouched)..."
-ssh "$VPS_HOST" bash -s -- "$REMOTE_DIR" "$VPS_IP" "$ADMIN_PORT" "$POS_PORT" <<'REMOTE_SCRIPT'
+echo "==> [6/6] Starting isolated menaleab-test stack on VPS (existing containers untouched)..."
+ssh "$VPS_HOST" bash -s -- "$REMOTE_DIR" "$VPS_IP" "$ADMIN_PORT" "$POS_PORT" "$QR_MENU_PORT" <<'REMOTE_SCRIPT'
 set -euo pipefail
 REMOTE_DIR="$1"
 VPS_IP="$2"
 ADMIN_PORT="$3"
 POS_PORT="$4"
+QR_MENU_PORT="$5"
 
 cd "$REMOTE_DIR"
 
 # Refuse to proceed if target ports are already used by anything other than our own test containers
-for p in "$ADMIN_PORT" "$POS_PORT"; do
+for p in "$ADMIN_PORT" "$POS_PORT" "$QR_MENU_PORT"; do
   if ss -tuln | grep -qE "[:.]$p\b"; then
-    if ! docker ps --format '{{.Names}} {{.Ports}}' | grep -qE "menaleab-(admin|pos)-web.*:$p->"; then
+    if ! docker ps --format '{{.Names}} {{.Ports}}' | grep -qE "menaleab-(admin|pos|qr-menu)-web.*:$p->"; then
       echo "ERROR: Port $p is already in use by another process/container. Aborting without changes." >&2
       exit 1
     fi
@@ -129,8 +143,8 @@ DB_USER=menaleab_user
 DB_PASSWORD=${DB_PW}
 DB_ROOT_PASSWORD=${ROOT_PW}
 JWT_SECRET=${JWT_SEC}
-CORS_ALLOWED_ORIGINS=http://${VPS_IP}:${ADMIN_PORT},http://${VPS_IP}:${POS_PORT}
-JAVA_TOOL_OPTIONS="-Xms256m -Xmx768m"
+CORS_ALLOWED_ORIGINS=https://admin-web-test.duckdns.org,https://organization-pos-test.duckdns.org,https://qr-order.duckdns.org,http://${VPS_IP}:${ADMIN_PORT},http://${VPS_IP}:${POS_PORT},http://${VPS_IP}:${QR_MENU_PORT}
+JAVA_TOOL_OPTIONS="-Xms64m -Xmx320m -XX:MaxMetaspaceSize=160m -XX:+UseSerialGC -Xss256k"
 EOF
   chmod 600 .env.test
   echo "Generated fresh $REMOTE_DIR/.env.test"
@@ -165,7 +179,8 @@ echo ""
 echo "=== MenaLeabTest isolated stack is UP ==="
 docker ps --filter "name=menaleab-" --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
 echo ""
-echo "Admin Web URL : http://${VPS_IP}:${ADMIN_PORT}"
-echo "POS Web URL   : http://${VPS_IP}:${POS_PORT}"
+echo "Admin Web URL     : http://${VPS_IP}:${ADMIN_PORT}"
+echo "POS Web URL       : http://${VPS_IP}:${POS_PORT}"
+echo "QR Order Menu URL : http://${VPS_IP}:${QR_MENU_PORT}"
 echo "REMINDER      : Rotate passwords for seeded test accounts (owner@kaknnea.local, manager@kaknnea.local, cashier@kaknnea.local) if sharing publicly."
 REMOTE_SCRIPT

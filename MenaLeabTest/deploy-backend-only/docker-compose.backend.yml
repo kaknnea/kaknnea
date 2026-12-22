@@ -64,6 +64,19 @@ services:
     networks:
       - menaleab_api_net
 
+  menaleab-api-pos-web:
+    image: menaleab-pos-web:api
+    container_name: menaleab-api-pos-web
+    restart: unless-stopped
+    mem_limit: 64m
+    depends_on:
+      menaleab-api-backend:
+        condition: service_started
+    ports:
+      - "${POS_WEB_PORT:-8095}:80"
+    networks:
+      - menaleab_api_net
+
 networks:
   menaleab_api_net:
     name: menaleab_api_net

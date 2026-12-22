@@ -48,6 +48,7 @@ import '../models/receipt_models.dart';
 import '../screens/payment_screen.dart' show PaymentMethodX;
 import 'printing/escpos_receipt_builder.dart' show thermalCutBytes, bandedImageRaster;
 import 'settings_service.dart';
+import 'printing/cash_drawer_commands.dart';
 import 'printing/khmer_pdf_font.dart';
 import 'printing/printer_pdf_format.dart';
 import 'printing/printer_platform_support.dart';
@@ -57,6 +58,7 @@ import 'printing/receipt_labels.dart';
 import 'printing/receipt_layout_spec.dart';
 import 'printing/receipt_view_model.dart';
 import 'printing/thermal_printer_service.dart';
+import 'printing/web_serial_drawer.dart';
 import 'printing/daily_report_a4_renderer.dart';
 import 'printing/daily_report_print_document.dart';
 import 'printing/x_report_a4_renderer.dart';
@@ -134,7 +136,7 @@ class PrintService {
     required String name,
     Duration timeout = const Duration(seconds: 60),
   }) async {
-    if (defaultTargetPlatform == TargetPlatform.macOS) {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
       return _openPdfWithDefaultViewer(bytes, name: name);
     }
     try {
@@ -192,7 +194,7 @@ class PrintService {
   /// chosen connection cannot work on this platform (Bluetooth on Windows), the
   /// outcome carries the message to show the cashier (see [PrintOutcome]).
   Future<PrintOutcome> printReceipt(BuildContext context, int saleId,
-      {double scaleOffset = 0}) async {
+      {double scaleOffset = 0, bool openCashDrawer = false}) async {
     try {
       final receiptJson = await _api
           .get<Map<String, dynamic>>('/api/pos/sales/$saleId/receipt');
@@ -220,7 +222,9 @@ class PrintService {
           exchangeRateKhrFallback: liveKhrRate,
           localKhrUsdRate: _ref.read(khrUsdExchangeRateProvider));
       return printReceiptViewModel(context, viewModel,
-          jobName: 'receipt_$saleId', scaleOffset: scaleOffset);
+          jobName: 'receipt_$saleId',
+          scaleOffset: scaleOffset,
+          openCashDrawer: openCashDrawer);
     } catch (e) {
       debugPrint('Print failed: $e');
       return _failureOutcome(context, e);
@@ -242,12 +246,16 @@ class PrintService {
     ReceiptViewModel receipt, {
     required String jobName,
     double scaleOffset = 0,
+    bool openCashDrawer = false,
   }) async {
     try {
       final config =
           await _ref.read(thermalPrinterServiceProvider).loadConfig();
       if (!context.mounted) return _printFailed;
       if (config.transportType == PrinterTransportType.pdfDriver) {
+        if (openCashDrawer && kIsWeb) {
+          unawaited(WebSerialDrawer.trySendBytes(kCashDrawerKickBytes));
+        }
         // Windows: render for the page the driver will actually print on
         // (see windows_receipt_fit.dart) so an 80mm receipt fills the roll
         // instead of being shrunk — and clipped — by fit-to-page.
@@ -283,9 +291,13 @@ class PrintService {
         await showNativePrintDialog(pdfBytes, name: jobName);
       } else {
         if (!context.mounted) return _printFailed;
-        await _ref
-            .read(thermalPrinterServiceProvider)
-            .printReceipt(context, receipt, config, scaleOffset: scaleOffset);
+        await _ref.read(thermalPrinterServiceProvider).printReceipt(
+              context,
+              receipt,
+              config,
+              scaleOffset: scaleOffset,
+              openCashDrawer: openCashDrawer,
+            );
       }
       return _printed;
     } catch (e) {

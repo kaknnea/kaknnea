@@ -159,6 +159,7 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
         _reconnectAttempt.clamp(0, _reconnectBackoff.length - 1)];
     _reconnectAttempt++;
     _reconnectTimer = Timer(delay, () {
+      _reconnectTimer = null;
       if (!mounted) return;
       unawaited(_reconnectIfNeeded());
     });
@@ -291,6 +292,12 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
           _reconnectTimer = null;
           unawaited(_relay.disconnect());
           break;
+        case 'rejected':
+          _statusMessage = message.message ?? strings.posEndedSession;
+          _intentionalDisconnect = true;
+          _reconnectTimer?.cancel();
+          _reconnectTimer = null;
+          break;
         case 'error':
           _statusMessage = message.message ?? strings.scannerRelayError;
           break;
@@ -358,8 +365,12 @@ class _PhoneScannerScreenState extends ConsumerState<PhoneScannerScreen>
                     : Icons.flashlight_on_outlined,
               ),
               onPressed: () async {
-                await _cameraController?.toggleTorch();
-                if (mounted) setState(() => _torchOn = !_torchOn);
+                try {
+                  await _cameraController?.toggleTorch();
+                  if (mounted) setState(() => _torchOn = !_torchOn);
+                } catch (_) {
+                  // Device has no torch or camera is not ready.
+                }
               },
             ),
           ...buildAppBarActions(

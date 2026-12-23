@@ -224,6 +224,12 @@ abstract class AppLocalizations {
   /// **'Save PDF'**
   String get commonSavePdf;
 
+  /// No description provided for @commonExportExcel.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Excel'**
+  String get commonExportExcel;
+
   /// No description provided for @commonGeneratingPdf.
   ///
   /// In en, this message translates to:

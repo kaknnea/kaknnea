@@ -72,6 +72,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonSavePdf => 'Save PDF';
 
   @override
+  String get commonExportExcel => 'Export Excel';
+
+  @override
   String get commonGeneratingPdf => 'Generating PDF...';
 
   @override

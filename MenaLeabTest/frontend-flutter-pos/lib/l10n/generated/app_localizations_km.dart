@@ -72,6 +72,9 @@ class AppLocalizationsKm extends AppLocalizations {
   String get commonSavePdf => 'រក្សាទុក PDF';
 
   @override
+  String get commonExportExcel => 'ទាញយក Excel';
+
+  @override
   String get commonGeneratingPdf => 'កំពុងបង្កើត PDF...';
 
   @override

@@ -2,10 +2,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pos_core_commons/pos_core_commons.dart';
 import 'package:printing/printing.dart';
 
 import '../../../core/config/currency_utils.dart';
 import '../../../core/config/pos_theme.dart';
+import '../../../core/providers/language_provider.dart';
 import '../../../core/services/printing/print_typography.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../../../core/widgets/pos_filter_chip.dart';
@@ -13,6 +15,7 @@ import '../../../core/widgets/print_font_scale_control.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../../pos/services/settings_service.dart';
 import '../models/report_models.dart';
+import '../services/report_excel_export_service.dart';
 import '../services/report_service.dart';
 import 'report_filter_bar.dart';
 import 'report_skeleton.dart';
@@ -31,6 +34,7 @@ class CostReportScreen<T> extends ConsumerStatefulWidget {
     required this.loader,
     required this.contentBuilder,
     this.pdfBuilder,
+    this.excelBuilder,
     this.showCostBasis = true,
     this.showDailyPurchasesToggle = false,
   });
@@ -70,6 +74,16 @@ class CostReportScreen<T> extends ConsumerStatefulWidget {
     Map<String, dynamic> company,
     double fontScaleOffset,
   )? pdfBuilder;
+
+  /// Builds the Excel workbook of what is on screen; null = no Excel export.
+  final ExcelWorkbook Function(
+    AppLocalizations l10n,
+    AppLanguage language,
+    String currency,
+    T data,
+    String periodLabel,
+    String basisLabel,
+  )? excelBuilder;
 
   @override
   ConsumerState<CostReportScreen<T>> createState() =>
@@ -169,6 +183,12 @@ class _CostReportScreenState<T> extends ConsumerState<CostReportScreen<T>> {
   bool get _canExport =>
       widget.pdfBuilder != null && !_loading && _error == null && _data != null;
 
+  bool get _canExportExcel =>
+      widget.excelBuilder != null &&
+      !_loading &&
+      _error == null &&
+      _data != null;
+
   Future<Uint8List> _buildPdf() async {
     final l10n = context.l10n;
     final currency = readCurrency(ref);
@@ -216,6 +236,30 @@ class _CostReportScreenState<T> extends ConsumerState<CostReportScreen<T>> {
             Printing.sharePdf(bytes: bytes, filename: '${widget.pdfName}.pdf'),
       );
 
+  Future<void> _exportExcel() async {
+    if (_generatingPdf || !_canExportExcel) return;
+    final l10n = context.l10n;
+    final currency = readCurrency(ref);
+    final language = ref.read(appLanguageProvider);
+    final periodLabel = _showingAll
+        ? l10n.dailyPurchasesShowAll
+        : '${_filter.fromStr} - ${_filter.toStr}';
+    final wb = widget.excelBuilder!(
+      l10n,
+      language,
+      currency,
+      _data as T,
+      periodLabel,
+      _basisLabel(l10n),
+    );
+    await saveExcelWorkbook(
+      context: context,
+      ref: ref,
+      filename: '${widget.pdfName}_${_filter.fromStr}_${_filter.toStr}.xlsx',
+      workbook: wb,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -233,20 +277,30 @@ class _CostReportScreenState<T> extends ConsumerState<CostReportScreen<T>> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
             )
-          // Print and PDF are exports: REPORTS_PROFIT_EXPORT
-          else if (widget.pdfBuilder != null && ReportsAccess.canExportProfit(ref.watch(currentUserProvider))) ...[
-            IconButton(
-              key: const ValueKey('export-print'),
-              icon: const Icon(Icons.print_outlined),
-              tooltip: l10n.commonPrint,
-              onPressed: _canExport ? _printReport : null,
-            ),
-            IconButton(
-              key: const ValueKey('export-pdf'),
-              icon: const Icon(Icons.picture_as_pdf_outlined),
-              tooltip: l10n.commonSavePdf,
-              onPressed: _canExport ? _savePdf : null,
-            ),
+          // Print, PDF, and Excel are exports: REPORTS_PROFIT_EXPORT
+          else if ((widget.pdfBuilder != null || widget.excelBuilder != null) &&
+              ReportsAccess.canExportProfit(ref.watch(currentUserProvider))) ...[
+            if (widget.excelBuilder != null)
+              IconButton(
+                key: const ValueKey('export-excel'),
+                icon: const Icon(Icons.table_view_outlined),
+                tooltip: l10n.commonExportExcel,
+                onPressed: _canExportExcel ? _exportExcel : null,
+              ),
+            if (widget.pdfBuilder != null) ...[
+              IconButton(
+                key: const ValueKey('export-print'),
+                icon: const Icon(Icons.print_outlined),
+                tooltip: l10n.commonPrint,
+                onPressed: _canExport ? _printReport : null,
+              ),
+              IconButton(
+                key: const ValueKey('export-pdf'),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                tooltip: l10n.commonSavePdf,
+                onPressed: _canExport ? _savePdf : null,
+              ),
+            ],
           ],
           IconButton(
             icon: const Icon(Icons.refresh),

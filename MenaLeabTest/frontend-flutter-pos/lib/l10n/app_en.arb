@@ -21,6 +21,7 @@
   "commonRefresh": "Refresh",
   "commonPrint": "Print",
   "commonSavePdf": "Save PDF",
+  "commonExportExcel": "Export Excel",
   "commonGeneratingPdf": "Generating PDF...",
   "commonSubmit": "Submit",
   "commonApply": "Apply",

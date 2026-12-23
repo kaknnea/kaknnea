@@ -186,6 +186,11 @@ class QrOrderEventsNotifier extends StateNotifier<QrOrderEventsConnectionState>
       _ref.read(heldTicketProvider.notifier).loadHeldTickets();
     }
 
+    if (event.type == QrOrderEventType.orderAccepted ||
+        event.type == QrOrderEventType.orderRejected) {
+      return;
+    }
+
     unawaited(_playChime());
   }
 

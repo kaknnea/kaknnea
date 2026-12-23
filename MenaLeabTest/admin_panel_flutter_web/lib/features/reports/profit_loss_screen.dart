@@ -6,6 +6,7 @@ import '../../core/widgets/data_view.dart';
 import '../../core/widgets/period_picker.dart';
 import '../employees/employee_form_screen.dart' show apiErrorText;
 import 'report_api.dart';
+import 'report_excel_export.dart';
 import 'report_widgets.dart';
 
 /// Profit & Loss (REPORTS_PROFIT_VIEW), ported from the POS's `ProfitLossScreen` for the desktop: the statement - income, cost of goods,
@@ -28,9 +29,10 @@ class _ProfitLossScreenState extends ConsumerState<ProfitLossScreen> {
     final String currency = ref.watch(currencyCodeProvider).valueOrNull ?? 'KHR';
     final ColorScheme scheme = Theme.of(context).colorScheme;
     String money(final Object? v) => formatAmount(v is num ? v.toDouble() : double.tryParse('${v ?? 0}') ?? 0, currency);
+    final String scope = reportScopeLabel(ref);
     final filters = <Widget>[
       PeriodPicker(span: _span, onChanged: (s) => setState(() => _span = s)),
-      Chip(key: const ValueKey('report-scope'), avatar: const Icon(Icons.store_outlined, size: 18), label: Text(reportScopeLabel(ref))),
+      Chip(key: const ValueKey('report-scope'), avatar: const Icon(Icons.store_outlined, size: 18), label: Text(scope)),
       FilterChip(
         key: const ValueKey('pl-daily-purchases'),
         label: const Text('Count day-to-day purchases'),
@@ -39,6 +41,20 @@ class _ProfitLossScreenState extends ConsumerState<ProfitLossScreen> {
       ),
     ];
     final actions = [
+      ExcelExportButton(
+        enabled: pl.valueOrNull != null,
+        onExport: () => saveAdminWorkbook(
+          context,
+          ref,
+          'profit_loss_${AdminReportExcelBuilder.spanFileToken(_span)}.xlsx',
+          AdminReportExcelBuilder.profitLoss(
+            pl: pl.valueOrNull!,
+            span: _span,
+            scopeLabel: scope,
+            currency: currency,
+          ),
+        ),
+      ),
       IconButton(key: const ValueKey('report-refresh'), tooltip: 'Refresh', onPressed: () => ref.invalidate(profitLossProvider((_span, _daily))), icon: const Icon(Icons.refresh)),
     ];
     return pl.when(

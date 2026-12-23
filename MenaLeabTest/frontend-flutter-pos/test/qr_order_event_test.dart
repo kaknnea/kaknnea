@@ -150,5 +150,34 @@ void main() {
       expect(a.dedupeKey, sameKey.dedupeKey);
       expect(a.dedupeKey, isNot(differentTimestamp.dedupeKey));
     });
+
+    test('parses ORDER_ACCEPTED and ORDER_REJECTED events with saleId dedupeKey', () {
+      final accepted = QrOrderEvent.fromJson(const {
+        'type': 'ORDER_ACCEPTED',
+        'saleId': 55,
+        'saleNumber': 'TKT-2026-00055',
+        'tableId': 3,
+        'tableNumber': 'T03',
+        'orderSource': 'WAITER',
+        'timestamp': '2026-08-20T10:35:00Z',
+      });
+      final rejected = QrOrderEvent.fromJson(const {
+        'type': 'ORDER_REJECTED',
+        'saleId': 56,
+        'saleNumber': 'TKT-2026-00056',
+        'tableId': 4,
+        'tableNumber': 'T04',
+        'orderSource': 'CUSTOMER',
+        'timestamp': '2026-08-20T10:36:00Z',
+      });
+
+      expect(accepted.type, QrOrderEventType.orderAccepted);
+      expect(accepted.saleId, 55);
+      expect(accepted.dedupeKey, '55|orderAccepted');
+
+      expect(rejected.type, QrOrderEventType.orderRejected);
+      expect(rejected.saleId, 56);
+      expect(rejected.dedupeKey, '56|orderRejected');
+    });
   });
 }

@@ -871,6 +871,7 @@ class PosReportExcelBuilder {
     );
     sheet.addBlankRow();
     sheet.addKeyValueSection('Summary', [
+      MapEntry(l10n.profitModeLabel, report.profitMode),
       MapEntry(l10n.profitSalesRevenue, report.salesRevenue),
       MapEntry(l10n.profitOtherIncome, report.otherIncome),
       MapEntry(l10n.profitTotalIncome, report.totalIncome),
@@ -881,11 +882,24 @@ class PosReportExcelBuilder {
       MapEntry('Payroll', report.payroll),
       MapEntry('Employee Expenses', report.employeeExpenses),
       MapEntry(l10n.profitDailyPurchases, report.dailyPurchases),
+      MapEntry(l10n.profitSupplierPurchases, report.supplierPurchases),
       MapEntry(l10n.profitExpenses, report.operatingExpenses),
       MapEntry(l10n.profitNetProfit, report.netProfit),
       MapEntry('${l10n.profitNetMargin} %', report.netMarginPercent),
       MapEntry(l10n.profitTaxMemo, report.taxCollected),
     ]);
+    if (report.inventoryContext != null) {
+      final ctx = report.inventoryContext!;
+      sheet.addBlankRow();
+      sheet.addKeyValueSection(l10n.profitInventoryContextTitle, [
+        MapEntry(l10n.profitInventoryOrdered, ctx.orderedValue),
+        MapEntry(l10n.profitInventoryReceived, ctx.receivedValue),
+        MapEntry(l10n.profitInventoryBilled, ctx.billedValue),
+        MapEntry(l10n.profitInventoryPaid, ctx.paidValue),
+        MapEntry(l10n.profitInventoryOutstanding, ctx.outstandingValue),
+        MapEntry(l10n.profitInventoryStockValuation, ctx.stockValuation),
+      ]);
+    }
     if (report.byStore.isNotEmpty) {
       final storeSheet = wb.addSheet('By Store');
       storeSheet.addTable(
@@ -929,6 +943,7 @@ class PosReportExcelBuilder {
           l10n.profitOtherIncome,
           l10n.profitCogs,
           l10n.profitGrossProfit,
+          l10n.profitSupplierPurchases,
           l10n.profitExpenses,
           l10n.profitNetProfit,
         ],
@@ -940,6 +955,7 @@ class PosReportExcelBuilder {
               d.otherIncome,
               d.cogs,
               d.grossProfit,
+              d.supplierPurchases,
               d.operatingExpenses,
               d.netProfit,
             ],

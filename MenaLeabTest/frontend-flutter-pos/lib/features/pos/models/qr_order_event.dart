@@ -48,6 +48,11 @@ enum QrOrderEventType {
   /// their pending-review notifications immediately.
   orderRejected,
 
+  /// A held/open ticket was held, resumed, released, split, merged, moved,
+  /// assigned, or voided on any terminal — backend wire type
+  /// `HELD_TICKETS_UPDATED`. Triggers a clean refetch of `heldTicketProvider`.
+  heldTicketsUpdated,
+
   /// Unrecognized `type` — kept instead of throwing so a future server-side
   /// event type doesn't crash older POS builds; callers should just ignore
   /// events of this type.
@@ -72,6 +77,8 @@ QrOrderEventType _typeFromWire(String? raw) {
       return QrOrderEventType.orderAccepted;
     case 'ORDER_REJECTED':
       return QrOrderEventType.orderRejected;
+    case 'HELD_TICKETS_UPDATED':
+      return QrOrderEventType.heldTicketsUpdated;
     default:
       return QrOrderEventType.unknown;
   }

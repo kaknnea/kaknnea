@@ -277,6 +277,26 @@ class _CogsReportScreenState extends ConsumerState<CogsReportScreen> {
         data: (r) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (!r.costComplete || r.uncostedLines > 0) ...[
+              Card(
+                key: const ValueKey('cogs-incomplete-warning'),
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(children: [
+                    Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.onErrorContainer),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${r.uncostedLines} sold lines (${formatAmount(r.uncostedRevenue, cur)}) have no recorded cost; COGS is incomplete and gross profit may be overstated.',
+                        style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             Wrap(
               spacing: 12,
               runSpacing: 12,
@@ -311,10 +331,10 @@ class _CogsReportScreenState extends ConsumerState<CogsReportScreen> {
                             DataCell(Text(row.saleNumber)),
                             DataCell(Text(row.productName, style: const TextStyle(fontWeight: FontWeight.w600))),
                             DataCell(Text(_qty(row.quantitySold))),
-                            DataCell(Text(formatAmount(row.unitCost, cur))),
+                            DataCell(Text(row.costKnown ? formatAmount(row.unitCost, cur) : 'Not recorded')),
                             DataCell(Text(formatAmount(row.revenue, cur))),
                             DataCell(Text(formatAmount(row.cogs, cur))),
-                            DataCell(Text(formatAmount(row.grossProfit, cur))),
+                            DataCell(Text(row.costKnown ? formatAmount(row.grossProfit, cur) : '—')),
                           ]),
                       ],
                     ),
@@ -337,7 +357,7 @@ class PurchaseCostReportScreen extends ConsumerStatefulWidget {
 
 class _PurchaseCostReportScreenState extends ConsumerState<PurchaseCostReportScreen> {
   DateSpan _span = PeriodPicker.presets()['month']!;
-  String _costBasis = 'BILLED';
+  String _costBasis = 'RECEIVED';
 
   @override
   Widget build(final BuildContext context) {
@@ -351,10 +371,10 @@ class _PurchaseCostReportScreenState extends ConsumerState<PurchaseCostReportScr
         DropdownButton<String>(
           value: _costBasis,
           items: const [
-            DropdownMenuItem(value: 'BILLED', child: Text('Basis: Billed')),
             DropdownMenuItem(value: 'RECEIVED', child: Text('Basis: Received')),
+            DropdownMenuItem(value: 'BILLED', child: Text('Basis: Billed')),
           ],
-          onChanged: (v) => setState(() => _costBasis = v ?? 'BILLED'),
+          onChanged: (v) => setState(() => _costBasis = v ?? 'RECEIVED'),
         ),
         Chip(avatar: const Icon(Icons.store_outlined, size: 18), label: Text(scope)),
       ],

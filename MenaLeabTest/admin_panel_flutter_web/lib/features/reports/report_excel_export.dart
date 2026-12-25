@@ -449,6 +449,7 @@ class AdminReportExcelBuilder {
     sheet.addTitle('Profit & Loss', '${spanLabel(span)} · ${pl.storeName ?? scopeLabel} ($currency)');
     sheet.addBlankRow();
     sheet.addKeyValueSection('Statement', [
+      MapEntry('Profit mode', pl.profitMode),
       MapEntry('Sales revenue', pl.of('salesRevenue')),
       MapEntry('Other income', pl.of('otherIncome')),
       MapEntry('Total income', pl.of('totalIncome')),
@@ -460,10 +461,23 @@ class AdminReportExcelBuilder {
       MapEntry('Employee expenses', pl.of('employeeExpenses')),
       if (pl.totals['dailyPurchasesIncluded'] == true)
         MapEntry('Day-to-day purchases', pl.of('dailyPurchases')),
+      MapEntry('Supplier purchases', pl.of('supplierPurchases')),
       MapEntry('Operating expenses', pl.of('operatingExpenses')),
       MapEntry('Net profit', pl.of('netProfit')),
       MapEntry('Net margin %', pl.of('netMarginPercent')),
     ]);
+    if (pl.inventoryContext != null) {
+      final ctx = pl.inventoryContext!;
+      sheet.addBlankRow();
+      sheet.addKeyValueSection('Inventory & Supplier Activity', [
+        MapEntry('Ordered', ctx['orderedValue'] ?? 0),
+        MapEntry('Received', ctx['receivedValue'] ?? 0),
+        MapEntry('Billed', ctx['billedValue'] ?? 0),
+        MapEntry('Paid', ctx['paidValue'] ?? 0),
+        MapEntry('Outstanding', ctx['outstandingValue'] ?? 0),
+        MapEntry('Stock Valuation', ctx['stockValuation'] ?? 0),
+      ]);
+    }
     if (pl.expenseByCategory.isNotEmpty) {
       final exp = wb.addSheet('Expenses by Category');
       exp.addTable(

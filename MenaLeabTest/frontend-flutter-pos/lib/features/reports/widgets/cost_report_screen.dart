@@ -31,13 +31,15 @@ class CostReportScreen<T> extends ConsumerStatefulWidget {
     super.key,
     required this.title,
     required this.pdfName,
-    required this.loader,
+    this.loader,
+    this.modeLoader,
     required this.contentBuilder,
     this.pdfBuilder,
     this.excelBuilder,
     this.showCostBasis = true,
     this.showDailyPurchasesToggle = false,
-  });
+    this.showProfitModeToggle = false,
+  }) : assert(loader != null || modeLoader != null);
 
   final String title;
   final String pdfName;
@@ -49,7 +51,17 @@ class CostReportScreen<T> extends ConsumerStatefulWidget {
     String to,
     CostBasis basis,
     bool includeDailyPurchases,
-  ) loader;
+  )? loader;
+
+  /// Fetches the report with an optional explicit [profitMode].
+  final Future<T> Function(
+    ReportService reports,
+    String from,
+    String to,
+    CostBasis basis,
+    bool includeDailyPurchases,
+    String? profitMode,
+  )? modeLoader;
 
   /// Draws the report body.
   final Widget Function(BuildContext context, T data, String currency)
@@ -63,6 +75,9 @@ class CostReportScreen<T> extends ConsumerStatefulWidget {
   /// Daily purchases can repeat a cost already carried in a product's cost, so
   /// the owner chooses; the choice is sent to the server, never guessed.
   final bool showDailyPurchasesToggle;
+
+  /// Whether the COGS vs PURCHASES mode switch is shown (Profit & Loss only).
+  final bool showProfitModeToggle;
 
   /// Builds the A4 PDF of what is on screen; null = this report has no PDF.
   final Future<Uint8List> Function(
@@ -95,8 +110,9 @@ class _CostReportScreenState<T> extends ConsumerState<CostReportScreen<T>> {
     ReportFilterState.initial(),
     ReportPeriod.thisMonth,
   );
-  CostBasis _basis = CostBasis.billed;
+  CostBasis _basis = CostBasis.received;
   bool _includeDailyPurchases = true;
+  String? _profitMode;
   T? _data;
   bool _loading = true;
   bool _generatingPdf = false;
@@ -119,16 +135,29 @@ class _CostReportScreenState<T> extends ConsumerState<CostReportScreen<T>> {
       _error = null;
     });
     try {
-      final data = await widget.loader(
-        ref.read(reportServiceProvider),
-        _filter.fromStr,
-        _filter.toStr,
-        _basis,
-        _includeDailyPurchases,
-      );
+      final reports = ref.read(reportServiceProvider);
+      final data = widget.modeLoader != null
+          ? await widget.modeLoader!(
+              reports,
+              _filter.fromStr,
+              _filter.toStr,
+              _basis,
+              _includeDailyPurchases,
+              _profitMode,
+            )
+          : await widget.loader!(
+              reports,
+              _filter.fromStr,
+              _filter.toStr,
+              _basis,
+              _includeDailyPurchases,
+            );
       if (!mounted || requestId != _requestId) return;
       setState(() {
         _data = data;
+        if (data is ProfitLossReport) {
+          _profitMode = data.profitMode;
+        }
         _loading = false;
       });
     } catch (e) {
@@ -173,6 +202,12 @@ class _CostReportScreenState<T> extends ConsumerState<CostReportScreen<T>> {
   void _setIncludeDailyPurchases(bool value) {
     if (value == _includeDailyPurchases) return;
     setState(() => _includeDailyPurchases = value);
+    _load();
+  }
+
+  void _setProfitMode(String mode) {
+    if (mode == _profitMode) return;
+    setState(() => _profitMode = mode);
     _load();
   }
 
@@ -349,6 +384,24 @@ class _CostReportScreenState<T> extends ConsumerState<CostReportScreen<T>> {
                       label: l10n.profitDailyPurchasesOff,
                       selected: !_includeDailyPurchases,
                       onTap: () => _setIncludeDailyPurchases(false),
+                    ),
+                  ],
+                  if (widget.showProfitModeToggle) ...[
+                    Text(
+                      '${l10n.profitModeLabel}:',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    PosFilterChip(
+                      key: const ValueKey('profit-mode-cogs'),
+                      label: l10n.profitModeCogs,
+                      selected: (_profitMode ?? 'COGS') != 'PURCHASES',
+                      onTap: () => _setProfitMode('COGS'),
+                    ),
+                    PosFilterChip(
+                      key: const ValueKey('profit-mode-purchases'),
+                      label: l10n.profitModePurchases,
+                      selected: _profitMode == 'PURCHASES',
+                      onTap: () => _setProfitMode('PURCHASES'),
                     ),
                   ],
                   if (widget.showCostBasis) ...[

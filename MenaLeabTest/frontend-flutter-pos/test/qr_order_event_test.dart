@@ -35,6 +35,24 @@ void main() {
       expect(event.timestamp.isUtc, isFalse);
     });
 
+    test('parses HELD_TICKETS_UPDATED and keeps timestamped dedupeKey', () {
+      final first = QrOrderEvent.fromJson(const {
+        'type': 'HELD_TICKETS_UPDATED',
+        'saleId': 88,
+        'saleNumber': 'H-088',
+        'timestamp': '2026-12-23T09:00:00Z',
+      });
+      final second = QrOrderEvent.fromJson(const {
+        'type': 'HELD_TICKETS_UPDATED',
+        'saleId': 88,
+        'saleNumber': 'H-088',
+        'timestamp': '2026-12-23T09:00:05Z',
+      });
+
+      expect(first.type, QrOrderEventType.heldTicketsUpdated);
+      expect(first.dedupeKey, isNot(second.dedupeKey));
+    });
+
     test('parses a NEW_ORDER event (order-notifications bell) with orderSource', () {
       final event = QrOrderEvent.fromJson(const {
         'type': 'NEW_ORDER',

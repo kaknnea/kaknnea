@@ -86,18 +86,6 @@ services:
     networks:
       - menaleab_net
 
-  menaleab-qr-menu-web:
-    image: menaleab-qr-menu-web:test
-    container_name: menaleab-qr-menu-web
-    restart: unless-stopped
-    depends_on:
-      menaleab-backend:
-        condition: service_healthy
-    ports:
-      - "8096:80"
-    networks:
-      - menaleab_net
-
 volumes:
   menaleab_db_data:
   menaleab_uploads:

@@ -2578,6 +2578,19 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     // disabled separately below.
     return PopScope(
       canPop: !_autoPrintBusy,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop || _paymentState == PaymentState.completed) return;
+        final display = ref.read(customerDisplayProvider.notifier);
+        if (_isSessionMode) {
+          display.broadcastIdle();
+        } else {
+          final cart = ref.read(cartProvider);
+          display.broadcastCartState(
+            cart,
+            currencySymbol: currencySymbol(_currency),
+          );
+        }
+      },
       child: Scaffold(
         backgroundColor: PosTheme.backgroundPageOf(context),
         appBar: _buildAppBar(),

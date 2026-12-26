@@ -33,7 +33,7 @@ We believe in simple user experiences, clear documentation, secure development, 
 
 ## Connect
 
-[Facebook](https://www.facebook.com/profile.php?id=100088335701600)
+[Facebook](https://www.facebook.com/kaknnea)
 
 ---
 *Based in Cambodia · Built with curiosity and care.*

@@ -112,7 +112,7 @@
 }
 
 /* View Image Button */
-..view-image-btn {
+.view-image-btn {
   position: absolute;
   top: 8px;
   left: 8px;

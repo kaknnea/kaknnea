@@ -18,6 +18,8 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
     /** The active (OPEN / PENDING_APPROVAL) shifts of a register - at most one, guaranteed by the database. */
     List<Shift> findByRegisterIdAndStatusIn(Long registerId, java.util.Collection<String> statuses);
 
+    List<Shift> findByRegisterIdInAndStatusIn(java.util.Collection<Long> registerIds, java.util.Collection<String> statuses);
+
     boolean existsByRegisterId(Long registerId);
 
     /**

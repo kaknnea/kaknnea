@@ -8,11 +8,10 @@ import { ApiService } from '../../core/services/api.service';
 import { authSignal } from '../../core/auth/auth.store';
 
 @Component({
-  selector: 'app-dashboard-page',
-  standalone: true,
-  imports: [CommonModule, RouterLink],
-  templateUrl: './dashboard-page.component.html',
-  styleUrls: ['./dashboard-page.component.css'],
+    selector: 'app-dashboard-page',
+    imports: [CommonModule, RouterLink],
+    templateUrl: './dashboard-page.component.html',
+    styleUrls: ['./dashboard-page.component.css']
 })
 export class DashboardPageComponent implements OnInit {
   private saleService = inject(SaleService);

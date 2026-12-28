@@ -347,6 +347,18 @@ class AppLocalizationsKm extends AppLocalizations {
   String get settingsReceiptFooter => 'អត្ថបទបញ្ចប់វិក្កយបត្រ';
 
   @override
+  String get settingsWifiName => 'ឈ្មោះបណ្តាញ Wi-Fi លើបង្កាន់ដៃ';
+
+  @override
+  String get settingsWifiPassword => 'ពាក្យសម្ងាត់ Wi-Fi លើបង្កាន់ដៃ';
+
+  @override
+  String get receiptWifiNetworkLabel => 'Wi-Fi';
+
+  @override
+  String get receiptWifiPasswordLabel => 'ពាក្យសម្ងាត់';
+
+  @override
   String get settingsRequireShiftForSales => 'តម្រូវឲ្យបើកវេនមុននឹងលក់';
 
   @override
@@ -7679,6 +7691,12 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get storeSettingFooter => 'បង្កាន់ដៃ៖ អត្ថបទបាតក្រោម';
+
+  @override
+  String get storeSettingWifiName => 'បង្កាន់ដៃ៖ ឈ្មោះបណ្តាញ Wi-Fi';
+
+  @override
+  String get storeSettingWifiPassword => 'បង្កាន់ដៃ៖ ពាក្យសម្ងាត់ Wi-Fi';
 
   @override
   String get settingsLimitsMoved =>

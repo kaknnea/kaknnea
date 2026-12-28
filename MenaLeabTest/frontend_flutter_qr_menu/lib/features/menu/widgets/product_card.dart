@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart' as cached_image;
 
 import '../../../core/models/product.dart';
 import '../../../core/utils/money_formatter.dart';
@@ -80,7 +81,9 @@ class ProductCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              AppLocalizations.of(context).productCardOutOfStock,
+                              AppLocalizations.of(
+                                context,
+                              ).productCardOutOfStock,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: theme.colorScheme.onError,
                                 fontWeight: FontWeight.w700,
@@ -164,17 +167,22 @@ class _ProductImage extends StatelessWidget {
         ),
       );
     }
-    return Image.network(
-      imageUrl!,
+    return cached_image.CachedNetworkImage(
+      imageUrl: imageUrl!,
       fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) => Container(
-        color: theme.colorScheme.surfaceContainerHighest,
-        child: Icon(
-          Icons.restaurant_menu,
-          size: 32,
-          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-        ),
-      ),
+      memCacheWidth: 480,
+      placeholder: (context, url) => _placeholder(theme),
+      errorWidget: (context, url, error) => _placeholder(theme),
     );
   }
+
+  Widget _placeholder(ThemeData theme) => Container(
+    color: theme.colorScheme.surfaceContainerHighest,
+    alignment: Alignment.center,
+    child: Icon(
+      Icons.restaurant_menu,
+      size: 32,
+      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+    ),
+  );
 }

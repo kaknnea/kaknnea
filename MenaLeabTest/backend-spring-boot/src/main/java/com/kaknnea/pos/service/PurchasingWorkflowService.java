@@ -25,7 +25,9 @@ import java.time.LocalDate;
 import java.time.Year;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class PurchasingWorkflowService {
@@ -842,6 +844,8 @@ public class PurchasingWorkflowService {
         if (request.getLines() == null || request.getLines().isEmpty()) {
             throw new ApiException("Add at least one return line");
         }
+        Map<Long, Product> productsById = productsById(request.getLines().stream()
+                .map(PurchasingWorkflowDtos.PurchaseDocumentLineRequest::getProductId).toList());
         BigDecimal total = BigDecimal.ZERO;
         for (PurchasingWorkflowDtos.PurchaseDocumentLineRequest lineRequest : request.getLines()) {
             if (lineRequest.getQuantity() == null || lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
@@ -851,8 +855,7 @@ public class PurchasingWorkflowService {
             if (lineRequest.getUnitCost() == null || lineRequest.getUnitCost().compareTo(BigDecimal.ZERO) < 0) {
                 throw new ApiException("Unit cost cannot be negative");
             }
-            Product product = productRepository.findById(lineRequest.getProductId())
-                    .orElseThrow(() -> new ApiException("Product not found"));
+            Product product = requireProduct(productsById, lineRequest.getProductId());
             QuantityMath.requireUnitQuantity(lineRequest.getQuantity(), "Return quantity", ProductUnitRules.stockAllowsFraction(product));
             PurchaseReturnLine line = new PurchaseReturnLine();
             line.setPurchaseReturn(purchaseReturn);
@@ -906,6 +909,8 @@ public class PurchasingWorkflowService {
         if (request.getLines() == null || request.getLines().isEmpty()) {
             throw new ApiException("Add at least one purchase order line");
         }
+        Map<Long, Product> productsById = productsById(request.getLines().stream()
+                .map(PurchasingWorkflowDtos.PurchaseDocumentLineRequest::getProductId).toList());
         BigDecimal subtotal = BigDecimal.ZERO;
         for (PurchasingWorkflowDtos.PurchaseDocumentLineRequest lineRequest : request.getLines()) {
             if (lineRequest.getQuantity() == null || lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
@@ -915,8 +920,7 @@ public class PurchasingWorkflowService {
             if (lineRequest.getUnitCost() == null || lineRequest.getUnitCost().compareTo(BigDecimal.ZERO) < 0) {
                 throw new ApiException("Unit cost cannot be negative");
             }
-            Product product = productRepository.findById(lineRequest.getProductId())
-                    .orElseThrow(() -> new ApiException("Product not found"));
+            Product product = requireProduct(productsById, lineRequest.getProductId());
             QuantityMath.requireUnitQuantity(lineRequest.getQuantity(), "Ordered quantity", ProductUnitRules.stockAllowsFraction(product));
             if (!product.isPurchasable() || !product.isTrackInventory()) {
                 throw new ApiException(product.getNameEn() + " is not allowed for purchasing");
@@ -950,14 +954,15 @@ public class PurchasingWorkflowService {
         if (request.getLines() == null || request.getLines().isEmpty()) {
             throw new ApiException("Add at least one RFQ line");
         }
+        Map<Long, Product> productsById = productsById(request.getLines().stream()
+                .map(PurchasingWorkflowDtos.PurchaseRfqLineRequest::getProductId).toList());
         BigDecimal subtotal = BigDecimal.ZERO;
         for (PurchasingWorkflowDtos.PurchaseRfqLineRequest lineRequest : request.getLines()) {
             if (lineRequest.getQuantity() == null || lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new ApiException("Requested quantity must be greater than zero");
             }
             QuantityMath.requireDocumentQuantity(lineRequest.getQuantity(), "Requested quantity");
-            Product product = productRepository.findById(lineRequest.getProductId())
-                    .orElseThrow(() -> new ApiException("Product not found"));
+            Product product = requireProduct(productsById, lineRequest.getProductId());
             QuantityMath.requireUnitQuantity(lineRequest.getQuantity(), "Requested quantity", ProductUnitRules.stockAllowsFraction(product));
             PurchaseRfqLine line = new PurchaseRfqLine();
             line.setPurchaseRfq(rfq);
@@ -1040,6 +1045,8 @@ public class PurchasingWorkflowService {
         invoice.setNotes(request.getNotes());
         invoice.getLines().clear();
         invoice.setStore(store);
+        Map<Long, Product> productsById = productsById(request.getLines().stream()
+                .map(PurchasingWorkflowDtos.PurchaseDocumentLineRequest::getProductId).toList());
         BigDecimal subtotal = BigDecimal.ZERO;
         for (PurchasingWorkflowDtos.PurchaseDocumentLineRequest lineRequest : request.getLines()) {
             if (lineRequest.getQuantity() == null || lineRequest.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
@@ -1049,8 +1056,7 @@ public class PurchasingWorkflowService {
             if (lineRequest.getUnitCost() == null || lineRequest.getUnitCost().compareTo(BigDecimal.ZERO) < 0) {
                 throw new ApiException("Unit cost cannot be negative");
             }
-            Product product = productRepository.findById(lineRequest.getProductId())
-                    .orElseThrow(() -> new ApiException("Product not found"));
+            Product product = requireProduct(productsById, lineRequest.getProductId());
             QuantityMath.requireUnitQuantity(lineRequest.getQuantity(), "Invoice quantity", ProductUnitRules.stockAllowsFraction(product));
             SupplierInvoiceLine line = new SupplierInvoiceLine();
             line.setSupplierInvoice(invoice);
@@ -1067,6 +1073,22 @@ public class PurchasingWorkflowService {
         invoice.setTotalAmount(subtotal.add(taxAmount));
         invoice.setPaidAmount(safeAmount(invoice.getPaidAmount()));
         invoice.setOutstandingAmount(invoice.getTotalAmount().subtract(invoice.getPaidAmount()));
+    }
+
+    private Map<Long, Product> productsById(Iterable<Long> productIds) {
+        Map<Long, Product> products = new HashMap<>();
+        for (Product product : productRepository.findAllById(productIds)) {
+            products.put(product.getId(), product);
+        }
+        return products;
+    }
+
+    private Product requireProduct(Map<Long, Product> products, Long productId) {
+        Product product = products.get(productId);
+        if (product == null) {
+            throw new ApiException("Product not found");
+        }
+        return product;
     }
 
     /**

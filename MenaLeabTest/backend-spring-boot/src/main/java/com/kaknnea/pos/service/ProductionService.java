@@ -22,8 +22,12 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.Year;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,7 +61,7 @@ public class ProductionService {
 
     @Transactional(readOnly = true)
     public List<ProductionDtos.RecipeResponse> listRecipes() {
-        return recipeRepository.findAll().stream().map(this::toRecipeResponse).toList();
+        return recipeRepository.findAllWithDetails().stream().map(this::toRecipeResponse).toList();
     }
 
     @Transactional
@@ -69,7 +73,7 @@ public class ProductionService {
 
     @Transactional
     public ProductionDtos.RecipeResponse updateRecipe(Long id, ProductionDtos.RecipeUpdateRequest request) {
-        ProductionRecipe recipe = recipeRepository.findById(id)
+        ProductionRecipe recipe = recipeRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ApiException("Production recipe not found"));
         requireValidRecipeQuantities(request.getOutputQuantity(), request.getLines());
         requireRecipeUnitRules(recipe.getOutputProduct(), request.getOutputQuantity(), null, null);
@@ -79,9 +83,12 @@ public class ProductionService {
         recipe.setNotes(request.getNotes());
         recipe.getLines().clear();
         recipeRepository.save(recipe); // flush clear before rebuilding lines
+        Map<Long, Product> componentsById = loadProducts(request.getLines().stream()
+                .map(ProductionDtos.RecipeLineRequest::getComponentProductId)
+                .toList());
         for (ProductionDtos.RecipeLineRequest lineRequest : request.getLines()) {
-            Product component = productRepository.findById(lineRequest.getComponentProductId())
-                    .orElseThrow(() -> new ApiException("Component product not found"));
+            Product component = requireProduct(componentsById, lineRequest.getComponentProductId(),
+                    "Component product not found");
             if (!component.isTrackInventory()) {
                 throw new ApiException(component.getNameEn() + " must track inventory");
             }
@@ -112,7 +119,7 @@ public class ProductionService {
             ProductionDtos.AvailabilityCheckRequest request) {
         // The stock levels of a store are that store's data: the caller must be authorized for it (400 if missing).
         request.setStoreId(storeAccess.requireStoreAccessOrDefault(request.getStoreId()).getId());
-        ProductionRecipe recipe = recipeRepository.findById(request.getRecipeId())
+        ProductionRecipe recipe = recipeRepository.findByIdWithDetails(request.getRecipeId())
                 .orElseThrow(() -> new ApiException("Production recipe not found"));
         BigDecimal baseOutput = recipe.getOutputQuantity();
         if (baseOutput == null || baseOutput.compareTo(BigDecimal.ZERO) <= 0) {
@@ -122,14 +129,23 @@ public class ProductionService {
 
         List<ProductionDtos.AvailabilityCheckResponse.ComponentAvailability> components = new ArrayList<>();
         boolean allSufficient = true;
+        Map<Long, BigDecimal> onHandByProductId = recipe.getLines().isEmpty()
+                ? Map.of()
+                : stockItemRepository.findAllByProductIdInAndStoreId(
+                                recipe.getLines().stream()
+                                        .map(line -> line.getComponentProduct().getId())
+                                        .toList(),
+                                request.getStoreId())
+                        .stream()
+                        .collect(Collectors.toMap(
+                                item -> item.getProduct().getId(),
+                                item -> item.getQuantity() == null ? BigDecimal.ZERO : item.getQuantity()));
 
         for (ProductionRecipeLine recipeLine : recipe.getLines()) {
             BigDecimal required = recipeLine.getComponentQuantity()
                     .multiply(ratio).setScale(4, RoundingMode.HALF_UP);
-            BigDecimal onHand = stockItemRepository
-                    .findByProductIdAndStoreId(recipeLine.getComponentProduct().getId(), request.getStoreId())
-                    .map(StockItem::getQuantity)
-                    .orElse(BigDecimal.ZERO);
+            BigDecimal onHand = onHandByProductId.getOrDefault(
+                    recipeLine.getComponentProduct().getId(), BigDecimal.ZERO);
             boolean sufficient = onHand.compareTo(required) >= 0;
             if (!sufficient)
                 allSufficient = false;
@@ -175,7 +191,7 @@ public class ProductionService {
             if (!storeAccess.hasAllStoresAccess()) {
                 throw new com.kaknnea.pos.exception.ActionForbiddenException("Only Top Management can view every store at once");
             }
-            return orderRepository.findAll(org.springframework.data.domain.Sort.by("id")).stream().map(this::toOrderResponse).toList();
+            return orderRepository.findAllWithDetails().stream().map(this::toOrderResponse).toList();
         }
         Set<Long> stores;
         if (storeId != null) {
@@ -198,7 +214,7 @@ public class ProductionService {
         // Authorize first, before anything else is read: a missing store is a 400, a store the caller may not use is a
         // 403. There is no default store.
         Store store = storeAccess.requireStoreAccessOrDefault(request.getStoreId());
-        ProductionRecipe recipe = recipeRepository.findById(request.getRecipeId())
+        ProductionRecipe recipe = recipeRepository.findByIdWithDetails(request.getRecipeId())
                 .orElseThrow(() -> new ApiException("Production recipe not found"));
         BigDecimal baseOutput = recipe.getOutputQuantity();
         if (baseOutput == null || baseOutput.compareTo(BigDecimal.ZERO) <= 0) {
@@ -448,8 +464,14 @@ public class ProductionService {
 
     private void applyRecipeCreate(ProductionRecipe recipe, ProductionDtos.RecipeRequest request) {
         requireValidRecipeQuantities(request.getOutputQuantity(), request.getLines());
-        Product outputProduct = productRepository.findById(request.getOutputProductId())
-                .orElseThrow(() -> new ApiException("Output product not found"));
+        List<Long> productIds = new ArrayList<>();
+        productIds.add(request.getOutputProductId());
+        request.getLines().stream()
+                .map(ProductionDtos.RecipeLineRequest::getComponentProductId)
+                .forEach(productIds::add);
+        Map<Long, Product> productsById = loadProducts(productIds);
+        Product outputProduct = requireProduct(productsById, request.getOutputProductId(),
+                "Output product not found");
         if (!outputProduct.isTrackInventory()) {
             throw new ApiException("Output product must track inventory");
         }
@@ -463,8 +485,8 @@ public class ProductionService {
             recipe.setLines(new ArrayList<>());
         recipe.getLines().clear();
         for (ProductionDtos.RecipeLineRequest lineRequest : request.getLines()) {
-            Product component = productRepository.findById(lineRequest.getComponentProductId())
-                    .orElseThrow(() -> new ApiException("Component product not found"));
+            Product component = requireProduct(productsById, lineRequest.getComponentProductId(),
+                    "Component product not found");
             if (!component.isTrackInventory()) {
                 throw new ApiException(component.getNameEn() + " must track inventory");
             }
@@ -475,6 +497,19 @@ public class ProductionService {
             line.setComponentQuantity(lineRequest.getComponentQuantity());
             recipe.getLines().add(line);
         }
+    }
+
+    private Map<Long, Product> loadProducts(List<Long> productIds) {
+        return productRepository.findAllById(new LinkedHashSet<>(productIds)).stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+    }
+
+    private Product requireProduct(Map<Long, Product> productsById, Long productId, String errorMessage) {
+        Product product = productsById.get(productId);
+        if (product == null) {
+            throw new ApiException(errorMessage);
+        }
+        return product;
     }
 
     /**

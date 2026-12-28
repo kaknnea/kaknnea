@@ -12,11 +12,10 @@ import {
 } from '../../models/payment.model';
 
 @Component({
-  selector: 'app-payment-form',
-  standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
-  templateUrl: './payment-form.component.html',
-  styleUrls: ['./payment-form.component.css']
+    selector: 'app-payment-form',
+    imports: [CommonModule, FormsModule, ReactiveFormsModule],
+    templateUrl: './payment-form.component.html',
+    styleUrls: ['./payment-form.component.css']
 })
 export class PaymentFormComponent implements OnInit, OnDestroy {
   @Input() paymentId!: number;

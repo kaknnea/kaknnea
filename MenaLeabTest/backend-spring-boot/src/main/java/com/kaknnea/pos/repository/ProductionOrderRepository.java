@@ -8,10 +8,15 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ProductionOrderRepository extends JpaRepository<ProductionOrder, Long> {
+
+    @EntityGraph(attributePaths = {"recipe", "store", "lines", "lines.componentProduct"})
+    @Query("select distinct o from ProductionOrder o order by o.id")
+    List<ProductionOrder> findAllWithDetails();
 
     /**
      * Row lock on the order itself, for start / complete / cancel. Deliberately a plain query (no entity graph, no
@@ -42,5 +47,6 @@ public interface ProductionOrderRepository extends JpaRepository<ProductionOrder
     @Query("select l from ProductionOrderLine l where l.productionOrder.id = :orderId order by l.componentProduct.id asc, l.id asc")
     List<ProductionOrderLine> findLinesForUpdate(@Param("orderId") Long orderId);
 
+    @EntityGraph(attributePaths = {"recipe", "store", "lines", "lines.componentProduct"})
     List<ProductionOrder> findByStoreIdInOrderByIdAsc(Collection<Long> storeIds);
 }

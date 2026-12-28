@@ -1,6 +1,17 @@
 # KAKNNEA POS (`MenaLeabTest`) — Deployment Guide & Interview Walkthrough
 
-This document explains how this system is deployed — starting from the **general architecture** (how to explain it clearly in an interview) down to the **exact real-world deployment flow** we executed on the shared VPS without disturbing existing client containers.
+This document explains how this system is deployed — starting from the **general architecture** (how to explain it clearly in an interview) down to the **real-world deployment flow** on the shared VPS.
+
+## Current Phum Cafe Test Deployment
+
+- Admin Web: `https://phumcafe.kaknnea.com/`
+- POS Web: `https://phumcafe.kaknnea.com/pos/`
+- Both web apps use the same backend and MySQL database. The mobile app's API base URL is `https://phumcafe.kaknnea.com` (do not append `/api`; app endpoints already include it).
+- Compose project/container prefix and database name: `phumcafee`.
+- Rebuild and deploy from the repository root with `deploy-test/deploy-menaleab-test.sh`.
+- The new database is initialized from an empty volume. The previous test database volume was removed; its uploads volume was preserved.
+
+The deployment walkthrough below documents the earlier `menaleab-test` setup and its separate test ports/domains.
 
 ---
 

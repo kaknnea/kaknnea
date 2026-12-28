@@ -8,7 +8,7 @@
           Welcome back, {{ getCurrentUserName() }}!
         </h1>
         <p class="dashboard-subtitle">
-          {{ getGreetingMessage() }} • {{ currentDate | date:'EEEE, MMMM d, y' }}
+          {{ getGreetingMessage() }} • {{ currentDate | date: 'EEEE, MMMM d, y' }}
         </p>
       </div>
       <div class="header-stats">
@@ -27,9 +27,15 @@
         <span class="btn-icon">🛒</span>
         <span class="btn-text">New Sale</span>
       </button>
-      <button class="action-btn secondary" routerLink="/shifts" [class.disabled]="currentShift()?.status === 'OPEN'">
+      <button
+        class="action-btn secondary"
+        routerLink="/shifts"
+        [class.disabled]="currentShift()?.status === 'OPEN'"
+      >
         <span class="btn-icon">{{ currentShift()?.status === 'OPEN' ? '⏰' : '🔔' }}</span>
-        <span class="btn-text">{{ currentShift()?.status === 'OPEN' ? 'Manage Shift' : 'Open Shift' }}</span>
+        <span class="btn-text">{{
+          currentShift()?.status === 'OPEN' ? 'Manage Shift' : 'Open Shift'
+        }}</span>
       </button>
       <button class="action-btn tertiary" routerLink="/inventory">
         <span class="btn-icon">📦</span>
@@ -53,7 +59,7 @@
           </div>
         </div>
         <div class="metric-content">
-          <div class="metric-value">${{ todaysSales() | number:'1.0-0' }}</div>
+          <div class="metric-value">${{ todaysSales() | number: '1.0-0' }}</div>
           <div class="metric-label">Today's Sales</div>
           <div class="metric-subtitle">vs yesterday</div>
         </div>
@@ -83,9 +89,11 @@
           <div class="metric-icon" [class.alert]="lowStockItems() > 0">
             <span class="icon-emoji">{{ lowStockItems() > 0 ? '⚠️' : '📦' }}</span>
           </div>
-          <div class="metric-badge" *ngIf="lowStockItems() > 0">
-            <span class="badge-text">Action Needed</span>
-          </div>
+          @if (lowStockItems() > 0) {
+            <div class="metric-badge">
+              <span class="badge-text">Action Needed</span>
+            </div>
+          }
         </div>
         <div class="metric-content">
           <div class="metric-value">{{ lowStockItems() }}</div>
@@ -117,7 +125,6 @@
   <!-- Main Content Grid -->
   <div class="content-section">
     <div class="content-grid">
-
       <!-- Recent Sales -->
       <div class="content-card sales-card">
         <div class="card-header">
@@ -131,28 +138,37 @@
           </button>
         </div>
         <div class="card-content">
-          <div class="sales-list" *ngIf="recentSales().length > 0; else noRecentSales">
-            <div class="sale-item" *ngFor="let sale of recentSales(); trackBy: trackBySaleId; let i = index">
-              <div class="sale-avatar">
-                <span class="avatar-emoji">{{ getSaleTypeEmoji(sale) }}</span>
-              </div>
-              <div class="sale-info">
-                <div class="sale-primary">
-                  <span class="sale-id">#{{ sale.id }}</span>
-                  <span class="sale-time">{{ sale.createdAt | date:'shortTime' }}</span>
+          @if (recentSales().length > 0) {
+            <div class="sales-list">
+              @for (sale of recentSales(); track trackBySaleId(i, sale); let i = $index) {
+                <div class="sale-item">
+                  <div class="sale-avatar">
+                    <span class="avatar-emoji">{{ getSaleTypeEmoji(sale) }}</span>
+                  </div>
+                  <div class="sale-info">
+                    <div class="sale-primary">
+                      <span class="sale-id">#{{ sale.id }}</span>
+                      <span class="sale-time">{{ sale.createdAt | date: 'shortTime' }}</span>
+                    </div>
+                    <div class="sale-secondary">
+                      @if (sale.customerName) {
+                        <span class="sale-customer">{{ sale.customerName }}</span>
+                      }
+                      <span class="sale-mode">{{ getOrderModeText(sale.orderMode) }}</span>
+                    </div>
+                  </div>
+                  <div class="sale-amount">
+                    <div class="amount-value">${{ sale.grandTotal | number: '1.2-2' }}</div>
+                    @if (sale.paymentMethod) {
+                      <div class="amount-method">
+                        {{ getPaymentMethodIcon(sale.paymentMethod) }}
+                      </div>
+                    }
+                  </div>
                 </div>
-                <div class="sale-secondary">
-                  <span class="sale-customer" *ngIf="sale.customerName">{{ sale.customerName }}</span>
-                  <span class="sale-mode">{{ getOrderModeText(sale.orderMode) }}</span>
-                </div>
-              </div>
-              <div class="sale-amount">
-                <div class="amount-value">${{ sale.grandTotal | number:'1.2-2' }}</div>
-                <div class="amount-method" *ngIf="sale.paymentMethod">{{ getPaymentMethodIcon(sale.paymentMethod) }}</div>
-              </div>
+              }
             </div>
-          </div>
-          <ng-template #noRecentSales>
+          } @else {
             <div class="empty-state">
               <div class="empty-visual">
                 <div class="empty-icon">🛒</div>
@@ -164,14 +180,16 @@
               </div>
               <div class="empty-content">
                 <h4 class="empty-title">No Recent Sales</h4>
-                <p class="empty-description">Your sales will appear here once you start processing orders.</p>
+                <p class="empty-description">
+                  Your sales will appear here once you start processing orders.
+                </p>
                 <button class="empty-action-btn" routerLink="/pos">
                   <span>Start First Sale</span>
                   <span class="action-icon">→</span>
                 </button>
               </div>
             </div>
-          </ng-template>
+          }
         </div>
       </div>
 
@@ -188,30 +206,39 @@
           </button>
         </div>
         <div class="card-content">
-          <div class="products-list" *ngIf="popularProducts().length > 0; else noPopularProducts">
-            <div class="product-item" *ngFor="let product of popularProducts(); let i = index; trackBy: trackByProductId">
-              <div class="product-rank">
-                <span class="rank-number">{{ i + 1 }}</span>
-              </div>
-              <div class="product-info">
-                <div class="product-name">{{ product.nameEn }}</div>
-                <div class="product-details">
-                  <span class="product-category">{{ product.category?.nameEn }}</span>
-                  <span class="product-separator">•</span>
-                  <span class="product-stock" [class.low-stock]="product.stock <= 5">
-                    {{ product.stock }} in stock
-                  </span>
+          @if (popularProducts().length > 0) {
+            <div class="products-list">
+              @for (
+                product of popularProducts();
+                track trackByProductId(i, product);
+                let i = $index
+              ) {
+                <div class="product-item">
+                  <div class="product-rank">
+                    <span class="rank-number">{{ i + 1 }}</span>
+                  </div>
+                  <div class="product-info">
+                    <div class="product-name">{{ product.nameEn }}</div>
+                    <div class="product-details">
+                      <span class="product-category">{{ product.category?.nameEn }}</span>
+                      <span class="product-separator">•</span>
+                      <span class="product-stock" [class.low-stock]="product.stock <= 5">
+                        {{ product.stock }} in stock
+                      </span>
+                    </div>
+                  </div>
+                  <div class="product-price">
+                    <div class="price-value">${{ product.price | number: '1.2-2' }}</div>
+                    @if (product.salesCount) {
+                      <div class="price-trend">
+                        <span class="trend-count">{{ product.salesCount }} sold</span>
+                      </div>
+                    }
+                  </div>
                 </div>
-              </div>
-              <div class="product-price">
-                <div class="price-value">${{ product.price | number:'1.2-2' }}</div>
-                <div class="price-trend" *ngIf="product.salesCount">
-                  <span class="trend-count">{{ product.salesCount }} sold</span>
-                </div>
-              </div>
+              }
             </div>
-          </div>
-          <ng-template #noPopularProducts>
+          } @else {
             <div class="empty-state">
               <div class="empty-visual">
                 <div class="empty-icon">📦</div>
@@ -223,14 +250,16 @@
               </div>
               <div class="empty-content">
                 <h4 class="empty-title">No Popular Products</h4>
-                <p class="empty-description">Popular products will appear here as you process more sales.</p>
+                <p class="empty-description">
+                  Popular products will appear here as you process more sales.
+                </p>
                 <button class="empty-action-btn" routerLink="/products">
                   <span>Manage Products</span>
                   <span class="action-icon">→</span>
                 </button>
               </div>
             </div>
-          </ng-template>
+          }
         </div>
       </div>
 
@@ -285,41 +314,46 @@
           </button>
         </div>
         <div class="card-content">
-          <div class="shift-summary" *ngIf="currentShift(); else noActiveShift">
-            <div class="shift-metrics">
-              <div class="metric-item">
-                <div class="metric-icon">💰</div>
-                <div class="metric-data">
-                  <div class="metric-value">${{ currentShift()?.openingCash | number:'1.2-2' }}</div>
-                  <div class="metric-label">Opening Cash</div>
+          @if (currentShift()) {
+            <div class="shift-summary">
+              <div class="shift-metrics">
+                <div class="metric-item">
+                  <div class="metric-icon">💰</div>
+                  <div class="metric-data">
+                    <div class="metric-value">
+                      ${{ currentShift()?.openingCash | number: '1.2-2' }}
+                    </div>
+                    <div class="metric-label">Opening Cash</div>
+                  </div>
+                </div>
+                <div class="metric-item">
+                  <div class="metric-icon">🛒</div>
+                  <div class="metric-data">
+                    <div class="metric-value">
+                      ${{ currentShift()?.salesTotal | number: '1.2-2' }}
+                    </div>
+                    <div class="metric-label">Sales Total</div>
+                  </div>
+                </div>
+                <div class="metric-item">
+                  <div class="metric-icon">💵</div>
+                  <div class="metric-data">
+                    <div class="metric-value">${{ getExpectedCash() | number: '1.2-2' }}</div>
+                    <div class="metric-label">Expected Cash</div>
+                  </div>
                 </div>
               </div>
-              <div class="metric-item">
-                <div class="metric-icon">🛒</div>
-                <div class="metric-data">
-                  <div class="metric-value">${{ currentShift()?.salesTotal | number:'1.2-2' }}</div>
-                  <div class="metric-label">Sales Total</div>
+              <div class="shift-progress">
+                <div class="progress-label">
+                  <span>Shift Progress</span>
+                  <span class="progress-time">{{ getShiftDuration() }}</span>
                 </div>
-              </div>
-              <div class="metric-item">
-                <div class="metric-icon">💵</div>
-                <div class="metric-data">
-                  <div class="metric-value">${{ getExpectedCash() | number:'1.2-2' }}</div>
-                  <div class="metric-label">Expected Cash</div>
+                <div class="progress-bar">
+                  <div class="progress-fill" [style.width.%]="getShiftProgress()"></div>
                 </div>
               </div>
             </div>
-            <div class="shift-progress">
-              <div class="progress-label">
-                <span>Shift Progress</span>
-                <span class="progress-time">{{ getShiftDuration() }}</span>
-              </div>
-              <div class="progress-bar">
-                <div class="progress-fill" [style.width.%]="getShiftProgress()"></div>
-              </div>
-            </div>
-          </div>
-          <ng-template #noActiveShift>
+          } @else {
             <div class="empty-state">
               <div class="empty-visual">
                 <div class="empty-icon">⏰</div>
@@ -331,17 +365,18 @@
               </div>
               <div class="empty-content">
                 <h4 class="empty-title">No Active Shift</h4>
-                <p class="empty-description">Open a shift to start processing sales and track your performance.</p>
+                <p class="empty-description">
+                  Open a shift to start processing sales and track your performance.
+                </p>
                 <button class="empty-action-btn" routerLink="/shifts">
                   <span>Open Shift</span>
                   <span class="action-icon">→</span>
                 </button>
               </div>
             </div>
-          </ng-template>
+          }
         </div>
       </div>
-
     </div>
   </div>
 </div>

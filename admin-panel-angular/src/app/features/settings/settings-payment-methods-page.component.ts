@@ -9,7 +9,6 @@ import { PaymentMethodSetting } from './settings.models';
 
 @Component({
   selector: 'app-settings-payment-methods-page',
-  standalone: true,
   imports: [CommonModule, FormsModule, RouterLink, IconComponent],
   template: `
     <section class="settings-domain-card">
@@ -20,7 +19,9 @@ import { PaymentMethodSetting } from './settings.models';
             Tender master
           </div>
           <div class="pos-heading">Payment Methods</div>
-          <div class="pos-subtitle">Manage payment methods used by POS tendering, receivables, and sales reporting.</div>
+          <div class="pos-subtitle">
+            Manage payment methods used by POS tendering, receivables, and sales reporting.
+          </div>
         </div>
         <button class="pos-button" routerLink="/settings/payment-methods/new">
           <app-icon name="add" size="1rem" ariaHidden="true"></app-icon>
@@ -30,7 +31,12 @@ import { PaymentMethodSetting } from './settings.models';
 
       <div class="settings-domain-card-body">
         <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_180px_auto]">
-          <input class="pos-input" [(ngModel)]="query" (keyup.enter)="reload()" placeholder="Search code or label" />
+          <input
+            class="pos-input"
+            [(ngModel)]="query"
+            (keyup.enter)="reload()"
+            placeholder="Search code or label"
+          />
           <select class="pos-input" [(ngModel)]="activeFilter" (change)="reload()">
             <option value="ALL">All statuses</option>
             <option value="ACTIVE">Active</option>
@@ -52,43 +58,70 @@ import { PaymentMethodSetting } from './settings.models';
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
-              <tr *ngFor="let method of methods()" class="hover:bg-slate-50">
-                <td class="px-4 py-3 font-semibold text-slate-900">{{ method.code }}</td>
-                <td class="px-4 py-3 text-slate-700">{{ method.name }}</td>
-                <td class="px-4 py-3 text-slate-500">{{ method.cash ? 'Cash' : 'Non-cash' }}</td>
-                <td class="px-4 py-3 text-right text-slate-500">{{ method.displayOrder }}</td>
-                <td class="px-4 py-3">
-                  <span class="pos-pill" [ngClass]="method.active ? 'pos-pill-success' : 'pos-pill-muted'">
-                    {{ method.active ? 'Active' : 'Inactive' }}
-                  </span>
-                </td>
-                <td class="px-4 py-3">
-                  <div class="flex justify-end gap-2">
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="edit(method)">Edit</button>
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="toggleStatus(method)">
-                      {{ method.active ? 'Deactivate' : 'Activate' }}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-              <tr *ngIf="!methods().length">
-                <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">No payment methods match the current filters.</td>
-              </tr>
+              @for (method of methods(); track method) {
+                <tr class="hover:bg-slate-50">
+                  <td class="px-4 py-3 font-semibold text-slate-900">{{ method.code }}</td>
+                  <td class="px-4 py-3 text-slate-700">{{ method.name }}</td>
+                  <td class="px-4 py-3 text-slate-500">{{ method.cash ? 'Cash' : 'Non-cash' }}</td>
+                  <td class="px-4 py-3 text-right text-slate-500">{{ method.displayOrder }}</td>
+                  <td class="px-4 py-3">
+                    <span
+                      class="pos-pill"
+                      [ngClass]="method.active ? 'pos-pill-success' : 'pos-pill-muted'"
+                    >
+                      {{ method.active ? 'Active' : 'Inactive' }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3">
+                    <div class="flex justify-end gap-2">
+                      <button
+                        class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
+                        (click)="edit(method)"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
+                        (click)="toggleStatus(method)"
+                      >
+                        {{ method.active ? 'Deactivate' : 'Activate' }}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+              @if (!methods().length) {
+                <tr>
+                  <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">
+                    No payment methods match the current filters.
+                  </td>
+                </tr>
+              }
             </tbody>
           </table>
         </div>
 
         <div class="mt-4 flex items-center justify-between">
-          <div class="text-xs text-slate-400">Page {{ page() + 1 }} of {{ totalPages() || 1 }} · {{ totalElements() }} payment methods</div>
+          <div class="text-xs text-slate-400">
+            Page {{ page() + 1 }} of {{ totalPages() || 1 }} · {{ totalElements() }} payment methods
+          </div>
           <div class="flex gap-2">
-            <button class="pos-secondary-button" (click)="previousPage()" [disabled]="page() === 0">Prev</button>
-            <button class="pos-secondary-button" (click)="nextPage()" [disabled]="page() + 1 >= totalPages()">Next</button>
+            <button class="pos-secondary-button" (click)="previousPage()" [disabled]="page() === 0">
+              Prev
+            </button>
+            <button
+              class="pos-secondary-button"
+              (click)="nextPage()"
+              [disabled]="page() + 1 >= totalPages()"
+            >
+              Next
+            </button>
           </div>
         </div>
       </div>
     </section>
   `,
-  styleUrls: ['./settings-shared.css']
+  styleUrls: ['./settings-shared.css'],
 })
 export class SettingsPaymentMethodsPageComponent {
   private settings = inject(SettingsDataService);
@@ -108,19 +141,21 @@ export class SettingsPaymentMethodsPageComponent {
   }
 
   reload() {
-    this.settings.listPaymentMethods({
-      q: this.query,
-      active: this.activeFilter === 'ALL' ? null : this.activeFilter === 'ACTIVE',
-      page: this.page(),
-      size: this.size
-    }).subscribe({
-      next: (res) => {
-        this.methods.set(res.content || []);
-        this.totalPages.set(res.totalPages || 0);
-        this.totalElements.set(res.totalElements || 0);
-      },
-      error: err => this.toast.error(err?.error?.message || 'Failed to load payment methods')
-    });
+    this.settings
+      .listPaymentMethods({
+        q: this.query,
+        active: this.activeFilter === 'ALL' ? null : this.activeFilter === 'ACTIVE',
+        page: this.page(),
+        size: this.size,
+      })
+      .subscribe({
+        next: res => {
+          this.methods.set(res.content || []);
+          this.totalPages.set(res.totalPages || 0);
+          this.totalElements.set(res.totalElements || 0);
+        },
+        error: err => this.toast.error(err?.error?.message || 'Failed to load payment methods'),
+      });
   }
 
   clearFilters() {
@@ -152,7 +187,8 @@ export class SettingsPaymentMethodsPageComponent {
         this.toast.success(`Payment method ${method.active ? 'deactivated' : 'activated'}`);
         this.reload();
       },
-      error: err => this.toast.error(err?.error?.message || 'Failed to update payment method status')
+      error: err =>
+        this.toast.error(err?.error?.message || 'Failed to update payment method status'),
     });
   }
 }

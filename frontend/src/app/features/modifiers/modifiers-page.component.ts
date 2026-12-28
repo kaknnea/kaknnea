@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { NgFor, NgIf, NgClass } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -27,8 +27,7 @@ interface ModifierOptionForm {
 
 @Component({
   selector: 'app-modifiers-page',
-  standalone: true,
-  imports: [NgFor, NgIf, NgClass, FormsModule],
+  imports: [NgClass, FormsModule],
   template: `
     <div class="pos-page animate-slideUp">
       <div class="pos-section">
@@ -36,10 +35,14 @@ interface ModifierOptionForm {
           <div>
             <div class="pos-label">🧩 Modifiers</div>
             <div class="pos-heading">Add-ons & Options</div>
-            <div class="pos-subtitle">Create modifier groups, options, and assign them to products.</div>
+            <div class="pos-subtitle">
+              Create modifier groups, options, and assign them to products.
+            </div>
           </div>
           <div class="flex items-center gap-2">
-            <div class="pos-tag bg-indigo-100 text-indigo-700 border-indigo-200">{{ groups().length }} groups</div>
+            <div class="pos-tag bg-indigo-100 text-indigo-700 border-indigo-200">
+              {{ groups().length }} groups
+            </div>
             <button class="pos-secondary-button" (click)="openGroupModal()">＋ New Group</button>
           </div>
         </div>
@@ -64,172 +67,336 @@ interface ModifierOptionForm {
             <div class="pos-tag">{{ filteredGroups().length }} results</div>
           </div>
 
-          <div *ngIf="filteredGroups().length === 0" class="mt-6 text-sm text-slate-500">No groups yet.</div>
+          @if (filteredGroups().length === 0) {
+            <div class="mt-6 text-sm text-slate-500">No groups yet.</div>
+          }
           <div class="mt-4 space-y-2">
-            <button
-              *ngFor="let g of pagedGroups()"
-              class="w-full rounded-xl border px-4 py-3 text-left transition"
-              [ngClass]="selectedGroup()?.id === g.id ? 'border-indigo-300 bg-indigo-50' : 'border-slate-200 bg-white hover:bg-slate-50'"
-              (click)="selectGroup(g)"
-            >
-              <div class="flex items-center justify-between">
-                <div>
-                  <div class="font-semibold text-slate-900">{{ g.nameKm }} • {{ g.nameEn }}</div>
-                  <div class="text-xs text-slate-500">{{ g.required ? 'Required' : 'Optional' }} • {{ g.multiSelect ? 'Multi-select' : 'Single-select' }}</div>
+            @for (g of pagedGroups(); track g) {
+              <button
+                class="w-full rounded-xl border px-4 py-3 text-left transition"
+                [ngClass]="
+                  selectedGroup()?.id === g.id
+                    ? 'border-indigo-300 bg-indigo-50'
+                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                "
+                (click)="selectGroup(g)"
+              >
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="font-semibold text-slate-900">{{ g.nameKm }} • {{ g.nameEn }}</div>
+                    <div class="text-xs text-slate-500">
+                      {{ g.required ? 'Required' : 'Optional' }} •
+                      {{ g.multiSelect ? 'Multi-select' : 'Single-select' }}
+                    </div>
+                  </div>
+                  <span
+                    class="pos-pill"
+                    [ngClass]="g.active ? 'pos-pill-success' : 'pos-pill-danger'"
+                    >{{ g.active ? 'Active' : 'Inactive' }}</span
+                  >
                 </div>
-                <span class="pos-pill" [ngClass]="g.active ? 'pos-pill-success' : 'pos-pill-danger'">{{ g.active ? 'Active' : 'Inactive' }}</span>
+              </button>
+            }
+          </div>
+          @if (filteredGroups().length) {
+            <div class="mt-4 flex items-center justify-between text-xs text-slate-500">
+              <span>Page {{ groupPageSafe() }} of {{ groupTotalPages() }}</span>
+              <div class="flex gap-2">
+                <button
+                  class="pos-secondary-button min-h-0 px-3 py-1.5"
+                  (click)="previousGroupPage()"
+                  [disabled]="groupPageSafe() <= 1"
+                >
+                  Prev
+                </button>
+                <button
+                  class="pos-secondary-button min-h-0 px-3 py-1.5"
+                  (click)="nextGroupPage()"
+                  [disabled]="groupPageSafe() >= groupTotalPages()"
+                >
+                  Next
+                </button>
               </div>
-            </button>
-          </div>
-          <div class="mt-4 flex items-center justify-between text-xs text-slate-500" *ngIf="filteredGroups().length">
-            <span>Page {{ groupPageSafe() }} of {{ groupTotalPages() }}</span>
-            <div class="flex gap-2">
-              <button class="pos-secondary-button min-h-0 px-3 py-1.5" (click)="previousGroupPage()" [disabled]="groupPageSafe() <= 1">Prev</button>
-              <button class="pos-secondary-button min-h-0 px-3 py-1.5" (click)="nextGroupPage()" [disabled]="groupPageSafe() >= groupTotalPages()">Next</button>
             </div>
-          </div>
+          }
         </div>
 
-        <div class="pos-section" *ngIf="selectedGroup() as group">
-          <div class="flex items-center justify-between">
-            <div>
-              <div class="pos-label">Options</div>
-              <div class="text-lg font-semibold text-slate-900">{{ group.nameEn }}</div>
-            </div>
-            <div class="flex items-center gap-2">
-              <button class="pos-secondary-button" (click)="openOptionModal()">＋ Add Option</button>
-              <button class="pos-secondary-button" (click)="openGroupModal(group)">Edit Group</button>
-              <button class="pos-secondary-button" (click)="deleteGroup(group)">Delete</button>
-            </div>
-          </div>
-
-          <div class="mt-4 space-y-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <input
-                class="pos-input flex-1"
-                placeholder="Search options"
-                [ngModel]="optionQuery()"
-                (ngModelChange)="updateOptionQuery($event)"
-              />
-              <div class="pos-tag">{{ filteredOptions().length }} results</div>
-            </div>
-            <div *ngFor="let opt of pagedOptions()" class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2">
-              <div>
-                <div class="font-semibold text-slate-900">{{ opt.nameKm }} • {{ opt.nameEn }}</div>
-                <div class="text-xs text-slate-500">Delta: ៛ {{ opt.priceDelta }}</div>
-              </div>
-              <div class="flex items-center gap-2">
-                <span class="pos-pill" [ngClass]="opt.active ? 'pos-pill-success' : 'pos-pill-danger'">{{ opt.active ? 'Active' : 'Inactive' }}</span>
-                <button class="pos-secondary-button min-h-0 px-3 py-1.5" (click)="openOptionModal(opt)">Edit</button>
-                <button class="pos-secondary-button min-h-0 px-3 py-1.5" (click)="deleteOption(opt)">Delete</button>
-              </div>
-            </div>
-            <div *ngIf="!filteredOptions().length" class="text-xs text-slate-400">No options yet.</div>
-            <div class="mt-3 flex items-center justify-between text-xs text-slate-500" *ngIf="filteredOptions().length">
-              <span>Page {{ optionPageSafe() }} of {{ optionTotalPages() }}</span>
-              <div class="flex gap-2">
-                <button class="pos-secondary-button min-h-0 px-3 py-1.5" (click)="previousOptionPage()" [disabled]="optionPageSafe() <= 1">Prev</button>
-                <button class="pos-secondary-button min-h-0 px-3 py-1.5" (click)="nextOptionPage()" [disabled]="optionPageSafe() >= optionTotalPages()">Next</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="mt-6">
+        @if (selectedGroup(); as group) {
+          <div class="pos-section">
             <div class="flex items-center justify-between">
               <div>
-                <div class="pos-label">Assign Products</div>
-                <div class="text-sm text-slate-500">Select products that use this group.</div>
+                <div class="pos-label">Options</div>
+                <div class="text-lg font-semibold text-slate-900">{{ group.nameEn }}</div>
               </div>
-              <button class="pos-button min-h-0 px-4 py-2" (click)="saveAssignments()" [disabled]="loading()">Save</button>
+              <div class="flex items-center gap-2">
+                <button class="pos-secondary-button" (click)="openOptionModal()">
+                  ＋ Add Option
+                </button>
+                <button class="pos-secondary-button" (click)="openGroupModal(group)">
+                  Edit Group
+                </button>
+                <button class="pos-secondary-button" (click)="deleteGroup(group)">Delete</button>
+              </div>
             </div>
-            <div class="mt-3 flex flex-wrap items-center gap-2">
+            <div class="mt-4 space-y-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <input
+                  class="pos-input flex-1"
+                  placeholder="Search options"
+                  [ngModel]="optionQuery()"
+                  (ngModelChange)="updateOptionQuery($event)"
+                />
+                <div class="pos-tag">{{ filteredOptions().length }} results</div>
+              </div>
+              @for (opt of pagedOptions(); track opt) {
+                <div
+                  class="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2"
+                >
+                  <div>
+                    <div class="font-semibold text-slate-900">
+                      {{ opt.nameKm }} • {{ opt.nameEn }}
+                    </div>
+                    <div class="text-xs text-slate-500">Delta: ៛ {{ opt.priceDelta }}</div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span
+                      class="pos-pill"
+                      [ngClass]="opt.active ? 'pos-pill-success' : 'pos-pill-danger'"
+                      >{{ opt.active ? 'Active' : 'Inactive' }}</span
+                    >
+                    <button
+                      class="pos-secondary-button min-h-0 px-3 py-1.5"
+                      (click)="openOptionModal(opt)"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      class="pos-secondary-button min-h-0 px-3 py-1.5"
+                      (click)="deleteOption(opt)"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              }
+              @if (!filteredOptions().length) {
+                <div class="text-xs text-slate-400">No options yet.</div>
+              }
+              @if (filteredOptions().length) {
+                <div class="mt-3 flex items-center justify-between text-xs text-slate-500">
+                  <span>Page {{ optionPageSafe() }} of {{ optionTotalPages() }}</span>
+                  <div class="flex gap-2">
+                    <button
+                      class="pos-secondary-button min-h-0 px-3 py-1.5"
+                      (click)="previousOptionPage()"
+                      [disabled]="optionPageSafe() <= 1"
+                    >
+                      Prev
+                    </button>
+                    <button
+                      class="pos-secondary-button min-h-0 px-3 py-1.5"
+                      (click)="nextOptionPage()"
+                      [disabled]="optionPageSafe() >= optionTotalPages()"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+            <div class="mt-6">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="pos-label">Assign Products</div>
+                  <div class="text-sm text-slate-500">Select products that use this group.</div>
+                </div>
+                <button
+                  class="pos-button min-h-0 px-4 py-2"
+                  (click)="saveAssignments()"
+                  [disabled]="loading()"
+                >
+                  Save
+                </button>
+              </div>
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <input
+                  class="pos-input flex-1"
+                  placeholder="Search products"
+                  [ngModel]="productQuery()"
+                  (ngModelChange)="updateProductQuery($event)"
+                />
+                <div class="pos-tag">{{ filteredProducts().length }} results</div>
+              </div>
+              <div
+                class="mt-3 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white/80"
+              >
+                @for (p of pagedProducts(); track p) {
+                  <label
+                    class="flex items-center justify-between px-3 py-2 border-b border-slate-100"
+                  >
+                    <div class="text-sm text-slate-700">{{ p.nameKm }} • {{ p.nameEn }}</div>
+                    <input
+                      type="checkbox"
+                      [checked]="isAssigned(p.id)"
+                      (change)="toggleAssigned(p.id, $event.target.checked)"
+                    />
+                  </label>
+                }
+              </div>
+              @if (filteredProducts().length) {
+                <div class="mt-3 flex items-center justify-between text-xs text-slate-500">
+                  <span>Page {{ productPageSafe() }} of {{ productTotalPages() }}</span>
+                  <div class="flex gap-2">
+                    <button
+                      class="pos-secondary-button min-h-0 px-3 py-1.5"
+                      (click)="previousProductPage()"
+                      [disabled]="productPageSafe() <= 1"
+                    >
+                      Prev
+                    </button>
+                    <button
+                      class="pos-secondary-button min-h-0 px-3 py-1.5"
+                      (click)="nextProductPage()"
+                      [disabled]="productPageSafe() >= productTotalPages()"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+
+      @if (showGroupModal()) {
+        <div class="pos-modal" (click)="closeGroupModal()">
+          <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="pos-label">Modifier Group</div>
+                <div class="text-lg font-semibold text-slate-900">
+                  {{ groupForm().id ? 'Edit Group' : 'New Group' }}
+                </div>
+              </div>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeGroupModal()">
+                Close
+              </button>
+            </div>
+            <div class="mt-4 grid gap-3">
               <input
-                class="pos-input flex-1"
-                placeholder="Search products"
-                [ngModel]="productQuery()"
-                (ngModelChange)="updateProductQuery($event)"
+                class="pos-input"
+                placeholder="Name (KM)"
+                [(ngModel)]="groupForm().nameKm"
+                (ngModelChange)="updateGroupForm('nameKm', $event)"
               />
-              <div class="pos-tag">{{ filteredProducts().length }} results</div>
-            </div>
-            <div class="mt-3 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white/80">
-              <label *ngFor="let p of pagedProducts()" class="flex items-center justify-between px-3 py-2 border-b border-slate-100">
-                <div class="text-sm text-slate-700">{{ p.nameKm }} • {{ p.nameEn }}</div>
-                <input type="checkbox" [checked]="isAssigned(p.id)" (change)="toggleAssigned(p.id, $event.target.checked)" />
-              </label>
-            </div>
-            <div class="mt-3 flex items-center justify-between text-xs text-slate-500" *ngIf="filteredProducts().length">
-              <span>Page {{ productPageSafe() }} of {{ productTotalPages() }}</span>
-              <div class="flex gap-2">
-                <button class="pos-secondary-button min-h-0 px-3 py-1.5" (click)="previousProductPage()" [disabled]="productPageSafe() <= 1">Prev</button>
-                <button class="pos-secondary-button min-h-0 px-3 py-1.5" (click)="nextProductPage()" [disabled]="productPageSafe() >= productTotalPages()">Next</button>
+              <input
+                class="pos-input"
+                placeholder="Name (EN)"
+                [(ngModel)]="groupForm().nameEn"
+                (ngModelChange)="updateGroupForm('nameEn', $event)"
+              />
+              <div class="grid grid-cols-2 gap-2">
+                <label class="flex items-center gap-2 text-sm text-slate-600">
+                  <input
+                    type="checkbox"
+                    [checked]="groupForm().required"
+                    (change)="updateGroupForm('required', $event.target.checked)"
+                  />
+                  Required
+                </label>
+                <label class="flex items-center gap-2 text-sm text-slate-600">
+                  <input
+                    type="checkbox"
+                    [checked]="groupForm().multiSelect"
+                    (change)="updateGroupForm('multiSelect', $event.target.checked)"
+                  />
+                  Multi-select
+                </label>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="showGroupModal()" class="pos-modal" (click)="closeGroupModal()">
-        <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
-          <div class="flex items-center justify-between">
-            <div>
-              <div class="pos-label">Modifier Group</div>
-              <div class="text-lg font-semibold text-slate-900">{{ groupForm().id ? 'Edit Group' : 'New Group' }}</div>
-            </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeGroupModal()">Close</button>
-          </div>
-          <div class="mt-4 grid gap-3">
-            <input class="pos-input" placeholder="Name (KM)" [(ngModel)]="groupForm().nameKm" (ngModelChange)="updateGroupForm('nameKm', $event)" />
-            <input class="pos-input" placeholder="Name (EN)" [(ngModel)]="groupForm().nameEn" (ngModelChange)="updateGroupForm('nameEn', $event)" />
-            <div class="grid grid-cols-2 gap-2">
               <label class="flex items-center gap-2 text-sm text-slate-600">
-                <input type="checkbox" [checked]="groupForm().required" (change)="updateGroupForm('required', $event.target.checked)" />
-                Required
+                <input
+                  type="checkbox"
+                  [checked]="groupForm().active"
+                  (change)="updateGroupForm('active', $event.target.checked)"
+                />
+                Active
               </label>
-              <label class="flex items-center gap-2 text-sm text-slate-600">
-                <input type="checkbox" [checked]="groupForm().multiSelect" (change)="updateGroupForm('multiSelect', $event.target.checked)" />
-                Multi-select
-              </label>
+              <input
+                class="pos-input"
+                placeholder="Display order"
+                type="number"
+                [(ngModel)]="groupForm().displayOrder"
+                (ngModelChange)="updateGroupForm('displayOrder', $event)"
+              />
             </div>
-            <label class="flex items-center gap-2 text-sm text-slate-600">
-              <input type="checkbox" [checked]="groupForm().active" (change)="updateGroupForm('active', $event.target.checked)" />
-              Active
-            </label>
-            <input class="pos-input" placeholder="Display order" type="number" [(ngModel)]="groupForm().displayOrder" (ngModelChange)="updateGroupForm('displayOrder', $event)" />
-          </div>
-          <div class="mt-6 flex justify-end gap-2">
-            <button class="pos-secondary-button" (click)="closeGroupModal()">Cancel</button>
-            <button class="pos-button" (click)="saveGroup()" [disabled]="loading()">Save</button>
+            <div class="mt-6 flex justify-end gap-2">
+              <button class="pos-secondary-button" (click)="closeGroupModal()">Cancel</button>
+              <button class="pos-button" (click)="saveGroup()" [disabled]="loading()">Save</button>
+            </div>
           </div>
         </div>
-      </div>
+      }
 
-      <div *ngIf="showOptionModal()" class="pos-modal" (click)="closeOptionModal()">
-        <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
-          <div class="flex items-center justify-between">
-            <div>
-              <div class="pos-label">Option</div>
-              <div class="text-lg font-semibold text-slate-900">{{ optionForm().id ? 'Edit Option' : 'New Option' }}</div>
+      @if (showOptionModal()) {
+        <div class="pos-modal" (click)="closeOptionModal()">
+          <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="pos-label">Option</div>
+                <div class="text-lg font-semibold text-slate-900">
+                  {{ optionForm().id ? 'Edit Option' : 'New Option' }}
+                </div>
+              </div>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeOptionModal()">
+                Close
+              </button>
             </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeOptionModal()">Close</button>
-          </div>
-          <div class="mt-4 grid gap-3">
-            <input class="pos-input" placeholder="Name (KM)" [(ngModel)]="optionForm().nameKm" (ngModelChange)="updateOptionForm('nameKm', $event)" />
-            <input class="pos-input" placeholder="Name (EN)" [(ngModel)]="optionForm().nameEn" (ngModelChange)="updateOptionForm('nameEn', $event)" />
-            <input class="pos-input" placeholder="Price delta (KHR)" type="number" [(ngModel)]="optionForm().priceDelta" (ngModelChange)="updateOptionForm('priceDelta', $event)" />
-            <label class="flex items-center gap-2 text-sm text-slate-600">
-              <input type="checkbox" [checked]="optionForm().active" (change)="updateOptionForm('active', $event.target.checked)" />
-              Active
-            </label>
-            <input class="pos-input" placeholder="Display order" type="number" [(ngModel)]="optionForm().displayOrder" (ngModelChange)="updateOptionForm('displayOrder', $event)" />
-          </div>
-          <div class="mt-6 flex justify-end gap-2">
-            <button class="pos-secondary-button" (click)="closeOptionModal()">Cancel</button>
-            <button class="pos-button" (click)="saveOption()" [disabled]="loading()">Save</button>
+            <div class="mt-4 grid gap-3">
+              <input
+                class="pos-input"
+                placeholder="Name (KM)"
+                [(ngModel)]="optionForm().nameKm"
+                (ngModelChange)="updateOptionForm('nameKm', $event)"
+              />
+              <input
+                class="pos-input"
+                placeholder="Name (EN)"
+                [(ngModel)]="optionForm().nameEn"
+                (ngModelChange)="updateOptionForm('nameEn', $event)"
+              />
+              <input
+                class="pos-input"
+                placeholder="Price delta (KHR)"
+                type="number"
+                [(ngModel)]="optionForm().priceDelta"
+                (ngModelChange)="updateOptionForm('priceDelta', $event)"
+              />
+              <label class="flex items-center gap-2 text-sm text-slate-600">
+                <input
+                  type="checkbox"
+                  [checked]="optionForm().active"
+                  (change)="updateOptionForm('active', $event.target.checked)"
+                />
+                Active
+              </label>
+              <input
+                class="pos-input"
+                placeholder="Display order"
+                type="number"
+                [(ngModel)]="optionForm().displayOrder"
+                (ngModelChange)="updateOptionForm('displayOrder', $event)"
+              />
+            </div>
+            <div class="mt-6 flex justify-end gap-2">
+              <button class="pos-secondary-button" (click)="closeOptionModal()">Cancel</button>
+              <button class="pos-button" (click)="saveOption()" [disabled]="loading()">Save</button>
+            </div>
           </div>
         </div>
-      </div>
+      }
     </div>
-  `
+  `,
 })
 export class ModifiersPageComponent {
   private api = inject(ApiService);
@@ -262,12 +429,15 @@ export class ModifiersPageComponent {
   filteredGroups = computed(() => {
     const query = this.groupQuery().trim().toLowerCase();
     if (!query) return this.groups();
-    return this.groups().filter(group =>
-      group.nameEn.toLowerCase().includes(query) || group.nameKm.toLowerCase().includes(query)
+    return this.groups().filter(
+      group =>
+        group.nameEn.toLowerCase().includes(query) || group.nameKm.toLowerCase().includes(query)
     );
   });
 
-  groupTotalPages = computed(() => Math.max(1, Math.ceil(this.filteredGroups().length / this.groupPageSize)));
+  groupTotalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filteredGroups().length / this.groupPageSize))
+  );
   groupPageSafe = computed(() => Math.min(this.groupPage(), this.groupTotalPages()));
   pagedGroups = computed(() => {
     const start = (this.groupPageSafe() - 1) * this.groupPageSize;
@@ -278,12 +448,15 @@ export class ModifiersPageComponent {
     const query = this.optionQuery().trim().toLowerCase();
     const options = this.selectedGroup()?.options || [];
     if (!query) return options;
-    return options.filter(option =>
-      option.nameEn.toLowerCase().includes(query) || option.nameKm.toLowerCase().includes(query)
+    return options.filter(
+      option =>
+        option.nameEn.toLowerCase().includes(query) || option.nameKm.toLowerCase().includes(query)
     );
   });
 
-  optionTotalPages = computed(() => Math.max(1, Math.ceil(this.filteredOptions().length / this.optionPageSize)));
+  optionTotalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filteredOptions().length / this.optionPageSize))
+  );
   optionPageSafe = computed(() => Math.min(this.optionPage(), this.optionTotalPages()));
   pagedOptions = computed(() => {
     const start = (this.optionPageSafe() - 1) * this.optionPageSize;
@@ -293,12 +466,15 @@ export class ModifiersPageComponent {
   filteredProducts = computed(() => {
     const query = this.productQuery().trim().toLowerCase();
     if (!query) return this.products();
-    return this.products().filter(product =>
-      product.nameEn.toLowerCase().includes(query) || product.nameKm.toLowerCase().includes(query)
+    return this.products().filter(
+      product =>
+        product.nameEn.toLowerCase().includes(query) || product.nameKm.toLowerCase().includes(query)
     );
   });
 
-  productTotalPages = computed(() => Math.max(1, Math.ceil(this.filteredProducts().length / this.productPageSize)));
+  productTotalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filteredProducts().length / this.productPageSize))
+  );
   productPageSafe = computed(() => Math.min(this.productPage(), this.productTotalPages()));
   pagedProducts = computed(() => {
     const start = (this.productPageSafe() - 1) * this.productPageSize;
@@ -318,7 +494,7 @@ export class ModifiersPageComponent {
       required: false,
       multiSelect: false,
       active: true,
-      displayOrder: 0
+      displayOrder: 0,
     };
   }
 
@@ -329,13 +505,13 @@ export class ModifiersPageComponent {
       nameKm: '',
       priceDelta: 0,
       active: true,
-      displayOrder: 0
+      displayOrder: 0,
     };
   }
 
   loadGroups() {
     this.api.get<ModifierGroup[]>('/api/modifiers/groups').subscribe({
-      next: (res) => {
+      next: res => {
         this.groups.set(res || []);
         this.groupPage.set(1);
         const current = this.selectedGroup();
@@ -344,17 +520,17 @@ export class ModifiersPageComponent {
           this.selectedGroup.set(updated);
         }
       },
-      error: (err: any) => this.toast.error(err.error?.message || 'Failed to load groups')
+      error: (err: any) => this.toast.error(err.error?.message || 'Failed to load groups'),
     });
   }
 
   loadProducts() {
     this.api.get<any>('/api/products?size=200').subscribe({
-      next: (res) => {
+      next: res => {
         this.products.set(res?.content || []);
         this.productPage.set(1);
       },
-      error: (err: any) => this.toast.error(err.error?.message || 'Failed to load products')
+      error: (err: any) => this.toast.error(err.error?.message || 'Failed to load products'),
     });
   }
 
@@ -367,8 +543,8 @@ export class ModifiersPageComponent {
 
   loadGroupProducts(groupId: number) {
     this.api.get<number[]>(`/api/modifiers/groups/${groupId}/products`).subscribe({
-      next: (res) => this.assignedProductIds.set(res || []),
-      error: (err: any) => this.toast.error(err.error?.message || 'Failed to load assignments')
+      next: res => this.assignedProductIds.set(res || []),
+      error: (err: any) => this.toast.error(err.error?.message || 'Failed to load assignments'),
     });
   }
 
@@ -417,7 +593,8 @@ export class ModifiersPageComponent {
 
   toggleAssigned(productId: number, checked: boolean) {
     const set = new Set(this.assignedProductIds());
-    if (checked) set.add(productId); else set.delete(productId);
+    if (checked) set.add(productId);
+    else set.delete(productId);
     this.assignedProductIds.set([...set]);
   }
 
@@ -425,11 +602,13 @@ export class ModifiersPageComponent {
     const group = this.selectedGroup();
     if (!group) return;
     this.loading.set(true);
-    this.api.put(`/api/modifiers/groups/${group.id}/products`, this.assignedProductIds()).subscribe({
-      next: () => this.toast.success('Assignments saved'),
-      error: (err: any) => this.toast.error(err.error?.message || 'Failed to save assignments'),
-      complete: () => this.loading.set(false)
-    });
+    this.api
+      .put(`/api/modifiers/groups/${group.id}/products`, this.assignedProductIds())
+      .subscribe({
+        next: () => this.toast.success('Assignments saved'),
+        error: (err: any) => this.toast.error(err.error?.message || 'Failed to save assignments'),
+        complete: () => this.loading.set(false),
+      });
   }
 
   openGroupModal(group?: ModifierGroup) {
@@ -441,7 +620,7 @@ export class ModifiersPageComponent {
         required: group.required,
         multiSelect: group.multiSelect,
         active: group.active,
-        displayOrder: group.displayOrder
+        displayOrder: group.displayOrder,
       });
     } else {
       this.groupForm.set(this.emptyGroupForm());
@@ -470,7 +649,7 @@ export class ModifiersPageComponent {
       required: payload.required,
       multiSelect: payload.multiSelect,
       active: payload.active,
-      displayOrder: Number(payload.displayOrder) || 0
+      displayOrder: Number(payload.displayOrder) || 0,
     };
     const action = payload.id
       ? this.api.put(`/api/modifiers/groups/${payload.id}`, request)
@@ -486,7 +665,7 @@ export class ModifiersPageComponent {
         }
       },
       error: (err: any) => this.toast.error(err.error?.message || 'Failed to save group'),
-      complete: () => this.loading.set(false)
+      complete: () => this.loading.set(false),
     });
   }
 
@@ -498,7 +677,7 @@ export class ModifiersPageComponent {
         this.selectedGroup.set(null);
         this.loadGroups();
       },
-      error: (err: any) => this.toast.error(err.error?.message || 'Failed to delete group')
+      error: (err: any) => this.toast.error(err.error?.message || 'Failed to delete group'),
     });
   }
 
@@ -511,7 +690,7 @@ export class ModifiersPageComponent {
         nameKm: option.nameKm,
         priceDelta: Number(option.priceDelta) || 0,
         active: option.active,
-        displayOrder: option.displayOrder
+        displayOrder: option.displayOrder,
       });
     } else {
       this.optionForm.set(this.emptyOptionForm());
@@ -541,7 +720,7 @@ export class ModifiersPageComponent {
       nameKm: payload.nameKm.trim(),
       priceDelta: Number(payload.priceDelta) || 0,
       active: payload.active,
-      displayOrder: Number(payload.displayOrder) || 0
+      displayOrder: Number(payload.displayOrder) || 0,
     };
     const action = payload.id
       ? this.api.put(`/api/modifiers/options/${payload.id}`, request)
@@ -554,7 +733,7 @@ export class ModifiersPageComponent {
         this.loadGroups();
       },
       error: (err: any) => this.toast.error(err.error?.message || 'Failed to save option'),
-      complete: () => this.loading.set(false)
+      complete: () => this.loading.set(false),
     });
   }
 
@@ -565,7 +744,7 @@ export class ModifiersPageComponent {
         this.toast.success('Option deleted');
         this.loadGroups();
       },
-      error: (err: any) => this.toast.error(err.error?.message || 'Failed to delete option')
+      error: (err: any) => this.toast.error(err.error?.message || 'Failed to delete option'),
     });
   }
 }

@@ -6,9 +6,9 @@ import {
   computed,
   effect,
   inject,
-  signal
+  signal,
 } from '@angular/core';
-import { NgClass, NgFor, NgIf } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
@@ -27,7 +27,7 @@ import {
   APP_NAV_DOMAINS,
   APP_NAV_ITEMS,
   NavigationDomain,
-  NavigationItem
+  NavigationItem,
 } from '../navigation/navigation.config';
 
 interface SidebarGroup extends NavigationDomain {
@@ -38,23 +38,20 @@ type ShellRoleProfile = 'cashier' | 'manager' | 'admin';
 
 @Component({
   selector: 'app-shell',
-  standalone: true,
   imports: [
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
-    NgIf,
     NgClass,
-    NgFor,
     FormsModule,
     ToastContainerComponent,
     LoadingOverlayComponent,
     NotificationContainerComponent,
-    IconComponent
+    IconComponent,
   ],
   templateUrl: './app-shell.component.html',
   styleUrls: ['./app-shell.component.css'],
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppShellComponent implements OnDestroy {
   private router = inject(Router);
@@ -75,7 +72,7 @@ export class AppShellComponent implements OnDestroy {
   passwordForm = {
     currentPassword: '',
     newPassword: '',
-    confirmPassword: ''
+    confirmPassword: '',
   };
 
   permissionSet = computed(() => new Set(this.authSignal().user?.permissions || []));
@@ -101,39 +98,40 @@ export class AppShellComponent implements OnDestroy {
   readonly sidebarGroups = computed<SidebarGroup[]>(() => {
     // Add language signal dependency so sidebar updates on language change
     this.i18n.lang();
-    return this.getDomainOrder().flatMap((domainId) =>
-      APP_NAV_DOMAINS
-        .filter((domain) => domain.id === domainId)
-        .map((domain) => {
+    return this.getDomainOrder()
+      .flatMap(domainId =>
+        APP_NAV_DOMAINS.filter(domain => domain.id === domainId).map(domain => {
           const items = APP_NAV_ITEMS.filter(
-            (item) =>
-              item.domain === domain.id &&
-              item.status !== 'hidden' &&
-              this.canAccessItem(item)
+            item =>
+              item.domain === domain.id && item.status !== 'hidden' && this.canAccessItem(item)
           );
           return { ...domain, items };
         })
-    ).filter((domain) => domain.items.length > 0);
+      )
+      .filter(domain => domain.items.length > 0);
   });
 
   constructor() {
     this.api.get<any>('/api/settings/business').subscribe({
-      next: (res) => {
+      next: res => {
         this.businessSettings.set(res || { logoUrl: '' });
-      }
+      },
     });
 
-    effect(() => {
-      this.sidebarState.ensureGroups(
-        this.sidebarGroups().map((group) => ({
-          name: group.label,
-          defaultOpen: group.defaultOpen
-        }))
-      );
-      this.openActiveGroup();
-    }, { allowSignalWrites: true });
+    effect(
+      () => {
+        this.sidebarState.ensureGroups(
+          this.sidebarGroups().map(group => ({
+            name: group.label,
+            defaultOpen: group.defaultOpen,
+          }))
+        );
+        this.openActiveGroup();
+      },
+      { allowSignalWrites: true }
+    );
 
-    this.router.events.pipe(filter((event) => event instanceof NavigationEnd)).subscribe(() => {
+    this.router.events.pipe(filter(event => event instanceof NavigationEnd)).subscribe(() => {
       this.openActiveGroup();
     });
   }
@@ -143,12 +141,12 @@ export class AppShellComponent implements OnDestroy {
     if (this.isElevatedAdmin()) return true;
     // Also check if this permission maps to a role the user already has
     const roleMap: Record<string, string[]> = {
-      'EXPENSE_MANAGE': ['OWNER', 'ADMIN', 'MANAGER', 'ACCOUNTANT'],
-      'REPORT_VIEW': ['OWNER', 'ADMIN', 'MANAGER', 'ACCOUNTANT'],
-      'REPORTS_VIEW': ['OWNER', 'ADMIN', 'MANAGER', 'ACCOUNTANT'],
-      'SUPPLIER_MANAGE': ['OWNER', 'ADMIN', 'MANAGER'],
-      'PURCHASE_MANAGE': ['OWNER', 'ADMIN', 'MANAGER'],
-      'INVENTORY_MANAGE': ['OWNER', 'ADMIN', 'MANAGER'],
+      EXPENSE_MANAGE: ['OWNER', 'ADMIN', 'MANAGER', 'ACCOUNTANT'],
+      REPORT_VIEW: ['OWNER', 'ADMIN', 'MANAGER', 'ACCOUNTANT'],
+      REPORTS_VIEW: ['OWNER', 'ADMIN', 'MANAGER', 'ACCOUNTANT'],
+      SUPPLIER_MANAGE: ['OWNER', 'ADMIN', 'MANAGER'],
+      PURCHASE_MANAGE: ['OWNER', 'ADMIN', 'MANAGER'],
+      INVENTORY_MANAGE: ['OWNER', 'ADMIN', 'MANAGER'],
     };
     const roles = roleMap[permission];
     if (roles?.some(r => hasAuthRole(r))) return true;
@@ -187,7 +185,7 @@ export class AppShellComponent implements OnDestroy {
       paths: 'subset',
       queryParams: 'ignored',
       fragment: 'ignored',
-      matrixParams: 'ignored'
+      matrixParams: 'ignored',
     });
   }
 
@@ -215,14 +213,21 @@ export class AppShellComponent implements OnDestroy {
   private topNavNavigateTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly topNavNavigateDelayMs = 90;
 
-  navDropdownOpen() { return this.activeNavGroup() !== null; }
-  navGroupOpen(name: string) { return this.activeNavGroup() === name; }
+  navDropdownOpen() {
+    return this.activeNavGroup() !== null;
+  }
+  navGroupOpen(name: string) {
+    return this.activeNavGroup() === name;
+  }
   toggleNavGroup(name: string) {
     this.cancelPendingMenuNavigation();
     this.accountMenuOpen.set(false);
     this.activeNavGroup.set(this.activeNavGroup() === name ? null : name);
   }
-  closeNavDropdowns() { this.activeNavGroup.set(null); this.closeSidebarMobile(); }
+  closeNavDropdowns() {
+    this.activeNavGroup.set(null);
+    this.closeSidebarMobile();
+  }
   closeFloatingMenus() {
     this.activeNavGroup.set(null);
     this.accountMenuOpen.set(false);
@@ -267,7 +272,7 @@ export class AppShellComponent implements OnDestroy {
 
   toggleAccountMenu() {
     this.activeNavGroup.set(null);
-    this.accountMenuOpen.update((open) => !open);
+    this.accountMenuOpen.update(open => !open);
   }
 
   openProfileModal() {
@@ -297,35 +302,48 @@ export class AppShellComponent implements OnDestroy {
     if (this.passwordSaving()) {
       return;
     }
-    if (!this.passwordForm.currentPassword || !this.passwordForm.newPassword || !this.passwordForm.confirmPassword) {
+    if (
+      !this.passwordForm.currentPassword ||
+      !this.passwordForm.newPassword ||
+      !this.passwordForm.confirmPassword
+    ) {
       this.toast.error(this.t('shell.account.password_required', 'Fill in all password fields'));
       return;
     }
     if (this.passwordForm.newPassword.length < 8) {
-      this.toast.error(this.t('shell.account.password_min_length', 'New password must be at least 8 characters'));
+      this.toast.error(
+        this.t('shell.account.password_min_length', 'New password must be at least 8 characters')
+      );
       return;
     }
     if (this.passwordForm.newPassword !== this.passwordForm.confirmPassword) {
-      this.toast.error(this.t('shell.account.password_mismatch', 'New password and confirmation do not match'));
+      this.toast.error(
+        this.t('shell.account.password_mismatch', 'New password and confirmation do not match')
+      );
       return;
     }
 
     this.passwordSaving.set(true);
-    this.api.post<{ message?: string }>('/api/auth/change-password', {
-      currentPassword: this.passwordForm.currentPassword,
-      newPassword: this.passwordForm.newPassword
-    }).subscribe({
-      next: () => {
-        this.passwordSaving.set(false);
-        this.passwordModalOpen.set(false);
-        this.passwordForm = { currentPassword: '', newPassword: '', confirmPassword: '' };
-        this.toast.success(this.t('shell.account.password_changed', 'Password changed'));
-      },
-      error: (err) => {
-        this.passwordSaving.set(false);
-        this.toast.error(err?.error?.message || this.t('shell.account.password_change_failed', 'Failed to change password'));
-      }
-    });
+    this.api
+      .post<{ message?: string }>('/api/auth/change-password', {
+        currentPassword: this.passwordForm.currentPassword,
+        newPassword: this.passwordForm.newPassword,
+      })
+      .subscribe({
+        next: () => {
+          this.passwordSaving.set(false);
+          this.passwordModalOpen.set(false);
+          this.passwordForm = { currentPassword: '', newPassword: '', confirmPassword: '' };
+          this.toast.success(this.t('shell.account.password_changed', 'Password changed'));
+        },
+        error: err => {
+          this.passwordSaving.set(false);
+          this.toast.error(
+            err?.error?.message ||
+              this.t('shell.account.password_change_failed', 'Failed to change password')
+          );
+        },
+      });
   }
 
   logout() {
@@ -387,7 +405,10 @@ export class AppShellComponent implements OnDestroy {
     const name = this.authSignal().user?.fullName || '';
     const parts = name.trim().split(/\s+/).filter(Boolean);
     if (!parts.length) return 'U';
-    return parts.slice(0, 2).map((p) => p[0].toUpperCase()).join('');
+    return parts
+      .slice(0, 2)
+      .map(p => p[0].toUpperCase())
+      .join('');
   }
 
   primaryRoleLabel() {
@@ -409,9 +430,29 @@ export class AppShellComponent implements OnDestroy {
       case 'cashier':
         return ['sales', 'lists', 'reports', 'tools'];
       case 'manager':
-        return ['create', 'lists', 'sales', 'purchases', 'products', 'staff', 'accounting', 'reports', 'tools'];
+        return [
+          'create',
+          'lists',
+          'sales',
+          'purchases',
+          'products',
+          'staff',
+          'accounting',
+          'reports',
+          'tools',
+        ];
       default:
-        return ['create', 'lists', 'sales', 'purchases', 'products', 'staff', 'accounting', 'reports', 'tools'];
+        return [
+          'create',
+          'lists',
+          'sales',
+          'purchases',
+          'products',
+          'staff',
+          'accounting',
+          'reports',
+          'tools',
+        ];
     }
   }
 
@@ -420,10 +461,11 @@ export class AppShellComponent implements OnDestroy {
       return;
     }
     const active = APP_NAV_ITEMS.find(
-      (item) => this.isItemNavigable(item) && this.canAccessItem(item) && this.isItemActive(item.path!)
+      item =>
+        this.isItemNavigable(item) && this.canAccessItem(item) && this.isItemActive(item.path!)
     );
     if (active) {
-      const group = APP_NAV_DOMAINS.find((domain) => domain.id === active.domain);
+      const group = APP_NAV_DOMAINS.find(domain => domain.id === active.domain);
       if (group) {
         this.sidebarState.openGroupForRoute(group.label);
       }

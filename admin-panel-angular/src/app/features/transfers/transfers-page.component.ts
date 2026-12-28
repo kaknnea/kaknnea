@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { DatePipe, DecimalPipe, NgClass, NgFor, NgIf } from '@angular/common';
+import { DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -26,27 +26,38 @@ interface TransferRow {
   createdAt?: string | null;
 }
 
-interface StoreOption { id: number; name: string; }
-interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
+interface StoreOption {
+  id: number;
+  name: string;
+}
+interface TrackedProduct {
+  id: number;
+  nameEn: string;
+  stockUnitCode?: string;
+}
 
 @Component({
   selector: 'app-transfers-page',
-  standalone: true,
-  imports: [FormsModule, NgFor, NgIf, NgClass, IconComponent, DatePipe, DecimalPipe],
+  imports: [FormsModule, NgClass, IconComponent, DatePipe, DecimalPipe],
   template: `
     <div class="pos-page">
-
       <!-- Header -->
       <div class="pos-section">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="swap_horiz" size="1.2rem" ariaHidden="true"></app-icon> Logistics</div>
+            <div class="pos-label">
+              <app-icon name="swap_horiz" size="1.2rem" ariaHidden="true"></app-icon> Logistics
+            </div>
             <div class="pos-heading">Stock Transfers</div>
-            <div class="pos-subtitle">Move tracked products between stores while preserving stock-unit consistency.</div>
+            <div class="pos-subtitle">
+              Move tracked products between stores while preserving stock-unit consistency.
+            </div>
           </div>
           <div class="flex items-center gap-2">
             <div class="pos-tag">{{ transfers().length }} transfer(s)</div>
-            <button class="pos-secondary-button" (click)="load()"><app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> Refresh</button>
+            <button class="pos-secondary-button" (click)="load()">
+              <app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> Refresh
+            </button>
           </div>
         </div>
       </div>
@@ -64,26 +75,39 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
           <div>
             <label class="pos-label">From Store</label>
             <select class="pos-input" [(ngModel)]="fromStoreId">
-              <option *ngFor="let store of stores()" [ngValue]="store.id">{{ store.name }}</option>
+              @for (store of stores(); track store) {
+                <option [ngValue]="store.id">{{ store.name }}</option>
+              }
             </select>
           </div>
           <div>
             <label class="pos-label">To Store</label>
             <select class="pos-input" [(ngModel)]="toStoreId">
-              <option *ngFor="let store of stores()" [ngValue]="store.id">{{ store.name }}</option>
+              @for (store of stores(); track store) {
+                <option [ngValue]="store.id">{{ store.name }}</option>
+              }
             </select>
           </div>
         </div>
 
-        <div class="mt-3" *ngIf="sameStoreError">
-          <div class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-            Source and destination store must be different.
+        @if (sameStoreError) {
+          <div class="mt-3">
+            <div
+              class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+            >
+              Source and destination store must be different.
+            </div>
           </div>
-        </div>
+        }
 
         <div class="mt-4">
           <label class="pos-label">Reason / Notes</label>
-          <input class="pos-input" type="text" [(ngModel)]="notes" placeholder="e.g. Replenish branch store, seasonal adjustment" />
+          <input
+            class="pos-input"
+            type="text"
+            [(ngModel)]="notes"
+            placeholder="e.g. Replenish branch store, seasonal adjustment"
+          />
         </div>
 
         <!-- Line Staging -->
@@ -94,44 +118,76 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
           <div class="mt-3 grid gap-3 lg:grid-cols-[1fr_auto_auto]">
             <select class="pos-input" [(ngModel)]="stagingLine.productId">
               <option [ngValue]="null" disabled>Select product</option>
-              <option *ngFor="let product of trackedProducts()" [ngValue]="product.id">
-                {{ product.nameEn }} • {{ product.stockUnitCode || 'EACH' }}
-              </option>
+              @for (product of trackedProducts(); track product) {
+                <option [ngValue]="product.id">
+                  {{ product.nameEn }} • {{ product.stockUnitCode || 'EACH' }}
+                </option>
+              }
             </select>
-            <input class="pos-input w-24" type="number" min="1" [(ngModel)]="stagingLine.quantity" placeholder="Qty" />
-            <button class="pos-secondary-button" (click)="addLine()" [disabled]="!stagingLine.productId || stagingLine.quantity <= 0">
+            <input
+              class="pos-input w-24"
+              type="number"
+              min="1"
+              [(ngModel)]="stagingLine.quantity"
+              placeholder="Qty"
+            />
+            <button
+              class="pos-secondary-button"
+              (click)="addLine()"
+              [disabled]="!stagingLine.productId || stagingLine.quantity <= 0"
+            >
               <app-icon name="add" size="1rem" ariaHidden="true"></app-icon> Add Line
             </button>
           </div>
 
           <!-- Staged lines preview -->
-          <div class="mt-3 grid gap-2" *ngIf="pendingLines().length > 0">
-            <div *ngFor="let line of pendingLines(); let i = index" class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-              <div>
-                <span class="font-medium text-slate-900">{{ productName(line.productId) }}</span>
-                <span class="ml-2 text-xs text-slate-500">{{ productUnit(line.productId) }}</span>
-              </div>
-              <div class="flex items-center gap-3">
-                <span class="font-semibold text-slate-900">{{ line.quantity | number:'1.0-2' }}</span>
-                <button class="text-slate-400 hover:text-rose-500" (click)="removeLine(i)">
-                  <app-icon name="close" size="1rem" ariaHidden="true"></app-icon>
-                </button>
-              </div>
+          @if (pendingLines().length > 0) {
+            <div class="mt-3 grid gap-2">
+              @for (line of pendingLines(); track line; let i = $index) {
+                <div
+                  class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2"
+                >
+                  <div>
+                    <span class="font-medium text-slate-900">{{
+                      productName(line.productId)
+                    }}</span>
+                    <span class="ml-2 text-xs text-slate-500">{{
+                      productUnit(line.productId)
+                    }}</span>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="font-semibold text-slate-900">{{
+                      line.quantity | number: '1.0-2'
+                    }}</span>
+                    <button class="text-slate-400 hover:text-rose-500" (click)="removeLine(i)">
+                      <app-icon name="close" size="1rem" ariaHidden="true"></app-icon>
+                    </button>
+                  </div>
+                </div>
+              }
             </div>
-          </div>
+          }
 
-          <div class="mt-3 rounded-xl border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-400" *ngIf="pendingLines().length === 0">
-            No transfer lines staged. Select a product and click "Add Line".
-          </div>
+          @if (pendingLines().length === 0) {
+            <div
+              class="mt-3 rounded-xl border border-dashed border-slate-300 px-4 py-5 text-center text-sm text-slate-400"
+            >
+              No transfer lines staged. Select a product and click "Add Line".
+            </div>
+          }
         </div>
 
         <div class="mt-4 flex items-center gap-3">
-          <button class="pos-button"
+          <button
+            class="pos-button"
             (click)="create()"
-            [disabled]="sameStoreError || pendingLines().length === 0">
+            [disabled]="sameStoreError || pendingLines().length === 0"
+          >
             <app-icon name="send" size="1rem" ariaHidden="true"></app-icon> Create Transfer
           </button>
-          <button class="pos-secondary-button" (click)="clearForm()" *ngIf="pendingLines().length > 0">Clear</button>
+          @if (pendingLines().length > 0) {
+            <button class="pos-secondary-button" (click)="clearForm()">Clear</button>
+          }
         </div>
       </div>
 
@@ -159,71 +215,99 @@ interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
-              <tr *ngFor="let transfer of transfers()" class="align-middle hover:bg-slate-50">
-                <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-900">
-                  {{ transfer.transferNumber || ('TRF-' + transfer.id) }}
-                </td>
-                <td class="px-4 py-3">
-                  <div class="font-medium text-slate-900">{{ transfer.fromStoreName || ('Store #' + transfer.fromStoreId) }}</div>
-                  <div class="flex items-center gap-1 text-xs text-slate-500">
-                    <app-icon name="arrow_forward" size="0.85rem" ariaHidden="true"></app-icon>
-                    {{ transfer.toStoreName || ('Store #' + transfer.toStoreId) }}
-                  </div>
-                </td>
-                <td class="px-4 py-3 text-slate-500">
-                  <div *ngFor="let line of transfer.lines" class="text-xs">
-                    {{ line.productNameEn || ('Product #' + line.productId) }}
-                    <span class="font-semibold text-slate-700"> × {{ line.quantity | number:'1.0-2' }}</span>
-                    <span class="text-slate-400"> {{ line.stockUnitCode || 'EACH' }}</span>
-                  </div>
-                  <div *ngIf="!transfer.lines?.length" class="text-slate-400">—</div>
-                </td>
-                <td class="px-4 py-3 text-xs text-slate-500">{{ transfer.notes || '—' }}</td>
-                <td class="px-4 py-3">
-                  <span class="pos-pill" [ngClass]="transferStatusClass(transfer.status)">{{ transfer.status }}</span>
-                </td>
-                <td class="px-4 py-3 text-xs text-slate-500">
-                  {{ transfer.createdAt ? (transfer.createdAt | date:'d MMM y, HH:mm') : '—' }}
-                </td>
-                <td class="px-4 py-3 text-xs text-slate-500">
-                  {{ transfer.completedAt ? (transfer.completedAt | date:'d MMM y, HH:mm') : '—' }}
-                </td>
-                <td class="px-4 py-3">
-                  <div class="flex justify-end gap-2">
-                    <button
-                      class="pos-button min-h-0 px-3 py-1.5 text-xs"
-                      (click)="complete(transfer.id)"
-                      *ngIf="transfer.status === 'DRAFT'">
-                      Complete
-                    </button>
-                    <button
-                      class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
-                      (click)="cancel(transfer.id)"
-                      *ngIf="transfer.status === 'DRAFT'">
-                      Cancel
-                    </button>
-                    <span *ngIf="transfer.status === 'COMPLETED'" class="text-xs text-slate-400">Done</span>
-                    <span *ngIf="transfer.status === 'CANCELLED'" class="text-xs text-slate-400">Cancelled</span>
-                  </div>
-                </td>
-              </tr>
-              <tr *ngIf="!transfers().length">
-                <td colspan="8" class="px-4 py-8 text-center text-sm text-slate-400">No stock transfers found.</td>
-              </tr>
+              @for (transfer of transfers(); track transfer) {
+                <tr class="align-middle hover:bg-slate-50">
+                  <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-900">
+                    {{ transfer.transferNumber || 'TRF-' + transfer.id }}
+                  </td>
+                  <td class="px-4 py-3">
+                    <div class="font-medium text-slate-900">
+                      {{ transfer.fromStoreName || 'Store #' + transfer.fromStoreId }}
+                    </div>
+                    <div class="flex items-center gap-1 text-xs text-slate-500">
+                      <app-icon name="arrow_forward" size="0.85rem" ariaHidden="true"></app-icon>
+                      {{ transfer.toStoreName || 'Store #' + transfer.toStoreId }}
+                    </div>
+                  </td>
+                  <td class="px-4 py-3 text-slate-500">
+                    @for (line of transfer.lines; track line) {
+                      <div class="text-xs">
+                        {{ line.productNameEn || 'Product #' + line.productId }}
+                        <span class="font-semibold text-slate-700">
+                          × {{ line.quantity | number: '1.0-2' }}</span
+                        >
+                        <span class="text-slate-400"> {{ line.stockUnitCode || 'EACH' }}</span>
+                      </div>
+                    }
+                    @if (!transfer.lines?.length) {
+                      <div class="text-slate-400">—</div>
+                    }
+                  </td>
+                  <td class="px-4 py-3 text-xs text-slate-500">{{ transfer.notes || '—' }}</td>
+                  <td class="px-4 py-3">
+                    <span class="pos-pill" [ngClass]="transferStatusClass(transfer.status)">{{
+                      transfer.status
+                    }}</span>
+                  </td>
+                  <td class="px-4 py-3 text-xs text-slate-500">
+                    {{ transfer.createdAt ? (transfer.createdAt | date: 'd MMM y, HH:mm') : '—' }}
+                  </td>
+                  <td class="px-4 py-3 text-xs text-slate-500">
+                    {{
+                      transfer.completedAt ? (transfer.completedAt | date: 'd MMM y, HH:mm') : '—'
+                    }}
+                  </td>
+                  <td class="px-4 py-3">
+                    <div class="flex justify-end gap-2">
+                      @if (transfer.status === 'DRAFT') {
+                        <button
+                          class="pos-button min-h-0 px-3 py-1.5 text-xs"
+                          (click)="complete(transfer.id)"
+                        >
+                          Complete
+                        </button>
+                      }
+                      @if (transfer.status === 'DRAFT') {
+                        <button
+                          class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
+                          (click)="cancel(transfer.id)"
+                        >
+                          Cancel
+                        </button>
+                      }
+                      @if (transfer.status === 'COMPLETED') {
+                        <span class="text-xs text-slate-400">Done</span>
+                      }
+                      @if (transfer.status === 'CANCELLED') {
+                        <span class="text-xs text-slate-400">Cancelled</span>
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+              @if (!transfers().length) {
+                <tr>
+                  <td colspan="8" class="px-4 py-8 text-center text-sm text-slate-400">
+                    No stock transfers found.
+                  </td>
+                </tr>
+              }
             </tbody>
           </table>
         </div>
       </div>
     </div>
   `,
-  styles: [`
-    .section-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-    }
-  `]
+  styles: [
+    `
+      .section-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+      }
+    `,
+  ],
 })
 export class TransfersPageComponent {
   private api = inject(ApiService);
@@ -240,7 +324,9 @@ export class TransfersPageComponent {
   stagingLine: { productId: number | null; quantity: number } = { productId: null, quantity: 1 };
   pendingLines = signal<{ productId: number; quantity: number }[]>([]);
 
-  get sameStoreError(): boolean { return this.fromStoreId === this.toStoreId; }
+  get sameStoreError(): boolean {
+    return this.fromStoreId === this.toStoreId;
+  }
 
   constructor() {
     this.load();
@@ -250,25 +336,25 @@ export class TransfersPageComponent {
 
   load(): void {
     this.api.get<TransferRow[]>('/api/inventory/transfers').subscribe({
-      next: (res) => this.transfers.set(res || []),
-      error: (err) => this.toast.error(err.error?.message || 'Failed to load transfers')
+      next: res => this.transfers.set(res || []),
+      error: err => this.toast.error(err.error?.message || 'Failed to load transfers'),
     });
   }
 
   loadProducts(): void {
     this.api.get<TrackedProduct[]>('/api/products/inventory-catalog').subscribe({
-      next: (res) => {
+      next: res => {
         this.trackedProducts.set(res || []);
         if (!this.stagingLine.productId && res?.length) {
           this.stagingLine.productId = res[0].id;
         }
-      }
+      },
     });
   }
 
   loadStores(): void {
     this.api.get<StoreOption[]>('/api/stores').subscribe({
-      next: (res) => {
+      next: res => {
         const stores = res?.length ? res : [{ id: 1, name: 'Main Store' }];
         this.stores.set(stores);
         if (stores.length >= 2) {
@@ -279,7 +365,7 @@ export class TransfersPageComponent {
           this.toStoreId = stores[0].id;
         }
       },
-      error: () => this.stores.set([{ id: 1, name: 'Main Store' }])
+      error: () => this.stores.set([{ id: 1, name: 'Main Store' }]),
     });
   }
 
@@ -287,7 +373,7 @@ export class TransfersPageComponent {
     if (!this.stagingLine.productId || this.stagingLine.quantity <= 0) return;
     this.pendingLines.update(lines => [
       ...lines,
-      { productId: this.stagingLine.productId!, quantity: Number(this.stagingLine.quantity) }
+      { productId: this.stagingLine.productId!, quantity: Number(this.stagingLine.quantity) },
     ]);
     this.stagingLine = { productId: this.stagingLine.productId, quantity: 1 };
   }
@@ -315,7 +401,7 @@ export class TransfersPageComponent {
       fromStoreId: this.fromStoreId,
       toStoreId: this.toStoreId,
       notes: this.notes?.trim() || null,
-      lines: this.pendingLines().map(l => ({ productId: l.productId, quantity: l.quantity }))
+      lines: this.pendingLines().map(l => ({ productId: l.productId, quantity: l.quantity })),
     };
     this.api.post('/api/inventory/transfers', payload).subscribe({
       next: () => {
@@ -323,7 +409,7 @@ export class TransfersPageComponent {
         this.clearForm();
         this.load();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to create transfer')
+      error: err => this.toast.error(err.error?.message || 'Failed to create transfer'),
     });
   }
 
@@ -334,7 +420,7 @@ export class TransfersPageComponent {
         this.toast.success('Transfer completed');
         this.load();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to complete transfer')
+      error: err => this.toast.error(err.error?.message || 'Failed to complete transfer'),
     });
   }
 
@@ -345,7 +431,7 @@ export class TransfersPageComponent {
         this.toast.success('Transfer cancelled');
         this.load();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to cancel transfer')
+      error: err => this.toast.error(err.error?.message || 'Failed to cancel transfer'),
     });
   }
 
@@ -359,10 +445,14 @@ export class TransfersPageComponent {
 
   transferStatusClass(status?: string): string {
     switch ((status || '').toUpperCase()) {
-      case 'DRAFT': return 'pos-pill-warning';
-      case 'COMPLETED': return 'pos-pill-success';
-      case 'CANCELLED': return 'pos-pill-danger';
-      default: return 'pos-pill-muted';
+      case 'DRAFT':
+        return 'pos-pill-warning';
+      case 'COMPLETED':
+        return 'pos-pill-success';
+      case 'CANCELLED':
+        return 'pos-pill-danger';
+      default:
+        return 'pos-pill-muted';
     }
   }
 }

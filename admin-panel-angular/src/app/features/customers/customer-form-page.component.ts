@@ -7,10 +7,9 @@ import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
 @Component({
-  selector: 'app-customer-form-page',
-  standalone: true,
-  imports: [FormsModule, RouterLink, IconComponent],
-  template: `
+    selector: 'app-customer-form-page',
+    imports: [FormsModule, RouterLink, IconComponent],
+    template: `
     <div class="pos-page animate-slideUp customer-form-page">
       <div class="pos-section customer-form-shell">
         <div class="customer-form-header">
@@ -112,7 +111,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       </div>
     </div>
   `,
-  styles: [`
+    styles: [`
     .customer-form-page {
       max-width: 1180px;
       margin: 0 auto;

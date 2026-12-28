@@ -167,6 +167,8 @@ public class SettingsService {
             if (h.phone() != null) resp.setPhone(h.phone());
             if (h.footer() != null) resp.setReceiptFooter(h.footer());
             resp.setTaxIdLine(h.taxIdLine());
+            resp.setWifiName(h.wifiName());
+            resp.setWifiPassword(h.wifiPassword());
         }
         return resp;
     }
@@ -255,6 +257,8 @@ public class SettingsService {
         resp.setLogoUrl(settings.getLogoUrl());
         resp.setAddress(settings.getAddress());
         resp.setPhone(settings.getPhone());
+        resp.setWifiName(settings.getWifiName());
+        resp.setWifiPassword(settings.getWifiPassword());
         resp.setTaxRate(settings.getTaxRate());
         resp.setCurrency(settings.getCurrency());
         resp.setReceiptFooter(settings.getReceiptFooter());
@@ -271,6 +275,8 @@ public class SettingsService {
         resp.setLogoUrl(settings.getLogoUrl());
         resp.setAddress(settings.getAddress());
         resp.setPhone(settings.getPhone());
+        resp.setWifiName(settings.getWifiName());
+        resp.setWifiPassword(settings.getWifiPassword());
         resp.setTaxRate(settings.getTaxRate());
         resp.setCurrency(settings.getCurrency());
         resp.setReceiptFooter(settings.getReceiptFooter());
@@ -376,6 +382,8 @@ public class SettingsService {
         response.setPhone(settings.getPhone());
         response.setWebsite(settings.getWebsite());
         response.setReceiptFooter(settings.getReceiptFooter());
+        response.setWifiName(settings.getWifiName());
+        response.setWifiPassword(settings.getWifiPassword());
         response.setKhqrImageUrl(settings.getKhqrImageUrl());
         response.setMenuBaseUrl(settings.getMenuBaseUrl());
         return response;
@@ -393,6 +401,8 @@ public class SettingsService {
         settings.setPhone(request.getPhone());
         settings.setWebsite(request.getWebsite());
         settings.setReceiptFooter(request.getReceiptFooter());
+        settings.setWifiName(request.getWifiName());
+        settings.setWifiPassword(request.getWifiPassword());
         settings.setKhqrImageUrl(request.getKhqrImageUrl());
         settings.setMenuBaseUrl(request.getMenuBaseUrl());
         repository.save(settings);

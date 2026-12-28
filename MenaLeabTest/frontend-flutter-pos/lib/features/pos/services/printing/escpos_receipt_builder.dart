@@ -587,6 +587,18 @@ class EscPosReceiptBuilder {
           role: PrintTextRole.footer,
           roleSize: base.footer);
     }
+    if (receipt.wifiName != null) {
+      line('${labels.wifiNetwork}: ${receipt.wifiName}',
+          align: PosAlign.center,
+          role: PrintTextRole.footer,
+          roleSize: base.footer);
+    }
+    if (receipt.wifiPassword != null) {
+      line('${labels.wifiPassword}: ${receipt.wifiPassword}',
+          align: PosAlign.center,
+          role: PrintTextRole.footer,
+          roleSize: base.footer);
+    }
     return bytes;
   }
 }

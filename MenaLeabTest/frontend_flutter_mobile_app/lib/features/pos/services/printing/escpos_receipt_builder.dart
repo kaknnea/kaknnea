@@ -51,8 +51,11 @@ const int kRasterBandRows = 128;
 
 /// `GS v 0` for [image], emitted as [kRasterBandRows]-row bands. The width
 /// must already be a multiple of 8 (the renderer guarantees 384/576 dots).
-List<int> bandedImageRaster(Generator generator, img.Image image,
-    {PosAlign align = PosAlign.center}) {
+List<int> bandedImageRaster(
+  Generator generator,
+  img.Image image, {
+  PosAlign align = PosAlign.center,
+}) {
   final bytes = <int>[];
   for (var y = 0; y < image.height; y += kRasterBandRows) {
     final h = (image.height - y) < kRasterBandRows
@@ -61,8 +64,13 @@ List<int> bandedImageRaster(Generator generator, img.Image image,
     final band = (y == 0 && h == image.height)
         ? image
         : img.copyCrop(image, x: 0, y: y, width: image.width, height: h);
-    bytes.addAll(generator.imageRaster(band,
-        align: align, imageFn: PosImageFn.bitImageRaster));
+    bytes.addAll(
+      generator.imageRaster(
+        band,
+        align: align,
+        imageFn: PosImageFn.bitImageRaster,
+      ),
+    );
   }
   return bytes;
 }
@@ -657,6 +665,22 @@ class EscPosReceiptBuilder {
     if (receipt.website != null && receipt.website!.isNotEmpty) {
       line(
         receipt.website!,
+        align: PosAlign.center,
+        role: PrintTextRole.footer,
+        roleSize: base.footer,
+      );
+    }
+    if (receipt.wifiName != null) {
+      line(
+        '${labels.wifiNetwork}: ${receipt.wifiName}',
+        align: PosAlign.center,
+        role: PrintTextRole.footer,
+        roleSize: base.footer,
+      );
+    }
+    if (receipt.wifiPassword != null) {
+      line(
+        '${labels.wifiPassword}: ${receipt.wifiPassword}',
         align: PosAlign.center,
         role: PrintTextRole.footer,
         roleSize: base.footer,

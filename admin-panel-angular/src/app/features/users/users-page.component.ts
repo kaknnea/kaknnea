@@ -1,26 +1,29 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NgFor, NgIf } from '@angular/common';
+
 import { ApiService } from '../../core/services/api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'app-users-page',
-  standalone: true,
-  imports: [FormsModule, NgFor, NgIf, IconComponent],
+  imports: [FormsModule, IconComponent],
   template: `
     <div class="pos-page animate-slideUp">
       <div class="pos-section">
         <div class="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div class="pos-label"><app-icon name="badge" size="1.2rem" ariaHidden="true"></app-icon> Access</div>
+            <div class="pos-label">
+              <app-icon name="badge" size="1.2rem" ariaHidden="true"></app-icon> Access
+            </div>
             <div class="pos-heading">Users & Roles</div>
             <div class="pos-subtitle">Create staff accounts and control operational access.</div>
           </div>
           <div class="flex gap-2">
             <div class="pos-tag">{{ users().length }} users</div>
-            <button class="pos-secondary-button" (click)="load()"><app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> Refresh</button>
+            <button class="pos-secondary-button" (click)="load()">
+              <app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> Refresh
+            </button>
           </div>
         </div>
       </div>
@@ -32,7 +35,9 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
               <div class="pos-label">User Form</div>
               <div class="text-lg font-semibold text-slate-900">Create staff account</div>
             </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="resetForm()">Reset</button>
+            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="resetForm()">
+              Reset
+            </button>
           </div>
 
           <div class="mt-4 grid gap-3">
@@ -46,12 +51,19 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
             </div>
             <div>
               <label class="pos-label">Password</label>
-              <input class="pos-input" placeholder="••••••••" type="password" [(ngModel)]="form.password" />
+              <input
+                class="pos-input"
+                placeholder="••••••••"
+                type="password"
+                [(ngModel)]="form.password"
+              />
             </div>
             <div>
               <label class="pos-label">Role</label>
               <select class="pos-input" [(ngModel)]="form.role">
-                <option *ngFor="let role of roles()" [value]="role.name">{{ role.name }}</option>
+                @for (role of roles(); track role) {
+                  <option [value]="role.name">{{ role.name }}</option>
+                }
               </select>
             </div>
           </div>
@@ -70,38 +82,63 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
               <div class="pos-label">User Directory</div>
               <div class="text-lg font-semibold text-slate-900">Current active accounts</div>
             </div>
-            <input class="pos-input !min-h-0 w-64 px-3 py-2" placeholder="Search user" [(ngModel)]="query" />
+            <input
+              class="pos-input !min-h-0 w-64 px-3 py-2"
+              placeholder="Search user"
+              [(ngModel)]="query"
+            />
           </div>
 
-          <div *ngIf="filteredUsers().length === 0" class="mt-6 flex flex-col items-center justify-center py-12 text-center">
-            <div class="text-5xl opacity-30"><app-icon name="groups" size="5rem" ariaHidden="true"></app-icon></div>
-            <div class="mt-3 text-sm font-semibold text-slate-600">No users found</div>
-            <div class="text-xs text-slate-400">Create your first staff account using the form.</div>
-          </div>
-
-          <div class="mt-4 grid gap-3" *ngIf="filteredUsers().length > 0">
-            <div *ngFor="let user of filteredUsers()" class="rounded-2xl border border-slate-200 bg-white/80 p-4">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div class="font-semibold text-slate-900">{{ user.fullName }}</div>
-                  <div class="text-sm text-slate-500">{{ user.email }}</div>
-                  <div class="mt-2 flex flex-wrap gap-1">
-                    <span *ngFor="let role of (user.roles || [])" class="pos-tag border-slate-200 bg-slate-50 text-slate-700">{{ role }}</span>
-                  </div>
-                </div>
-                <div class="flex flex-col items-end gap-2">
-                  <span class="pos-pill" [ngClass]="user.active ? 'pos-pill-success' : 'pos-pill-danger'">{{ user.active ? 'Active' : 'Disabled' }}</span>
-                  <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="toggleStatus(user)">
-                    {{ user.active ? 'Disable' : 'Enable' }}
-                  </button>
-                </div>
+          @if (filteredUsers().length === 0) {
+            <div class="mt-6 flex flex-col items-center justify-center py-12 text-center">
+              <div class="text-5xl opacity-30">
+                <app-icon name="groups" size="5rem" ariaHidden="true"></app-icon>
+              </div>
+              <div class="mt-3 text-sm font-semibold text-slate-600">No users found</div>
+              <div class="text-xs text-slate-400">
+                Create your first staff account using the form.
               </div>
             </div>
-          </div>
+          }
+
+          @if (filteredUsers().length > 0) {
+            <div class="mt-4 grid gap-3">
+              @for (user of filteredUsers(); track user) {
+                <div class="rounded-2xl border border-slate-200 bg-white/80 p-4">
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div class="font-semibold text-slate-900">{{ user.fullName }}</div>
+                      <div class="text-sm text-slate-500">{{ user.email }}</div>
+                      <div class="mt-2 flex flex-wrap gap-1">
+                        @for (role of user.roles || []; track role) {
+                          <span class="pos-tag border-slate-200 bg-slate-50 text-slate-700">{{
+                            role
+                          }}</span>
+                        }
+                      </div>
+                    </div>
+                    <div class="flex flex-col items-end gap-2">
+                      <span
+                        class="pos-pill"
+                        [ngClass]="user.active ? 'pos-pill-success' : 'pos-pill-danger'"
+                        >{{ user.active ? 'Active' : 'Disabled' }}</span
+                      >
+                      <button
+                        class="pos-secondary-button min-h-0 px-3 py-2"
+                        (click)="toggleStatus(user)"
+                      >
+                        {{ user.active ? 'Disable' : 'Enable' }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
         </div>
       </div>
     </div>
-  `
+  `,
 })
 export class UsersPageComponent {
   private api = inject(ApiService);
@@ -115,7 +152,9 @@ export class UsersPageComponent {
     const q = this.query.trim().toLowerCase();
     if (!q) return this.users();
     return this.users().filter(user =>
-      [user.fullName, user.email, ...(user.roles || [])].some((value: string) => (value || '').toLowerCase().includes(q))
+      [user.fullName, user.email, ...(user.roles || [])].some((value: string) =>
+        (value || '').toLowerCase().includes(q)
+      )
     );
   });
 
@@ -125,15 +164,15 @@ export class UsersPageComponent {
 
   load() {
     this.api.get<any[]>('/api/users').subscribe({
-      next: (res) => this.users.set(res || []),
-      error: (err) => this.toast.error(err.error?.message || 'Failed to load users')
+      next: res => this.users.set(res || []),
+      error: err => this.toast.error(err.error?.message || 'Failed to load users'),
     });
     this.api.get<any[]>('/api/roles').subscribe({
-      next: (res) => {
+      next: res => {
         this.roles.set(res || []);
         if (!this.form.role && res?.length) this.form.role = res[0].name;
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to load roles')
+      error: err => this.toast.error(err.error?.message || 'Failed to load roles'),
     });
   }
 
@@ -150,7 +189,7 @@ export class UsersPageComponent {
       email: this.form.email.trim(),
       fullName: this.form.fullName.trim(),
       password: this.form.password,
-      roles: [this.form.role]
+      roles: [this.form.role],
     };
     this.api.post('/api/users', payload).subscribe({
       next: () => {
@@ -158,7 +197,7 @@ export class UsersPageComponent {
         this.resetForm();
         this.load();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to create user')
+      error: err => this.toast.error(err.error?.message || 'Failed to create user'),
     });
   }
 
@@ -168,7 +207,7 @@ export class UsersPageComponent {
         this.toast.success(user.active ? 'User disabled' : 'User enabled');
         this.load();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to update user status')
+      error: err => this.toast.error(err.error?.message || 'Failed to update user status'),
     });
   }
 }

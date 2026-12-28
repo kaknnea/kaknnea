@@ -1,5 +1,6 @@
 package com.kaknnea.pos.service;
 
+import com.kaknnea.pos.domain.Device;
 import com.kaknnea.pos.domain.Register;
 import com.kaknnea.pos.domain.Store;
 import com.kaknnea.pos.dto.RegisterDtos;
@@ -11,6 +12,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class RegisterService {
@@ -62,7 +66,20 @@ public class RegisterService {
                     ? registerRepository.findAllByOrderByStoreIdAscCodeAsc()
                     : registerRepository.findByStoreIdOrderByCodeAsc(storeId);
         }
-        return rows.stream().map(this::toResponse).toList();
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> registerIds = rows.stream().map(Register::getId).collect(Collectors.toSet());
+        Set<Long> inUse = shiftRepository.findByRegisterIdInAndStatusIn(registerIds, ShiftResolver.ACTIVE_STATUSES)
+                .stream()
+                .map(shift -> shift.getRegister().getId())
+                .collect(Collectors.toSet());
+        Map<Long, Device> devicesByRegister = deviceRepository == null
+                ? Map.of()
+                : deviceRepository.findAllByRegisterIdIn(registerIds).stream()
+                        .collect(Collectors.toMap(device -> device.getRegister().getId(), device -> device));
+        return rows.stream().map(register -> toResponse(register, inUse.contains(register.getId()),
+                devicesByRegister.get(register.getId()))).toList();
     }
 
     @Transactional
@@ -231,6 +248,11 @@ public class RegisterService {
     }
 
     private RegisterDtos.RegisterResponse toResponse(Register register) {
+        Device device = deviceRepository == null ? null : deviceRepository.findByRegisterId(register.getId()).orElse(null);
+        return toResponse(register, isInUse(register.getId()), device);
+    }
+
+    private RegisterDtos.RegisterResponse toResponse(Register register, boolean inUse, Device device) {
         RegisterDtos.RegisterResponse r = new RegisterDtos.RegisterResponse();
         r.setId(register.getId());
         r.setStoreId(register.getStore().getId());
@@ -238,13 +260,11 @@ public class RegisterService {
         r.setCode(register.getCode());
         r.setName(register.getName());
         r.setActive(register.isActive());
-        r.setInUse(isInUse(register.getId()));
-        if (deviceRepository != null) {
-            deviceRepository.findByRegisterId(register.getId()).ifPresent(device -> {
-                r.setBoundDeviceId(device.getId());
-                r.setBoundDeviceName(device.getName());
-                r.setBoundTerminalId(device.getTerminalId());
-            });
+        r.setInUse(inUse);
+        if (device != null) {
+            r.setBoundDeviceId(device.getId());
+            r.setBoundDeviceName(device.getName());
+            r.setBoundTerminalId(device.getTerminalId());
         }
         return r;
     }

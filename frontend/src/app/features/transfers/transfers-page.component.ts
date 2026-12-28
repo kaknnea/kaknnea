@@ -1,12 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NgFor } from '@angular/common';
+
 import { ApiService } from '../../core/services/api.service';
 
 @Component({
   selector: 'app-transfers-page',
-  standalone: true,
-  imports: [FormsModule, NgFor],
+  imports: [FormsModule],
   template: `
     <div class="pos-page">
       <div class="pos-panel">
@@ -14,9 +13,24 @@ import { ApiService } from '../../core/services/api.service';
         <div class="pos-heading">Stock Transfers</div>
         <div class="pos-subtitle">Move stock between stores and finalize transfers.</div>
         <div class="mt-4 grid gap-3 md:grid-cols-3">
-          <input class="pos-input" placeholder="From Store ID" type="number" [(ngModel)]="form.fromStoreId" />
-          <input class="pos-input" placeholder="To Store ID" type="number" [(ngModel)]="form.toStoreId" />
-          <input class="pos-input" placeholder="Product ID" type="number" [(ngModel)]="line.productId" />
+          <input
+            class="pos-input"
+            placeholder="From Store ID"
+            type="number"
+            [(ngModel)]="form.fromStoreId"
+          />
+          <input
+            class="pos-input"
+            placeholder="To Store ID"
+            type="number"
+            [(ngModel)]="form.toStoreId"
+          />
+          <input
+            class="pos-input"
+            placeholder="Product ID"
+            type="number"
+            [(ngModel)]="line.productId"
+          />
           <input class="pos-input" placeholder="Qty" type="number" [(ngModel)]="line.quantity" />
         </div>
         <div class="mt-4 flex gap-2">
@@ -31,20 +45,28 @@ import { ApiService } from '../../core/services/api.service';
             <div class="pos-label">Transfers</div>
             <div class="text-lg font-semibold text-slate-900">Recent requests</div>
           </div>
-          <div class="pos-pill border-slate-200 bg-slate-50 text-slate-600">{{ transfers().length }} transfers</div>
+          <div class="pos-pill border-slate-200 bg-slate-50 text-slate-600">
+            {{ transfers().length }} transfers
+          </div>
         </div>
         <div class="mt-4 pos-list">
-          <div *ngFor="let t of transfers()" class="pos-list-item">
-            <div>
-              <div class="font-semibold text-slate-900">Transfer #{{ t.id }} - {{ t.status }}</div>
-              <div class="text-xs text-slate-500">{{ t.fromStoreId }} -> {{ t.toStoreId }}</div>
+          @for (t of transfers(); track t) {
+            <div class="pos-list-item">
+              <div>
+                <div class="font-semibold text-slate-900">
+                  Transfer #{{ t.id }} - {{ t.status }}
+                </div>
+                <div class="text-xs text-slate-500">{{ t.fromStoreId }} -> {{ t.toStoreId }}</div>
+              </div>
+              <button class="pos-secondary-button min-h-[40px] px-3" (click)="complete(t.id)">
+                Complete
+              </button>
             </div>
-            <button class="pos-secondary-button min-h-[40px] px-3" (click)="complete(t.id)">Complete</button>
-          </div>
+          }
         </div>
       </div>
     </div>
-  `
+  `,
 })
 export class TransfersPageComponent {
   private api = inject(ApiService);

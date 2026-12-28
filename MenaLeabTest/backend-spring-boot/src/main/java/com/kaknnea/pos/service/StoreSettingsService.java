@@ -283,6 +283,12 @@ public class StoreSettingsService {
                         }
                         return text.toUpperCase(java.util.Locale.ROOT);
                     }
+                    if (key == SettingKey.WIFI_NAME || key == SettingKey.WIFI_PASSWORD) {
+                        if (text.length() > 255) {
+                            throw new ApiException(key.key + " is longer than 255 characters");
+                        }
+                        return text;
+                    }
                     int max = key == SettingKey.PHONE ? 50 : 255;
                     if (text.length() > max) {
                         throw new ApiException(key.key + " is longer than " + max + " characters");

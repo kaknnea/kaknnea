@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -9,15 +8,19 @@ import { CurrencyFormValue } from './settings.models';
 
 @Component({
   selector: 'app-settings-currency-form-page',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, IconComponent],
+  imports: [FormsModule, RouterLink, IconComponent],
   template: `
     <section class="settings-domain-card">
       <div class="settings-domain-card-header">
         <div>
-          <div class="pos-label"><app-icon name="attach_money" size="1rem" ariaHidden="true"></app-icon> Monetary setup</div>
+          <div class="pos-label">
+            <app-icon name="attach_money" size="1rem" ariaHidden="true"></app-icon> Monetary setup
+          </div>
           <div class="pos-heading">{{ isEdit() ? 'Edit Currency' : 'New Currency' }}</div>
-          <div class="pos-subtitle">Create or update currency masters used by POS defaults, suppliers, pricing, and reporting.</div>
+          <div class="pos-subtitle">
+            Create or update currency masters used by POS defaults, suppliers, pricing, and
+            reporting.
+          </div>
         </div>
         <a class="pos-secondary-button" routerLink="/settings/currencies">Back to currencies</a>
       </div>
@@ -38,7 +41,12 @@ import { CurrencyFormValue } from './settings.models';
           </div>
           <div>
             <label class="pos-label">Exchange Rate</label>
-            <input class="pos-input" type="number" step="0.000001" [(ngModel)]="form.exchangeRate" />
+            <input
+              class="pos-input"
+              type="number"
+              step="0.000001"
+              [(ngModel)]="form.exchangeRate"
+            />
           </div>
           <div>
             <label class="pos-label">Display Order</label>
@@ -58,13 +66,15 @@ import { CurrencyFormValue } from './settings.models';
 
         <div class="mt-6 flex flex-wrap gap-3">
           <button class="pos-button" [disabled]="saving()" (click)="save(false)">Save</button>
-          <button class="pos-secondary-button" [disabled]="saving()" (click)="save(true)">Save & Back</button>
+          <button class="pos-secondary-button" [disabled]="saving()" (click)="save(true)">
+            Save & Back
+          </button>
           <a class="pos-secondary-button" routerLink="/settings/currencies">Cancel</a>
         </div>
       </div>
     </section>
   `,
-  styleUrls: ['./settings-shared.css']
+  styleUrls: ['./settings-shared.css'],
 })
 export class SettingsCurrencyFormPageComponent {
   private settings = inject(SettingsDataService);
@@ -81,7 +91,7 @@ export class SettingsCurrencyFormPageComponent {
     exchangeRate: 1,
     displayOrder: 10,
     defaultCurrency: false,
-    active: true
+    active: true,
   };
 
   constructor() {
@@ -89,8 +99,8 @@ export class SettingsCurrencyFormPageComponent {
     if (id) {
       this.isEdit.set(true);
       this.settings.getCurrency(id).subscribe({
-        next: (res) => this.form = { ...res },
-        error: err => this.toast.error(err?.error?.message || 'Failed to load currency')
+        next: res => (this.form = { ...res }),
+        error: err => this.toast.error(err?.error?.message || 'Failed to load currency'),
       });
     }
   }
@@ -103,7 +113,7 @@ export class SettingsCurrencyFormPageComponent {
       ? this.settings.updateCurrency(this.form.id!, this.form)
       : this.settings.createCurrency(this.form);
     request.subscribe({
-      next: (res) => {
+      next: res => {
         this.form = { ...res };
         this.toast.success(isUpdate ? 'Currency saved' : 'Currency created');
         if (backAfterSave) {
@@ -111,7 +121,7 @@ export class SettingsCurrencyFormPageComponent {
         }
       },
       error: err => this.toast.error(err?.error?.message || 'Failed to save currency'),
-      complete: () => this.saving.set(false)
+      complete: () => this.saving.set(false),
     });
   }
 }

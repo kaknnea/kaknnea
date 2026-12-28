@@ -381,12 +381,21 @@ public class QrOrderService {
         TaxCalculator.TaxContext taxContext = settingsService.currentTaxContext();
         sale.setGlobalTaxEnabled(taxContext.mode() != TaxCalculator.TaxMode.NONE);
         sale.setTaxMode(taxContext.mode().name());
+        Map<Long, Product> productsById = items.isEmpty()
+                ? Map.of()
+                : productRepository.findAllById(items.stream()
+                                .map(QrPublicDtos.OrderItemRequest::getProductId)
+                                .collect(Collectors.toSet()))
+                        .stream()
+                        .collect(Collectors.toMap(Product::getId, product -> product));
         for (QrPublicDtos.OrderItemRequest item : items) {
             if (item.getQuantity() == null || item.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new ApiException("Quantity must be greater than zero");
             }
-            Product product = productRepository.findById(item.getProductId())
-                    .orElseThrow(() -> new ApiException("Product not found"));
+            Product product = productsById.get(item.getProductId());
+            if (product == null) {
+                throw new ApiException("Product not found");
+            }
             if (!product.isActive() || !product.isSellable()) {
                 throw new ApiException(product.getNameEn() + " is currently unavailable");
             }

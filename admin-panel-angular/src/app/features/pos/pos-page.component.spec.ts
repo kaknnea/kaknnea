@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { signal, computed } from '@angular/core';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { PosPageComponent } from './pos-page.component';
 import { ProductCardComponent } from '../../pos/components/product-card.component';
@@ -21,6 +21,7 @@ import { LayoutService } from '../../core/layout/layout.service';
 import { KeyboardShortcutService } from '../../core/services/keyboard-shortcut.service';
 import { CustomerDisplayService } from '../../pos/services/customer-display.service';
 import { TableService } from '../../core/services/table.service';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
 // Mock services
 class MockProductService {
@@ -186,16 +187,13 @@ describe('PosPageComponent UI/UX', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [
-        PosPageComponent,
+    imports: [PosPageComponent,
         ProductCardComponent,
         CartPanelComponent,
         CategoryTabsComponent,
         IconComponent,
-        HttpClientTestingModule,
-        RouterTestingModule
-      ],
-      providers: [
+        RouterTestingModule],
+    providers: [
         SidebarStateService,
         { provide: ProductService, useClass: MockProductService },
         { provide: OrderService, useClass: MockOrderService },
@@ -208,9 +206,11 @@ describe('PosPageComponent UI/UX', () => {
         { provide: LayoutService, useClass: MockLayoutService },
         { provide: KeyboardShortcutService, useClass: MockKeyboardShortcutService },
         { provide: CustomerDisplayService, useClass: MockCustomerDisplayService },
-        { provide: TableService, useClass: MockTableService }
-      ],
-    }).compileComponents();
+        { provide: TableService, useClass: MockTableService },
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting()
+    ]
+}).compileComponents();
     fixture = TestBed.createComponent(PosPageComponent);
     component = fixture.componentInstance;
     orderService = TestBed.inject(OrderService) as unknown as MockOrderService;

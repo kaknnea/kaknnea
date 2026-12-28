@@ -113,6 +113,19 @@ class HeldTicketServiceTest {
         // Inject the ObjectMapper into the HeldTicketService
         heldTicketService.setObjectMapper(objectMapper);
         heldTicketService.setDefaultStaleTimeoutMinutes(30);
+        lenient().doAnswer(invocation -> {
+            Iterable<Long> ids = invocation.getArgument(0);
+            List<Product> products = new java.util.ArrayList<>();
+            for (Long id : ids) {
+                productRepository.findById(id).ifPresent(product -> {
+                    if (product.getId() == null) {
+                        product.setId(id);
+                    }
+                    products.add(product);
+                });
+            }
+            return products;
+        }).when(productRepository).findAllById(any());
     }
 
     @Test

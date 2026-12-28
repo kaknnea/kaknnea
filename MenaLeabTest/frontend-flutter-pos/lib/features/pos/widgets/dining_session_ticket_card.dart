@@ -127,9 +127,13 @@ class DiningSessionTicketCard extends ConsumerWidget {
     // What this user may do with the bill (buttons without a manager-approval path are hidden without their permission; the server checks too):
     // Pay Later (POS_REGISTER_PAY_LATER), Move Table (DINING_TICKETS_MOVE), Send to Kitchen (DINING_KITCHEN_SEND).
     final user = ref.watch(currentUserProvider);
-    final canPayLater = (user?.hasModule(ModuleKeys.customersLoyalty) ?? true) && PosAccess.canPayLater(user);
+    final canPayLater =
+        (user?.hasModule(ModuleKeys.customersLoyalty) ?? true) &&
+            PosAccess.canPayLater(user);
     final canMoveTable = DiningAccess.canMoveTicket(user);
-    final canSendToKitchen = (user?.hasModule(ModuleKeys.kitchenDisplay) ?? true) && DiningAccess.canSendToKitchen(user);
+    final canSendToKitchen =
+        (user?.hasModule(ModuleKeys.kitchenDisplay) ?? true) &&
+            DiningAccess.canSendToKitchen(user);
 
     return HoverCard(
       margin: const EdgeInsets.only(bottom: 10),
@@ -312,21 +316,22 @@ class DiningSessionTicketCard extends ConsumerWidget {
                   ),
                 ),
                 if (canPayLater) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('session-credit-button'),
-                    onPressed: () => _openSessionCredit(context, ref),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: PosTheme.textPrimaryOf(context),
-                      side: BorderSide(color: PosTheme.borderColorOf(context)),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('session-credit-button'),
+                      onPressed: () => _openSessionCredit(context, ref),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: PosTheme.textPrimaryOf(context),
+                        side:
+                            BorderSide(color: PosTheme.borderColorOf(context)),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                      ),
+                      icon: const Icon(Icons.schedule, size: 18),
+                      label: Text(context.l10n.heldTicketsSessionCreditButton,
+                          style: const TextStyle(fontSize: 13)),
                     ),
-                    icon: const Icon(Icons.schedule, size: 18),
-                    label: Text(context.l10n.heldTicketsSessionCreditButton,
-                        style: const TextStyle(fontSize: 13)),
                   ),
-                ),
                 ],
               ],
             ),
@@ -348,22 +353,22 @@ class DiningSessionTicketCard extends ConsumerWidget {
 
             // ── Move the whole tab to another (free) table ──
             if (canMoveTable) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                key: const ValueKey('session-move-table-button'),
-                onPressed: () => _moveTable(context, ref),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: PosTheme.textPrimaryOf(context),
-                  side: BorderSide(color: PosTheme.borderColorOf(context)),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('session-move-table-button'),
+                  onPressed: () => _moveTable(context, ref),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: PosTheme.textPrimaryOf(context),
+                    side: BorderSide(color: PosTheme.borderColorOf(context)),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  icon: const Icon(Icons.swap_horiz, size: 18),
+                  label: Text(context.l10n.heldTicketsMoveTableButton,
+                      style: const TextStyle(fontSize: 13)),
                 ),
-                icon: const Icon(Icons.swap_horiz, size: 18),
-                label: Text(context.l10n.heldTicketsMoveTableButton,
-                    style: const TextStyle(fontSize: 13)),
               ),
-            ),
             ],
 
             // ── Print one bill PER TICKET ──
@@ -618,6 +623,8 @@ class DiningSessionTicketCard extends ConsumerWidget {
       businessTaxIdLine: ctx.company?['taxIdLine'] as String?,
       businessPhone: ctx.company?['phone'] as String?,
       website: ctx.company?['website'] as String?,
+      wifiName: ctx.company?['wifiName'] as String?,
+      wifiPassword: ctx.company?['wifiPassword'] as String?,
       currency: bill.currency ?? readCurrency(ref),
       saleDate: formatReceiptDate(now),
       saleTime: formatReceiptTime(now),
@@ -718,6 +725,8 @@ class DiningSessionTicketCard extends ConsumerWidget {
       businessTaxIdLine: ctx.company?['taxIdLine'] as String?,
       businessPhone: ctx.company?['phone'] as String?,
       website: ctx.company?['website'] as String?,
+      wifiName: ctx.company?['wifiName'] as String?,
+      wifiPassword: ctx.company?['wifiPassword'] as String?,
       currency: bill.currency ?? readCurrency(ref),
       saleDate: formatReceiptDate(now),
       saleTime: formatReceiptTime(now),

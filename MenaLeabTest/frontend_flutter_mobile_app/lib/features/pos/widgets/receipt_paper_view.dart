@@ -466,7 +466,9 @@ class ReceiptContent extends StatelessWidget {
         ] else ...[
           Center(
             child: Image.asset(
-              forPrint ? BrandPrintLogo.thermalAsset : BrandPrintLogo.colorAsset,
+              forPrint
+                  ? BrandPrintLogo.thermalAsset
+                  : BrandPrintLogo.colorAsset,
               width: forPrint ? 144 : 56,
               height: forPrint ? 144 : 56,
               fit: BoxFit.contain,
@@ -841,6 +843,24 @@ class ReceiptContent extends StatelessWidget {
             ),
           ),
         ],
+        if (receipt.wifiName != null)
+          Center(
+            child: _Text(
+              '${labels.wifiNetwork}: ${receipt.wifiName}',
+              t.footerSmall,
+              bold: PrintTextRole.footer.isBold,
+              boost: false,
+            ),
+          ),
+        if (receipt.wifiPassword != null)
+          Center(
+            child: _Text(
+              '${labels.wifiPassword}: ${receipt.wifiPassword}',
+              t.footerSmall,
+              bold: PrintTextRole.footer.isBold,
+              boost: false,
+            ),
+          ),
         const _Spacer(2),
         Center(
           child: _Text(

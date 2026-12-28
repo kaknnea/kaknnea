@@ -5,10 +5,9 @@ import { RouterLink, RouterLinkWithHref } from '@angular/router';
 export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'danger' | 'outline';
 
 @Component({
-  selector: 'app-button',
-  standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkWithHref],
-  template: `
+    selector: 'app-button',
+    imports: [CommonModule, RouterLink, RouterLinkWithHref],
+    template: `
     <button
       class="app-btn"
       [ngClass]="variantClass"
@@ -20,8 +19,8 @@ export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'danger' | 'o
       <ng-content></ng-content>
     </button>
   `,
-  styles: [
-    `
+    styles: [
+        `
       .app-btn {
         @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all shadow-sm focus-visible:outline-none focus-visible:ring-2;
       }
@@ -47,7 +46,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'danger' | 'o
         @apply opacity-60 cursor-not-allowed;
       }
     `
-  ]
+    ]
 })
 export class ButtonComponent {
   /** variant affecting colors and border */

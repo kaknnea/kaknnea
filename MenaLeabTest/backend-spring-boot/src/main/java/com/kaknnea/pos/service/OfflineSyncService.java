@@ -141,6 +141,8 @@ public class OfflineSyncService {
         snap.setBusinessPhone(header != null ? header.phone() : (biz != null ? biz.getPhone() : null));
         snap.setTaxId(header != null ? header.taxIdLine() : null);
         snap.setReceiptFooter(header != null ? header.footer() : (biz != null ? biz.getReceiptFooter() : null));
+        snap.setWifiName(header != null ? header.wifiName() : (biz != null ? biz.getWifiName() : null));
+        snap.setWifiPassword(header != null ? header.wifiPassword() : (biz != null ? biz.getWifiPassword() : null));
         snap.setReceiptLogoUrl(biz != null ? biz.getLogoUrl() : null);
         snap.setCurrency(biz != null && biz.getCurrency() != null ? biz.getCurrency() : "USD");
         TaxCalculator.TaxContext taxContext = TaxCalculator.TaxContext.resolve(businessSettingsRepository);

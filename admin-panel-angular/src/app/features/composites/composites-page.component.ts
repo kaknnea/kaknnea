@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { DecimalPipe, NgClass, NgFor, NgIf } from '@angular/common';
+import { DecimalPipe, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
@@ -46,11 +46,9 @@ interface InventoryProduct {
 
 @Component({
   selector: 'app-composites-page',
-  standalone: true,
-  imports: [NgFor, NgIf, NgClass, FormsModule, DecimalPipe, RouterLink, IconComponent],
+  imports: [NgClass, FormsModule, DecimalPipe, RouterLink, IconComponent],
   template: `
     <div class="pos-page animate-slideUp">
-
       <!-- Header -->
       <div class="pos-section">
         <div class="flex flex-wrap items-center justify-between gap-4">
@@ -61,7 +59,8 @@ interface InventoryProduct {
             </div>
             <div class="pos-heading">Composite Items</div>
             <div class="pos-subtitle">
-              Products assembled from multiple components. Configure bundle mode and ingredient ratios.
+              Products assembled from multiple components. Configure bundle mode and ingredient
+              ratios.
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -95,76 +94,108 @@ interface InventoryProduct {
       </div>
 
       <!-- Edit panel (shown when editing) -->
-      <div class="pos-section" *ngIf="editingId() !== null">
-        <div class="flex items-center justify-between gap-4">
-          <div>
-            <div class="pos-label">Edit Composite</div>
-            <div class="text-lg font-semibold text-slate-900">{{ editForm.nameEn }}</div>
-          </div>
-          <button class="pos-secondary-button" (click)="cancelEdit()">
-            <app-icon name="close" size="1rem" ariaHidden="true"></app-icon> Cancel
-          </button>
-        </div>
-
-        <div class="mt-4">
-          <label class="pos-label">Bundle Mode</label>
-          <select class="pos-input md:w-80" [(ngModel)]="editForm.bundleMode">
-            <option ngValue="ASSEMBLED_ON_SALE">Assembled on Sale — deduct components when sold</option>
-            <option ngValue="PREBUILT_STOCK">Pre-built Stock — deduct finished bundle from stock</option>
-          </select>
-          <p class="mt-1 text-xs text-slate-400">
-            <span *ngIf="editForm.bundleMode === 'ASSEMBLED_ON_SALE'">
-              Each time this bundle is sold, the component stock is reduced proportionally.
-            </span>
-            <span *ngIf="editForm.bundleMode === 'PREBUILT_STOCK'">
-              The bundle itself must be stocked. Build it first via a Production order.
-            </span>
-          </p>
-        </div>
-
-        <!-- Components -->
-        <div class="mt-5">
-          <div class="flex items-center justify-between">
-            <div class="pos-label !mb-0">Components</div>
-            <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="addEditLine()">
-              <app-icon name="add" size="0.9rem" ariaHidden="true"></app-icon> Add Component
+      @if (editingId() !== null) {
+        <div class="pos-section">
+          <div class="flex items-center justify-between gap-4">
+            <div>
+              <div class="pos-label">Edit Composite</div>
+              <div class="text-lg font-semibold text-slate-900">{{ editForm.nameEn }}</div>
+            </div>
+            <button class="pos-secondary-button" (click)="cancelEdit()">
+              <app-icon name="close" size="1rem" ariaHidden="true"></app-icon> Cancel
             </button>
           </div>
-          <div class="mt-3 grid gap-2">
-            <div *ngFor="let line of editForm.lines; let i = index"
-              class="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 lg:grid-cols-[1.6fr_0.6fr_auto]">
-              <select class="pos-input"
-                [(ngModel)]="line.componentProductId"
-                (ngModelChange)="line.componentProductId = $event">
-                <option [ngValue]="0" disabled>Select product</option>
-                <option *ngFor="let p of inventoryProducts()" [ngValue]="p.id">
-                  {{ p.nameEn }}{{ p.stockUnitCode ? ' • ' + p.stockUnitCode : '' }}
-                  ({{ stockOf(p.id) | number:'1.0-2' }} on hand)
-                </option>
-              </select>
-              <input class="pos-input" type="number" min="0.001" step="0.001"
-                [(ngModel)]="line.componentQuantity" placeholder="Qty" />
-              <button class="pos-secondary-button min-h-0 px-3 py-2 text-xs text-rose-600"
-                (click)="removeEditLine(i)">
-                <app-icon name="delete_outline" size="1rem" ariaHidden="true"></app-icon>
+          <div class="mt-4">
+            <label class="pos-label">Bundle Mode</label>
+            <select class="pos-input md:w-80" [(ngModel)]="editForm.bundleMode">
+              <option ngValue="ASSEMBLED_ON_SALE">
+                Assembled on Sale — deduct components when sold
+              </option>
+              <option ngValue="PREBUILT_STOCK">
+                Pre-built Stock — deduct finished bundle from stock
+              </option>
+            </select>
+            <p class="mt-1 text-xs text-slate-400">
+              @if (editForm.bundleMode === 'ASSEMBLED_ON_SALE') {
+                <span>
+                  Each time this bundle is sold, the component stock is reduced proportionally.
+                </span>
+              }
+              @if (editForm.bundleMode === 'PREBUILT_STOCK') {
+                <span>
+                  The bundle itself must be stocked. Build it first via a Production order.
+                </span>
+              }
+            </p>
+          </div>
+          <!-- Components -->
+          <div class="mt-5">
+            <div class="flex items-center justify-between">
+              <div class="pos-label !mb-0">Components</div>
+              <button
+                class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
+                (click)="addEditLine()"
+              >
+                <app-icon name="add" size="0.9rem" ariaHidden="true"></app-icon> Add Component
               </button>
             </div>
+            <div class="mt-3 grid gap-2">
+              @for (line of editForm.lines; track line; let i = $index) {
+                <div
+                  class="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 lg:grid-cols-[1.6fr_0.6fr_auto]"
+                >
+                  <select
+                    class="pos-input"
+                    [(ngModel)]="line.componentProductId"
+                    (ngModelChange)="line.componentProductId = $event"
+                  >
+                    <option [ngValue]="0" disabled>Select product</option>
+                    @for (p of inventoryProducts(); track p) {
+                      <option [ngValue]="p.id">
+                        {{ p.nameEn }}{{ p.stockUnitCode ? ' • ' + p.stockUnitCode : '' }} ({{
+                          stockOf(p.id) | number: '1.0-2'
+                        }}
+                        on hand)
+                      </option>
+                    }
+                  </select>
+                  <input
+                    class="pos-input"
+                    type="number"
+                    min="0.001"
+                    step="0.001"
+                    [(ngModel)]="line.componentQuantity"
+                    placeholder="Qty"
+                  />
+                  <button
+                    class="pos-secondary-button min-h-0 px-3 py-2 text-xs text-rose-600"
+                    (click)="removeEditLine(i)"
+                  >
+                    <app-icon name="delete_outline" size="1rem" ariaHidden="true"></app-icon>
+                  </button>
+                </div>
+              }
+            </div>
+            @if (editForm.lines.length === 0) {
+              <div
+                class="mt-3 rounded-xl border border-dashed border-slate-300 px-4 py-4 text-center text-sm text-slate-400"
+              >
+                No components. Add at least one ingredient.
+              </div>
+            }
           </div>
-          <div class="mt-3 rounded-xl border border-dashed border-slate-300 px-4 py-4 text-center text-sm text-slate-400"
-            *ngIf="editForm.lines.length === 0">
-            No components. Add at least one ingredient.
+          <div class="mt-4 flex gap-3">
+            <button
+              class="pos-button"
+              (click)="saveEdit()"
+              [disabled]="saving() || editForm.lines.length === 0 || !editForm.bundleMode"
+            >
+              <app-icon name="save" size="1rem" ariaHidden="true"></app-icon>
+              {{ saving() ? 'Saving…' : 'Save Changes' }}
+            </button>
           </div>
         </div>
-
-        <div class="mt-4 flex gap-3">
-          <button class="pos-button"
-            (click)="saveEdit()"
-            [disabled]="saving() || editForm.lines.length === 0 || !editForm.bundleMode">
-            <app-icon name="save" size="1rem" ariaHidden="true"></app-icon>
-            {{ saving() ? 'Saving…' : 'Save Changes' }}
-          </button>
-        </div>
-      </div>
+      }
 
       <!-- Bundles table -->
       <div class="pos-section">
@@ -189,75 +220,116 @@ interface InventoryProduct {
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
-              <tr *ngFor="let bundle of bundles()"
-                class="align-middle hover:bg-slate-50"
-                [ngClass]="editingId() === bundle.id ? 'bg-indigo-50/40' : ''">
-                <td class="px-4 py-3">
-                  <div class="font-medium text-slate-900">{{ bundle.nameEn }}</div>
-                  <div class="text-xs text-slate-400">{{ bundle.sku }}</div>
-                </td>
-                <td class="px-4 py-3">
-                  <span class="pos-pill"
-                    [ngClass]="bundle.bundleMode === 'ASSEMBLED_ON_SALE' ? 'pos-pill-info' : 'pos-pill-muted'">
-                    {{ bundle.bundleMode === 'ASSEMBLED_ON_SALE' ? 'Assembled' : bundle.bundleMode === 'PREBUILT_STOCK' ? 'Pre-built' : '—' }}
-                  </span>
-                </td>
-                <td class="px-4 py-3">
-                  <div *ngFor="let comp of bundle.bundleComponents" class="text-xs text-slate-500">
-                    {{ compName(comp.componentProductId) }}
-                    <span class="font-semibold text-slate-700 ml-0.5">× {{ comp.componentQuantity | number:'1.0-4' }}</span>
-                    <span class="ml-1"
-                      [ngClass]="stockOf(comp.componentProductId) >= comp.componentQuantity ? 'text-emerald-600' : 'text-rose-500'">
-                      ({{ stockOf(comp.componentProductId) | number:'1.0-2' }} on hand)
+              @for (bundle of bundles(); track bundle) {
+                <tr
+                  class="align-middle hover:bg-slate-50"
+                  [ngClass]="editingId() === bundle.id ? 'bg-indigo-50/40' : ''"
+                >
+                  <td class="px-4 py-3">
+                    <div class="font-medium text-slate-900">{{ bundle.nameEn }}</div>
+                    <div class="text-xs text-slate-400">{{ bundle.sku }}</div>
+                  </td>
+                  <td class="px-4 py-3">
+                    <span
+                      class="pos-pill"
+                      [ngClass]="
+                        bundle.bundleMode === 'ASSEMBLED_ON_SALE'
+                          ? 'pos-pill-info'
+                          : 'pos-pill-muted'
+                      "
+                    >
+                      {{
+                        bundle.bundleMode === 'ASSEMBLED_ON_SALE'
+                          ? 'Assembled'
+                          : bundle.bundleMode === 'PREBUILT_STOCK'
+                            ? 'Pre-built'
+                            : '—'
+                      }}
                     </span>
-                  </div>
-                  <span class="text-xs text-slate-400" *ngIf="!bundle.bundleComponents?.length">No components</span>
-                </td>
-                <td class="px-4 py-3 text-right">
-                  <ng-container *ngIf="bundle.bundleMode === 'ASSEMBLED_ON_SALE'">
-                    <span class="font-semibold"
-                      [ngClass]="(effectiveStock(bundle) ?? 0) > 0 ? 'text-slate-900' : 'text-rose-600'">
-                      {{ effectiveStock(bundle) ?? '—' }}
+                  </td>
+                  <td class="px-4 py-3">
+                    @for (comp of bundle.bundleComponents; track comp) {
+                      <div class="text-xs text-slate-500">
+                        {{ compName(comp.componentProductId) }}
+                        <span class="font-semibold text-slate-700 ml-0.5"
+                          >× {{ comp.componentQuantity | number: '1.0-4' }}</span
+                        >
+                        <span
+                          class="ml-1"
+                          [ngClass]="
+                            stockOf(comp.componentProductId) >= comp.componentQuantity
+                              ? 'text-emerald-600'
+                              : 'text-rose-500'
+                          "
+                        >
+                          ({{ stockOf(comp.componentProductId) | number: '1.0-2' }} on hand)
+                        </span>
+                      </div>
+                    }
+                    @if (!bundle.bundleComponents?.length) {
+                      <span class="text-xs text-slate-400">No components</span>
+                    }
+                  </td>
+                  <td class="px-4 py-3 text-right">
+                    @if (bundle.bundleMode === 'ASSEMBLED_ON_SALE') {
+                      <span
+                        class="font-semibold"
+                        [ngClass]="
+                          (effectiveStock(bundle) ?? 0) > 0 ? 'text-slate-900' : 'text-rose-600'
+                        "
+                      >
+                        {{ effectiveStock(bundle) ?? '—' }}
+                      </span>
+                      <div class="text-xs text-slate-400">assembl.</div>
+                    }
+                    @if (bundle.bundleMode !== 'ASSEMBLED_ON_SALE') {
+                      <span class="text-slate-400 text-xs">see stock</span>
+                    }
+                  </td>
+                  <td class="px-4 py-3">
+                    <span
+                      class="pos-pill"
+                      [ngClass]="bundle.active ? 'pos-pill-success' : 'pos-pill-muted'"
+                    >
+                      {{ bundle.active ? 'Active' : 'Inactive' }}
                     </span>
-                    <div class="text-xs text-slate-400">assembl.</div>
-                  </ng-container>
-                  <ng-container *ngIf="bundle.bundleMode !== 'ASSEMBLED_ON_SALE'">
-                    <span class="text-slate-400 text-xs">see stock</span>
-                  </ng-container>
-                </td>
-                <td class="px-4 py-3">
-                  <span class="pos-pill" [ngClass]="bundle.active ? 'pos-pill-success' : 'pos-pill-muted'">
-                    {{ bundle.active ? 'Active' : 'Inactive' }}
-                  </span>
-                </td>
-                <td class="px-4 py-3">
-                  <div class="flex justify-end gap-2">
-                    <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
-                      (click)="startEdit(bundle)"
-                      *ngIf="editingId() !== bundle.id">
-                      Edit
-                    </button>
-                    <span class="text-xs text-indigo-600 font-medium py-1.5 px-2"
-                      *ngIf="editingId() === bundle.id">Editing…</span>
-                  </div>
-                </td>
-              </tr>
-              <tr *ngIf="!bundles().length">
-                <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">
-                  No composite products yet.
-                  <a [routerLink]="['/products']" class="text-indigo-600 underline ml-1">
-                    Go to Products and set a product type to BUNDLE.
-                  </a>
-                </td>
-              </tr>
+                  </td>
+                  <td class="px-4 py-3">
+                    <div class="flex justify-end gap-2">
+                      @if (editingId() !== bundle.id) {
+                        <button
+                          class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
+                          (click)="startEdit(bundle)"
+                        >
+                          Edit
+                        </button>
+                      }
+                      @if (editingId() === bundle.id) {
+                        <span class="text-xs text-indigo-600 font-medium py-1.5 px-2"
+                          >Editing…</span
+                        >
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+              @if (!bundles().length) {
+                <tr>
+                  <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">
+                    No composite products yet.
+                    <a [routerLink]="['/products']" class="text-indigo-600 underline ml-1">
+                      Go to Products and set a product type to BUNDLE.
+                    </a>
+                  </td>
+                </tr>
+              }
             </tbody>
           </table>
         </div>
       </div>
-
     </div>
   `,
-  styles: []
+  styles: [],
 })
 export class CompositesPageComponent {
   private api = inject(ApiService);
@@ -277,16 +349,21 @@ export class CompositesPageComponent {
   } = { nameEn: '', bundleMode: 'ASSEMBLED_ON_SALE', lines: [], _bundle: null };
 
   // Computed stats (ASSEMBLED_ON_SALE only — pre-built doesn't have runtime assembly)
-  availableCount = computed(() =>
-    this.bundles().filter(b =>
-      b.bundleMode === 'ASSEMBLED_ON_SALE' && (this.effectiveStock(b) ?? 0) > 0
-    ).length
+  availableCount = computed(
+    () =>
+      this.bundles().filter(
+        b => b.bundleMode === 'ASSEMBLED_ON_SALE' && (this.effectiveStock(b) ?? 0) > 0
+      ).length
   );
 
-  blockedCount = computed(() =>
-    this.bundles().filter(b =>
-      b.bundleMode === 'ASSEMBLED_ON_SALE' && (this.effectiveStock(b) ?? 0) <= 0 && (b.bundleComponents?.length ?? 0) > 0
-    ).length
+  blockedCount = computed(
+    () =>
+      this.bundles().filter(
+        b =>
+          b.bundleMode === 'ASSEMBLED_ON_SALE' &&
+          (this.effectiveStock(b) ?? 0) <= 0 &&
+          (b.bundleComponents?.length ?? 0) > 0
+      ).length
   );
 
   constructor() {
@@ -294,10 +371,12 @@ export class CompositesPageComponent {
   }
 
   loadAll(): void {
-    this.api.get<{ content: BundleProduct[] }>('/api/products?productType=BUNDLE&size=200')
+    this.api
+      .get<{ content: BundleProduct[] }>('/api/products?productType=BUNDLE&size=200')
       .subscribe({ next: res => this.bundles.set(res?.content || []) });
 
-    this.api.get<InventoryProduct[]>('/api/products/inventory-catalog')
+    this.api
+      .get<InventoryProduct[]>('/api/products/inventory-catalog')
       .subscribe({ next: res => this.inventoryProducts.set(res || []) });
   }
 
@@ -338,9 +417,9 @@ export class CompositesPageComponent {
       bundleMode: bundle.bundleMode || 'ASSEMBLED_ON_SALE',
       lines: (bundle.bundleComponents || []).map(c => ({
         componentProductId: c.componentProductId,
-        componentQuantity: Number(c.componentQuantity)
+        componentQuantity: Number(c.componentQuantity),
       })),
-      _bundle: bundle
+      _bundle: bundle,
     };
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -361,7 +440,9 @@ export class CompositesPageComponent {
   saveEdit(): void {
     const bundle = this.editForm._bundle;
     if (!bundle) return;
-    const validLines = this.editForm.lines.filter(l => l.componentProductId && l.componentProductId > 0);
+    const validLines = this.editForm.lines.filter(
+      l => l.componentProductId && l.componentProductId > 0
+    );
     if (!validLines.length) {
       this.toast.error('Add at least one component');
       return;
@@ -391,8 +472,8 @@ export class CompositesPageComponent {
       bundleMode: this.editForm.bundleMode,
       bundleComponents: validLines.map(l => ({
         componentProductId: l.componentProductId,
-        componentQuantity: Number(l.componentQuantity)
-      }))
+        componentQuantity: Number(l.componentQuantity),
+      })),
     };
 
     this.api.put(`/api/products/${bundle.id}`, payload).subscribe({
@@ -405,7 +486,7 @@ export class CompositesPageComponent {
       error: err => {
         this.toast.error(err.error?.message || 'Failed to update bundle');
         this.saving.set(false);
-      }
+      },
     });
   }
 }

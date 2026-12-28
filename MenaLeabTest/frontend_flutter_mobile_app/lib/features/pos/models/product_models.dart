@@ -16,6 +16,19 @@ class Category {
     required this.active,
   });
 
+  Category copyWith({
+    String? nameEn,
+    String? nameKm,
+    int? parentId,
+    bool? active,
+  }) => Category(
+    id: id,
+    nameEn: nameEn ?? this.nameEn,
+    nameKm: nameKm ?? this.nameKm,
+    parentId: parentId ?? this.parentId,
+    active: active ?? this.active,
+  );
+
   factory Category.fromJson(Map<String, dynamic> json) => Category(
     id: (json['id'] as num).toInt(),
     nameEn: json['nameEn'] as String,
@@ -251,8 +264,7 @@ class Product {
     'lowStock': lowStock,
     if (categoryNameEn != null) 'categoryNameEn': categoryNameEn,
     if (categoryNameKm != null) 'categoryNameKm': categoryNameKm,
-    if (parentProductNameEn != null)
-      'parentProductNameEn': parentProductNameEn,
+    if (parentProductNameEn != null) 'parentProductNameEn': parentProductNameEn,
     if (saleUnitCode != null) 'saleUnitCode': saleUnitCode,
     if (purchaseUnitCode != null) 'purchaseUnitCode': purchaseUnitCode,
     if (stockUnitCode != null) 'stockUnitCode': stockUnitCode,
@@ -366,8 +378,10 @@ class Product {
       purchaseUnitCode: purchaseUnitCode ?? this.purchaseUnitCode,
       stockUnitId: stockUnitId ?? this.stockUnitId,
       stockUnitCode: stockUnitCode ?? this.stockUnitCode,
-      stockUnitAllowsFraction: stockUnitAllowsFraction ?? this.stockUnitAllowsFraction,
-      saleUnitAllowsFraction: saleUnitAllowsFraction ?? this.saleUnitAllowsFraction,
+      stockUnitAllowsFraction:
+          stockUnitAllowsFraction ?? this.stockUnitAllowsFraction,
+      saleUnitAllowsFraction:
+          saleUnitAllowsFraction ?? this.saleUnitAllowsFraction,
       modifierGroups: modifierGroups ?? this.modifierGroups,
     );
   }

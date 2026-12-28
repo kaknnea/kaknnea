@@ -100,7 +100,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   /// manager on a device with no register of its own has nothing "picked" - the picker is only for people with several stores - so
   /// without the last step a one-store manager was told "no store is assigned" although they belong to one.
   int? get _storeId {
-    final current = ref.read(activeStoreIdProvider) ?? StoreScopedReads.currentStoreId;
+    final current =
+        ref.read(activeStoreIdProvider) ?? StoreScopedReads.currentStoreId;
     if (current != null) return current;
     final mine = ref.read(myStoresProvider).valueOrNull;
     return mine != null && mine.length == 1 ? mine.single.id : null;
@@ -150,6 +151,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   late final TextEditingController _logoUrlCtl;
   bool _uploadingLogo = false;
   late final TextEditingController _phoneCtl;
+  late final TextEditingController _wifiNameCtl;
+  late final TextEditingController _wifiPasswordCtl;
   late final TextEditingController _websiteCtl;
   late final TextEditingController _menuBaseUrlCtl;
   late final TextEditingController _printerFooterCtl;
@@ -212,6 +215,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _addressCtl = TextEditingController();
     _logoUrlCtl = TextEditingController();
     _phoneCtl = TextEditingController();
+    _wifiNameCtl = TextEditingController();
+    _wifiPasswordCtl = TextEditingController();
     _websiteCtl = TextEditingController();
     _menuBaseUrlCtl = TextEditingController();
     _printerFooterCtl = TextEditingController();
@@ -242,6 +247,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _addressCtl.dispose();
     _logoUrlCtl.dispose();
     _phoneCtl.dispose();
+    _wifiNameCtl.dispose();
+    _wifiPasswordCtl.dispose();
     _websiteCtl.dispose();
     _menuBaseUrlCtl.dispose();
     _printerFooterCtl.dispose();
@@ -371,7 +378,9 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         ensurePrinterTransportSupported(_transportType);
       } on PrinterUnsupportedException catch (e) {
         _toast(
-            e.transport == PrinterTransportType.bluetooth ? l10n.printerBluetoothUnsupportedWindows : e.message,
+            e.transport == PrinterTransportType.bluetooth
+                ? l10n.printerBluetoothUnsupportedWindows
+                : e.message,
             isError: true);
       }
       return;
@@ -444,8 +453,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
             : e is PrinterUnsupportedException
                 ? e.message
                 : e is ReceiptRenderException
-                ? e.message
-                : l10n.printerPrintFailed;
+                    ? e.message
+                    : l10n.printerPrintFailed;
         _toast(message, isError: true);
       }
     } finally {
@@ -491,10 +500,18 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       // turn the whole screen into an error. The currencies list is open to every signed-in user.
       final user = ref.read(currentUserProvider);
       _generalLoaded = SettingsAccess.canViewGeneral(user);
-      final general = _generalLoaded ? await service.getGeneral() : const <String, dynamic>{};
-      final company = SettingsAccess.canViewCompany(user) ? await service.getCompanyProfile() : const <String, dynamic>{};
-      final tax = SettingsAccess.canViewTax(user) ? await service.getTax() : const <String, dynamic>{};
-      final printers = SettingsAccess.canViewPrinters(user) ? await service.getPrinters() : const <String, dynamic>{};
+      final general = _generalLoaded
+          ? await service.getGeneral()
+          : const <String, dynamic>{};
+      final company = SettingsAccess.canViewCompany(user)
+          ? await service.getCompanyProfile()
+          : const <String, dynamic>{};
+      final tax = SettingsAccess.canViewTax(user)
+          ? await service.getTax()
+          : const <String, dynamic>{};
+      final printers = SettingsAccess.canViewPrinters(user)
+          ? await service.getPrinters()
+          : const <String, dynamic>{};
       final paymentMethods = SettingsAccess.canViewPaymentMethods(user)
           ? await service.getPaymentMethods()
           : const <Map<String, dynamic>>[];
@@ -507,6 +524,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       _addressCtl.text = '${company['address'] ?? ''}';
       _logoUrlCtl.text = '${company['logoUrl'] ?? ''}';
       _phoneCtl.text = '${company['phone'] ?? ''}';
+      _wifiNameCtl.text = '${company['wifiName'] ?? ''}';
+      _wifiPasswordCtl.text = '${company['wifiPassword'] ?? ''}';
       _websiteCtl.text = '${company['website'] ?? ''}';
       _menuBaseUrlCtl.text = '${company['menuBaseUrl'] ?? ''}';
       _printerFooterCtl.text = '${printers['invoiceFooter'] ?? ''}';
@@ -556,7 +575,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     }
     try {
       final store = await service.getStoreSettings(id);
-      final fields = ((store['fields'] as Map?) ?? const {}).cast<String, dynamic>();
+      final fields =
+          ((store['fields'] as Map?) ?? const {}).cast<String, dynamic>();
       // the store's own value ('' while it still inherits the company's)
       String text(String key) {
         final f = (fields[key] as Map?)?.cast<String, dynamic>() ?? const {};
@@ -568,6 +588,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       _businessNameCtl.text = text('displayName');
       _addressCtl.text = text('address');
       _phoneCtl.text = text('phone');
+      _wifiNameCtl.text = text('wifiName');
+      _wifiPasswordCtl.text = text('wifiPassword');
       _taxIdLineCtl.text = text('taxIdLine');
       _printerFooterCtl.text = text('receiptFooter');
       final shift = (fields['requireShiftForSales'] as Map?)?['effective'];
@@ -582,7 +604,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   }
 
   /// A general's save: [values] go to THEIR store only (`PUT /api/settings/stores/{activeStoreId}`).
-  Future<void> _saveStoreValues(Map<String, dynamic> values, void Function(bool) saving) async {
+  Future<void> _saveStoreValues(
+      Map<String, dynamic> values, void Function(bool) saving) async {
     final l10n = context.l10n;
     final id = _storeId;
     if (id == null) {
@@ -600,16 +623,22 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     }
   }
 
-  Future<void> _saveStoreShift() => _saveStoreValues({'requireShiftForSales': _requireShiftForSales}, (v) => _savingGeneral = v);
+  Future<void> _saveStoreShift() => _saveStoreValues(
+      {'requireShiftForSales': _requireShiftForSales},
+      (v) => _savingGeneral = v);
 
   Future<void> _saveStoreProfile() => _saveStoreValues({
         'displayName': _businessNameCtl.text.trim(),
         'address': _addressCtl.text.trim(),
         'phone': _phoneCtl.text.trim(),
+        'wifiName': _wifiNameCtl.text.trim(),
+        'wifiPassword': _wifiPasswordCtl.text.trim(),
         'taxIdLine': _taxIdLineCtl.text.trim(),
       }, (v) => _savingCompany = v);
 
-  Future<void> _saveStoreFooter() => _saveStoreValues({'receiptFooter': _printerFooterCtl.text.trim()}, (v) => _savingPrinters = v);
+  Future<void> _saveStoreFooter() => _saveStoreValues(
+      {'receiptFooter': _printerFooterCtl.text.trim()},
+      (v) => _savingPrinters = v);
 
   Future<void> _saveGeneral() async {
     final l10n = context.l10n;
@@ -678,6 +707,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         'logoUrl': _logoUrlCtl.text.trim(),
         'address': _addressCtl.text.trim(),
         'phone': _phoneCtl.text.trim(),
+        'wifiName': _wifiNameCtl.text.trim(),
+        'wifiPassword': _wifiPasswordCtl.text.trim(),
         'website': _websiteCtl.text.trim(),
         if (_generalLoaded) 'receiptFooter': _receiptFooterCtl.text.trim(),
         'menuBaseUrl': _menuBaseUrlCtl.text.trim(),
@@ -806,7 +837,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       context: context,
       builder: (ctx) => CurrencyEditDialog(
         currency: currency,
-        canEditRate: SettingsAccess.canChangeExchangeRate(ref.read(currentUserProvider)),
+        canEditRate:
+            SettingsAccess.canChangeExchangeRate(ref.read(currentUserProvider)),
       ),
     );
     if (edit == null || !mounted) return;
@@ -913,11 +945,17 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
               icon: const Icon(Icons.lock_outline, size: 18),
               label: Text(l10n.myAccountChangePasswordButton),
             ),
-            if ((ref.watch(currentUserProvider)?.hasModule(ModuleKeys.auditLogs) ?? false) &&
-                PermissionNames.holds(ref.watch(currentUserProvider)?.permissions ?? const [], 'AUDIT_LOGS_VIEW'))
+            if ((ref
+                        .watch(currentUserProvider)
+                        ?.hasModule(ModuleKeys.auditLogs) ??
+                    false) &&
+                PermissionNames.holds(
+                    ref.watch(currentUserProvider)?.permissions ?? const [],
+                    'AUDIT_LOGS_VIEW'))
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const AuditLogScreen()),
+                  MaterialPageRoute<void>(
+                      builder: (_) => const AuditLogScreen()),
                 ),
                 icon: const Icon(Icons.fact_check_outlined, size: 18),
                 label: const Text('Activity Audit Log'),
@@ -1062,11 +1100,11 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
               ? l10n.settingsTitle
               : _categoryTitle(l10n, category)),
           // With its own back button the title sits after it: the shell's inset is for pages without one.
-          titleSpacing: category == null ? null : NavigationToolbar.kMiddleSpacing,
+          titleSpacing:
+              category == null ? null : NavigationToolbar.kMiddleSpacing,
           leading: category == null
               ? null
-              : BackButton(
-                  onPressed: () => _setCategory(null)),
+              : BackButton(onPressed: () => _setCategory(null)),
           actions: [
             IconButton(
               onPressed: _loading ? null : _load,
@@ -1087,15 +1125,22 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   /// The settings sections grouped by category (see [_SettingsCategory]); each
   /// group is shown on its own page by [_categoryHub]. The widgets themselves
   /// are unchanged from the old single scrolling page.
-  Map<_SettingsCategory, List<Widget>> _categorySections(AppLocalizations l10n) {
+  Map<_SettingsCategory, List<Widget>> _categorySections(
+      AppLocalizations l10n) {
     final all = _kingSections(l10n);
-    final sections = ref.watch(hasGlobalStoreAccessProvider) ? all : _storeSections(l10n, all);
+    final sections = ref.watch(hasGlobalStoreAccessProvider)
+        ? all
+        : _storeSections(l10n, all);
     // a category with nothing the user may see is not offered at all (no tile)
-    return {for (final e in sections.entries) if (e.value.isNotEmpty) e.key: e.value};
+    return {
+      for (final e in sections.entries)
+        if (e.value.isNotEmpty) e.key: e.value
+    };
   }
 
   /// The card of a hub category, only when the user may see it.
-  List<Widget> _if(bool allowed, Widget card) => allowed ? [card] : const <Widget>[];
+  List<Widget> _if(bool allowed, Widget card) =>
+      allowed ? [card] : const <Widget>[];
 
   /// A form's editable fields: without [allowed] they stay visible but cannot be focused or changed (the server refuses the write anyway).
   List<Widget> _gated(bool allowed, List<Widget> children) => allowed
@@ -1103,18 +1148,26 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       : [
           ExcludeFocus(
             child: IgnorePointer(
-              child: Opacity(opacity: 0.6, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)),
+              child: Opacity(
+                  opacity: 0.6,
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: children)),
             ),
           ),
         ];
 
   /// A save button only for who may save; everyone else reads why the fields are locked.
-  Widget _saveOrHint(AppLocalizations l10n, bool allowed, Widget button) => allowed
-      ? button
-      : Padding(
-          padding: const EdgeInsets.only(top: PosTheme.spacingSm),
-          child: Text(l10n.settingsNoPermissionToChange, key: const ValueKey('settings-read-only-hint'), style: TextStyle(fontSize: 12, color: PosTheme.textSecondaryOf(context))),
-        );
+  Widget _saveOrHint(AppLocalizations l10n, bool allowed, Widget button) =>
+      allowed
+          ? button
+          : Padding(
+              padding: const EdgeInsets.only(top: PosTheme.spacingSm),
+              child: Text(l10n.settingsNoPermissionToChange,
+                  key: const ValueKey('settings-read-only-hint'),
+                  style: TextStyle(
+                      fontSize: 12, color: PosTheme.textSecondaryOf(context))),
+            );
 
   /// What a general (branch manager) sees: their own account, personal preferences, their store's operations (shift rule, profile,
   /// receipt footer), printers / hardware and the pairing address. The company-wide sections - company profile, tax, payment methods,
@@ -1125,13 +1178,16 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       key: const ValueKey('store-only-hint'),
       padding: const EdgeInsets.only(bottom: PosTheme.spacingMd),
       child: Text(l10n.settingsStoreOnlyHint(_storeName),
-          style: TextStyle(fontSize: 12, color: PosTheme.textSecondaryOf(context))),
+          style: TextStyle(
+              fontSize: 12, color: PosTheme.textSecondaryOf(context))),
     );
     final user = ref.watch(currentUserProvider);
     final viewStore = SettingsAccess.canViewStore(user);
     final manageStore = SettingsAccess.canManageStore(user);
-    final showDeviceControls = ref.watch(deviceControlPolicyProvider.select((p) => p.showPosDeviceControls));
-    final terminalsEnabled = user?.hasModule(ModuleKeys.selfServiceTerminals) ?? false;
+    final showDeviceControls = ref.watch(
+        deviceControlPolicyProvider.select((p) => p.showPosDeviceControls));
+    final terminalsEnabled =
+        user?.hasModule(ModuleKeys.selfServiceTerminals) ?? false;
     final canViewRegisters = RegisterAccess.canViewRegisters(user);
     final deviceTiles = <Widget>[
       if (showDeviceControls && terminalsEnabled && canViewRegisters)
@@ -1145,7 +1201,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
               color: PosTheme.primaryGreen.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(Icons.devices_other_outlined, color: PosTheme.primaryGreen, size: 20),
+            child: Icon(Icons.devices_other_outlined,
+                color: PosTheme.primaryGreen, size: 20),
           ),
           title: Text(l10n.registerDeviceTitle),
           subtitle: Text(l10n.registerDeviceSettingsSubtitle),
@@ -1157,7 +1214,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     ];
     return {
       _SettingsCategory.account: all[_SettingsCategory.account]!,
-      _SettingsCategory.general: _if(viewStore,
+      _SettingsCategory.general: _if(
+        viewStore,
         _SectionCard(
           title: l10n.settingsGeneral,
           icon: Icons.tune,
@@ -1169,15 +1227,21 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                 value: _requireShiftForSales,
                 contentPadding: EdgeInsets.zero,
                 title: Text(l10n.settingsRequireShiftForSales),
-                onChanged: (value) => setState(() => _requireShiftForSales = value),
+                onChanged: (value) =>
+                    setState(() => _requireShiftForSales = value),
               ),
             ]),
             ..._personalPreferenceTiles(l10n),
-            _saveOrHint(l10n, manageStore, _saveButton(l10n.storeSettingsSave, _savingGeneral, _saveStoreShift)),
+            _saveOrHint(
+                l10n,
+                manageStore,
+                _saveButton(
+                    l10n.storeSettingsSave, _savingGeneral, _saveStoreShift)),
           ],
         ),
       ),
-      _SettingsCategory.business: _if(viewStore,
+      _SettingsCategory.business: _if(
+        viewStore,
         _SectionCard(
           title: l10n.settingsStoreProfile,
           icon: Icons.storefront_outlined,
@@ -1186,10 +1250,18 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
             ..._gated(manageStore, [
               _textField(_businessNameCtl, l10n.storeSettingDisplayName),
               _textField(_addressCtl, l10n.storeSettingAddress),
-              _textField(_phoneCtl, l10n.storeSettingPhone, keyboardType: TextInputType.phone),
+              _textField(_phoneCtl, l10n.storeSettingPhone,
+                  keyboardType: TextInputType.phone),
+              _textField(_wifiNameCtl, l10n.storeSettingWifiName),
+              _textField(_wifiPasswordCtl, l10n.storeSettingWifiPassword,
+                  obscureText: true),
               _textField(_taxIdLineCtl, l10n.storeSettingTaxIdLine),
             ]),
-            _saveOrHint(l10n, manageStore, _saveButton(l10n.storeSettingsSave, _savingCompany, _saveStoreProfile)),
+            _saveOrHint(
+                l10n,
+                manageStore,
+                _saveButton(
+                    l10n.storeSettingsSave, _savingCompany, _saveStoreProfile)),
           ],
         ),
       ),
@@ -1201,8 +1273,13 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
             // the receipt footer is a store value; this device's own printer below is always offered
             if (viewStore) ...[
               hint,
-              ..._gated(manageStore, [_textField(_printerFooterCtl, l10n.settingsReceiptFooter)]),
-              _saveOrHint(l10n, manageStore, _saveButton(l10n.storeSettingsSave, _savingPrinters, _saveStoreFooter)),
+              ..._gated(manageStore,
+                  [_textField(_printerFooterCtl, l10n.settingsReceiptFooter)]),
+              _saveOrHint(
+                  l10n,
+                  manageStore,
+                  _saveButton(l10n.storeSettingsSave, _savingPrinters,
+                      _saveStoreFooter)),
               const Divider(height: PosTheme.spacingXl),
             ],
             _thermalPrinterSection(l10n),
@@ -1211,11 +1288,13 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       ],
       _SettingsCategory.network: all[_SettingsCategory.network]!,
       _SettingsCategory.pos: [
-        ..._if(deviceTiles.isNotEmpty, _SectionCard(
-          title: l10n.registerDeviceTitle,
-          icon: Icons.point_of_sale_outlined,
-          children: deviceTiles,
-        )),
+        ..._if(
+            deviceTiles.isNotEmpty,
+            _SectionCard(
+              title: l10n.registerDeviceTitle,
+              icon: Icons.point_of_sale_outlined,
+              children: deviceTiles,
+            )),
       ],
     };
   }
@@ -1231,7 +1310,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
             color: PosTheme.primaryGreen.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Icon(Icons.phonelink_setup_outlined, color: PosTheme.primaryGreen, size: 20),
+          child: Icon(Icons.phonelink_setup_outlined,
+              color: PosTheme.primaryGreen, size: 20),
         ),
         title: Text(l10n.deviceMgmtTitle),
         subtitle: Text(l10n.deviceMgmtSettingsSubtitle),
@@ -1239,8 +1319,7 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         onTap: () => _openSubPage('/devices'),
       );
 
-  Map<_SettingsCategory, List<Widget>> _kingSections(
-      AppLocalizations l10n) {
+  Map<_SettingsCategory, List<Widget>> _kingSections(AppLocalizations l10n) {
     final user = ref.watch(currentUserProvider);
     final manageGeneral = SettingsAccess.canManageGeneral(user);
     final manageCompany = SettingsAccess.canManageCompany(user);
@@ -1248,9 +1327,12 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     final managePayments = SettingsAccess.canManagePaymentMethods(user);
     final manageCurrencies = SettingsAccess.canManageCurrencies(user);
     final managePrinters = SettingsAccess.canManagePrinters(user);
-    final showDeviceControls = ref.watch(deviceControlPolicyProvider.select((p) => p.showPosDeviceControls));
-    final terminalsEnabled = user?.hasModule(ModuleKeys.selfServiceTerminals) ?? false;
-    final branchesEnabled = user?.hasModule(ModuleKeys.selfServiceBranches) ?? false;
+    final showDeviceControls = ref.watch(
+        deviceControlPolicyProvider.select((p) => p.showPosDeviceControls));
+    final terminalsEnabled =
+        user?.hasModule(ModuleKeys.selfServiceTerminals) ?? false;
+    final branchesEnabled =
+        user?.hasModule(ModuleKeys.selfServiceBranches) ?? false;
     final canViewRegisters = RegisterAccess.canViewRegisters(user);
     final kingDeviceTiles = <Widget>[
       if (showDeviceControls && terminalsEnabled && canViewRegisters)
@@ -1275,7 +1357,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _openSubPage('/register-device'),
         ),
-      if (canViewRegisters && ((showDeviceControls && terminalsEnabled) || branchesEnabled))
+      if (canViewRegisters &&
+          ((showDeviceControls && terminalsEnabled) || branchesEnabled))
         ListTile(
           key: const ValueKey('settings-stores-registers'),
           contentPadding: EdgeInsets.zero,
@@ -1343,220 +1426,245 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         ),
       ),
       _SettingsCategory.business: [
-        ..._if(SettingsAccess.canViewCompany(user), _SectionCard(
-          title: l10n.settingsCompanyProfile,
-          icon: Icons.storefront_outlined,
-          children: [
-            ..._gated(manageCompany, [
-            _textField(_businessNameCtl, l10n.formName),
-            Row(
+        ..._if(
+            SettingsAccess.canViewCompany(user),
+            _SectionCard(
+              title: l10n.settingsCompanyProfile,
+              icon: Icons.storefront_outlined,
               children: [
-                Expanded(
-                  child: _textField(
-                    _logoUrlCtl,
-                    l10n.itemManagementImageUrlLabel,
+                ..._gated(manageCompany, [
+                  _textField(_businessNameCtl, l10n.formName),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _textField(
+                          _logoUrlCtl,
+                          l10n.itemManagementImageUrlLabel,
+                          keyboardType: TextInputType.url,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.outlined(
+                        tooltip: l10n.itemManagementUploadImage,
+                        onPressed:
+                            _uploadingLogo ? null : _uploadLogoFromDevice,
+                        icon: _uploadingLogo
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.upload, size: 20),
+                      ),
+                    ],
+                  ),
+                  _textField(_addressCtl, l10n.formAddress),
+                  _textField(
+                    _phoneCtl,
+                    l10n.formPhone,
+                    keyboardType: TextInputType.phone,
+                  ),
+                  _textField(_wifiNameCtl, l10n.settingsWifiName),
+                  _textField(
+                    _wifiPasswordCtl,
+                    l10n.settingsWifiPassword,
+                    obscureText: true,
+                  ),
+                  _textField(
+                    _websiteCtl,
+                    l10n.formWebsite,
                     keyboardType: TextInputType.url,
                   ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.outlined(
-                  tooltip: l10n.itemManagementUploadImage,
-                  onPressed: _uploadingLogo ? null : _uploadLogoFromDevice,
-                  icon: _uploadingLogo
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.upload, size: 20),
+                  _textField(
+                    _menuBaseUrlCtl,
+                    l10n.formMenuUrl,
+                    keyboardType: TextInputType.url,
+                    hintText: l10n.formMenuUrlHint,
+                  ),
+                ]),
+                _saveOrHint(
+                  l10n,
+                  manageCompany,
+                  _saveButton(
+                    l10n.settingsSaveCompany,
+                    _savingCompany,
+                    _saveCompany,
+                  ),
                 ),
               ],
-            ),
-            _textField(_addressCtl, l10n.formAddress),
-            _textField(
-              _phoneCtl,
-              l10n.formPhone,
-              keyboardType: TextInputType.phone,
-            ),
-            _textField(
-              _websiteCtl,
-              l10n.formWebsite,
-              keyboardType: TextInputType.url,
-            ),
-            _textField(
-              _menuBaseUrlCtl,
-              l10n.formMenuUrl,
-              keyboardType: TextInputType.url,
-              hintText: l10n.formMenuUrlHint,
-            ),
-            ]),
-            _saveOrHint(
-              l10n,
-              manageCompany,
-              _saveButton(
-                l10n.settingsSaveCompany,
-                _savingCompany,
-                _saveCompany,
-              ),
-            ),
-          ],
-        )),
-        ..._if(SettingsAccess.canViewTax(user), _SectionCard(
-          title: l10n.settingsTax,
-          icon: Icons.receipt_long_outlined,
-          children: [
-            ..._gated(manageTax, [
-            // Two switches that behave as a single either/or
-            // choice — turning one on turns the other off — plus
-            // a third state (both off) where no tax is charged
-            // at all. Each product's own Taxable switch/rate
-            // (item_management_screen.dart) only matters while
-            // Item Tax is on; the rate field below only matters
-            // while Global Tax is on.
-            SwitchListTile(
-              value: _itemTaxModeEnabled,
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.settingsItemTaxTitle),
-              subtitle: Text(l10n.settingsItemTaxHint),
-              onChanged: (value) => setState(() {
-                _itemTaxModeEnabled = value;
-                if (value) _globalTaxModeEnabled = false;
-              }),
-            ),
-            SwitchListTile(
-              value: _globalTaxModeEnabled,
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.settingsGlobalTaxRateTitle),
-              subtitle: Text(l10n.settingsGlobalTaxRateHint),
-              onChanged: (value) => setState(() {
-                _globalTaxModeEnabled = value;
-                if (value) _itemTaxModeEnabled = false;
-              }),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _globalTaxRateCtl,
-              enabled: _globalTaxModeEnabled,
-              decoration: InputDecoration(
-                labelText: l10n.settingsGlobalTaxRateLabel,
-                suffixText: '%',
-                border: const OutlineInputBorder(),
-              ),
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-            ),
-            if (!_itemTaxModeEnabled && !_globalTaxModeEnabled) ...[
-              const SizedBox(height: 8),
-              Text(
-                l10n.settingsTaxModeBothOffHint,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: PosTheme.textSecondaryOf(context),
-                ),
-              ),
-            ],
-            ]),
-            const SizedBox(height: 8),
-            _saveOrHint(l10n, manageTax, _saveButton(l10n.settingsSaveTax, _savingTax, _saveTax)),
-          ],
-        )),
+            )),
+        ..._if(
+            SettingsAccess.canViewTax(user),
+            _SectionCard(
+              title: l10n.settingsTax,
+              icon: Icons.receipt_long_outlined,
+              children: [
+                ..._gated(manageTax, [
+                  // Two switches that behave as a single either/or
+                  // choice — turning one on turns the other off — plus
+                  // a third state (both off) where no tax is charged
+                  // at all. Each product's own Taxable switch/rate
+                  // (item_management_screen.dart) only matters while
+                  // Item Tax is on; the rate field below only matters
+                  // while Global Tax is on.
+                  SwitchListTile(
+                    value: _itemTaxModeEnabled,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.settingsItemTaxTitle),
+                    subtitle: Text(l10n.settingsItemTaxHint),
+                    onChanged: (value) => setState(() {
+                      _itemTaxModeEnabled = value;
+                      if (value) _globalTaxModeEnabled = false;
+                    }),
+                  ),
+                  SwitchListTile(
+                    value: _globalTaxModeEnabled,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.settingsGlobalTaxRateTitle),
+                    subtitle: Text(l10n.settingsGlobalTaxRateHint),
+                    onChanged: (value) => setState(() {
+                      _globalTaxModeEnabled = value;
+                      if (value) _itemTaxModeEnabled = false;
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _globalTaxRateCtl,
+                    enabled: _globalTaxModeEnabled,
+                    decoration: InputDecoration(
+                      labelText: l10n.settingsGlobalTaxRateLabel,
+                      suffixText: '%',
+                      border: const OutlineInputBorder(),
+                    ),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                  ),
+                  if (!_itemTaxModeEnabled && !_globalTaxModeEnabled) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.settingsTaxModeBothOffHint,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: PosTheme.textSecondaryOf(context),
+                      ),
+                    ),
+                  ],
+                ]),
+                const SizedBox(height: 8),
+                _saveOrHint(l10n, manageTax,
+                    _saveButton(l10n.settingsSaveTax, _savingTax, _saveTax)),
+              ],
+            )),
       ],
       _SettingsCategory.payments: [
-        ..._if(SettingsAccess.canViewPaymentMethods(user), _SectionCard(
-          title: l10n.settingsPaymentMethods,
-          icon: Icons.payments_outlined,
-          children: _paymentMethods.isEmpty
-              ? [_emptyState(l10n.commonNone)]
-              : _paymentMethods
-                  .asMap()
-                  .entries
-                  .map(
-                    (entry) => _PaymentMethodTile(
-                      name: '${entry.value['name']}',
-                      code: '${entry.value['code']}',
-                      isCash: entry.value['cash'] == true ||
-                          entry.value['isCash'] == true,
-                      active: entry.value['active'] == true,
-                      onToggle: managePayments
-                          ? (value) => _togglePaymentMethod(
-                                entry.key,
-                                value,
-                              )
-                          : null,
-                    ),
-                  )
-                  .toList(),
-        )),
-        ..._if(SettingsAccess.canViewCurrencies(user), _SectionCard(
-          title: l10n.settingsCurrencies,
-          icon: Icons.currency_exchange,
-          children: _currencies.isEmpty
-              ? [_emptyState(l10n.commonNone)]
-              : _currencies
-                  .asMap()
-                  .entries
-                  .map(
-                    (entry) => ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      onTap: manageCurrencies ? () => _editCurrency(entry.key) : null,
-                      title: Text(
-                        '${entry.value['code']} ${entry.value['symbol'] ?? ''}',
-                      ),
-                      subtitle: Text(
-                        '${entry.value['name']}'
-                        ' · 1 USD = ${entry.value['exchangeRate'] ?? '—'}'
-                        '${entry.value['defaultCurrency'] == true ? ' · ${l10n.commonActive}' : ''}',
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            key: ValueKey('currency-edit-${entry.value['code']}'),
-                            icon: const Icon(Icons.edit_outlined, size: 20),
-                            tooltip: l10n.commonEdit,
-                            onPressed: manageCurrencies ? () => _editCurrency(entry.key) : null,
+        ..._if(
+            SettingsAccess.canViewPaymentMethods(user),
+            _SectionCard(
+              title: l10n.settingsPaymentMethods,
+              icon: Icons.payments_outlined,
+              children: _paymentMethods.isEmpty
+                  ? [_emptyState(l10n.commonNone)]
+                  : _paymentMethods
+                      .asMap()
+                      .entries
+                      .map(
+                        (entry) => _PaymentMethodTile(
+                          name: '${entry.value['name']}',
+                          code: '${entry.value['code']}',
+                          isCash: entry.value['cash'] == true ||
+                              entry.value['isCash'] == true,
+                          active: entry.value['active'] == true,
+                          onToggle: managePayments
+                              ? (value) => _togglePaymentMethod(
+                                    entry.key,
+                                    value,
+                                  )
+                              : null,
+                        ),
+                      )
+                      .toList(),
+            )),
+        ..._if(
+            SettingsAccess.canViewCurrencies(user),
+            _SectionCard(
+              title: l10n.settingsCurrencies,
+              icon: Icons.currency_exchange,
+              children: _currencies.isEmpty
+                  ? [_emptyState(l10n.commonNone)]
+                  : _currencies
+                      .asMap()
+                      .entries
+                      .map(
+                        (entry) => ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          onTap: manageCurrencies
+                              ? () => _editCurrency(entry.key)
+                              : null,
+                          title: Text(
+                            '${entry.value['code']} ${entry.value['symbol'] ?? ''}',
                           ),
-                          Switch(
-                            value: entry.value['active'] == true,
-                            onChanged: manageCurrencies
-                                ? (value) => _toggleCurrency(entry.key, value)
-                                : null,
+                          subtitle: Text(
+                            '${entry.value['name']}'
+                            ' · 1 USD = ${entry.value['exchangeRate'] ?? '—'}'
+                            '${entry.value['defaultCurrency'] == true ? ' · ${l10n.commonActive}' : ''}',
                           ),
-                        ],
-                      ),
-                    ),
-                  )
-                  .toList(),
-        )),
-        ..._if(SettingsAccess.canViewCurrencies(user), _SectionCard(
-          title: l10n.settingsDisplayExchangeRate,
-          icon: Icons.sync_alt,
-          children: [
-            Text(
-              l10n.settingsDisplayExchangeRateHelp,
-              style: TextStyle(
-                fontSize: 12,
-                color: PosTheme.textSecondaryOf(context),
-              ),
-            ),
-            const SizedBox(height: PosTheme.spacingMd),
-            _textField(
-              _khrUsdRateCtl,
-              l10n.settingsExchangeRatePerUsd,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                key: ValueKey(
+                                    'currency-edit-${entry.value['code']}'),
+                                icon: const Icon(Icons.edit_outlined, size: 20),
+                                tooltip: l10n.commonEdit,
+                                onPressed: manageCurrencies
+                                    ? () => _editCurrency(entry.key)
+                                    : null,
+                              ),
+                              Switch(
+                                value: entry.value['active'] == true,
+                                onChanged: manageCurrencies
+                                    ? (value) =>
+                                        _toggleCurrency(entry.key, value)
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                      .toList(),
+            )),
+        ..._if(
+            SettingsAccess.canViewCurrencies(user),
+            _SectionCard(
+              title: l10n.settingsDisplayExchangeRate,
+              icon: Icons.sync_alt,
+              children: [
+                Text(
+                  l10n.settingsDisplayExchangeRateHelp,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: PosTheme.textSecondaryOf(context),
+                  ),
+                ),
+                const SizedBox(height: PosTheme.spacingMd),
+                _textField(
+                  _khrUsdRateCtl,
+                  l10n.settingsExchangeRatePerUsd,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                  ],
+                ),
+                _saveButton(
+                  l10n.commonSave,
+                  _savingKhrUsdRate,
+                  _saveKhrUsdRate,
+                ),
               ],
-            ),
-            _saveButton(
-              l10n.commonSave,
-              _savingKhrUsdRate,
-              _saveKhrUsdRate,
-            ),
-          ],
-        )),
+            )),
       ],
       _SettingsCategory.hardware: _if(
         SettingsAccess.canViewPrinters(user),
@@ -1564,7 +1672,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
           title: l10n.settingsPrinters,
           icon: Icons.print_outlined,
           children: [
-            ..._gated(managePrinters, [_textField(_printerFooterCtl, l10n.settingsReceiptFooter)]),
+            ..._gated(managePrinters,
+                [_textField(_printerFooterCtl, l10n.settingsReceiptFooter)]),
             _saveOrHint(
               l10n,
               managePrinters,
@@ -1607,62 +1716,68 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         ),
       ],
       _SettingsCategory.pos: [
-        ..._if(SettingsAccess.canViewPos(user), _SectionCard(
-          title: l10n.settingsPosSettings,
-          icon: Icons.point_of_sale,
-          children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: PosTheme.primaryGreen.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
+        ..._if(
+            SettingsAccess.canViewPos(user),
+            _SectionCard(
+              title: l10n.settingsPosSettings,
+              icon: Icons.point_of_sale,
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: PosTheme.primaryGreen.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Icons.grid_view,
+                      color: PosTheme.primaryGreen,
+                      size: 20,
+                    ),
+                  ),
+                  title: Text(l10n.settingsPosSettings),
+                  subtitle: Text(l10n.settingsReceiptFooter),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openSubPage('/pos-settings'),
                 ),
-                child: Icon(
-                  Icons.grid_view,
-                  color: PosTheme.primaryGreen,
-                  size: 20,
+              ],
+            )),
+        ..._if(
+            kingDeviceTiles.isNotEmpty,
+            _SectionCard(
+              title: l10n.registerDeviceTitle,
+              icon: Icons.point_of_sale_outlined,
+              children: kingDeviceTiles,
+            )),
+        ..._if(
+            CustomersAccess.canViewRewards(user),
+            _SectionCard(
+              title: l10n.rewardsManagementTitle,
+              icon: Icons.card_giftcard_outlined,
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: PosTheme.primaryGreen.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Icons.card_giftcard_outlined,
+                      color: PosTheme.primaryGreen,
+                      size: 20,
+                    ),
+                  ),
+                  title: Text(l10n.rewardsManagementTitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openSubPage('/rewards'),
                 ),
-              ),
-              title: Text(l10n.settingsPosSettings),
-              subtitle: Text(l10n.settingsReceiptFooter),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _openSubPage('/pos-settings'),
-            ),
-          ],
-        )),
-        ..._if(kingDeviceTiles.isNotEmpty, _SectionCard(
-          title: l10n.registerDeviceTitle,
-          icon: Icons.point_of_sale_outlined,
-          children: kingDeviceTiles,
-        )),
-        ..._if(CustomersAccess.canViewRewards(user), _SectionCard(
-          title: l10n.rewardsManagementTitle,
-          icon: Icons.card_giftcard_outlined,
-          children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: PosTheme.primaryGreen.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  Icons.card_giftcard_outlined,
-                  color: PosTheme.primaryGreen,
-                  size: 20,
-                ),
-              ),
-              title: Text(l10n.rewardsManagementTitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _openSubPage('/rewards'),
-            ),
-          ],
-        )),
+              ],
+            )),
       ],
     };
   }
@@ -1722,13 +1837,13 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   ) {
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= _wideBreakpoint;
-      final selected =
-          _openCategory ?? (wide ? sections.keys.first : null);
+      final selected = _openCategory ?? (wide ? sections.keys.first : null);
 
       Widget list() => ListView(
             padding: const EdgeInsets.all(PosTheme.spacingLg),
             children: [
-              for (final c in _SettingsCategory.values.where(sections.containsKey))
+              for (final c
+                  in _SettingsCategory.values.where(sections.containsKey))
                 _CategoryTile(
                   key: ValueKey('settings-category-${c.name}'),
                   icon: _categoryIcon(c),
@@ -1789,12 +1904,14 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     List<TextInputFormatter>? inputFormatters,
     String? suffixText,
     String? hintText,
+    bool obscureText = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: PosTheme.spacingMd),
       child: TextField(
         controller: controller,
         keyboardType: keyboardType,
+        obscureText: obscureText,
         inputFormatters: inputFormatters,
         decoration: InputDecoration(
           labelText: label,

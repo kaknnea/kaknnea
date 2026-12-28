@@ -66,6 +66,8 @@ class ReceiptLabels {
     required this.rewardRedeemed,
     required this.pointsEarned,
     required this.updatedBalance,
+    required this.wifiNetwork,
+    required this.wifiPassword,
   });
 
   factory ReceiptLabels.fromL10n(AppLocalizations l10n) => ReceiptLabels(
@@ -112,6 +114,8 @@ class ReceiptLabels {
         rewardRedeemed: l10n.loyaltyRewardRedeemedReceipt,
         pointsEarned: l10n.loyaltyPointsEarnedReceipt,
         updatedBalance: l10n.loyaltyUpdatedBalanceReceipt,
+        wifiNetwork: l10n.receiptWifiNetworkLabel,
+        wifiPassword: l10n.receiptWifiPasswordLabel,
       );
 
   final String invoiceNumber;
@@ -216,6 +220,8 @@ class ReceiptLabels {
   final String rewardRedeemed;
   final String pointsEarned;
   final String updatedBalance;
+  final String wifiNetwork;
+  final String wifiPassword;
 
   /// English fallback — used only where no [AppLocalizations] is available
   /// at all (there is currently no such call site in production code; this
@@ -268,6 +274,8 @@ class ReceiptLabels {
     rewardRedeemed: 'Reward Redeemed',
     pointsEarned: 'Points Earned',
     updatedBalance: 'Updated Balance',
+    wifiNetwork: 'Wi-Fi',
+    wifiPassword: 'Password',
   );
 
   static String _fallbackTel(Object phone) => 'Tel: $phone';

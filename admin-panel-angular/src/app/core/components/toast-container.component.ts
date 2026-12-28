@@ -1,46 +1,46 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { NgFor, NgClass } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { ToastService } from '../services/toast.service';
 import { I18nService } from '../services/i18n.service';
 
 @Component({
   selector: 'app-toast-container',
-  standalone: true,
-  imports: [NgFor, NgClass],
+  imports: [NgClass],
   template: `
     <div
       class="fixed top-4 right-4 z-[9999] space-y-2 pointer-events-none"
       role="alert"
       aria-live="assertive"
     >
-      <div
-        *ngFor="let toast of toastService.toasts(); trackBy: trackById"
-        class="animate-slideInRight pointer-events-auto rounded-lg shadow-lg px-4 py-3 min-w-[280px] max-w-md transition-opacity duration-300"
-        [ngClass]="{
-          'bg-green-50 border-l-4 border-green-500 text-green-900': toast.type === 'success',
-          'bg-red-50 border-l-4 border-red-500 text-red-900': toast.type === 'error',
-          'bg-yellow-50 border-l-4 border-yellow-500 text-yellow-900': toast.type === 'warning',
-          'bg-blue-50 border-l-4 border-blue-500 text-blue-900': toast.type === 'info',
-          'opacity-0 animate-fadeOut': toast.fading,
-        }"
-        (animationend)="onAnimationEnd(toast)"
-      >
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex items-start gap-2">
-            <span class="text-lg">
-              {{ getIcon(toast.type) }}
-            </span>
-            <div class="text-sm font-medium">{{ toast.message }}</div>
+      @for (toast of toastService.toasts(); track trackById($index, toast)) {
+        <div
+          class="animate-slideInRight pointer-events-auto rounded-lg shadow-lg px-4 py-3 min-w-[280px] max-w-md transition-opacity duration-300"
+          [ngClass]="{
+            'bg-green-50 border-l-4 border-green-500 text-green-900': toast.type === 'success',
+            'bg-red-50 border-l-4 border-red-500 text-red-900': toast.type === 'error',
+            'bg-yellow-50 border-l-4 border-yellow-500 text-yellow-900': toast.type === 'warning',
+            'bg-blue-50 border-l-4 border-blue-500 text-blue-900': toast.type === 'info',
+            'opacity-0 animate-fadeOut': toast.fading,
+          }"
+          (animationend)="onAnimationEnd(toast)"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-2">
+              <span class="text-lg">
+                {{ getIcon(toast.type) }}
+              </span>
+              <div class="text-sm font-medium">{{ toast.message }}</div>
+            </div>
+            <button
+              class="text-current opacity-50 hover:opacity-100 transition-opacity"
+              (click)="fadeOut(toast)"
+              [attr.aria-label]="i18n.t('common.dismiss')"
+            >
+              ✕
+            </button>
           </div>
-          <button
-            class="text-current opacity-50 hover:opacity-100 transition-opacity"
-            (click)="fadeOut(toast)"
-            [attr.aria-label]="i18n.t('common.dismiss')"
-          >
-            ✕
-          </button>
         </div>
-      </div>
+      }
     </div>
   `,
   styles: [

@@ -46,6 +46,24 @@ class Unit {
     this.usageCount = 0,
   });
 
+  Unit copyWith({bool? active}) => Unit(
+    id: id,
+    code: code,
+    name: name,
+    nameEn: nameEn,
+    nameKm: nameKm,
+    symbol: symbol,
+    baseUnitGroup: baseUnitGroup,
+    baseUnitId: baseUnitId,
+    baseUnitCode: baseUnitCode,
+    baseUnitNameEn: baseUnitNameEn,
+    baseUnit: baseUnit,
+    conversionFactor: conversionFactor,
+    active: active ?? this.active,
+    allowsFraction: allowsFraction,
+    usageCount: usageCount,
+  );
+
   factory Unit.fromJson(Map<String, dynamic> json) => Unit(
     id: (json['id'] as num).toInt(),
     code: json['code'] as String? ?? '',

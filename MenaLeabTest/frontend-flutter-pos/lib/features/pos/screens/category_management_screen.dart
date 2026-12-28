@@ -26,6 +26,8 @@ class CategoryManagementScreen extends ConsumerStatefulWidget {
 
 class _CategoryManagementScreenState
     extends ConsumerState<CategoryManagementScreen> {
+  final Set<int> _pendingActiveToggles = {};
+
   @override
   void initState() {
     super.initState();
@@ -54,6 +56,8 @@ class _CategoryManagementScreenState
   }
 
   Future<void> _toggleActive(Category category) async {
+    if (_pendingActiveToggles.contains(category.id)) return;
+    setState(() => _pendingActiveToggles.add(category.id));
     try {
       await ref.read(categoriesProvider.notifier).updateCategory(category.id, {
         'nameEn': category.nameEn,
@@ -70,6 +74,8 @@ class _CategoryManagementScreenState
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _pendingActiveToggles.remove(category.id));
     }
   }
 
@@ -157,7 +163,9 @@ class _CategoryManagementScreenState
                               ),
                             ),
                             child: ListTile(
-                              onTap: _can(CatalogAccess.categoriesEdit) ? () => _showForm(category: cat) : null,
+                              onTap: _can(CatalogAccess.categoriesEdit)
+                                  ? () => _showForm(category: cat)
+                                  : null,
                               leading: Container(
                                 width: 44,
                                 height: 44,
@@ -217,7 +225,12 @@ class _CategoryManagementScreenState
                                   Switch(
                                     value: cat.active,
                                     activeColor: PosTheme.primaryGreen,
-                                    onChanged: _can(CatalogAccess.categoriesEdit) ? (_) => _toggleActive(cat) : null,
+                                    onChanged:
+                                        _can(CatalogAccess.categoriesEdit) &&
+                                                !_pendingActiveToggles
+                                                    .contains(cat.id)
+                                            ? (_) => _toggleActive(cat)
+                                            : null,
                                   ),
                                 ],
                               ),
@@ -226,13 +239,15 @@ class _CategoryManagementScreenState
                         },
                       ),
                     ),
-      floatingActionButton: Visibility(visible: _can(CatalogAccess.categoriesCreate), child: FloatingActionButton.extended(
-        onPressed: () => _showForm(),
-        icon: const Icon(Icons.add),
-        label: Text(context.l10n.categoryManagementAddButton),
-        backgroundColor: PosTheme.primaryGreen,
-        foregroundColor: Colors.white,
-      )),
+      floatingActionButton: Visibility(
+          visible: _can(CatalogAccess.categoriesCreate),
+          child: FloatingActionButton.extended(
+            onPressed: () => _showForm(),
+            icon: const Icon(Icons.add),
+            label: Text(context.l10n.categoryManagementAddButton),
+            backgroundColor: PosTheme.primaryGreen,
+            foregroundColor: Colors.white,
+          )),
     );
   }
 

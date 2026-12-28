@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart' as cached_image;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,9 +41,7 @@ class ProductSelectionScreen extends ConsumerWidget {
     final currentQty = cartNotifier.qtyForProduct(product.id);
     if (product.isOutOfStock || (cap != null && currentQty >= cap)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(l10n.productStockLimitReached('${cap ?? 0}')),
-        ),
+        SnackBar(content: Text(l10n.productStockLimitReached('${cap ?? 0}'))),
       );
       return;
     }
@@ -54,9 +53,7 @@ class ProductSelectionScreen extends ConsumerWidget {
       );
       if (!addedFull && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.productStockLimitReached('${cap ?? 0}')),
-          ),
+          SnackBar(content: Text(l10n.productStockLimitReached('${cap ?? 0}'))),
         );
       }
       return;
@@ -71,9 +68,7 @@ class ProductSelectionScreen extends ConsumerWidget {
       final addedFull = cartNotifier.addItem(item);
       if (!addedFull && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(l10n.productStockLimitReached('${cap ?? 0}')),
-          ),
+          SnackBar(content: Text(l10n.productStockLimitReached('${cap ?? 0}'))),
         );
       }
     }
@@ -171,7 +166,7 @@ class _ProductResults extends StatelessWidget {
   final String emptyLabel;
   final VoidCallback onLoadMore;
   final Widget Function(BuildContext context, WaiterProduct product)
-      itemBuilder;
+  itemBuilder;
 
   @override
   Widget build(final BuildContext context) {
@@ -211,7 +206,7 @@ class _ProductGrid extends StatefulWidget {
   final bool isLoadingMore;
   final VoidCallback onLoadMore;
   final Widget Function(BuildContext context, WaiterProduct product)
-      itemBuilder;
+  itemBuilder;
 
   @override
   State<_ProductGrid> createState() => _ProductGridState();
@@ -388,7 +383,8 @@ class _ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cap = WaiterCartNotifier.stockLimitFor(product);
-    final isOutOfStock = product.isOutOfStock || (cap != null && cap - cartQty <= 0);
+    final isOutOfStock =
+        product.isOutOfStock || (cap != null && cap - cartQty <= 0);
     final colorScheme = Theme.of(context).colorScheme;
     return Opacity(
       opacity: isOutOfStock ? 0.55 : 1.0,
@@ -489,13 +485,12 @@ class _ProductImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (imageUrl == null || imageUrl!.isEmpty) return _placeholder(context);
-    return Image.network(
-      imageUrl!,
+    return cached_image.CachedNetworkImage(
+      imageUrl: imageUrl!,
       fit: BoxFit.cover,
-      gaplessPlayback: true,
-      loadingBuilder: (context, child, progress) =>
-          progress == null ? child : _placeholder(context),
-      errorBuilder: (context, error, stackTrace) => _placeholder(context),
+      memCacheWidth: 480,
+      placeholder: (context, url) => _placeholder(context),
+      errorWidget: (context, url, error) => _placeholder(context),
     );
   }
 
@@ -551,9 +546,8 @@ class _CategoryChips extends ConsumerWidget {
           return PosFilterChip(
             label: category.localizedName(language),
             selected: selectedCategoryId == category.id,
-            onTap: () =>
-                ref.read(selectedCategoryIdProvider.notifier).state =
-                    category.id,
+            onTap: () => ref.read(selectedCategoryIdProvider.notifier).state =
+                category.id,
           );
         },
       ),

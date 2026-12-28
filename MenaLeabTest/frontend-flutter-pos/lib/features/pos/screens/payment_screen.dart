@@ -482,7 +482,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// chose who owes the bill before opening this screen
   /// ([PaymentScreen.customerLocked]).
   bool get _canPickCustomer =>
-      (ref.read(currentUserProvider)?.hasModule(ModuleKeys.customersLoyalty) ?? true) &&
+      (ref.read(currentUserProvider)?.hasModule(ModuleKeys.customersLoyalty) ??
+          true) &&
       widget.sessionId != null &&
       widget.sessionIds == null &&
       !widget.customerLocked;
@@ -715,8 +716,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   Future<void> _loadOfflinePolicy() async {
     try {
       final db = ref.read(offlineDatabaseProvider);
-      final storeId =
-          StoreScopedReads.currentStoreId ??
+      final storeId = StoreScopedReads.currentStoreId ??
           ref.read(activeStoreIdProvider) ??
           int.tryParse(await db.getMetadata('last_bootstrap_store_id') ?? '');
       if (storeId == null || storeId <= 0) return;
@@ -832,7 +832,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     setState(() {});
   }
 
-  static const Set<String> _zeroDecimalSplitCurrencies = {'KHR', 'VND', 'JPY', 'KRW'};
+  static const Set<String> _zeroDecimalSplitCurrencies = {
+    'KHR',
+    'VND',
+    'JPY',
+    'KRW'
+  };
 
   /// Distribute [_displayTotal] across all rows equally.
   /// Last row absorbs the smallest-unit remainder.
@@ -844,7 +849,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       final floorUnits = (total / count).floor();
       final remainder = total.round() - floorUnits * count;
       for (int i = 0; i < count; i++) {
-        _splits[i].amount = ((i < count - 1) ? floorUnits : floorUnits + remainder).toDouble();
+        _splits[i].amount =
+            ((i < count - 1) ? floorUnits : floorUnits + remainder).toDouble();
       }
     } else {
       final floorCents = (total * 100 / count).floor();
@@ -928,7 +934,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     if (!ref.read(connectivityStatusProvider).online) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Pay Later (Credit) requires an internet connection.'),
+          content:
+              const Text('Pay Later (Credit) requires an internet connection.'),
           backgroundColor: PosTheme.warningAmber,
         ),
       );
@@ -1177,7 +1184,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       // cash split sends the tendered amount, not the amount applied.
       final payments = _splits
           .where((s) => s.status == SplitStatus.authorized)
-          .map((s) => paymentRequestEntry(s, _splits.length == 1 ? _cashReceived : null))
+          .map((s) => paymentRequestEntry(
+              s, _splits.length == 1 ? _cashReceived : null))
           .toList();
 
       final request = <String, dynamic>{
@@ -1222,7 +1230,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             saleItems: saleItems,
             saleOrderMode: saleOrderMode,
             payments: payments,
-            localHeldTicketId: isLocalHeldTicket ? widget.heldTicketId.toString() : null,
+            localHeldTicketId:
+                isLocalHeldTicket ? widget.heldTicketId.toString() : null,
           );
           return;
         }
@@ -1233,8 +1242,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         _pendingServerSale = saleResponse;
       } on NetworkUnavailableException {
         if (_pendingServerSale != null) {
-          final refLabel = _pendingServerSale!.invoiceNumber ??
-              '#${_pendingServerSale!.id}';
+          final refLabel =
+              _pendingServerSale!.invoiceNumber ?? '#${_pendingServerSale!.id}';
           throw ApiException(
             'Sale $refLabel was already created on the server before the connection dropped. Reconnect and tap Retry to finish payment.',
           );
@@ -1245,7 +1254,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           saleItems: saleItems,
           saleOrderMode: saleOrderMode,
           payments: payments,
-          localHeldTicketId: isLocalHeldTicket ? widget.heldTicketId.toString() : null,
+          localHeldTicketId:
+              isLocalHeldTicket ? widget.heldTicketId.toString() : null,
         );
         return;
       }
@@ -1300,7 +1310,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         payResponse = saleResponse;
       }
       if (payResponse.status.toUpperCase() != 'PAID') {
-        throw ApiException('Sale settlement did not complete (status: ${payResponse.status}).');
+        throw ApiException(
+            'Sale settlement did not complete (status: ${payResponse.status}).');
       }
       _pendingServerSale = null;
 
@@ -1406,7 +1417,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     } on ApprovalCancelled {
       if (mounted) {
         setState(() {
-          _paymentState = _splits.length > 1 ? PaymentState.splitting : PaymentState.idle;
+          _paymentState =
+              _splits.length > 1 ? PaymentState.splitting : PaymentState.idle;
           _isSubmitting = false;
         });
       }
@@ -1467,9 +1479,13 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final offlineCashierEmail = currentUser?.email;
     final effectiveCustomerId = _effectiveCustomerId;
     String? customerName = effectiveCustomerId != null
-        ? ref.read(customerByIdProvider(effectiveCustomerId)).valueOrNull?.displayName
+        ? ref
+            .read(customerByIdProvider(effectiveCustomerId))
+            .valueOrNull
+            ?.displayName
         : null;
-    if (effectiveCustomerId != null && (customerName == null || customerName.isEmpty)) {
+    if (effectiveCustomerId != null &&
+        (customerName == null || customerName.isEmpty)) {
       final loadedCustomer = ref
           .read(customerProvider)
           .customers
@@ -1478,10 +1494,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       customerName = loadedCustomer?.displayName;
       if (customerName == null || customerName.isEmpty) {
         try {
-          final cachedCustomers = await ref.read(offlineDatabaseProvider).queryCachedCustomers();
+          final cachedCustomers =
+              await ref.read(offlineDatabaseProvider).queryCachedCustomers();
           for (final row in cachedCustomers) {
             if ((row['id'] as num?)?.toInt() == effectiveCustomerId) {
-              customerName = row['displayName']?.toString() ?? row['nameEn']?.toString();
+              customerName =
+                  row['displayName']?.toString() ?? row['nameEn']?.toString();
               break;
             }
           }
@@ -1590,7 +1608,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     if (!ref.read(connectivityStatusProvider).online) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Table session settlement requires an internet connection.'),
+          content: const Text(
+              'Table session settlement requires an internet connection.'),
           backgroundColor: PosTheme.warningAmber,
         ),
       );
@@ -1600,7 +1619,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     try {
       final payments = _splits
           .where((s) => s.status == SplitStatus.authorized)
-          .map((s) => paymentRequestEntry(s, _splits.length == 1 ? _cashReceived : null))
+          .map((s) => paymentRequestEntry(
+              s, _splits.length == 1 ? _cashReceived : null))
           .toList();
       // The backend recomputes the reward's actual discount itself
       // (LoyaltyService#applyReward) same as the single-sale path — only
@@ -1933,7 +1953,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     } on ApprovalCancelled {
       if (mounted) {
         setState(() {
-          _paymentState = _splits.length > 1 ? PaymentState.splitting : PaymentState.idle;
+          _paymentState =
+              _splits.length > 1 ? PaymentState.splitting : PaymentState.idle;
           _isSubmitting = false;
         });
       }
@@ -1942,7 +1963,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.l10n.paymentScreenCreditSaleFailed(apiErrorText(context, e))),
+            content: Text(context.l10n
+                .paymentScreenCreditSaleFailed(apiErrorText(context, e))),
             backgroundColor: PosTheme.errorRed,
           ),
         );
@@ -2177,8 +2199,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       return pos['autoPrintReceipt'] as bool? ?? false;
     } on NetworkUnavailableException {
       try {
-        final storeId =
-            StoreScopedReads.currentStoreId ?? ref.read(activeStoreIdProvider) ?? 1;
+        final storeId = StoreScopedReads.currentStoreId ??
+            ref.read(activeStoreIdProvider) ??
+            1;
         final cached =
             await ref.read(offlineDatabaseProvider).getCachedSettings(storeId);
         return cached?['autoPrintReceipt'] as bool? ?? false;
@@ -2199,8 +2222,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   /// the app-level messenger, captured up front so the message still shows
   /// even if the screen is gone by then. Nothing is shown when the setting is
   /// off.
-  Future<void> _runAutoPrint(
-      BuildContext context, Future<PrintOutcome> Function() attemptPrint) async {
+  Future<void> _runAutoPrint(BuildContext context,
+      Future<PrintOutcome> Function() attemptPrint) async {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
@@ -2229,8 +2252,9 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     }
 
     if (outcome == AutoPrintOutcome.failed) {
-      final failedText = lastResult?.failureText(l10n, l10n.paymentScreenAutoPrintFailed) ??
-          l10n.paymentScreenAutoPrintFailed;
+      final failedText =
+          lastResult?.failureText(l10n, l10n.paymentScreenAutoPrintFailed) ??
+              l10n.paymentScreenAutoPrintFailed;
       messenger.showSnackBar(SnackBar(
         content: Text(failedText),
         backgroundColor: PosTheme.errorRed,
@@ -2313,7 +2337,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final items = _completedSessionItems;
     final sale = _completedSale;
     // Nothing settled to print — not a printer failure, so don't report one.
-    if (items == null || sale == null) return (success: true, errorMessage: null);
+    if (items == null || sale == null)
+      return (success: true, errorMessage: null);
     final language = ref.read(appLanguageProvider);
     final l10n = AppLocalizations.of(context);
     // The business identity for the printed header. A session settlement has
@@ -2340,6 +2365,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       businessTaxIdLine: company?['taxIdLine'] as String?,
       businessPhone: company?['phone'] as String?,
       website: company?['website'] as String?,
+      wifiName: company?['wifiName'] as String?,
+      wifiPassword: company?['wifiPassword'] as String?,
       currency: sale.currency ?? _currency,
       tableNumber: _completedSessionTableNumber,
       // A session settlement always has a table, so it is dine-in unless a
@@ -2427,7 +2454,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         }
         jobName = 'combined_bill_${sessionIds.join('_')}';
       } else {
-        final session = widget.sessionId != null ? byId[widget.sessionId!] : null;
+        final session =
+            widget.sessionId != null ? byId[widget.sessionId!] : null;
         tableNumber = session?.tableNumber;
         tickets = session?.openBill?.tickets;
         customerName = session?.openBill?.customerName;
@@ -2456,6 +2484,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         businessTaxIdLine: company?['taxIdLine'] as String?,
         businessPhone: company?['phone'] as String?,
         website: company?['website'] as String?,
+        wifiName: company?['wifiName'] as String?,
+        wifiPassword: company?['wifiPassword'] as String?,
         currency: _currency,
         saleDate: formatReceiptDate(now),
         saleTime: formatReceiptTime(now),
@@ -2494,6 +2524,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         businessTaxIdLine: company?['taxIdLine'] as String?,
         businessPhone: company?['phone'] as String?,
         website: company?['website'] as String?,
+        wifiName: company?['wifiName'] as String?,
+        wifiPassword: company?['wifiPassword'] as String?,
         currency: _currency,
         saleDate: formatReceiptDate(now),
         saleTime: formatReceiptTime(now),
@@ -2521,7 +2553,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       SnackBar(
         content: Text(ok
             ? context.l10n.heldTicketsPrintBill
-            : result.failureText(context.l10n, context.l10n.printerPrintFailed)),
+            : result.failureText(
+                context.l10n, context.l10n.printerPrintFailed)),
         backgroundColor: ok ? null : PosTheme.errorRed,
       ),
     );
@@ -2706,62 +2739,62 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   size: 18, color: PosTheme.textSecondaryOf(context)),
               const SizedBox(width: 8),
               Text(
-                  context.l10n.paymentScreenCartCount(
-                      displayItemCount.toString()),
+                  context.l10n
+                      .paymentScreenCartCount(displayItemCount.toString()),
                   style: const TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w700)),
-                  ]),
-                ),
-                Expanded(
-                  child: displayIsEmpty
-                      ? Center(
-                          child: Text(context.l10n.posEmptyCart,
-                              style: TextStyle(
-                                  color: PosTheme.textHintOf(context))))
-                      : ListView.builder(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                          itemCount: displayItemCount,
-                          itemBuilder: (ctx, i) => sessionItems != null
-                              ? _sessionItemRow(sessionItems[i])
-                              : _cartItemRow(cart.items[i]),
-                        ),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                  decoration: BoxDecoration(
-                      border: Border(
-                          top: BorderSide(
-                              color: PosTheme.dividerColorOf(context)))),
-                  child: Column(children: [
-                    _calcRow(context.l10n.cartSubtotal,
-                        formatAmount(displaySubtotal, _currency)),
-                    if (displayDiscount > 0)
-                      _calcRow(context.l10n.cartDiscount,
-                          '-${formatAmount(displayDiscount, _currency)}',
-                          valueColor: PosTheme.errorRed),
-                    if (displayLoyalty > 0)
-                      _calcRow(context.l10n.loyaltyRewardDiscountLabel,
-                          '-${formatAmount(displayLoyalty, _currency)}',
-                          valueColor: PosTheme.errorRed),
-                    // Only when tax is actually charged.
-                    if (displayTax > 0)
-                      _calcRow(context.l10n.cartTax,
-                          formatAmount(displayTax, _currency)),
-                    const Divider(height: 16),
-                    _calcRow(context.l10n.cartTotal,
-                        formatAmount(_displayTotal, _currency),
-                        bold: true, large: true),
-                    if (_canPickCustomer) _buildSessionCustomerButton(),
-                    if (_effectiveCustomerId != null &&
-                        (ref.watch(currentUserProvider)?.hasModule(ModuleKeys.customersLoyalty) ?? true))
-                      _buildLoyaltySection(cart, displaySubtotal),
-                  ]),
-                ),
-              ],
-            ),
-          );
+                      fontSize: 16, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+          Expanded(
+            child: displayIsEmpty
+                ? Center(
+                    child: Text(context.l10n.posEmptyCart,
+                        style: TextStyle(color: PosTheme.textHintOf(context))))
+                : ListView.builder(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    itemCount: displayItemCount,
+                    itemBuilder: (ctx, i) => sessionItems != null
+                        ? _sessionItemRow(sessionItems[i])
+                        : _cartItemRow(cart.items[i]),
+                  ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            decoration: BoxDecoration(
+                border: Border(
+                    top: BorderSide(color: PosTheme.dividerColorOf(context)))),
+            child: Column(children: [
+              _calcRow(context.l10n.cartSubtotal,
+                  formatAmount(displaySubtotal, _currency)),
+              if (displayDiscount > 0)
+                _calcRow(context.l10n.cartDiscount,
+                    '-${formatAmount(displayDiscount, _currency)}',
+                    valueColor: PosTheme.errorRed),
+              if (displayLoyalty > 0)
+                _calcRow(context.l10n.loyaltyRewardDiscountLabel,
+                    '-${formatAmount(displayLoyalty, _currency)}',
+                    valueColor: PosTheme.errorRed),
+              // Only when tax is actually charged.
+              if (displayTax > 0)
+                _calcRow(
+                    context.l10n.cartTax, formatAmount(displayTax, _currency)),
+              const Divider(height: 16),
+              _calcRow(context.l10n.cartTotal,
+                  formatAmount(_displayTotal, _currency),
+                  bold: true, large: true),
+              if (_canPickCustomer) _buildSessionCustomerButton(),
+              if (_effectiveCustomerId != null &&
+                  (ref
+                          .watch(currentUserProvider)
+                          ?.hasModule(ModuleKeys.customersLoyalty) ??
+                      true))
+                _buildLoyaltySection(cart, displaySubtotal),
+            ]),
+          ),
+        ],
+      ),
+    );
 
     final Widget paymentPanel = isIdle ? _rightIdle() : _rightSplitPanel();
 
@@ -2785,8 +2818,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 leading: Icon(Icons.shopping_cart_outlined,
                     color: PosTheme.primaryGreen),
                 title: Text(
-                  context.l10n.paymentScreenCartCount(
-                      displayItemCount.toString()),
+                  context.l10n
+                      .paymentScreenCartCount(displayItemCount.toString()),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 trailing: Text(
@@ -2887,8 +2920,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             decoration: BoxDecoration(
                 color: PosTheme.primaryGreen.withOpacity(0.1),
                 borderRadius: BorderRadius.circular(6)),
-            child: Text(
-                formatQuantity(item.quantity),
+            child: Text(formatQuantity(item.quantity),
                 style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
@@ -3074,35 +3106,34 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
               onPressed: !isOnline
                   ? null
                   : () async {
-                final result = await showRewardPickerDialog(
-                  context,
-                  customerId: _effectiveCustomerId!,
-                  subtotal: displaySubtotal,
-                );
-                if (result != null) {
-                  if (_isSessionMode) {
-                    setState(() {
-                      _sessionRedeemedReward = result.reward;
-                      _sessionLoyaltyAmount = result.discountAmount;
-                      _displayTotal -= result.discountAmount;
-                    });
-                    // The reward comes off before tax, so the real saving is a
-                    // little more than its face value: the backend's exact
-                    // figure replaces the estimate above.
-                    _refreshSessionBill(reward: result.reward);
-                  } else {
-                    ref
-                        .read(cartProvider.notifier)
-                        .applyReward(result.reward, result.discountAmount);
-                    // The cart prices its own total with the reward taken off
-                    // before tax.
-                    setState(() =>
-                        _displayTotal = ref.read(cartProvider).finalTotal);
-                  }
-                  _resetSplits();
-                  _broadcastAmountDue();
-                }
-              },
+                      final result = await showRewardPickerDialog(
+                        context,
+                        customerId: _effectiveCustomerId!,
+                        subtotal: displaySubtotal,
+                      );
+                      if (result != null) {
+                        if (_isSessionMode) {
+                          setState(() {
+                            _sessionRedeemedReward = result.reward;
+                            _sessionLoyaltyAmount = result.discountAmount;
+                            _displayTotal -= result.discountAmount;
+                          });
+                          // The reward comes off before tax, so the real saving is a
+                          // little more than its face value: the backend's exact
+                          // figure replaces the estimate above.
+                          _refreshSessionBill(reward: result.reward);
+                        } else {
+                          ref.read(cartProvider.notifier).applyReward(
+                              result.reward, result.discountAmount);
+                          // The cart prices its own total with the reward taken off
+                          // before tax.
+                          setState(() => _displayTotal =
+                              ref.read(cartProvider).finalTotal);
+                        }
+                        _resetSplits();
+                        _broadcastAmountDue();
+                      }
+                    },
               child: Text(context.l10n.loyaltyRedeemRewardButton),
             ),
         ],
@@ -3186,302 +3217,308 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
             ),
             const SizedBox(height: 18),
             if (_selectedMethod == PaymentMethod.cash) ...[
-            // ── Cash received + change calculator ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      // Flexible so a long localized label (or a narrow
-                      // window) shrinks/ellipsizes instead of pushing the
-                      // currency pills off the right edge of the panel.
-                      Flexible(
-                        child: Text(context.l10n.paymentScreenCashReceived,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: PosTheme.textSecondaryOf(context))),
-                      ),
-                      // Paid in $ or paid in ៛ — whichever the customer
-                      // actually handed over. Horizontally scrollable so a
-                      // narrow window can still reach every pill instead of
-                      // overflowing the row.
-                      Flexible(
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            reverse: true,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: (_rates.keys.toList()
-                                    ..sort((a, b) => a == _currency ? -1 : 1))
-                                  .map((code) {
-                                final selected = code == _tenderCurrency;
-                                return Padding(
-                                  padding: const EdgeInsets.only(left: 14),
-                                  // Own hover state: the pill's fill is an opaque
-                                  // Container, which would hide an InkWell's tint.
-                                  child: HoverBuilder(
-                                    builder: (context, hovered) {
-                                      // Selected is already the solid main color,
-                                      // so hover darkens it; unselected picks up a
-                                      // main-color tint, border and label.
-                                      final fill = selected
-                                          ? (hovered
-                                              ? Color.alphaBlend(
-                                                  Colors.black
-                                                      .withValues(alpha: 0.08),
-                                                  PosTheme.primaryGreen)
-                                              : PosTheme.primaryGreen)
-                                          : (hovered
-                                              ? Color.alphaBlend(
-                                                  PosTheme.primaryGreen
-                                                      .withValues(alpha: 0.10),
-                                                  PosTheme.backgroundCardOf(
-                                                      context))
-                                              : PosTheme.backgroundCardOf(
-                                                  context));
-                                      return GestureDetector(
-                                        onTap: () => _setTenderCurrency(code),
-                                        child: AnimatedContainer(
-                                          duration:
-                                              const Duration(milliseconds: 150),
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 14, vertical: 8),
-                                          decoration: BoxDecoration(
-                                            color: fill,
-                                            borderRadius: BorderRadius.circular(
-                                                PosTheme.radiusPill),
-                                            border: Border.all(
-                                                width: selected ? 2 : 1,
-                                                color: selected
-                                                    ? fill
-                                                    : hovered
-                                                        ? PosTheme.primaryGreen
-                                                        : PosTheme
-                                                            .borderColorOf(
-                                                                context)),
-                                          ),
-                                          child: Text(
-                                            '${_rates[code]?.symbol ?? code} $code',
-                                            style: TextStyle(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w700,
-                                                color: selected
-                                                    ? PosTheme.onPrimaryOf(
-                                                        PosTheme.primaryGreen)
-                                                    : hovered
-                                                        ? PosTheme.primaryGreen
-                                                        : PosTheme
-                                                            .textSecondaryOf(
-                                                                context)),
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _cashReceivedCtl,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(_tenderCurrency == 'KHR'
-                          ? RegExp(r'^\d*')
-                          : RegExp(r'^\d*\.?\d{0,2}'))
-                    ],
-                    style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.w700),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      prefixText: _rates[_tenderCurrency]?.symbol ??
-                          currencySymbol(_tenderCurrency),
-                      hintText: _tenderCurrency == 'KHR' ? '0' : '0.00',
-                      border: OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(PosTheme.radiusMedium),
-                      ),
-                    ),
-                    onChanged: _onCashReceivedChanged,
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _quickCashAmounts().map((amount) {
-                      final totalInTender =
-                          _convert(_displayTotal, _currency, _tenderCurrency);
-                      final tolerance = _tenderCurrency == 'KHR' ? 50 : 0.01;
-                      final isExact =
-                          (amount - totalInTender).abs() < tolerance;
-                      return SizedBox(
-                        width: 82,
-                        height: 44,
-                        child: ElevatedButton(
-                          onPressed: () =>
-                              _selectCashReceived(amount.toDouble()),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: isExact
-                                ? PosTheme.primaryGreen
-                                : PosTheme.backgroundCardOf(context),
-                            foregroundColor: isExact
-                                ? PosTheme.onPrimaryOf(PosTheme.primaryGreen)
-                                : PosTheme.textPrimaryOf(context),
-                            side: BorderSide(
-                                color: isExact
-                                    ? PosTheme.primaryGreen
-                                    : PosTheme.borderColorOf(context)),
-                            shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(PosTheme.radiusSmall),
-                            ),
-                            padding: EdgeInsets.zero,
-                            elevation: 0,
-                          ).copyWith(
-                            // Main-color hover/press tint over the button's
-                            // own fill; the solid main-color "Exact" chip
-                            // darkens instead, since a main-color tint would
-                            // be invisible on itself.
-                            overlayColor: mainColorOverlay(
-                                isExact ? Colors.black : PosTheme.primaryGreen),
-                            side: mainColorHoverSide(isExact
-                                ? PosTheme.primaryGreen
-                                : PosTheme.borderColorOf(context)),
-                          ),
-                          child: Text(
-                            isExact
-                                ? context.l10n.paymentScreenExact
-                                : formatAmount(amount, _tenderCurrency),
-                            style: const TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  if (_cashReceived != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: (_amountShort > 0
-                                ? PosTheme.warningAmber
-                                : PosTheme.primaryGreen)
-                            .withOpacity(0.1),
-                        borderRadius:
-                            BorderRadius.circular(PosTheme.radiusMedium),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              _amountShort > 0
-                                  ? context.l10n.paymentScreenShort
-                                  : context.l10n.receiptChange,
+              // ── Cash received + change calculator ──
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Flexible so a long localized label (or a narrow
+                        // window) shrinks/ellipsizes instead of pushing the
+                        // currency pills off the right edge of the panel.
+                        Flexible(
+                          child: Text(context.l10n.paymentScreenCashReceived,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                  fontSize: 13,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: _amountShort > 0
-                                      ? PosTheme.warningAmber
-                                      : PosTheme.primaryGreen),
+                                  color: PosTheme.textSecondaryOf(context))),
+                        ),
+                        // Paid in $ or paid in ៛ — whichever the customer
+                        // actually handed over. Horizontally scrollable so a
+                        // narrow window can still reach every pill instead of
+                        // overflowing the row.
+                        Flexible(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              reverse: true,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: (_rates.keys.toList()
+                                      ..sort((a, b) => a == _currency ? -1 : 1))
+                                    .map((code) {
+                                  final selected = code == _tenderCurrency;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(left: 14),
+                                    // Own hover state: the pill's fill is an opaque
+                                    // Container, which would hide an InkWell's tint.
+                                    child: HoverBuilder(
+                                      builder: (context, hovered) {
+                                        // Selected is already the solid main color,
+                                        // so hover darkens it; unselected picks up a
+                                        // main-color tint, border and label.
+                                        final fill = selected
+                                            ? (hovered
+                                                ? Color.alphaBlend(
+                                                    Colors.black.withValues(
+                                                        alpha: 0.08),
+                                                    PosTheme.primaryGreen)
+                                                : PosTheme.primaryGreen)
+                                            : (hovered
+                                                ? Color.alphaBlend(
+                                                    PosTheme.primaryGreen
+                                                        .withValues(
+                                                            alpha: 0.10),
+                                                    PosTheme.backgroundCardOf(
+                                                        context))
+                                                : PosTheme.backgroundCardOf(
+                                                    context));
+                                        return GestureDetector(
+                                          onTap: () => _setTenderCurrency(code),
+                                          child: AnimatedContainer(
+                                            duration: const Duration(
+                                                milliseconds: 150),
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 14, vertical: 8),
+                                            decoration: BoxDecoration(
+                                              color: fill,
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                      PosTheme.radiusPill),
+                                              border: Border.all(
+                                                  width: selected ? 2 : 1,
+                                                  color: selected
+                                                      ? fill
+                                                      : hovered
+                                                          ? PosTheme
+                                                              .primaryGreen
+                                                          : PosTheme
+                                                              .borderColorOf(
+                                                                  context)),
+                                            ),
+                                            child: Text(
+                                              '${_rates[code]?.symbol ?? code} $code',
+                                              style: TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: selected
+                                                      ? PosTheme.onPrimaryOf(
+                                                          PosTheme.primaryGreen)
+                                                      : hovered
+                                                          ? PosTheme
+                                                              .primaryGreen
+                                                          : PosTheme
+                                                              .textSecondaryOf(
+                                                                  context)),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
                             ),
                           ),
-                          _dualCurrencyAmount(
-                            _amountShort > 0 ? _amountShort : _changeDue,
-                            color: _amountShort > 0
-                                ? PosTheme.warningAmber
-                                : PosTheme.primaryGreen,
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _cashReceivedCtl,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(
+                            _tenderCurrency == 'KHR'
+                                ? RegExp(r'^\d*')
+                                : RegExp(r'^\d*\.?\d{0,2}'))
+                      ],
+                      style: const TextStyle(
+                          fontSize: 18, fontWeight: FontWeight.w700),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        prefixText: _rates[_tenderCurrency]?.symbol ??
+                            currencySymbol(_tenderCurrency),
+                        hintText: _tenderCurrency == 'KHR' ? '0' : '0.00',
+                        border: OutlineInputBorder(
+                          borderRadius:
+                              BorderRadius.circular(PosTheme.radiusMedium),
+                        ),
+                      ),
+                      onChanged: _onCashReceivedChanged,
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _quickCashAmounts().map((amount) {
+                        final totalInTender =
+                            _convert(_displayTotal, _currency, _tenderCurrency);
+                        final tolerance = _tenderCurrency == 'KHR' ? 50 : 0.01;
+                        final isExact =
+                            (amount - totalInTender).abs() < tolerance;
+                        return SizedBox(
+                          width: 82,
+                          height: 44,
+                          child: ElevatedButton(
+                            onPressed: () =>
+                                _selectCashReceived(amount.toDouble()),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: isExact
+                                  ? PosTheme.primaryGreen
+                                  : PosTheme.backgroundCardOf(context),
+                              foregroundColor: isExact
+                                  ? PosTheme.onPrimaryOf(PosTheme.primaryGreen)
+                                  : PosTheme.textPrimaryOf(context),
+                              side: BorderSide(
+                                  color: isExact
+                                      ? PosTheme.primaryGreen
+                                      : PosTheme.borderColorOf(context)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(PosTheme.radiusSmall),
+                              ),
+                              padding: EdgeInsets.zero,
+                              elevation: 0,
+                            ).copyWith(
+                              // Main-color hover/press tint over the button's
+                              // own fill; the solid main-color "Exact" chip
+                              // darkens instead, since a main-color tint would
+                              // be invisible on itself.
+                              overlayColor: mainColorOverlay(isExact
+                                  ? Colors.black
+                                  : PosTheme.primaryGreen),
+                              side: mainColorHoverSide(isExact
+                                  ? PosTheme.primaryGreen
+                                  : PosTheme.borderColorOf(context)),
+                            ),
+                            child: Text(
+                              isExact
+                                  ? context.l10n.paymentScreenExact
+                                  : formatAmount(amount, _tenderCurrency),
+                              style: const TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    if (_cashReceived != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: (_amountShort > 0
+                                  ? PosTheme.warningAmber
+                                  : PosTheme.primaryGreen)
+                              .withOpacity(0.1),
+                          borderRadius:
+                              BorderRadius.circular(PosTheme.radiusMedium),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                _amountShort > 0
+                                    ? context.l10n.paymentScreenShort
+                                    : context.l10n.receiptChange,
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: _amountShort > 0
+                                        ? PosTheme.warningAmber
+                                        : PosTheme.primaryGreen),
+                              ),
+                            ),
+                            _dualCurrencyAmount(
+                              _amountShort > 0 ? _amountShort : _changeDue,
+                              color: _amountShort > 0
+                                  ? PosTheme.warningAmber
+                                  : PosTheme.primaryGreen,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            // ── Action buttons ──
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.money, size: 22),
-                  label: Text(context.l10n.paymentScreenChargeCash,
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.w700)),
-                  onPressed: _isSubmitting ? null : _chargeCash,
-                  style: ElevatedButton.styleFrom(
-                      backgroundColor: PosTheme.primaryGreen,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(PosTheme.radiusMedium))),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.call_split, size: 22),
-                  label: Text(context.l10n.paymentScreenSplitPayment,
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.w700)),
-                  onPressed: _enterSplitMode,
-                  style: ElevatedButton.styleFrom(
-                      backgroundColor: PosTheme.accentBlue,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(PosTheme.radiusMedium))),
+              const SizedBox(height: 20),
+              // ── Action buttons ──
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.money, size: 22),
+                    label: Text(context.l10n.paymentScreenChargeCash,
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w700)),
+                    onPressed: _isSubmitting ? null : _chargeCash,
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: PosTheme.primaryGreen,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(PosTheme.radiusMedium))),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.payment, size: 22),
-                  label: Text(context.l10n.paymentScreenPayFullAmount,
-                      style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.w700)),
-                  onPressed: _isSubmitting ? null : _payFullAmount,
-                  style: ElevatedButton.styleFrom(
-                      backgroundColor: PosTheme.accentBlue,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(PosTheme.radiusMedium))),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.call_split, size: 22),
+                    label: Text(context.l10n.paymentScreenSplitPayment,
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w700)),
+                    onPressed: _enterSplitMode,
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: PosTheme.accentBlue,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(PosTheme.radiusMedium))),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 56,
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.payment, size: 22),
+                    label: Text(context.l10n.paymentScreenPayFullAmount,
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w700)),
+                    onPressed: _isSubmitting ? null : _payFullAmount,
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: PosTheme.accentBlue,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(PosTheme.radiusMedium))),
+                  ),
+                ),
+              ),
             ] else ...[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -3789,7 +3826,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                             child: DropdownButton<PaymentMethod>(
                           value: sp.method,
                           isExpanded: true,
-                          items: _activePaymentMethods(ensureIncluded: sp.method)
+                          items: _activePaymentMethods(
+                                  ensureIncluded: sp.method)
                               .map((m) => DropdownMenuItem(
                                     value: m,
                                     child: Row(children: [
@@ -4070,7 +4108,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                             builder: (_) => ReceiptPreviewScreen(
                               businessName: company?['businessName'] as String?,
                               businessAddress: company?['address'] as String?,
-                              businessTaxIdLine: company?['taxIdLine'] as String?,
+                              businessTaxIdLine:
+                                  company?['taxIdLine'] as String?,
                               businessPhone: company?['phone'] as String?,
                               website: company?['website'] as String?,
                               total: sale?.grandTotal ?? _displayTotal,
@@ -4165,6 +4204,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                             businessTaxIdLine: r?.taxIdLine,
                             businessPhone: r?.phone,
                             website: r?.website,
+                            wifiName: r?.wifiName,
+                            wifiPassword: r?.wifiPassword,
                             currency: r?.currency,
                             footer: r?.footer,
                             saleDate: saleDate,
@@ -4294,7 +4335,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
     final language = ref.read(appLanguageProvider);
     final rows = <({String name, double qty, double price, double total})>[
       if (_isSessionMode)
-        for (final i in _completedSessionItems ?? const <DiningSessionBillItem>[])
+        for (final i
+            in _completedSessionItems ?? const <DiningSessionBillItem>[])
           (
             name: i.productNameEn ?? '',
             qty: i.quantity,
@@ -4329,9 +4371,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-                flex: 5,
-                child: Text(name, style: style(header: header))),
+            Expanded(flex: 5, child: Text(name, style: style(header: header))),
             SizedBox(
                 width: 44,
                 child: Text(qty,

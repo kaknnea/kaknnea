@@ -50,8 +50,15 @@ interface OrderRow {
   notes: string | null;
   lines: OrderLineRow[];
 }
-interface StoreOption { id: number; name: string; }
-interface TrackedProduct { id: number; nameEn: string; stockUnitCode?: string; }
+interface StoreOption {
+  id: number;
+  name: string;
+}
+interface TrackedProduct {
+  id: number;
+  nameEn: string;
+  stockUnitCode?: string;
+}
 interface ComponentAvailability {
   productId: number;
   productNameEn: string;
@@ -65,38 +72,38 @@ type Tab = 'RECIPES' | 'ORDERS';
 
 @Component({
   selector: 'app-production-page',
-  standalone: true,
   imports: [CommonModule, FormsModule, IconComponent],
-  styles: [`
-    .quick-step-card {
-      display: grid;
-      gap: 0.4rem;
-      min-height: 100%;
-    }
+  styles: [
+    `
+      .quick-step-card {
+        display: grid;
+        gap: 0.4rem;
+        min-height: 100%;
+      }
 
-    .quick-step-label {
-      color: #35574d;
-      font-size: 0.76rem;
-      font-weight: 800;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-    }
+      .quick-step-label {
+        color: #35574d;
+        font-size: 0.76rem;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
 
-    .quick-step-title {
-      color: #112f28;
-      font-size: 1rem;
-      font-weight: 800;
-    }
+      .quick-step-title {
+        color: #112f28;
+        font-size: 1rem;
+        font-weight: 800;
+      }
 
-    .quick-step-copy {
-      color: #6b7f78;
-      font-size: 0.9rem;
-      line-height: 1.5;
-    }
-  `],
+      .quick-step-copy {
+        color: #6b7f78;
+        font-size: 0.9rem;
+        line-height: 1.5;
+      }
+    `,
+  ],
   template: `
     <div class="pos-page animate-slideUp">
-
       <!-- Header -->
       <div class="pos-section">
         <div class="flex flex-wrap items-center justify-between gap-4">
@@ -106,7 +113,10 @@ type Tab = 'RECIPES' | 'ORDERS';
               Production
             </div>
             <div class="pos-heading">Assembly / Production</div>
-            <div class="pos-subtitle">Simple flow: create recipe, check stock, start batch, finish batch, and increase finished goods.</div>
+            <div class="pos-subtitle">
+              Simple flow: create recipe, check stock, start batch, finish batch, and increase
+              finished goods.
+            </div>
           </div>
           <button class="pos-secondary-button" (click)="loadAll()">
             <app-icon name="refresh" size="1rem" ariaHidden="true"></app-icon> Refresh
@@ -151,12 +161,16 @@ type Tab = 'RECIPES' | 'ORDERS';
         </div>
         <div class="pos-section">
           <div class="text-xs text-slate-500">Produced Output</div>
-          <div class="text-2xl font-semibold text-slate-900">{{ totalProduced() | number:'1.0-2' }}</div>
+          <div class="text-2xl font-semibold text-slate-900">
+            {{ totalProduced() | number: '1.0-2' }}
+          </div>
           <div class="text-xs text-slate-400">Finished goods qty</div>
         </div>
         <div class="pos-section">
           <div class="text-xs text-slate-500">Waste Posted</div>
-          <div class="text-2xl font-semibold text-slate-900">{{ totalWaste() | number:'1.0-2' }}</div>
+          <div class="text-2xl font-semibold text-slate-900">
+            {{ totalWaste() | number: '1.0-2' }}
+          </div>
           <div class="text-xs text-slate-400">Scrap and loss</div>
         </div>
       </div>
@@ -166,35 +180,46 @@ type Tab = 'RECIPES' | 'ORDERS';
         <div class="flex gap-2 border-b border-slate-200 pb-0">
           <button
             class="px-4 py-2 text-sm font-medium border-b-2 transition-colors"
-            [ngClass]="tab() === 'RECIPES'
-              ? 'border-indigo-600 text-indigo-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'"
-            (click)="tab.set('RECIPES')">
+            [ngClass]="
+              tab() === 'RECIPES'
+                ? 'border-indigo-600 text-indigo-700'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            "
+            (click)="tab.set('RECIPES')"
+          >
             <app-icon name="menu_book" size="1rem" ariaHidden="true"></app-icon>
             Recipes
-            <span class="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{{ recipes().length }}</span>
+            <span class="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{{
+              recipes().length
+            }}</span>
           </button>
           <button
             class="px-4 py-2 text-sm font-medium border-b-2 transition-colors"
-            [ngClass]="tab() === 'ORDERS'
-              ? 'border-indigo-600 text-indigo-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'"
-            (click)="tab.set('ORDERS')">
+            [ngClass]="
+              tab() === 'ORDERS'
+                ? 'border-indigo-600 text-indigo-700'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            "
+            (click)="tab.set('ORDERS')"
+          >
             <app-icon name="receipt_long" size="1rem" ariaHidden="true"></app-icon>
             Production Orders
-            <span class="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{{ orders().length }}</span>
+            <span class="ml-1.5 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{{
+              orders().length
+            }}</span>
           </button>
         </div>
       </div>
 
       <!-- ===== RECIPES TAB ===== -->
-      <ng-container *ngIf="tab() === 'RECIPES'">
-
+      @if (tab() === 'RECIPES') {
         <!-- Recipe form -->
         <div class="pos-section">
           <div class="flex items-center justify-between gap-4">
             <div>
-              <div class="pos-label">{{ editingRecipeId() ? 'Edit Recipe' : 'Step 1: New Recipe' }}</div>
+              <div class="pos-label">
+                {{ editingRecipeId() ? 'Edit Recipe' : 'Step 1: New Recipe' }}
+              </div>
               <div class="text-lg font-semibold text-slate-900">
                 {{ editingRecipeId() ? 'Update bill of materials' : 'Create bill of materials' }}
               </div>
@@ -204,80 +229,124 @@ type Tab = 'RECIPES' | 'ORDERS';
               {{ editingRecipeId() ? 'Cancel Edit' : 'Reset' }}
             </button>
           </div>
-
           <div class="mt-4 grid gap-4 md:grid-cols-2">
             <div>
               <label class="pos-label">Recipe Name</label>
-              <input class="pos-input" [(ngModel)]="recipeForm.name" placeholder="e.g. Fresh Baguette, Chicken Stock" />
+              <input
+                class="pos-input"
+                [(ngModel)]="recipeForm.name"
+                placeholder="e.g. Fresh Baguette, Chicken Stock"
+              />
             </div>
             <div>
               <label class="pos-label">Output Product</label>
-              <select class="pos-input" [(ngModel)]="recipeForm.outputProductId"
-                [disabled]="!!editingRecipeId()">
+              <select
+                class="pos-input"
+                [(ngModel)]="recipeForm.outputProductId"
+                [disabled]="!!editingRecipeId()"
+              >
                 <option [ngValue]="null" disabled>Select output product</option>
-                <option *ngFor="let p of trackedProducts()" [ngValue]="p.id">
-                  {{ p.nameEn }} {{ p.stockUnitCode ? '• ' + p.stockUnitCode : '' }}
-                </option>
+                @for (p of trackedProducts(); track p) {
+                  <option [ngValue]="p.id">
+                    {{ p.nameEn }} {{ p.stockUnitCode ? '• ' + p.stockUnitCode : '' }}
+                  </option>
+                }
               </select>
-              <p class="mt-1 text-xs text-slate-400" *ngIf="!!editingRecipeId()">Output product cannot be changed after creation.</p>
+              @if (!!editingRecipeId()) {
+                <p class="mt-1 text-xs text-slate-400">
+                  Output product cannot be changed after creation.
+                </p>
+              }
             </div>
           </div>
-
           <div class="mt-3 grid gap-4 md:grid-cols-2">
             <div>
               <label class="pos-label">Output Quantity (per batch)</label>
-              <input class="pos-input" type="number" min="0.001" step="0.001"
-                [(ngModel)]="recipeForm.outputQuantity" placeholder="e.g. 10" />
+              <input
+                class="pos-input"
+                type="number"
+                min="0.001"
+                step="0.001"
+                [(ngModel)]="recipeForm.outputQuantity"
+                placeholder="e.g. 10"
+              />
             </div>
             <div>
               <label class="pos-label">Notes</label>
-              <input class="pos-input" [(ngModel)]="recipeForm.notes" placeholder="Optional production notes" />
+              <input
+                class="pos-input"
+                [(ngModel)]="recipeForm.notes"
+                placeholder="Optional production notes"
+              />
             </div>
           </div>
-
           <!-- Components -->
           <div class="mt-5">
             <div class="flex items-center justify-between">
               <div class="pos-label !mb-0">Ingredients / Components</div>
-              <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs" (click)="addRecipeLine()">
+              <button
+                class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
+                (click)="addRecipeLine()"
+              >
                 <app-icon name="add" size="0.9rem" ariaHidden="true"></app-icon> Add Ingredient
               </button>
             </div>
             <div class="mt-3 grid gap-2">
-              <div *ngFor="let line of recipeForm.lines; let i = index"
-                class="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 lg:grid-cols-[1.4fr_0.6fr_auto]">
-                <select class="pos-input" [ngModel]="line.componentProductId"
-                  (ngModelChange)="updateRecipeLine(i, 'componentProductId', $event)">
-                  <option [ngValue]="null" disabled>Select ingredient</option>
-                  <option *ngFor="let p of trackedProducts()" [ngValue]="p.id">
-                    {{ p.nameEn }} {{ p.stockUnitCode ? '• ' + p.stockUnitCode : '' }}
-                  </option>
-                </select>
-                <input class="pos-input" type="number" min="0.001" step="0.001"
-                  [ngModel]="line.componentQuantity"
-                  (ngModelChange)="updateRecipeLine(i, 'componentQuantity', $event)"
-                  placeholder="Qty" />
-                <button class="pos-secondary-button min-h-0 px-3 py-2 text-xs" (click)="removeRecipeLine(i)">
-                  <app-icon name="delete_outline" size="1rem" ariaHidden="true"></app-icon>
-                </button>
+              @for (line of recipeForm.lines; track line; let i = $index) {
+                <div
+                  class="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 lg:grid-cols-[1.4fr_0.6fr_auto]"
+                >
+                  <select
+                    class="pos-input"
+                    [ngModel]="line.componentProductId"
+                    (ngModelChange)="updateRecipeLine(i, 'componentProductId', $event)"
+                  >
+                    <option [ngValue]="null" disabled>Select ingredient</option>
+                    @for (p of trackedProducts(); track p) {
+                      <option [ngValue]="p.id">
+                        {{ p.nameEn }} {{ p.stockUnitCode ? '• ' + p.stockUnitCode : '' }}
+                      </option>
+                    }
+                  </select>
+                  <input
+                    class="pos-input"
+                    type="number"
+                    min="0.001"
+                    step="0.001"
+                    [ngModel]="line.componentQuantity"
+                    (ngModelChange)="updateRecipeLine(i, 'componentQuantity', $event)"
+                    placeholder="Qty"
+                  />
+                  <button
+                    class="pos-secondary-button min-h-0 px-3 py-2 text-xs"
+                    (click)="removeRecipeLine(i)"
+                  >
+                    <app-icon name="delete_outline" size="1rem" ariaHidden="true"></app-icon>
+                  </button>
+                </div>
+              }
+            </div>
+            @if (recipeForm.lines.length === 0) {
+              <div
+                class="mt-3 rounded-xl border border-dashed border-slate-300 px-4 py-4 text-center text-sm text-slate-400"
+              >
+                No ingredients added. Click "Add Ingredient" to start.
               </div>
-            </div>
-            <div class="mt-3 rounded-xl border border-dashed border-slate-300 px-4 py-4 text-center text-sm text-slate-400"
-              *ngIf="recipeForm.lines.length === 0">
-              No ingredients added. Click "Add Ingredient" to start.
-            </div>
+            }
           </div>
-
           <div class="mt-4 flex items-center gap-3">
-            <button class="pos-button"
+            <button
+              class="pos-button"
               (click)="saveRecipe()"
-              [disabled]="!recipeForm.name || !recipeForm.outputProductId || recipeForm.lines.length === 0">
+              [disabled]="
+                !recipeForm.name || !recipeForm.outputProductId || recipeForm.lines.length === 0
+              "
+            >
               <app-icon name="save" size="1rem" ariaHidden="true"></app-icon>
               {{ editingRecipeId() ? 'Update Recipe' : 'Save Recipe' }}
             </button>
           </div>
         </div>
-
         <!-- Recipes table -->
         <div class="pos-section">
           <div class="flex items-center justify-between gap-4">
@@ -300,164 +369,236 @@ type Tab = 'RECIPES' | 'ORDERS';
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 bg-white">
-                <tr *ngFor="let recipe of recipes()"
-                  class="align-middle hover:bg-slate-50"
-                  [ngClass]="!recipe.active ? 'opacity-50' : ''">
-                  <td class="px-4 py-3 font-medium text-slate-900">{{ recipe.name }}</td>
-                  <td class="px-4 py-3 text-slate-600">{{ recipe.outputProductNameEn }}</td>
-                  <td class="px-4 py-3 text-slate-600">{{ recipe.outputQuantity | number:'1.0-4' }}</td>
-                  <td class="px-4 py-3">
-                    <div *ngFor="let line of recipe.lines" class="text-xs text-slate-500">
-                      {{ line.componentProductNameEn }}
-                      <span class="font-semibold text-slate-700">× {{ line.componentQuantity | number:'1.0-4' }}</span>
-                      <span class="text-slate-400" *ngIf="line.componentStockUnitCode"> {{ line.componentStockUnitCode }}</span>
-                    </div>
-                    <span class="text-xs text-slate-400" *ngIf="!recipe.lines?.length">—</span>
-                  </td>
-                  <td class="px-4 py-3">
-                    <span class="pos-pill" [ngClass]="recipe.active ? 'pos-pill-success' : 'pos-pill-muted'">
-                      {{ recipe.active ? 'Active' : 'Inactive' }}
-                    </span>
-                  </td>
-                  <td class="px-4 py-3">
-                    <div class="flex justify-end gap-2">
-                      <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
-                        (click)="startEditRecipe(recipe)">
-                        Edit
-                      </button>
-                      <button class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs text-rose-600"
-                        (click)="deactivateRecipe(recipe.id)"
-                        *ngIf="recipe.active">
-                        Deactivate
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-                <tr *ngIf="!recipes().length">
-                  <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">
-                    No recipes yet. Create your first bill of materials above.
-                  </td>
-                </tr>
+                @for (recipe of recipes(); track recipe) {
+                  <tr
+                    class="align-middle hover:bg-slate-50"
+                    [ngClass]="!recipe.active ? 'opacity-50' : ''"
+                  >
+                    <td class="px-4 py-3 font-medium text-slate-900">{{ recipe.name }}</td>
+                    <td class="px-4 py-3 text-slate-600">{{ recipe.outputProductNameEn }}</td>
+                    <td class="px-4 py-3 text-slate-600">
+                      {{ recipe.outputQuantity | number: '1.0-4' }}
+                    </td>
+                    <td class="px-4 py-3">
+                      @for (line of recipe.lines; track line) {
+                        <div class="text-xs text-slate-500">
+                          {{ line.componentProductNameEn }}
+                          <span class="font-semibold text-slate-700"
+                            >× {{ line.componentQuantity | number: '1.0-4' }}</span
+                          >
+                          @if (line.componentStockUnitCode) {
+                            <span class="text-slate-400"> {{ line.componentStockUnitCode }}</span>
+                          }
+                        </div>
+                      }
+                      @if (!recipe.lines?.length) {
+                        <span class="text-xs text-slate-400">—</span>
+                      }
+                    </td>
+                    <td class="px-4 py-3">
+                      <span
+                        class="pos-pill"
+                        [ngClass]="recipe.active ? 'pos-pill-success' : 'pos-pill-muted'"
+                      >
+                        {{ recipe.active ? 'Active' : 'Inactive' }}
+                      </span>
+                    </td>
+                    <td class="px-4 py-3">
+                      <div class="flex justify-end gap-2">
+                        <button
+                          class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs"
+                          (click)="startEditRecipe(recipe)"
+                        >
+                          Edit
+                        </button>
+                        @if (recipe.active) {
+                          <button
+                            class="pos-secondary-button min-h-0 px-3 py-1.5 text-xs text-rose-600"
+                            (click)="deactivateRecipe(recipe.id)"
+                          >
+                            Deactivate
+                          </button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+                @if (!recipes().length) {
+                  <tr>
+                    <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">
+                      No recipes yet. Create your first bill of materials above.
+                    </td>
+                  </tr>
+                }
               </tbody>
             </table>
           </div>
         </div>
-      </ng-container>
+      }
 
       <!-- ===== ORDERS TAB ===== -->
-      <ng-container *ngIf="tab() === 'ORDERS'">
-
+      @if (tab() === 'ORDERS') {
         <!-- Order form -->
         <div class="pos-section">
           <div class="flex items-center justify-between gap-4">
             <div>
               <div class="pos-label">Step 2: New Batch</div>
-              <div class="text-lg font-semibold text-slate-900">Create a draft production batch</div>
+              <div class="text-lg font-semibold text-slate-900">
+                Create a draft production batch
+              </div>
             </div>
             <button class="pos-secondary-button" (click)="resetOrderForm()">
               <app-icon name="close" size="1rem" ariaHidden="true"></app-icon> Reset
             </button>
           </div>
-
           <div class="mt-4 grid gap-4 md:grid-cols-2">
             <div>
               <label class="pos-label">Recipe</label>
-              <select class="pos-input" [(ngModel)]="orderForm.recipeId" (ngModelChange)="onRecipeChange()">
+              <select
+                class="pos-input"
+                [(ngModel)]="orderForm.recipeId"
+                (ngModelChange)="onRecipeChange()"
+              >
                 <option [ngValue]="null" disabled>Select recipe</option>
-                <option *ngFor="let r of activeRecipeList()" [ngValue]="r.id">
-                  {{ r.name }} — {{ r.outputProductNameEn }}
-                </option>
+                @for (r of activeRecipeList(); track r) {
+                  <option [ngValue]="r.id">{{ r.name }} — {{ r.outputProductNameEn }}</option>
+                }
               </select>
             </div>
             <div>
               <label class="pos-label">Store</label>
-              <select class="pos-input" [(ngModel)]="orderForm.storeId" (ngModelChange)="clearAvailability()">
-                <option *ngFor="let s of stores()" [ngValue]="s.id">{{ s.name }}</option>
+              <select
+                class="pos-input"
+                [(ngModel)]="orderForm.storeId"
+                (ngModelChange)="clearAvailability()"
+              >
+                @for (s of stores(); track s) {
+                  <option [ngValue]="s.id">{{ s.name }}</option>
+                }
               </select>
             </div>
           </div>
-
           <div class="mt-3 grid gap-4 md:grid-cols-2">
             <div>
               <label class="pos-label">Planned Qty</label>
-              <input class="pos-input" type="number" min="0.001" step="0.001"
-                [(ngModel)]="orderForm.plannedQuantity" (ngModelChange)="clearAvailability()" />
+              <input
+                class="pos-input"
+                type="number"
+                min="0.001"
+                step="0.001"
+                [(ngModel)]="orderForm.plannedQuantity"
+                (ngModelChange)="clearAvailability()"
+              />
             </div>
           </div>
-
           <div class="mt-3">
             <label class="pos-label">Notes</label>
-            <input class="pos-input" [(ngModel)]="orderForm.notes" placeholder="e.g. Morning batch, batch #12" />
+            <input
+              class="pos-input"
+              [(ngModel)]="orderForm.notes"
+              placeholder="e.g. Morning batch, batch #12"
+            />
           </div>
-
           <!-- Availability check -->
           <div class="mt-5">
             <div class="flex items-center gap-3">
-              <button class="pos-secondary-button"
+              <button
+                class="pos-secondary-button"
                 (click)="checkAvailability()"
-                [disabled]="!orderForm.recipeId || !orderForm.storeId || checkingAvail()">
+                [disabled]="!orderForm.recipeId || !orderForm.storeId || checkingAvail()"
+              >
                 <app-icon name="inventory_2" size="1rem" ariaHidden="true"></app-icon>
                 {{ checkingAvail() ? 'Checking...' : 'Check Availability' }}
               </button>
-              <span class="text-xs text-slate-500">Check ingredients before saving and starting the batch.</span>
+              <span class="text-xs text-slate-500"
+                >Check ingredients before saving and starting the batch.</span
+              >
             </div>
-
             <!-- Availability result table -->
-            <div *ngIf="availResult() !== null" class="mt-3">
-              <div class="mb-2 flex items-center gap-2">
-                <app-icon
-                  [name]="availResult()!.available ? 'check_circle' : 'cancel'"
-                  size="1.1rem"
-                  ariaHidden="true"
-                  [ngClass]="availResult()!.available ? 'text-emerald-600' : 'text-rose-600'">
-                </app-icon>
-                <span class="text-sm font-medium"
-                  [ngClass]="availResult()!.available ? 'text-emerald-700' : 'text-rose-700'">
-                  {{ availResult()!.available ? 'All ingredients available' : 'Insufficient stock for some ingredients' }}
-                </span>
+            @if (availResult() !== null) {
+              <div class="mt-3">
+                <div class="mb-2 flex items-center gap-2">
+                  <app-icon
+                    [name]="availResult()!.available ? 'check_circle' : 'cancel'"
+                    size="1.1rem"
+                    ariaHidden="true"
+                    [ngClass]="availResult()!.available ? 'text-emerald-600' : 'text-rose-600'"
+                  >
+                  </app-icon>
+                  <span
+                    class="text-sm font-medium"
+                    [ngClass]="availResult()!.available ? 'text-emerald-700' : 'text-rose-700'"
+                  >
+                    {{
+                      availResult()!.available
+                        ? 'All ingredients available'
+                        : 'Insufficient stock for some ingredients'
+                    }}
+                  </span>
+                </div>
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                  <table class="min-w-full divide-y divide-slate-200 text-xs">
+                    <thead class="bg-slate-50">
+                      <tr>
+                        <th class="px-3 py-2 text-left font-semibold text-slate-600">Ingredient</th>
+                        <th class="px-3 py-2 text-right font-semibold text-slate-600">Required</th>
+                        <th class="px-3 py-2 text-right font-semibold text-slate-600">On Hand</th>
+                        <th class="px-3 py-2 text-right font-semibold text-slate-600">Shortage</th>
+                        <th class="px-3 py-2 text-center font-semibold text-slate-600">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 bg-white">
+                      @for (c of availResult()!.components; track c) {
+                        <tr [ngClass]="c.sufficient ? '' : 'bg-rose-50'">
+                          <td class="px-3 py-2 text-slate-700">
+                            {{ c.productNameEn }}
+                            @if (c.stockUnitCode) {
+                              <span class="text-slate-400"> ({{ c.stockUnitCode }})</span>
+                            }
+                          </td>
+                          <td class="px-3 py-2 text-right text-slate-700">
+                            {{ c.required | number: '1.0-4' }}
+                          </td>
+                          <td class="px-3 py-2 text-right text-slate-700">
+                            {{ c.onHand | number: '1.0-4' }}
+                          </td>
+                          <td class="px-3 py-2 text-right">
+                            @if (!c.sufficient) {
+                              <span class="font-semibold text-rose-700">
+                                -{{ c.required - c.onHand | number: '1.0-4' }}
+                              </span>
+                            }
+                            @if (c.sufficient) {
+                              <span class="text-slate-400">—</span>
+                            }
+                          </td>
+                          <td class="px-3 py-2 text-center">
+                            <span
+                              [ngClass]="
+                                c.sufficient
+                                  ? 'pos-pill pos-pill-success'
+                                  : 'pos-pill pos-pill-danger'
+                              "
+                            >
+                              {{ c.sufficient ? 'OK' : 'Short' }}
+                            </span>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
               </div>
-              <div class="overflow-x-auto rounded-xl border border-slate-200">
-                <table class="min-w-full divide-y divide-slate-200 text-xs">
-                  <thead class="bg-slate-50">
-                    <tr>
-                      <th class="px-3 py-2 text-left font-semibold text-slate-600">Ingredient</th>
-                      <th class="px-3 py-2 text-right font-semibold text-slate-600">Required</th>
-                      <th class="px-3 py-2 text-right font-semibold text-slate-600">On Hand</th>
-                      <th class="px-3 py-2 text-right font-semibold text-slate-600">Shortage</th>
-                      <th class="px-3 py-2 text-center font-semibold text-slate-600">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100 bg-white">
-                    <tr *ngFor="let c of availResult()!.components"
-                      [ngClass]="c.sufficient ? '' : 'bg-rose-50'">
-                      <td class="px-3 py-2 text-slate-700">
-                        {{ c.productNameEn }}
-                        <span class="text-slate-400" *ngIf="c.stockUnitCode"> ({{ c.stockUnitCode }})</span>
-                      </td>
-                      <td class="px-3 py-2 text-right text-slate-700">{{ c.required | number:'1.0-4' }}</td>
-                      <td class="px-3 py-2 text-right text-slate-700">{{ c.onHand | number:'1.0-4' }}</td>
-                      <td class="px-3 py-2 text-right">
-                        <span *ngIf="!c.sufficient" class="font-semibold text-rose-700">
-                          -{{ (c.required - c.onHand) | number:'1.0-4' }}
-                        </span>
-                        <span *ngIf="c.sufficient" class="text-slate-400">—</span>
-                      </td>
-                      <td class="px-3 py-2 text-center">
-                        <span [ngClass]="c.sufficient ? 'pos-pill pos-pill-success' : 'pos-pill pos-pill-danger'">
-                          {{ c.sufficient ? 'OK' : 'Short' }}
-                        </span>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            }
           </div>
-
           <div class="mt-4 flex items-center gap-3">
-            <button class="pos-button"
+            <button
+              class="pos-button"
               (click)="saveOrder()"
-              [disabled]="!orderForm.recipeId || !orderForm.storeId || orderForm.plannedQuantity <= 0">
+              [disabled]="
+                !orderForm.recipeId || !orderForm.storeId || orderForm.plannedQuantity <= 0
+              "
+            >
               <app-icon name="add_circle" size="1rem" ariaHidden="true"></app-icon> Save Draft
             </button>
             <span class="text-xs text-slate-400">
@@ -465,7 +606,6 @@ type Tab = 'RECIPES' | 'ORDERS';
             </span>
           </div>
         </div>
-
         <!-- Orders table -->
         <div class="pos-section">
           <div class="flex items-center justify-between gap-4">
@@ -493,106 +633,184 @@ type Tab = 'RECIPES' | 'ORDERS';
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 bg-white">
-                <tr *ngFor="let order of orders()" class="align-middle hover:bg-slate-50">
-                  <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-900">
-                    {{ order.orderNumber || ('MO-' + order.id) }}
-                  </td>
-                  <td class="px-4 py-3">
-                    <div class="font-medium text-slate-900">{{ order.recipeName }}</div>
-                    <div class="text-xs text-slate-400" *ngIf="order.notes">{{ order.notes }}</div>
-                  </td>
-                  <td class="px-4 py-3 text-slate-600">{{ order.storeName }}</td>
-                  <td class="px-4 py-3 text-right text-slate-600">{{ order.plannedQuantity | number:'1.0-2' }}</td>
-                  <td class="px-4 py-3 text-right font-medium text-slate-900">
-                    {{ order.producedQuantity > 0 ? (order.producedQuantity | number:'1.0-2') : '—' }}
-                  </td>
-                  <td class="px-4 py-3 text-right text-slate-500">
-                    <ng-container *ngIf="order.producedQuantity > 0">
-                      {{ order.wasteQuantity | number:'1.0-2' }}
-                      <span class="text-xs text-slate-400">
-                        ({{ wastePercent(order) | number:'1.0-1' }}%)
+                @for (order of orders(); track order) {
+                  <tr class="align-middle hover:bg-slate-50">
+                    <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-900">
+                      {{ order.orderNumber || 'MO-' + order.id }}
+                    </td>
+                    <td class="px-4 py-3">
+                      <div class="font-medium text-slate-900">{{ order.recipeName }}</div>
+                      @if (order.notes) {
+                        <div class="text-xs text-slate-400">{{ order.notes }}</div>
+                      }
+                    </td>
+                    <td class="px-4 py-3 text-slate-600">{{ order.storeName }}</td>
+                    <td class="px-4 py-3 text-right text-slate-600">
+                      {{ order.plannedQuantity | number: '1.0-2' }}
+                    </td>
+                    <td class="px-4 py-3 text-right font-medium text-slate-900">
+                      {{
+                        order.producedQuantity > 0
+                          ? (order.producedQuantity | number: '1.0-2')
+                          : '—'
+                      }}
+                    </td>
+                    <td class="px-4 py-3 text-right text-slate-500">
+                      @if (order.producedQuantity > 0) {
+                        {{ order.wasteQuantity | number: '1.0-2' }}
+                        <span class="text-xs text-slate-400">
+                          ({{ wastePercent(order) | number: '1.0-1' }}%)
+                        </span>
+                      }
+                      @if (order.producedQuantity <= 0) {
+                        <span class="text-slate-300">—</span>
+                      }
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                      <span
+                        class="rounded-full px-2 py-0.5 text-xs font-semibold"
+                        [ngClass]="yieldClass(order.yieldPercent)"
+                      >
+                        {{
+                          order.yieldPercent != null
+                            ? (order.yieldPercent | number: '1.0-1') + '%'
+                            : '—'
+                        }}
                       </span>
-                    </ng-container>
-                    <span *ngIf="order.producedQuantity <= 0" class="text-slate-300">—</span>
-                  </td>
-                  <td class="px-4 py-3 text-right">
-                    <span class="rounded-full px-2 py-0.5 text-xs font-semibold"
-                      [ngClass]="yieldClass(order.yieldPercent)">
-                      {{ order.yieldPercent != null ? (order.yieldPercent | number:'1.0-1') + '%' : '—' }}
-                    </span>
-                  </td>
-                  <td class="px-4 py-3 text-xs text-slate-500">{{ order.createdBy || '—' }}</td>
-                  <td class="px-4 py-3 text-xs text-slate-500">
-                    {{ (order.completedAt || order.startedAt || order.postedAt) ? ((order.completedAt || order.startedAt || order.postedAt) | date:'d MMM y, HH:mm') : '—' }}
-                  </td>
-                  <td class="px-4 py-3">
-                    <span [ngClass]="statusClass(order.status)">{{ order.status }}</span>
-                  </td>
-                  <td class="px-4 py-3">
-                    <div class="flex items-center gap-2" *ngIf="order.status === 'DRAFT'">
-                      <button class="pos-secondary-button !py-1 !px-2 text-xs" (click)="startOrder(order.id)">
-                        <app-icon name="play_arrow" size="0.9rem" ariaHidden="true"></app-icon> Start
-                      </button>
-                      <button class="pos-danger-button !py-1 !px-2 text-xs" (click)="cancelOrder(order.id)">Cancel</button>
-                    </div>
-                    <div class="flex items-center gap-2" *ngIf="order.status === 'IN_PROGRESS'">
-                      <button class="pos-button !py-1 !px-2 text-xs" (click)="openCompleteModal(order)">
-                        <app-icon name="check_circle" size="0.9rem" ariaHidden="true"></app-icon> Complete
-                      </button>
-                      <button class="pos-danger-button !py-1 !px-2 text-xs" (click)="cancelOrder(order.id)">Cancel</button>
-                    </div>
-                    <span *ngIf="order.status !== 'DRAFT' && order.status !== 'IN_PROGRESS'" class="text-slate-300 text-xs">—</span>
-                  </td>
-                </tr>
-                <tr *ngIf="!orders().length">
-                  <td colspan="11" class="px-4 py-8 text-center text-sm text-slate-400">
-                    No production batches yet. Create your first draft above.
-                  </td>
-                </tr>
+                    </td>
+                    <td class="px-4 py-3 text-xs text-slate-500">{{ order.createdBy || '—' }}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500">
+                      {{
+                        order.completedAt || order.startedAt || order.postedAt
+                          ? (order.completedAt || order.startedAt || order.postedAt
+                            | date: 'd MMM y, HH:mm')
+                          : '—'
+                      }}
+                    </td>
+                    <td class="px-4 py-3">
+                      <span [ngClass]="statusClass(order.status)">{{ order.status }}</span>
+                    </td>
+                    <td class="px-4 py-3">
+                      @if (order.status === 'DRAFT') {
+                        <div class="flex items-center gap-2">
+                          <button
+                            class="pos-secondary-button !py-1 !px-2 text-xs"
+                            (click)="startOrder(order.id)"
+                          >
+                            <app-icon name="play_arrow" size="0.9rem" ariaHidden="true"></app-icon>
+                            Start
+                          </button>
+                          <button
+                            class="pos-danger-button !py-1 !px-2 text-xs"
+                            (click)="cancelOrder(order.id)"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      }
+                      @if (order.status === 'IN_PROGRESS') {
+                        <div class="flex items-center gap-2">
+                          <button
+                            class="pos-button !py-1 !px-2 text-xs"
+                            (click)="openCompleteModal(order)"
+                          >
+                            <app-icon
+                              name="check_circle"
+                              size="0.9rem"
+                              ariaHidden="true"
+                            ></app-icon>
+                            Complete
+                          </button>
+                          <button
+                            class="pos-danger-button !py-1 !px-2 text-xs"
+                            (click)="cancelOrder(order.id)"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      }
+                      @if (order.status !== 'DRAFT' && order.status !== 'IN_PROGRESS') {
+                        <span class="text-slate-300 text-xs">—</span>
+                      }
+                    </td>
+                  </tr>
+                }
+                @if (!orders().length) {
+                  <tr>
+                    <td colspan="11" class="px-4 py-8 text-center text-sm text-slate-400">
+                      No production batches yet. Create your first draft above.
+                    </td>
+                  </tr>
+                }
               </tbody>
             </table>
           </div>
         </div>
-      </ng-container>
+      }
 
-    <!-- Complete Order Modal -->
-    <div *ngIf="completingOrderId() !== null"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-      <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-        <div class="mb-4 flex items-center justify-between">
-          <div class="text-lg font-semibold text-slate-900">Finish Batch</div>
-          <button class="text-slate-400 hover:text-slate-600" (click)="completingOrderId.set(null)">
-            <app-icon name="close" size="1.25rem" ariaHidden="true"></app-icon>
-          </button>
-        </div>
-        <div class="grid gap-4">
-          <div>
-            <label class="pos-label">Produced Qty <span class="text-rose-500">*</span></label>
-            <input class="pos-input" type="number" min="0.001" step="0.001"
-              [(ngModel)]="completeForm.producedQuantity" />
+      <!-- Complete Order Modal -->
+      @if (completingOrderId() !== null) {
+        <div
+          class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+        >
+          <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div class="mb-4 flex items-center justify-between">
+              <div class="text-lg font-semibold text-slate-900">Finish Batch</div>
+              <button
+                class="text-slate-400 hover:text-slate-600"
+                (click)="completingOrderId.set(null)"
+              >
+                <app-icon name="close" size="1.25rem" ariaHidden="true"></app-icon>
+              </button>
+            </div>
+            <div class="grid gap-4">
+              <div>
+                <label class="pos-label">Produced Qty <span class="text-rose-500">*</span></label>
+                <input
+                  class="pos-input"
+                  type="number"
+                  min="0.001"
+                  step="0.001"
+                  [(ngModel)]="completeForm.producedQuantity"
+                />
+              </div>
+              <div>
+                <label class="pos-label">Waste Qty</label>
+                <input
+                  class="pos-input"
+                  type="number"
+                  min="0"
+                  step="0.001"
+                  [(ngModel)]="completeForm.wasteQuantity"
+                />
+              </div>
+              <div>
+                <label class="pos-label">Notes</label>
+                <input
+                  class="pos-input"
+                  [(ngModel)]="completeForm.notes"
+                  placeholder="Optional completion notes"
+                />
+              </div>
+            </div>
+            <div class="mt-5 flex gap-3">
+              <button
+                class="pos-button flex-1"
+                (click)="submitComplete()"
+                [disabled]="completeForm.producedQuantity <= 0"
+              >
+                <app-icon name="check_circle" size="1rem" ariaHidden="true"></app-icon> Confirm
+                Finish
+              </button>
+              <button class="pos-secondary-button" (click)="completingOrderId.set(null)">
+                Cancel
+              </button>
+            </div>
           </div>
-          <div>
-            <label class="pos-label">Waste Qty</label>
-            <input class="pos-input" type="number" min="0" step="0.001"
-              [(ngModel)]="completeForm.wasteQuantity" />
-          </div>
-          <div>
-            <label class="pos-label">Notes</label>
-            <input class="pos-input" [(ngModel)]="completeForm.notes" placeholder="Optional completion notes" />
-          </div>
         </div>
-        <div class="mt-5 flex gap-3">
-          <button class="pos-button flex-1" (click)="submitComplete()"
-            [disabled]="completeForm.producedQuantity <= 0">
-            <app-icon name="check_circle" size="1rem" ariaHidden="true"></app-icon> Confirm Finish
-          </button>
-          <button class="pos-secondary-button" (click)="completingOrderId.set(null)">Cancel</button>
-        </div>
-      </div>
+      }
     </div>
-
-    </div>
-  `
+  `,
 })
 export class ProductionPageComponent {
   private api = inject(ApiService);
@@ -601,18 +819,20 @@ export class ProductionPageComponent {
   tab = signal<Tab>('RECIPES');
 
   recipes = signal<RecipeRow[]>([]);
-  orders  = signal<OrderRow[]>([]);
+  orders = signal<OrderRow[]>([]);
   trackedProducts = signal<TrackedProduct[]>([]);
-  stores  = signal<StoreOption[]>([]);
+  stores = signal<StoreOption[]>([]);
 
   // Computed stats
-  activeRecipes  = computed(() => this.recipes().filter(r => r.active).length);
-  totalProduced  = computed(() => this.orders().reduce((s, o) => s + Number(o.producedQuantity || 0), 0));
-  totalWaste     = computed(() => this.orders().reduce((s, o) => s + Number(o.wasteQuantity || 0), 0));
+  activeRecipes = computed(() => this.recipes().filter(r => r.active).length);
+  totalProduced = computed(() =>
+    this.orders().reduce((s, o) => s + Number(o.producedQuantity || 0), 0)
+  );
+  totalWaste = computed(() => this.orders().reduce((s, o) => s + Number(o.wasteQuantity || 0), 0));
   activeRecipeList = computed(() => this.recipes().filter(r => r.active));
 
   // Availability
-  availResult   = signal<{ available: boolean; components: ComponentAvailability[] } | null>(null);
+  availResult = signal<{ available: boolean; components: ComponentAvailability[] } | null>(null);
   checkingAvail = signal(false);
 
   // Edit mode
@@ -635,25 +855,32 @@ export class ProductionPageComponent {
   } = { recipeId: null, storeId: 1, plannedQuantity: 1, notes: '' };
 
   completingOrderId = signal<number | null>(null);
-  completeForm: { producedQuantity: number; wasteQuantity: number; notes: string } =
-    { producedQuantity: 1, wasteQuantity: 0, notes: '' };
+  completeForm: { producedQuantity: number; wasteQuantity: number; notes: string } = {
+    producedQuantity: 1,
+    wasteQuantity: 0,
+    notes: '',
+  };
 
   constructor() {
     this.loadAll();
   }
 
   loadAll(): void {
-    this.api.get<TrackedProduct[]>('/api/products/inventory-catalog')
+    this.api
+      .get<TrackedProduct[]>('/api/products/inventory-catalog')
       .subscribe({ next: res => this.trackedProducts.set(res || []) });
-    this.api.get<StoreOption[]>('/api/stores')
-      .subscribe({ next: res => {
+    this.api.get<StoreOption[]>('/api/stores').subscribe({
+      next: res => {
         const stores = res?.length ? res : [{ id: 1, name: 'Main Store' }];
         this.stores.set(stores);
         if (!this.orderForm.storeId && stores.length) this.orderForm.storeId = stores[0].id;
-      }});
-    this.api.get<RecipeRow[]>('/api/production/recipes')
+      },
+    });
+    this.api
+      .get<RecipeRow[]>('/api/production/recipes')
       .subscribe({ next: res => this.recipes.set(res || []) });
-    this.api.get<OrderRow[]>('/api/production/orders')
+    this.api
+      .get<OrderRow[]>('/api/production/orders')
       .subscribe({ next: res => this.orders.set(res || []) });
   }
 
@@ -675,15 +902,18 @@ export class ProductionPageComponent {
       notes: recipe.notes ?? '',
       lines: recipe.lines.map(l => ({
         componentProductId: l.componentProductId,
-        componentQuantity: l.componentQuantity
-      }))
+        componentQuantity: l.componentQuantity,
+      })),
     };
     this.tab.set('RECIPES');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   addRecipeLine(): void {
-    this.recipeForm.lines = [...this.recipeForm.lines, { componentProductId: null, componentQuantity: 1 }];
+    this.recipeForm.lines = [
+      ...this.recipeForm.lines,
+      { componentProductId: null, componentQuantity: 1 },
+    ];
   }
 
   removeRecipeLine(index: number): void {
@@ -693,8 +923,10 @@ export class ProductionPageComponent {
   updateRecipeLine(index: number, field: string, value: unknown): void {
     this.recipeForm.lines = this.recipeForm.lines.map((line, i) => {
       if (i !== index) return line;
-      if (field === 'componentProductId') return { ...line, componentProductId: this.toNullableNumber(value) };
-      if (field === 'componentQuantity') return { ...line, componentQuantity: this.toNumber(value) };
+      if (field === 'componentProductId')
+        return { ...line, componentProductId: this.toNullableNumber(value) };
+      if (field === 'componentQuantity')
+        return { ...line, componentQuantity: this.toNumber(value) };
       return line;
     });
   }
@@ -709,25 +941,39 @@ export class ProductionPageComponent {
       notes: this.recipeForm.notes || null,
       lines: this.recipeForm.lines
         .filter(l => l.componentProductId)
-        .map(l => ({ componentProductId: Number(l.componentProductId), componentQuantity: Number(l.componentQuantity) }))
+        .map(l => ({
+          componentProductId: Number(l.componentProductId),
+          componentQuantity: Number(l.componentQuantity),
+        })),
     };
     if (editId) {
       this.api.put(`/api/production/recipes/${editId}`, payload).subscribe({
-        next: () => { this.toast.success('Recipe updated'); this.resetRecipeForm(); this.loadAll(); },
-        error: err => this.toast.error(err.error?.message || 'Failed to update recipe')
+        next: () => {
+          this.toast.success('Recipe updated');
+          this.resetRecipeForm();
+          this.loadAll();
+        },
+        error: err => this.toast.error(err.error?.message || 'Failed to update recipe'),
       });
     } else {
       this.api.post('/api/production/recipes', payload).subscribe({
-        next: () => { this.toast.success('Recipe saved'); this.resetRecipeForm(); this.loadAll(); },
-        error: err => this.toast.error(err.error?.message || 'Failed to save recipe')
+        next: () => {
+          this.toast.success('Recipe saved');
+          this.resetRecipeForm();
+          this.loadAll();
+        },
+        error: err => this.toast.error(err.error?.message || 'Failed to save recipe'),
       });
     }
   }
 
   deactivateRecipe(id: number): void {
     this.api.delete(`/api/production/recipes/${id}`).subscribe({
-      next: () => { this.toast.success('Recipe deactivated'); this.loadAll(); },
-      error: err => this.toast.error(err.error?.message || 'Failed to deactivate recipe')
+      next: () => {
+        this.toast.success('Recipe deactivated');
+        this.loadAll();
+      },
+      error: err => this.toast.error(err.error?.message || 'Failed to deactivate recipe'),
     });
   }
 
@@ -736,7 +982,12 @@ export class ProductionPageComponent {
   // -------------------------------------------------------------------------
 
   resetOrderForm(): void {
-    this.orderForm = { recipeId: null, storeId: this.stores()[0]?.id ?? 1, plannedQuantity: 1, notes: '' };
+    this.orderForm = {
+      recipeId: null,
+      storeId: this.stores()[0]?.id ?? 1,
+      plannedQuantity: 1,
+      notes: '',
+    };
     this.availResult.set(null);
   }
 
@@ -751,36 +1002,52 @@ export class ProductionPageComponent {
   checkAvailability(): void {
     if (!this.orderForm.recipeId || !this.orderForm.storeId) return;
     this.checkingAvail.set(true);
-    this.api.post<{ available: boolean; components: ComponentAvailability[] }>(
-      '/api/production/orders/check-availability', {
-        recipeId: Number(this.orderForm.recipeId),
-        storeId: Number(this.orderForm.storeId),
-        producedQuantity: Number(this.orderForm.plannedQuantity)
-      }).subscribe({
-      next: res => { this.availResult.set(res); this.checkingAvail.set(false); },
-      error: err => {
-        this.toast.error(err.error?.message || 'Availability check failed');
-        this.checkingAvail.set(false);
-      }
-    });
+    this.api
+      .post<{ available: boolean; components: ComponentAvailability[] }>(
+        '/api/production/orders/check-availability',
+        {
+          recipeId: Number(this.orderForm.recipeId),
+          storeId: Number(this.orderForm.storeId),
+          producedQuantity: Number(this.orderForm.plannedQuantity),
+        }
+      )
+      .subscribe({
+        next: res => {
+          this.availResult.set(res);
+          this.checkingAvail.set(false);
+        },
+        error: err => {
+          this.toast.error(err.error?.message || 'Availability check failed');
+          this.checkingAvail.set(false);
+        },
+      });
   }
 
   saveOrder(): void {
-    this.api.post('/api/production/orders', {
-      recipeId: Number(this.orderForm.recipeId),
-      storeId: Number(this.orderForm.storeId),
-      plannedQuantity: Number(this.orderForm.plannedQuantity),
-      notes: this.orderForm.notes || null
-    }).subscribe({
-      next: () => { this.toast.success('Draft batch created'); this.resetOrderForm(); this.loadAll(); },
-      error: err => this.toast.error(err.error?.message || 'Failed to create draft')
-    });
+    this.api
+      .post('/api/production/orders', {
+        recipeId: Number(this.orderForm.recipeId),
+        storeId: Number(this.orderForm.storeId),
+        plannedQuantity: Number(this.orderForm.plannedQuantity),
+        notes: this.orderForm.notes || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toast.success('Draft batch created');
+          this.resetOrderForm();
+          this.loadAll();
+        },
+        error: err => this.toast.error(err.error?.message || 'Failed to create draft'),
+      });
   }
 
   startOrder(id: number): void {
     this.api.post(`/api/production/orders/${id}/start`, {}).subscribe({
-      next: () => { this.toast.success('Batch started — ingredients deducted'); this.loadAll(); },
-      error: err => this.toast.error(err.error?.message || 'Failed to start order')
+      next: () => {
+        this.toast.success('Batch started — ingredients deducted');
+        this.loadAll();
+      },
+      error: err => this.toast.error(err.error?.message || 'Failed to start order'),
     });
   }
 
@@ -792,24 +1059,29 @@ export class ProductionPageComponent {
   submitComplete(): void {
     const id = this.completingOrderId();
     if (!id) return;
-    this.api.post(`/api/production/orders/${id}/complete`, {
-      producedQuantity: Number(this.completeForm.producedQuantity),
-      wasteQuantity: Number(this.completeForm.wasteQuantity || 0),
-      notes: this.completeForm.notes || null
-    }).subscribe({
-      next: () => {
-        this.toast.success('Batch completed');
-        this.completingOrderId.set(null);
-        this.loadAll();
-      },
-      error: err => this.toast.error(err.error?.message || 'Failed to complete order')
-    });
+    this.api
+      .post(`/api/production/orders/${id}/complete`, {
+        producedQuantity: Number(this.completeForm.producedQuantity),
+        wasteQuantity: Number(this.completeForm.wasteQuantity || 0),
+        notes: this.completeForm.notes || null,
+      })
+      .subscribe({
+        next: () => {
+          this.toast.success('Batch completed');
+          this.completingOrderId.set(null);
+          this.loadAll();
+        },
+        error: err => this.toast.error(err.error?.message || 'Failed to complete order'),
+      });
   }
 
   cancelOrder(id: number): void {
     this.api.post(`/api/production/orders/${id}/cancel`, {}).subscribe({
-      next: () => { this.toast.success('Order cancelled'); this.loadAll(); },
-      error: err => this.toast.error(err.error?.message || 'Failed to cancel order')
+      next: () => {
+        this.toast.success('Order cancelled');
+        this.loadAll();
+      },
+      error: err => this.toast.error(err.error?.message || 'Failed to cancel order'),
     });
   }
 
@@ -820,11 +1092,16 @@ export class ProductionPageComponent {
   statusClass(status: string): string {
     const base = 'pos-pill ';
     switch (status) {
-      case 'DRAFT':       return base + 'bg-slate-100 text-slate-600';
-      case 'IN_PROGRESS': return base + 'bg-blue-100 text-blue-700';
-      case 'COMPLETED':   return base + 'pos-pill-success';
-      case 'CANCELLED':   return base + 'pos-pill-danger';
-      default:            return base + 'bg-slate-100 text-slate-500';
+      case 'DRAFT':
+        return base + 'bg-slate-100 text-slate-600';
+      case 'IN_PROGRESS':
+        return base + 'bg-blue-100 text-blue-700';
+      case 'COMPLETED':
+        return base + 'pos-pill-success';
+      case 'CANCELLED':
+        return base + 'pos-pill-danger';
+      default:
+        return base + 'bg-slate-100 text-slate-500';
     }
   }
 

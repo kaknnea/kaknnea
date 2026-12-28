@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 import com.kaknnea.pos.domain.Register;
 import com.kaknnea.pos.domain.Store;
@@ -83,6 +84,20 @@ class RegisterServiceTest {
         assertEquals("This register is inactive", assertThrows(ApiException.class, () -> service.resolveForOpen(store, 6L)).getMessage());
         assertEquals("This register belongs to a different store", assertThrows(ApiException.class, () -> service.resolveForOpen(store, 7L)).getMessage());
         assertEquals("Register not found", assertThrows(ApiException.class, () -> service.resolveForOpen(store, 8L)).getMessage());
+    }
+
+    @Test
+    void listLoadsUsageForAllRegistersInOneRepositoryCall() {
+        Register first = register(10, store, true);
+        Register second = register(11, store, true);
+        when(registers.findAllByOrderByStoreIdAscCodeAsc()).thenReturn(java.util.List.of(first, second));
+
+        var response = service.list(null);
+
+        assertEquals(2, response.size());
+        verify(shifts).findByRegisterIdInAndStatusIn(
+                org.mockito.ArgumentMatchers.eq(java.util.Set.of(10L, 11L)),
+                org.mockito.ArgumentMatchers.eq(ShiftResolver.ACTIVE_STATUSES));
     }
 
     @Test

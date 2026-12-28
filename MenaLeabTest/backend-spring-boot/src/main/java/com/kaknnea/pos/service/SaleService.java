@@ -10,7 +10,9 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -275,9 +277,11 @@ public class SaleService {
         // Read once per sale: every line is stamped with, and the sale freezes,
         // the Global Tax switch as it is right now.
         final TaxCalculator.TaxContext taxContext = TaxCalculator.TaxContext.resolve(businessSettingsRepository);
+        Map<Long, Product> productsById = loadProductsById(request.getLines().stream()
+                .map(SaleDtos.SaleLineRequest::getProductId)
+                .toList());
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
-            Product product = productRepository.findById(lineReq.getProductId())
-                .orElseThrow(() -> new ApiException("Product not found"));
+            Product product = requireProduct(productsById, lineReq.getProductId(), "Product not found");
             QuantityMath.requireUnitQuantity(lineReq.getQuantity(), "Line quantity", ProductUnitRules.saleAllowsFraction(product));
             BigDecimal unitPrice = resolveUnitPriceWithModifiers(lineReq, product, sale.getCustomer());
             SaleLine line = new SaleLine();
@@ -299,7 +303,7 @@ public class SaleService {
         sale.getLines().addAll(lines);
         validateSaleStockAvailable(sale, false, null); // draft/edit: read-only check, store may not be known yet
 
-        enforcePricingPolicy(request, sale);
+        enforcePricingPolicy(request, sale, productsById);
         BigDecimal subtotal = lines.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         sale.setSubtotal(subtotal);
         BigDecimal rewardDiscount = loyaltyService.applyReward(sale, request.getRedeemedRewardId());
@@ -435,9 +439,12 @@ public class SaleService {
         sale.setDepositAmount(BigDecimal.ZERO);
 
         final TaxCalculator.TaxContext taxContext = TaxCalculator.TaxContext.resolve(businessSettingsRepository);
+        Map<Long, Product> productsById = loadProductsById(request.getLines().stream()
+                .map(SaleDtos.SaleLineRequest::getProductId)
+                .toList());
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
-            Product product = productRepository.findById(lineReq.getProductId())
-                    .orElseThrow(() -> new ApiException("Product not found: " + lineReq.getProductId()));
+            Product product = requireProduct(productsById, lineReq.getProductId(),
+                    "Product not found: " + lineReq.getProductId());
             QuantityMath.requireUnitQuantity(lineReq.getQuantity(), "Line quantity", ProductUnitRules.saleAllowsFraction(product));
             BigDecimal catalogUnit = catalogPriceOrZero(lineReq, product, sale.getCustomer())
                     .add(modifierPriceDelta(product, lineReq.getModifierData(), false));
@@ -806,9 +813,11 @@ public class SaleService {
         // Read once per sale: every line is stamped with, and the sale freezes,
         // the Global Tax switch as it is right now.
         final TaxCalculator.TaxContext taxContext = TaxCalculator.TaxContext.resolve(businessSettingsRepository);
+        Map<Long, Product> productsById = loadProductsById(request.getLines().stream()
+                .map(SaleDtos.SaleLineRequest::getProductId)
+                .toList());
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
-            Product product = productRepository.findById(lineReq.getProductId())
-                    .orElseThrow(() -> new ApiException("Product not found"));
+            Product product = requireProduct(productsById, lineReq.getProductId(), "Product not found");
             QuantityMath.requireUnitQuantity(lineReq.getQuantity(), "Line quantity", ProductUnitRules.saleAllowsFraction(product));
             BigDecimal unitPrice = resolveUnitPriceWithModifiers(lineReq, product, sale.getCustomer());
             SaleLine line = new SaleLine();
@@ -833,7 +842,7 @@ public class SaleService {
             validateSaleStockAvailable(sale, false, null);
         }
 
-        enforcePricingPolicy(request, sale);
+        enforcePricingPolicy(request, sale, productsById);
         BigDecimal subtotal = lines.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         sale.setSubtotal(subtotal);
         BigDecimal rewardDiscount = loyaltyService.applyReward(sale, request.getRedeemedRewardId());
@@ -3855,9 +3864,11 @@ public class SaleService {
         // Read once per sale: every line is stamped with, and the sale freezes,
         // the Global Tax switch as it is right now.
         final TaxCalculator.TaxContext taxContext = TaxCalculator.TaxContext.resolve(businessSettingsRepository);
+        Map<Long, Product> productsById = loadProductsById(request.getLines().stream()
+                .map(SaleDtos.SaleLineRequest::getProductId)
+                .toList());
         List<SaleLine> lines = request.getLines().stream().map(lineReq -> {
-            Product product = productRepository.findById(lineReq.getProductId())
-                .orElseThrow(() -> new ApiException("Product not found"));
+            Product product = requireProduct(productsById, lineReq.getProductId(), "Product not found");
             QuantityMath.requireUnitQuantity(lineReq.getQuantity(), "Line quantity", ProductUnitRules.saleAllowsFraction(product));
             BigDecimal unitPrice = resolveUnitPriceWithModifiers(lineReq, product, sale.getCustomer());
             SaleLine line = new SaleLine();
@@ -3878,7 +3889,7 @@ public class SaleService {
         sale.getLines().clear();
         sale.getLines().addAll(lines);
 
-        enforcePricingPolicy(request, sale); // an estimate is a priced offer: same price and discount rules as a sale
+        enforcePricingPolicy(request, sale, productsById); // an estimate is a priced offer: same price and discount rules as a sale
         BigDecimal subtotal = lines.stream().map(SaleLine::getLineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal discount = request.getInvoiceDiscount() == null ? BigDecimal.ZERO : request.getInvoiceDiscount();
         BigDecimal taxable = subtotal.subtract(discount);
@@ -4621,7 +4632,10 @@ public class SaleService {
      * Holding the right, or presenting a one-time approval token bound to the amount, lets the sale through; otherwise it is a
      * violation (logged and allowed in AUDIT mode, refused in ENFORCE mode). See {@link PolicyGate}.
      */
-    private void enforcePricingPolicy(SaleDtos.SaleCreateRequest request, Sale sale) {
+    private void enforcePricingPolicy(
+            SaleDtos.SaleCreateRequest request,
+            Sale sale,
+            Map<Long, Product> productsById) {
         if (policyGate == null || securityPolicy == null) {
             return;
         }
@@ -4629,7 +4643,7 @@ public class SaleService {
         BigDecimal gross = BigDecimal.ZERO;
         BigDecimal lineDiscounts = BigDecimal.ZERO;
         for (SaleDtos.SaleLineRequest lr : request.getLines()) {
-            Product product = productRepository.findById(lr.getProductId()).orElseThrow(() -> new ApiException("Product not found"));
+            Product product = requireProduct(productsById, lr.getProductId(), "Product not found");
             BigDecimal catalog = catalogPriceOrZero(lr, product, sale.getCustomer())
                     .add(modifierPriceDelta(product, lr.getModifierData(), false));
             BigDecimal effective = lr.getUnitPrice() != null ? lr.getUnitPrice().max(BigDecimal.ZERO) : catalog;
@@ -4641,6 +4655,7 @@ public class SaleService {
                 lineDiscounts = lineDiscounts.add(lr.getLineDiscount());
             }
         }
+
         Long storeId = storeIdOf(sale);
         if (priceDifference.signum() > 0) {
             policyGate.require(PolicyGate.Rule.PRICE_OVERRIDE, request.getApprovalTokens(), null, priceDifference, storeId, sale.getId(),
@@ -4659,6 +4674,19 @@ public class SaleService {
                         "discount " + discount.setScale(2, RoundingMode.HALF_UP) + " of " + gross.setScale(2, RoundingMode.HALF_UP));
             }
         }
+    }
+
+    private Map<Long, Product> loadProductsById(Collection<Long> productIds) {
+        return productRepository.findAllById(new LinkedHashSet<>(productIds)).stream()
+                .collect(Collectors.toMap(Product::getId, product -> product));
+    }
+
+    private Product requireProduct(Map<Long, Product> productsById, Long productId, String message) {
+        Product product = productsById.get(productId);
+        if (product == null) {
+            throw new ApiException(message);
+        }
+        return product;
     }
 
     private boolean isDiscountReasonRequired() {
@@ -5333,6 +5361,8 @@ public class SaleService {
             resp.setWebsite(settings.getWebsite());
             resp.setCurrency(settings.getCurrency());
             resp.setFooter(settings.getReceiptFooter());
+            resp.setWifiName(settings.getWifiName());
+            resp.setWifiPassword(settings.getWifiPassword());
             resp.setLogoUrl(settings.getLogoUrl());
         }
         if (settingsResolver != null) {
@@ -5343,6 +5373,8 @@ public class SaleService {
             if (header.phone() != null) resp.setPhone(header.phone());
             if (header.footer() != null) resp.setFooter(header.footer());
             resp.setTaxIdLine(header.taxIdLine());
+            resp.setWifiName(header.wifiName());
+            resp.setWifiPassword(header.wifiPassword());
             if (SaleStores.idOf(sale) == null && policyGate != null && storeScopeSingle() == false) {
                 // a sale whose store is not known (several stores): the company header is used, and it is logged
                 policyGate.logNoticeDurably(PolicyGate.Rule.RECEIPT_HEADER_WITHOUT_STORE, null,
@@ -5556,6 +5588,10 @@ public class SaleService {
                 .append("<div>").append(escapeHtml(nullToEmpty(receipt.getPhone()))).append("</div>")
                 .append(receipt.getTaxIdLine() == null || receipt.getTaxIdLine().isBlank() ? ""
                         : "<div>" + escapeHtml(receipt.getTaxIdLine()) + "</div>")
+                .append(receipt.getWifiName() == null || receipt.getWifiName().isBlank() ? ""
+                        : "<div>Wi-Fi: " + escapeHtml(receipt.getWifiName()) + "</div>")
+                .append(receipt.getWifiPassword() == null || receipt.getWifiPassword().isBlank() ? ""
+                        : "<div>Password: " + escapeHtml(receipt.getWifiPassword()) + "</div>")
                 .append("</div></td><td></td></tr></table>")
                 .append("<table class='intro-table'><tr><td>")
                 .append("<h1>").append(documentTitle).append("</h1>")
@@ -5708,6 +5744,10 @@ public class SaleService {
                 .append(escapeHtml(nullToEmpty(receipt.getPhone()))).append("<br/>")
                 .append(receipt.getTaxIdLine() == null || receipt.getTaxIdLine().isBlank() ? ""
                         : escapeHtml(receipt.getTaxIdLine()) + "<br/>")
+                .append(receipt.getWifiName() == null || receipt.getWifiName().isBlank() ? ""
+                        : "Wi-Fi: " + escapeHtml(receipt.getWifiName()) + "<br/>")
+                .append(receipt.getWifiPassword() == null || receipt.getWifiPassword().isBlank() ? ""
+                        : "Password: " + escapeHtml(receipt.getWifiPassword()) + "<br/>")
                 .append("</div>")
                 .append("<div class='line'></div>");
 

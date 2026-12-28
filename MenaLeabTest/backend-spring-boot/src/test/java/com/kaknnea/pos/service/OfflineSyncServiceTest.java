@@ -118,6 +118,19 @@ class OfflineSyncServiceTest {
         });
         when(stockItemRepository.save(any(StockItem.class))).thenAnswer(inv -> inv.getArgument(0));
         when(stockMovementRepository.save(any(StockMovement.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().doAnswer(invocation -> {
+            Iterable<Long> ids = invocation.getArgument(0);
+            java.util.ArrayList<Product> products = new java.util.ArrayList<>();
+            for (Long id : ids) {
+                productRepository.findById(id).ifPresent(product -> {
+                    if (product.getId() == null) {
+                        product.setId(id);
+                    }
+                    products.add(product);
+                });
+            }
+            return products;
+        }).when(productRepository).findAllById(any());
     }
 
     private static <T> T withId(T entity, long id) {
@@ -234,7 +247,8 @@ class OfflineSyncServiceTest {
         biz.setAutoPrintReceipt(true);
         when(businessSettingsRepository.findFirstByOrderByIdAsc()).thenReturn(Optional.of(biz));
         when(settingsResolver.receiptHeader(1L))
-                .thenReturn(new SettingsResolver.ReceiptHeader("MenaLeab Cafe", "Phnom Penh", "012345678", null, "Thanks"));
+                .thenReturn(new SettingsResolver.ReceiptHeader(
+                        "MenaLeab Cafe", "Phnom Penh", "012345678", null, "Thanks", null, null));
         when(settingsResolver.requireShift(1L)).thenReturn(true);
 
         CurrencySetting khr = new CurrencySetting();

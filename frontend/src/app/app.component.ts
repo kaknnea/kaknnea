@@ -5,14 +5,13 @@ import { LoadingSpinnerComponent } from './shared/components/loading-spinner.com
 import { SyncStatusComponent } from './core/components/sync-status/sync-status.component';
 
 @Component({
-  selector: 'app-root',
-  standalone: true,
-  imports: [RouterOutlet, NotificationToastsComponent, SyncStatusComponent],
-  template: `
+    selector: 'app-root',
+    imports: [RouterOutlet, NotificationToastsComponent, SyncStatusComponent],
+    template: `
     <app-sync-status></app-sync-status>
     <router-outlet></router-outlet>
     <app-notification-toasts></app-notification-toasts>
-  `,
+  `
 })
 export class AppComponent implements OnInit {
   ngOnInit(): void {

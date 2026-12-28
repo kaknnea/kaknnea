@@ -30,6 +30,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  cached_network_image: ^3.3.0
   # the helpers the staff apps share (terminal id, JWT expiry, permission names, store scope): ../packages/pos_core_commons
   pos_core_commons:
     path: ../packages/pos_core_commons

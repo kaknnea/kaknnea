@@ -10,9 +10,10 @@ import '../../../core/utils/l10n_extensions.dart';
 enum _Kind { number, whole, flag, text }
 
 class _Setting {
-  const _Setting(this.key, this.kind);
+  const _Setting(this.key, this.kind, {this.obscureText = false});
   final String key;
   final _Kind kind;
+  final bool obscureText;
 }
 
 /// The settings that can differ per store, in the order they are shown. The company has a value for each of them except the tax-id line.
@@ -26,6 +27,8 @@ const List<_Setting> _settings = <_Setting>[
   _Setting('displayName', _Kind.text),
   _Setting('address', _Kind.text),
   _Setting('phone', _Kind.text),
+  _Setting('wifiName', _Kind.text),
+  _Setting('wifiPassword', _Kind.text, obscureText: true),
   _Setting('taxIdLine', _Kind.text),
   _Setting('receiptFooter', _Kind.text),
   // store-only: the prefix of the store's own document numbers (the company has none)
@@ -39,7 +42,8 @@ class StoreSettingsScreen extends ConsumerStatefulWidget {
   const StoreSettingsScreen({super.key});
 
   @override
-  ConsumerState<StoreSettingsScreen> createState() => _StoreSettingsScreenState();
+  ConsumerState<StoreSettingsScreen> createState() =>
+      _StoreSettingsScreenState();
 }
 
 class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
@@ -75,7 +79,8 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
     return '$v';
   }
 
-  Map<String, dynamic> _fields() => ((_store?['fields'] as Map?) ?? const {}).cast<String, dynamic>();
+  Map<String, dynamic> _fields() =>
+      ((_store?['fields'] as Map?) ?? const {}).cast<String, dynamic>();
 
   bool get _canEditCompany => ref.read(storePolicyProvider).allStoresAccess;
 
@@ -89,16 +94,23 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
     final int? storeId = StoreScopedReads.currentStoreId;
     // Load store and company settings independently so a missing single store never blocks company defaults.
     try {
-      _store = await api.get<Map<String, dynamic>>('/api/settings/store',
-          queryParameters: storeId == null ? null : <String, dynamic>{'storeId': storeId});
+      _store = await api.get<Map<String, dynamic>>(
+        '/api/settings/store',
+        queryParameters: storeId == null
+            ? null
+            : <String, dynamic>{'storeId': storeId},
+      );
     } catch (e) {
       _store = null;
       _storeError = '$e';
     }
     if (_canEditCompany) {
       try {
-        final company = await api.get<Map<String, dynamic>>('/api/settings/company');
-        _company = ((company['values'] as Map?) ?? const {}).cast<String, dynamic>();
+        final company = await api.get<Map<String, dynamic>>(
+          '/api/settings/company',
+        );
+        _company = ((company['values'] as Map?) ?? const {})
+            .cast<String, dynamic>();
       } catch (e) {
         _company = null;
         _error = '$e';
@@ -112,18 +124,23 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
   void _fill() {
     final fields = _fields();
     for (final s in _settings) {
-      final f = (fields[s.key] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+      final f =
+          (fields[s.key] as Map?)?.cast<String, dynamic>() ??
+          const <String, dynamic>{};
       if (s.kind == _Kind.flag) {
         _storeFlag[s.key] = (f['effective'] as bool?) ?? true;
       } else {
         // an inherited value is shown in the box (greyed by the status line), the store's own value is the box's text
-        (_storeCtl[s.key] ??= TextEditingController()).text = f['inherited'] == true ? '' : _plain(f['value']);
+        (_storeCtl[s.key] ??= TextEditingController()).text =
+            f['inherited'] == true ? '' : _plain(f['value']);
       }
       if (_company != null && _company!.containsKey(s.key)) {
         if (s.kind == _Kind.flag) {
           _companyFlag[s.key] = (_company![s.key] as bool?) ?? true;
         } else {
-          (_companyCtl[s.key] ??= TextEditingController()).text = _plain(_company![s.key]);
+          (_companyCtl[s.key] ??= TextEditingController()).text = _plain(
+            _company![s.key],
+          );
         }
       }
     }
@@ -150,6 +167,10 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
         return l.storeSettingAddress;
       case 'phone':
         return l.storeSettingPhone;
+      case 'wifiName':
+        return l.storeSettingWifiName;
+      case 'wifiPassword':
+        return l.storeSettingWifiPassword;
       case 'taxIdLine':
         return l.storeSettingTaxIdLine;
       case 'invoicePrefix':
@@ -160,15 +181,20 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
   }
 
   String _show(BuildContext context, Object? v) {
-    if (v is bool) return v ? context.l10n.storeSettingsOn : context.l10n.storeSettingsOff;
+    if (v is bool)
+      return v ? context.l10n.storeSettingsOn : context.l10n.storeSettingsOff;
     return _plain(v);
   }
 
   /// "Company value: X", or "Not set" for a setting the company has no value for (the tax-id line, the document number prefix).
   String _inheritedText(BuildContext context, String key, Object? company) {
-    final empty = company == null || (company is String && company.trim().isEmpty);
-    if (!empty) return context.l10n.storeSettingsInherited(_show(context, company));
-    return key == 'invoicePrefix' ? context.l10n.storeSettingsNotSetPrefix : context.l10n.storeSettingsNotSet;
+    final empty =
+        company == null || (company is String && company.trim().isEmpty);
+    if (!empty)
+      return context.l10n.storeSettingsInherited(_show(context, company));
+    return key == 'invoicePrefix'
+        ? context.l10n.storeSettingsNotSetPrefix
+        : context.l10n.storeSettingsNotSet;
   }
 
   Object? _parse(_Setting s, String text) {
@@ -189,7 +215,9 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
     final clear = <String>[];
     try {
       for (final s in _settings) {
-        final f = (fields[s.key] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+        final f =
+            (fields[s.key] as Map?)?.cast<String, dynamic>() ??
+            const <String, dynamic>{};
         if (s.kind == _Kind.flag) {
           final now = _storeFlag[s.key] ?? true;
           if (now != ((f['effective'] as bool?) ?? true)) values[s.key] = now;
@@ -208,11 +236,17 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
       setState(() => _error = context.l10n.storeSettingsLoadFailed);
       return;
     }
-    await _send('/api/settings/store', <String, Object?>{'values': values, if (clear.isNotEmpty) 'clear': clear}, store: true);
+    await _send('/api/settings/store', <String, Object?>{
+      'values': values,
+      if (clear.isNotEmpty) 'clear': clear,
+    }, store: true);
   }
 
   Future<void> _clearOne(String key) async {
-    await _send('/api/settings/store', <String, Object?>{'values': <String, Object?>{}, 'clear': <String>[key]}, store: true);
+    await _send('/api/settings/store', <String, Object?>{
+      'values': <String, Object?>{},
+      'clear': <String>[key],
+    }, store: true);
   }
 
   Future<void> _saveCompany() async {
@@ -233,10 +267,16 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
       setState(() => _error = context.l10n.storeSettingsLoadFailed);
       return;
     }
-    await _send('/api/settings/company', <String, Object?>{'values': values}, store: false);
+    await _send('/api/settings/company', <String, Object?>{
+      'values': values,
+    }, store: false);
   }
 
-  Future<void> _send(String path, Map<String, Object?> body, {required bool store}) async {
+  Future<void> _send(
+    String path,
+    Map<String, Object?> body, {
+    required bool store,
+  }) async {
     setState(() {
       _saving = true;
       _error = null;
@@ -244,20 +284,28 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
     try {
       final api = ref.read(apiServiceProvider);
       final int? storeId = StoreScopedReads.currentStoreId;
-      final result = await api.put<Map<String, dynamic>>(path, data: body,
-          queryParameters: store && storeId != null ? <String, dynamic>{'storeId': storeId} : null);
+      final result = await api.put<Map<String, dynamic>>(
+        path,
+        data: body,
+        queryParameters: store && storeId != null
+            ? <String, dynamic>{'storeId': storeId}
+            : null,
+      );
       if (store) {
         _store = result;
       } else {
         // the company answer is its values; the stores that inherit them now show the new value
-        _company = ((result['values'] as Map?) ?? _company ?? const {}).cast<String, dynamic>();
+        _company = ((result['values'] as Map?) ?? _company ?? const {})
+            .cast<String, dynamic>();
         await _load();
         if (!mounted) return;
       }
       _fill();
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.storeSettingsSaved)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.storeSettingsSaved)));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -267,7 +315,13 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
     }
   }
 
-  Widget _section(String title, String? hint, List<Widget> children, Widget saveButton, {Key? key}) {
+  Widget _section(
+    String title,
+    String? hint,
+    List<Widget> children,
+    Widget saveButton, {
+    Key? key,
+  }) {
     return Container(
       key: key,
       margin: const EdgeInsets.only(bottom: 16),
@@ -280,8 +334,15 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          if (hint != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(hint, style: const TextStyle(fontSize: 12))),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(hint, style: const TextStyle(fontSize: 12)),
+            ),
           const SizedBox(height: 12),
           ...children,
           const SizedBox(height: 8),
@@ -292,7 +353,8 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
   }
 
   Widget _companyField(_Setting s) {
-    if (_company == null || !_company!.containsKey(s.key)) return const SizedBox.shrink();
+    if (_company == null || !_company!.containsKey(s.key))
+      return const SizedBox.shrink();
     final label = _label(context, s.key);
     if (s.kind == _Kind.flag) {
       return SwitchListTile(
@@ -308,14 +370,22 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
       child: TextField(
         key: ValueKey('company-setting-${s.key}'),
         controller: _companyCtl[s.key],
-        keyboardType: s.kind == _Kind.text ? TextInputType.text : const TextInputType.numberWithOptions(decimal: true),
-        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+        obscureText: s.obscureText,
+        keyboardType: s.kind == _Kind.text
+            ? TextInputType.text
+            : const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
       ),
     );
   }
 
   Widget _storeField(_Setting s) {
-    final f = (_fields()[s.key] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
+    final f =
+        (_fields()[s.key] as Map?)?.cast<String, dynamic>() ??
+        const <String, dynamic>{};
     final inherited = f['inherited'] == true;
     final label = _label(context, s.key);
     final status = Row(
@@ -323,8 +393,15 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
       children: [
         Expanded(
           child: Text(
-            inherited ? _inheritedText(context, s.key, f['company']) : context.l10n.storeSettingsOwn,
-            style: TextStyle(fontSize: 12, color: inherited ? PosTheme.textSecondaryOf(context) : PosTheme.primaryGreenDark),
+            inherited
+                ? _inheritedText(context, s.key, f['company'])
+                : context.l10n.storeSettingsOwn,
+            style: TextStyle(
+              fontSize: 12,
+              color: inherited
+                  ? PosTheme.textSecondaryOf(context)
+                  : PosTheme.primaryGreenDark,
+            ),
           ),
         ),
         if (!inherited)
@@ -346,15 +423,26 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
         : TextField(
             key: ValueKey('store-setting-${s.key}'),
             controller: _storeCtl[s.key],
-            keyboardType: s.kind == _Kind.text ? TextInputType.text : const TextInputType.numberWithOptions(decimal: true),
+            obscureText: s.obscureText,
+            keyboardType: s.kind == _Kind.text
+                ? TextInputType.text
+                : const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: label,
               hintText: inherited ? _show(context, f['company']) : null,
-              helperText: s.key == 'invoicePrefix' ? context.l10n.storeSettingInvoicePrefixHint : null,
+              helperText: s.key == 'invoicePrefix'
+                  ? context.l10n.storeSettingInvoicePrefixHint
+                  : null,
               border: const OutlineInputBorder(),
             ),
           );
-    return Padding(padding: const EdgeInsets.only(bottom: 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [editor, status]));
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [editor, status],
+      ),
+    );
   }
 
   @override
@@ -365,40 +453,72 @@ class _StoreSettingsScreenState extends ConsumerState<StoreSettingsScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : (_store == null && !(_canEditCompany && _company != null))
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text((_storeError ?? _error) == null ? l10n.storeSettingsLoadFailed : l10n.storeSettingsChooseStore, textAlign: TextAlign.center),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: Text(l10n.commonRetry)),
-                    ]),
-                  ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.all(16),
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_error!, style: const TextStyle(color: PosTheme.errorRed))),
-                    if (_canEditCompany && _company != null)
-                      _section(
-                        l10n.storeSettingsCompanySection,
-                        l10n.storeSettingsCompanyHint,
-                        [for (final s in _settings) _companyField(s)],
-                        FilledButton(key: const ValueKey('company-settings-save'), onPressed: _saving ? null : _saveCompany, child: Text(l10n.storeSettingsSave)),
-                        key: const ValueKey('company-settings-section'),
-                      ),
-                    if (_store != null)
-                      _section(
-                        l10n.storeSettingsThisStore('${_store!['storeName'] ?? ''}'),
-                        null,
-                        [for (final s in _settings) _storeField(s)],
-                        FilledButton(key: const ValueKey('store-settings-save'), onPressed: _saving ? null : _saveStore, child: Text(l10n.storeSettingsSave)),
-                        key: const ValueKey('store-settings-section'),
-                      )
-                    else if (_storeError != null)
-                      Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(l10n.storeSettingsChooseStore)),
+                    Text(
+                      (_storeError ?? _error) == null
+                          ? l10n.storeSettingsLoadFailed
+                          : l10n.storeSettingsChooseStore,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh),
+                      label: Text(l10n.commonRetry),
+                    ),
                   ],
                 ),
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(color: PosTheme.errorRed),
+                    ),
+                  ),
+                if (_canEditCompany && _company != null)
+                  _section(
+                    l10n.storeSettingsCompanySection,
+                    l10n.storeSettingsCompanyHint,
+                    [for (final s in _settings) _companyField(s)],
+                    FilledButton(
+                      key: const ValueKey('company-settings-save'),
+                      onPressed: _saving ? null : _saveCompany,
+                      child: Text(l10n.storeSettingsSave),
+                    ),
+                    key: const ValueKey('company-settings-section'),
+                  ),
+                if (_store != null)
+                  _section(
+                    l10n.storeSettingsThisStore(
+                      '${_store!['storeName'] ?? ''}',
+                    ),
+                    null,
+                    [for (final s in _settings) _storeField(s)],
+                    FilledButton(
+                      key: const ValueKey('store-settings-save'),
+                      onPressed: _saving ? null : _saveStore,
+                      child: Text(l10n.storeSettingsSave),
+                    ),
+                    key: const ValueKey('store-settings-section'),
+                  )
+                else if (_storeError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(l10n.storeSettingsChooseStore),
+                  ),
+              ],
+            ),
     );
   }
 }

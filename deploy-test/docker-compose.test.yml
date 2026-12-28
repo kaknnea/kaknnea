@@ -1,9 +1,9 @@
-name: menaleab-test
+name: phumcafee
 
 services:
-  menaleab-mysql:
+  phumcafee-mysql:
     image: mysql:8.0
-    container_name: menaleab-mysql
+    container_name: phumcafee-mysql
     restart: unless-stopped
     mem_limit: 384m
     command:
@@ -13,27 +13,27 @@ services:
       - --performance-schema=OFF
       - --max-connections=40
     environment:
-      MYSQL_DATABASE: ${DB_NAME:-menaleab_pos}
+      MYSQL_DATABASE: ${DB_NAME:-phumcafee}
       MYSQL_USER: ${DB_USER}
       MYSQL_PASSWORD: ${DB_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
     volumes:
-      - menaleab_db_data:/var/lib/mysql
+      - phumcafee_db_data:/var/lib/mysql
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\""]
       interval: 10s
       timeout: 5s
       retries: 20
     networks:
-      - menaleab_net
+      - phumcafee_net
 
-  menaleab-backend:
-    image: menaleab-backend:test
-    container_name: menaleab-backend
+  phumcafee-backend:
+    image: phumcafee-backend:test
+    container_name: phumcafee-backend
     restart: unless-stopped
     mem_limit: 768m
     depends_on:
-      menaleab-mysql:
+      phumcafee-mysql:
         condition: service_healthy
     environment:
       JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:--Xms64m -Xmx320m -XX:MaxMetaspaceSize=160m -XX:+UseSerialGC -Xss256k}
@@ -44,7 +44,7 @@ services:
       FLYWAY_MIGRATE_ON_STARTUP: "true"
       APP_UPLOAD_DIR: /app/uploads
       WS_LEGACY_TOKEN_ENABLED: "false"
-      DB_URL: jdbc:mysql://menaleab-mysql:3306/${DB_NAME:-menaleab_pos}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_URL: jdbc:mysql://phumcafee-mysql:3306/${DB_NAME:-phumcafee}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       DB_POOL_MAX_SIZE: ${DB_POOL_MAX_SIZE:-8}
@@ -52,7 +52,7 @@ services:
       JWT_SECRET: ${JWT_SECRET}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
     volumes:
-      - menaleab_uploads:/app/uploads
+      - phumcafee_uploads:/app/uploads
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8081 && printf \"GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"UP\" <&3'"]
       interval: 15s
@@ -60,36 +60,36 @@ services:
       start_period: 60s
       retries: 8
     networks:
-      - menaleab_net
+      - phumcafee_net
 
-  menaleab-admin-web:
-    image: menaleab-admin-web:test
-    container_name: menaleab-admin-web
+  phumcafee-admin-web:
+    image: phumcafee-admin-web:test
+    container_name: phumcafee-admin-web
     restart: unless-stopped
     depends_on:
-      menaleab-backend:
+      phumcafee-backend:
         condition: service_healthy
     ports:
-      - "8092:80"
+      - "8102:80"
     networks:
-      - menaleab_net
+      - phumcafee_net
 
-  menaleab-pos-web:
-    image: menaleab-pos-web:test
-    container_name: menaleab-pos-web
+  phumcafee-pos-web:
+    image: phumcafee-pos-web:test
+    container_name: phumcafee-pos-web
     restart: unless-stopped
     depends_on:
-      menaleab-backend:
+      phumcafee-backend:
         condition: service_healthy
     ports:
-      - "8093:80"
+      - "8103:80"
     networks:
-      - menaleab_net
+      - phumcafee_net
 
 volumes:
-  menaleab_db_data:
-  menaleab_uploads:
+  phumcafee_db_data:
+  phumcafee_uploads:
 
 networks:
-  menaleab_net:
+  phumcafee_net:
     driver: bridge

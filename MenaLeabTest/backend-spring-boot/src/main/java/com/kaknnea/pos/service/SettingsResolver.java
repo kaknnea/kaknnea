@@ -28,7 +28,9 @@ public class SettingsResolver {
     public static final int DEFAULT_STALE_MINUTES = 30;
 
     /** The receipt header and footer of a store (store value, else company value). */
-    public record ReceiptHeader(String businessName, String address, String phone, String taxIdLine, String footer) {}
+    public record ReceiptHeader(
+            String businessName, String address, String phone, String taxIdLine, String footer,
+            String wifiName, String wifiPassword) {}
 
     private final StoreSettingsRepository storeSettings;
     private final BusinessSettingsRepository businessSettings;
@@ -142,7 +144,9 @@ public class SettingsResolver {
                 (String) effective(SettingKey.ADDRESS, storeId),
                 (String) effective(SettingKey.PHONE, storeId),
                 (String) effective(SettingKey.TAX_ID_LINE, storeId),
-                (String) effective(SettingKey.RECEIPT_FOOTER, storeId));
+                (String) effective(SettingKey.RECEIPT_FOOTER, storeId),
+                (String) effective(SettingKey.WIFI_NAME, storeId),
+                (String) effective(SettingKey.WIFI_PASSWORD, storeId));
     }
 
     private BigDecimal decimal(SettingKey key, Long storeId, BigDecimal fallback) {

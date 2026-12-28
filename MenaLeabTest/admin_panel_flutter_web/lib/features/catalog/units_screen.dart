@@ -24,6 +24,8 @@ class UnitsScreen extends ConsumerStatefulWidget {
 
 class _UnitsScreenState extends ConsumerState<UnitsScreen> {
   final TextEditingController _search = TextEditingController();
+  final Map<int, bool> _activeOverrides = {};
+  final Set<int> _pendingActiveToggles = {};
 
   @override
   void dispose() {
@@ -32,6 +34,9 @@ class _UnitsScreenState extends ConsumerState<UnitsScreen> {
   }
 
   void _refresh() {
+    if (_activeOverrides.isNotEmpty && mounted) {
+      setState(_activeOverrides.clear);
+    }
     ref.invalidate(unitDefsProvider);
     ref.invalidate(unitsProvider); // the item form's unit pickers
   }
@@ -46,11 +51,25 @@ class _UnitsScreenState extends ConsumerState<UnitsScreen> {
 
   Future<void> _toggle(final UnitDef u, final bool active) async {
     final messenger = ScaffoldMessenger.of(context);
+    if (_pendingActiveToggles.contains(u.id)) return;
+    final previous = _activeOverrides[u.id] ?? u.active;
+    setState(() {
+      _pendingActiveToggles.add(u.id);
+      _activeOverrides[u.id] = active;
+    });
     try {
       await setUnitActive(ref.read(authServiceProvider), u.id, active);
     } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _pendingActiveToggles.remove(u.id);
+        _activeOverrides[u.id] = previous;
+      });
       messenger.showSnackBar(SnackBar(content: Text(apiErrorText(e))));
+      return;
     }
+    if (!mounted) return;
+    setState(() => _pendingActiveToggles.remove(u.id));
     _refresh();
   }
 
@@ -121,7 +140,7 @@ class _UnitsScreenState extends ConsumerState<UnitsScreen> {
                       DataCell(Text(u.baseUnit ? 'Base unit' : '1 ${u.symbol} = ${_n(u.conversionFactor)} ${u.baseUnitCode ?? u.group}')),
                       DataCell(Text(u.allowsFraction ? 'Yes' : 'Whole only')),
                       DataCell(Text('${u.usageCount}')),
-                      DataCell(Switch(key: ValueKey('unit-active-${u.id}'), value: u.active, onChanged: canEdit ? (v) => _toggle(u, v) : null)),
+                      DataCell(Switch(key: ValueKey('unit-active-${u.id}'), value: _activeOverrides[u.id] ?? u.active, onChanged: canEdit && !_pendingActiveToggles.contains(u.id) ? (v) => _toggle(u, v) : null)),
                       if (canEdit)
                         DataCell(IconButton(
                           key: ValueKey('unit-edit-${u.id}'),

@@ -13,15 +13,14 @@ import { CartItemComponent } from '../../components/cart-item/cart-item.componen
 import { CartSummaryComponent } from '../../components/cart-summary/cart-summary.component';
 
 @Component({
-  selector: 'app-cart-page',
-  standalone: true,
-  imports: [
-    CommonModule,
-    CartItemComponent,
-    CartSummaryComponent
-  ],
-  templateUrl: './cart-page.component.html',
-  styleUrls: ['./cart-page.component.css']
+    selector: 'app-cart-page',
+    imports: [
+        CommonModule,
+        CartItemComponent,
+        CartSummaryComponent
+    ],
+    templateUrl: './cart-page.component.html',
+    styleUrls: ['./cart-page.component.css']
 })
 export class CartPageComponent implements OnInit, OnDestroy {
   cart$!: Observable<Cart>;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../../core/config/pos_theme.dart';
 import '../../../core/config/currency_utils.dart';
@@ -134,15 +135,13 @@ class _ProductCardState extends ConsumerState<ProductCard> {
                   fit: StackFit.expand,
                   children: [
                     if (hasImage)
-                      Image.network(
-                        p.imageUrl!,
+                      CachedNetworkImage(
+                        imageUrl: p.imageUrl!,
                         fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                        loadingBuilder: (ctx, child, lp) {
-                          if (lp == null) return child;
-                          return _CategoryPlaceholder(categoryId: p.categoryId);
-                        },
-                        errorBuilder: (c, e, s) =>
+                        memCacheWidth: 480,
+                        placeholder: (ctx, url) =>
+                            _CategoryPlaceholder(categoryId: p.categoryId),
+                        errorWidget: (ctx, url, error) =>
                             _CategoryPlaceholder(categoryId: p.categoryId),
                       )
                     else

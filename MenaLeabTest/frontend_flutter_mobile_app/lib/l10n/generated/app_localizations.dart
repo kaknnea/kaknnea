@@ -770,6 +770,30 @@ abstract class AppLocalizations {
   /// **'Receipt footer'**
   String get settingsReceiptFooter;
 
+  /// No description provided for @settingsWifiName.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt Wi-Fi network name'**
+  String get settingsWifiName;
+
+  /// No description provided for @settingsWifiPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt Wi-Fi password'**
+  String get settingsWifiPassword;
+
+  /// No description provided for @receiptWifiNetworkLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi'**
+  String get receiptWifiNetworkLabel;
+
+  /// No description provided for @receiptWifiPasswordLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get receiptWifiPasswordLabel;
+
   /// No description provided for @settingsRequireShiftForSales.
   ///
   /// In en, this message translates to:
@@ -12016,6 +12040,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Receipt: footer text'**
   String get storeSettingFooter;
+
+  /// No description provided for @storeSettingWifiName.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt: Wi-Fi network name'**
+  String get storeSettingWifiName;
+
+  /// No description provided for @storeSettingWifiPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt: Wi-Fi password'**
+  String get storeSettingWifiPassword;
 
   /// No description provided for @settingsLimitsMoved.
   ///

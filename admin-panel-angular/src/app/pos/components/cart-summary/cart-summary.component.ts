@@ -4,15 +4,14 @@
  */
 
 import { Component, Input, Output, EventEmitter } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { Cart } from '../../models/cart.model';
 
 @Component({
   selector: 'app-cart-summary',
-  standalone: true,
-  imports: [CommonModule],
+  imports: [],
   templateUrl: './cart-summary.component.html',
-  styleUrls: ['./cart-summary.component.css']
+  styleUrls: ['./cart-summary.component.css'],
 })
 export class CartSummaryComponent {
   @Input() cart!: Cart | null;
@@ -23,7 +22,7 @@ export class CartSummaryComponent {
   get subtotal(): number {
     if (!this.cart || !this.cart.items) return 0;
     return this.cart.items.reduce((sum, item) => {
-      return sum + (item.unitPrice * item.quantity);
+      return sum + item.unitPrice * item.quantity;
     }, 0);
   }
 

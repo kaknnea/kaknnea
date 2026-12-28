@@ -4,17 +4,17 @@
     <span class="status-text">{{ getStatusText() }}</span>
   </div>
 
-  <div class="sync-info" *ngIf="syncStatus().lastSync">
-    <span class="last-sync">
-      Last sync: {{ syncStatus().lastSync | date:'short' }}
-    </span>
-  </div>
+  @if (syncStatus().lastSync) {
+    <div class="sync-info">
+      <span class="last-sync"> Last sync: {{ syncStatus().lastSync | date: 'short' }} </span>
+    </div>
+  }
 
-  <div class="queue-info" *ngIf="queueStats().pending > 0">
-    <span class="pending-count">
-      {{ queueStats().pending }} pending
-    </span>
-  </div>
+  @if (queueStats().pending > 0) {
+    <div class="queue-info">
+      <span class="pending-count"> {{ queueStats().pending }} pending </span>
+    </div>
+  }
 
   <div class="sync-actions">
     <button
@@ -29,9 +29,13 @@
 </div>
 
 <!-- Error messages -->
-<div class="sync-errors" *ngIf="syncStatus().errors.length > 0">
-  <div class="error-item" *ngFor="let error of syncStatus().errors">
-    <span class="error-icon">⚠️</span>
-    <span class="error-text">{{ error }}</span>
+@if (syncStatus().errors.length > 0) {
+  <div class="sync-errors">
+    @for (error of syncStatus().errors; track error) {
+      <div class="error-item">
+        <span class="error-icon">⚠️</span>
+        <span class="error-text">{{ error }}</span>
+      </div>
+    }
   </div>
-</div>
+}

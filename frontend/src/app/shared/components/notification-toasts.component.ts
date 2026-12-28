@@ -1,42 +1,43 @@
 import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { ErrorHandlerService, ErrorMessage } from '../../core/services/error-handler.service';
 
 @Component({
   selector: 'app-notification-toasts',
-  standalone: true,
-  imports: [CommonModule],
+  imports: [],
   template: `
     <div class="fixed top-4 right-4 z-50 space-y-2 w-96 max-w-screen pointer-events-none">
-      <div
-        *ngFor="let notification of errorHandler.errors()"
-        class="pointer-events-auto animate-in slide-in-from-top fade-in duration-300"
-        [class]="getToastClasses(notification.type)"
-      >
-        <div class="rounded-lg shadow-lg p-4 flex items-start gap-3">
-          <!-- Icon -->
-          <div class="flex-shrink-0 text-xl mt-0.5">
-            {{ getIcon(notification.type) }}
+      @for (notification of errorHandler.errors(); track notification) {
+        <div
+          class="pointer-events-auto animate-in slide-in-from-top fade-in duration-300"
+          [class]="getToastClasses(notification.type)"
+        >
+          <div class="rounded-lg shadow-lg p-4 flex items-start gap-3">
+            <!-- Icon -->
+            <div class="flex-shrink-0 text-xl mt-0.5">
+              {{ getIcon(notification.type) }}
+            </div>
+            <!-- Content -->
+            <div class="flex-1">
+              <h3 class="font-semibold text-sm">{{ notification.message }}</h3>
+              @if (notification.details) {
+                <p class="text-xs mt-1 opacity-75">
+                  {{ notification.details }}
+                </p>
+              }
+            </div>
+            <!-- Close Button -->
+            @if (notification.dismissible) {
+              <button
+                (click)="errorHandler.removeError(notification.id)"
+                class="flex-shrink-0 text-lg hover:opacity-75 transition"
+              >
+                ✕
+              </button>
+            }
           </div>
-
-          <!-- Content -->
-          <div class="flex-1">
-            <h3 class="font-semibold text-sm">{{ notification.message }}</h3>
-            <p *ngIf="notification.details" class="text-xs mt-1 opacity-75">
-              {{ notification.details }}
-            </p>
-          </div>
-
-          <!-- Close Button -->
-          <button
-            *ngIf="notification.dismissible"
-            (click)="errorHandler.removeError(notification.id)"
-            class="flex-shrink-0 text-lg hover:opacity-75 transition"
-          >
-            ✕
-          </button>
         </div>
-      </div>
+      }
     </div>
   `,
   styles: `

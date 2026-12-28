@@ -1,12 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NgFor } from '@angular/common';
+
 import { ApiService } from '../../core/services/api.service';
 
 @Component({
   selector: 'app-inventory-page',
-  standalone: true,
-  imports: [FormsModule, NgFor],
+  imports: [FormsModule],
   template: `
     <div class="pos-page">
       <div class="pos-panel">
@@ -14,8 +13,18 @@ import { ApiService } from '../../core/services/api.service';
         <div class="pos-heading">Inventory</div>
         <div class="pos-subtitle">Receive, adjust, and track your stock levels.</div>
         <div class="mt-4 grid gap-3 md:grid-cols-3">
-          <input class="pos-input" placeholder="Product ID" type="number" [(ngModel)]="stockForm.productId" />
-          <input class="pos-input" placeholder="Quantity" type="number" [(ngModel)]="stockForm.quantity" />
+          <input
+            class="pos-input"
+            placeholder="Product ID"
+            type="number"
+            [(ngModel)]="stockForm.productId"
+          />
+          <input
+            class="pos-input"
+            placeholder="Quantity"
+            type="number"
+            [(ngModel)]="stockForm.quantity"
+          />
           <input class="pos-input" placeholder="Reason" [(ngModel)]="stockForm.reason" />
         </div>
         <div class="mt-4 flex gap-2">
@@ -30,19 +39,25 @@ import { ApiService } from '../../core/services/api.service';
             <div class="pos-label">Stock List</div>
             <div class="text-lg font-semibold text-slate-900">Current quantities</div>
           </div>
-          <div class="pos-pill border-slate-200 bg-slate-50 text-slate-600">{{ stocks().length }} items</div>
+          <div class="pos-pill border-slate-200 bg-slate-50 text-slate-600">
+            {{ stocks().length }} items
+          </div>
         </div>
         <div class="mt-4 pos-list">
-          <div *ngFor="let s of stocks()" class="pos-list-item">
-            <div>
-              <div class="font-semibold text-slate-900">{{ s.productNameEn }} / {{ s.productNameKm }}</div>
-              <div class="text-xs text-slate-500">Qty: {{ s.quantity }}</div>
+          @for (s of stocks(); track s) {
+            <div class="pos-list-item">
+              <div>
+                <div class="font-semibold text-slate-900">
+                  {{ s.productNameEn }} / {{ s.productNameKm }}
+                </div>
+                <div class="text-xs text-slate-500">Qty: {{ s.quantity }}</div>
+              </div>
             </div>
-          </div>
+          }
         </div>
       </div>
     </div>
-  `
+  `,
 })
 export class InventoryPageComponent {
   private api = inject(ApiService);
@@ -56,7 +71,9 @@ export class InventoryPageComponent {
 
   load() {
     this.stockForm.storeId = this.selectedStoreId;
-    this.api.get<any>(`/api/inventory/stocks?storeId=${this.selectedStoreId}`).subscribe(res => this.stocks.set(res || []));
+    this.api
+      .get<any>(`/api/inventory/stocks?storeId=${this.selectedStoreId}`)
+      .subscribe(res => this.stocks.set(res || []));
   }
 
   stockIn() {

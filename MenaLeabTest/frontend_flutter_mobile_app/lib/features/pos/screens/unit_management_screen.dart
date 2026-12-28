@@ -22,6 +22,7 @@ class UnitManagementScreen extends ConsumerStatefulWidget {
 
 class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
   List<Unit> _units = [];
+  final Set<int> _pendingActiveToggles = {};
   bool _loading = true;
   String? _error;
   final _searchCtl = TextEditingController();
@@ -68,12 +69,28 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
   }
 
   Future<void> _toggleActive(Unit unit) async {
+    if (_pendingActiveToggles.contains(unit.id)) return;
+    final previous = _units;
+    final active = !unit.active;
+    setState(() {
+      _pendingActiveToggles.add(unit.id);
+      _units = [
+        for (final current in _units)
+          if (current.id == unit.id)
+            current.copyWith(active: active)
+          else
+            current,
+      ];
+    });
     try {
       final service = ref.read(unitServiceProvider);
-      await service.updateStatus(unit.id, !unit.active);
-      _load();
+      await service.updateStatus(unit.id, active);
     } catch (e) {
       if (!mounted) return;
+      setState(() {
+        _pendingActiveToggles.remove(unit.id);
+        _units = previous;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -82,7 +99,9 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
           backgroundColor: PosTheme.errorRed,
         ),
       );
+      return;
     }
+    if (mounted) setState(() => _pendingActiveToggles.remove(unit.id));
   }
 
   @override
@@ -266,7 +285,9 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
                   Switch(
                     value: unit.active,
                     activeColor: PosTheme.primaryGreen,
-                    onChanged: (_) => _toggleActive(unit),
+                    onChanged: _pendingActiveToggles.contains(unit.id)
+                        ? null
+                        : (_) => _toggleActive(unit),
                   ),
                 ],
               ),
@@ -518,7 +539,8 @@ class _UnitFormScreenState extends ConsumerState<_UnitFormScreen> {
             ),
             const SizedBox(height: 16),
             SwitchListTile(
-              value: _allowsFraction ??
+              value:
+                  _allowsFraction ??
                   (_groupCtl.text.trim().toUpperCase() != 'COUNT'),
               contentPadding: EdgeInsets.zero,
               title: Text(context.l10n.unitAllowsFractionTitle),

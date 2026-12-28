@@ -16,11 +16,26 @@ class Category {
     required this.active,
   });
 
+  Category copyWith({
+    String? nameEn,
+    String? nameKm,
+    int? parentId,
+    bool? active,
+  }) =>
+      Category(
+        id: id,
+        nameEn: nameEn ?? this.nameEn,
+        nameKm: nameKm ?? this.nameKm,
+        parentId: parentId ?? this.parentId,
+        active: active ?? this.active,
+      );
+
   factory Category.fromJson(Map<String, dynamic> json) => Category(
         id: (json['id'] as num).toInt(),
         nameEn: json['nameEn'] as String,
         nameKm: json['nameKm'] as String,
-        parentId: json['parentId'] == null ? null : (json['parentId'] as num).toInt(),
+        parentId:
+            json['parentId'] == null ? null : (json['parentId'] as num).toInt(),
         active: json['active'] as bool,
       );
 
@@ -45,6 +60,7 @@ class Product {
 
   /// Documentation comment.
   final int id;
+
   /// Documentation comment.
   final String sku;
   final String barcode;
@@ -72,7 +88,8 @@ class Product {
   /// itself; without it (an older backend, hand-built test data) it falls back
   /// to the product's own settings. Every on-screen tax preview uses this and
   /// nothing else — never [taxRate] directly.
-  double get effectiveTaxRate => _effectiveTaxRate ?? (taxEnabled ? taxRate : 0);
+  double get effectiveTaxRate =>
+      _effectiveTaxRate ?? (taxEnabled ? taxRate : 0);
   final double? resolvedPrice;
   final bool active;
   final bool sellable;
@@ -170,13 +187,11 @@ class Product {
         purchasable: json['purchasable'] as bool? ?? false,
         trackInventory: json['trackInventory'] as bool? ?? false,
         productType: json['productType'] as String? ?? 'SALE_ITEM',
-        lowStockThreshold:
-            (json['lowStockThreshold'] as num?)?.toDouble() ?? 5,
+        lowStockThreshold: (json['lowStockThreshold'] as num?)?.toDouble() ?? 5,
         categoryId: (json['categoryId'] as num?)?.toInt() ?? 0,
         categoryNameEn: json['categoryNameEn'] as String?,
         categoryNameKm: json['categoryNameKm'] as String?,
-        parentProductId:
-            (json['parentProductId'] as num?)?.toInt(),
+        parentProductId: (json['parentProductId'] as num?)?.toInt(),
         parentProductNameEn: json['parentProductNameEn'] as String?,
         variantLabel: json['variantLabel'] as String?,
         stock: (json['stock'] as num?)?.toDouble() ?? 0,
@@ -189,13 +204,14 @@ class Product {
         purchaseUnitCode: json['purchaseUnitCode'] as String?,
         stockUnitId: (json['stockUnitId'] as num?)?.toInt(),
         stockUnitCode: json['stockUnitCode'] as String?,
-        stockUnitAllowsFraction: json['stockUnitAllowsFraction'] as bool? ?? true,
+        stockUnitAllowsFraction:
+            json['stockUnitAllowsFraction'] as bool? ?? true,
         saleUnitAllowsFraction: json['saleUnitAllowsFraction'] as bool? ?? true,
         modifierGroups: json['modifierGroups'] is List
             ? (json['modifierGroups'] as List<dynamic>)
                 .whereType<Map>()
-                .map((e) =>
-                    ModifierGroupResponse.fromJson(Map<String, dynamic>.from(e)))
+                .map((e) => ModifierGroupResponse.fromJson(
+                    Map<String, dynamic>.from(e)))
                 .toList()
             : const [],
       );
@@ -359,8 +375,10 @@ class Product {
       purchaseUnitCode: purchaseUnitCode ?? this.purchaseUnitCode,
       stockUnitId: stockUnitId ?? this.stockUnitId,
       stockUnitCode: stockUnitCode ?? this.stockUnitCode,
-      stockUnitAllowsFraction: stockUnitAllowsFraction ?? this.stockUnitAllowsFraction,
-      saleUnitAllowsFraction: saleUnitAllowsFraction ?? this.saleUnitAllowsFraction,
+      stockUnitAllowsFraction:
+          stockUnitAllowsFraction ?? this.stockUnitAllowsFraction,
+      saleUnitAllowsFraction:
+          saleUnitAllowsFraction ?? this.saleUnitAllowsFraction,
       modifierGroups: modifierGroups ?? this.modifierGroups,
     );
   }

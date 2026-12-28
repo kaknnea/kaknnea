@@ -88,6 +88,12 @@ public class BusinessSettings extends BaseEntity {
     @Column(name = "receipt_footer", length = 255)
     private String receiptFooter;
 
+    @Column(name = "wifi_name", length = 255)
+    private String wifiName;
+
+    @Column(name = "wifi_password", length = 255)
+    private String wifiPassword;
+
     @Column(name = "default_language", length = 5)
     private String defaultLanguage;
 

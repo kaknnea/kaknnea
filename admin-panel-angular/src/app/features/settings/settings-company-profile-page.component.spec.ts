@@ -1,9 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 import { ToastService } from '../../core/services/toast.service';
 import { SettingsDataService } from './settings-data.service';
 import { SettingsCompanyProfilePageComponent } from './settings-company-profile-page.component';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
 describe('SettingsCompanyProfilePageComponent', () => {
   let fixture: ComponentFixture<SettingsCompanyProfilePageComponent>;
@@ -30,12 +31,14 @@ describe('SettingsCompanyProfilePageComponent', () => {
     settingsService.saveCompanyProfile.and.callFake(payload => of(payload));
 
     await TestBed.configureTestingModule({
-      imports: [SettingsCompanyProfilePageComponent, HttpClientTestingModule],
-      providers: [
+    imports: [SettingsCompanyProfilePageComponent],
+    providers: [
         { provide: SettingsDataService, useValue: settingsService },
-        { provide: ToastService, useValue: toastService }
-      ]
-    }).compileComponents();
+        { provide: ToastService, useValue: toastService },
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting()
+    ]
+}).compileComponents();
 
     fixture = TestBed.createComponent(SettingsCompanyProfilePageComponent);
     component = fixture.componentInstance;

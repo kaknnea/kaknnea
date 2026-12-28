@@ -3,10 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 
 @Component({
-  selector: 'app-settings-page',
-  standalone: true,
-  imports: [FormsModule],
-  template: `
+    selector: 'app-settings-page',
+    imports: [FormsModule],
+    template: `
     <div class="pos-page animate-slideUp">
       <!-- Business Settings -->
       <div class="pos-section">

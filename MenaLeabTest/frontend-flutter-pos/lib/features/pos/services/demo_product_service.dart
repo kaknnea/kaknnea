@@ -224,6 +224,19 @@ class DemoProductService extends ProductService {
   }
 
   @override
+  Future<Product> adjustCost(int id, double newCost, String reason) async {
+    await Future.delayed(const Duration(milliseconds: 200));
+    final index = _demoProducts.indexWhere((product) => product.id == id);
+    if (index < 0) throw StateError('Product not found');
+    final updated = _demoProducts[index].copyWith(
+      cost: newCost,
+      costUnset: false,
+    );
+    _demoProducts[index] = updated;
+    return updated;
+  }
+
+  @override
   Future<void> deleteProduct(int id) async {
     await Future.delayed(const Duration(milliseconds: 200));
   }
@@ -420,6 +433,22 @@ class _FallbackProductService extends ProductService {
     final updated = await _tryApi(
       () => _api.updateProduct(product),
       () => _demo.updateProduct(product),
+    );
+    try {
+      final storeId = await _resolveCacheStoreId();
+      await OfflineDatabase.instance.upsertCachedProduct(
+        storeId: storeId,
+        productJson: updated.toJson(),
+      );
+    } catch (_) {}
+    return updated;
+  }
+
+  @override
+  Future<Product> adjustCost(int id, double newCost, String reason) async {
+    final updated = await _tryApi(
+      () => _api.adjustCost(id, newCost, reason),
+      () => _demo.adjustCost(id, newCost, reason),
     );
     try {
       final storeId = await _resolveCacheStoreId();

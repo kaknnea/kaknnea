@@ -47,7 +47,8 @@ import '../../../core/utils/print_perf.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/receipt_models.dart';
 import '../screens/payment_screen.dart' show PaymentMethodX;
-import 'printing/escpos_receipt_builder.dart' show thermalCutBytes, bandedImageRaster;
+import 'printing/escpos_receipt_builder.dart'
+    show thermalCutBytes, bandedImageRaster;
 import 'settings_service.dart';
 import 'printing/cash_drawer_commands.dart';
 import 'printing/khmer_pdf_font.dart';
@@ -108,9 +109,10 @@ const PrintOutcome _printFailed = (success: false, errorMessage: null);
 /// still mounted), otherwise no message.
 PrintOutcome _failureOutcome(BuildContext context, Object e) {
   if (e is! PrinterUnsupportedException) return _printFailed;
-  final message = e.transport == PrinterTransportType.bluetooth && context.mounted
-      ? AppLocalizations.of(context).printerBluetoothUnsupportedWindows
-      : e.message;
+  final message =
+      e.transport == PrinterTransportType.bluetooth && context.mounted
+          ? AppLocalizations.of(context).printerBluetoothUnsupportedWindows
+          : e.message;
   return (success: false, errorMessage: message);
 }
 
@@ -857,13 +859,19 @@ class PrintService {
     final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
     final businessName = await _xReportBusinessName();
     final config = await _ref.read(thermalPrinterServiceProvider).loadConfig();
-    if (!context.mounted) throw StateError('The screen closed before the X Report could be printed');
-    final doc = XReportPrintDocument.fromReport(report, labels, currency: currency, businessName: businessName);
+    if (!context.mounted)
+      throw StateError(
+          'The screen closed before the X Report could be printed');
+    final doc = XReportPrintDocument.fromReport(report, labels,
+        currency: currency, businessName: businessName);
     if (config.transportType == PrinterTransportType.pdfDriver) {
       final pdf = pw.Document(theme: await KhmerPdfFont.loadTheme());
-      final content = await _khmerImageWidgetContent(context, XReportThermalContent(doc), config.paperSize);
-      pdf.addPage(pw.Page(pageFormat: config.paperSize.pdfPageFormat, build: (_) => content));
-      final ok = await showNativePrintDialog(await pdf.save(), name: 'x_report_${report.shift.shiftId}');
+      final content = await _khmerImageWidgetContent(
+          context, XReportThermalContent(doc), config.paperSize);
+      pdf.addPage(pw.Page(
+          pageFormat: config.paperSize.pdfPageFormat, build: (_) => content));
+      final ok = await showNativePrintDialog(await pdf.save(),
+          name: 'x_report_${report.shift.shiftId}');
       if (!ok) throw StateError('The print dialog was not completed');
       return;
     }
@@ -880,7 +888,8 @@ class PrintService {
     final businessName = await _xReportBusinessName();
     final bytes = await const XReportA4Renderer()
         .build(report, labels, currency: currency, businessName: businessName);
-    final ok = await showNativePrintDialog(bytes, name: 'x_report_${report.shift.shiftId}');
+    final ok = await showNativePrintDialog(bytes,
+        name: 'x_report_${report.shift.shiftId}');
     if (!ok) throw StateError('The print dialog was not completed');
   }
 
@@ -895,13 +904,19 @@ class PrintService {
     final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
     final businessName = await _xReportBusinessName();
     final config = await _ref.read(thermalPrinterServiceProvider).loadConfig();
-    if (!context.mounted) throw StateError('The screen closed before the Z Report could be printed');
-    final doc = ZReportPrintDocument.fromReport(report, labels, currency: currency, businessName: businessName);
+    if (!context.mounted)
+      throw StateError(
+          'The screen closed before the Z Report could be printed');
+    final doc = ZReportPrintDocument.fromReport(report, labels,
+        currency: currency, businessName: businessName);
     if (config.transportType == PrinterTransportType.pdfDriver) {
       final pdf = pw.Document(theme: await KhmerPdfFont.loadTheme());
-      final content = await _khmerImageWidgetContent(context, XReportThermalContent(doc), config.paperSize);
-      pdf.addPage(pw.Page(pageFormat: config.paperSize.pdfPageFormat, build: (_) => content));
-      final ok = await showNativePrintDialog(await pdf.save(), name: 'z_report_${report.shift.shiftId}');
+      final content = await _khmerImageWidgetContent(
+          context, XReportThermalContent(doc), config.paperSize);
+      pdf.addPage(pw.Page(
+          pageFormat: config.paperSize.pdfPageFormat, build: (_) => content));
+      final ok = await showNativePrintDialog(await pdf.save(),
+          name: 'z_report_${report.shift.shiftId}');
       if (!ok) throw StateError('The print dialog was not completed');
       return;
     }
@@ -918,24 +933,32 @@ class PrintService {
     final businessName = await _xReportBusinessName();
     final bytes = await const ZReportA4Renderer()
         .build(report, labels, currency: currency, businessName: businessName);
-    final ok = await showNativePrintDialog(bytes, name: 'z_report_${report.shift.shiftId}');
+    final ok = await showNativePrintDialog(bytes,
+        name: 'z_report_${report.shift.shiftId}');
     if (!ok) throw StateError('The print dialog was not completed');
   }
 
   /// Prints the store daily close [close] (multi-store decision 38) on the configured 80mm thermal printer, under the store's header.
   /// Like the Z Report it prints only what [close] contains.
-  Future<void> printDailyCloseThermal(BuildContext context, DailyClose close) async {
+  Future<void> printDailyCloseThermal(
+      BuildContext context, DailyClose close) async {
     final labels = ZReportPrintLabels.fromL10n(AppLocalizations.of(context));
     final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
     final businessName = await _xReportBusinessName();
     final config = await _ref.read(thermalPrinterServiceProvider).loadConfig();
-    if (!context.mounted) throw StateError('The screen closed before the daily close could be printed');
-    final doc = DailyClosePrintDocument.fromClose(close, labels, currency: currency, businessName: businessName);
+    if (!context.mounted)
+      throw StateError(
+          'The screen closed before the daily close could be printed');
+    final doc = DailyClosePrintDocument.fromClose(close, labels,
+        currency: currency, businessName: businessName);
     if (config.transportType == PrinterTransportType.pdfDriver) {
       final pdf = pw.Document(theme: await KhmerPdfFont.loadTheme());
-      final content = await _khmerImageWidgetContent(context, XReportThermalContent(doc), config.paperSize);
-      pdf.addPage(pw.Page(pageFormat: config.paperSize.pdfPageFormat, build: (_) => content));
-      final ok = await showNativePrintDialog(await pdf.save(), name: 'daily_close_${close.date}');
+      final content = await _khmerImageWidgetContent(
+          context, XReportThermalContent(doc), config.paperSize);
+      pdf.addPage(pw.Page(
+          pageFormat: config.paperSize.pdfPageFormat, build: (_) => content));
+      final ok = await showNativePrintDialog(await pdf.save(),
+          name: 'daily_close_${close.date}');
       if (!ok) throw StateError('The print dialog was not completed');
       return;
     }
@@ -949,9 +972,12 @@ class PrintService {
     final labels = ZReportPrintLabels.fromL10n(AppLocalizations.of(context));
     final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
     final businessName = await _xReportBusinessName();
-    final doc = DailyClosePrintDocument.fromClose(close, labels, currency: currency, businessName: businessName);
-    final bytes = await const ZReportA4Renderer().buildFromDocument(doc, labels);
-    final ok = await showNativePrintDialog(bytes, name: 'daily_close_${close.date}');
+    final doc = DailyClosePrintDocument.fromClose(close, labels,
+        currency: currency, businessName: businessName);
+    final bytes =
+        await const ZReportA4Renderer().buildFromDocument(doc, labels);
+    final ok =
+        await showNativePrintDialog(bytes, name: 'daily_close_${close.date}');
     if (!ok) throw StateError('The print dialog was not completed');
   }
 
@@ -961,18 +987,26 @@ class PrintService {
   /// with the PDF-driver transport the same layout goes to the system print dialog instead.
   ///
   /// Throws when printing fails so the screen can say so and allow a retry; the report is never changed either way.
-  Future<void> printDailyReportThermal(BuildContext context, DailyReport report) async {
-    final labels = DailyReportPrintLabels.fromL10n(AppLocalizations.of(context));
+  Future<void> printDailyReportThermal(
+      BuildContext context, DailyReport report) async {
+    final labels =
+        DailyReportPrintLabels.fromL10n(AppLocalizations.of(context));
     final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
     final businessName = await _xReportBusinessName();
     final config = await _ref.read(thermalPrinterServiceProvider).loadConfig();
-    if (!context.mounted) throw StateError('The screen closed before the Daily Report could be printed');
-    final doc = DailyReportPrintDocument.fromReport(report, labels, currency: currency, businessName: businessName);
+    if (!context.mounted)
+      throw StateError(
+          'The screen closed before the Daily Report could be printed');
+    final doc = DailyReportPrintDocument.fromReport(report, labels,
+        currency: currency, businessName: businessName);
     if (config.transportType == PrinterTransportType.pdfDriver) {
       final pdf = pw.Document(theme: await KhmerPdfFont.loadTheme());
-      final content = await _khmerImageWidgetContent(context, XReportThermalContent(doc), config.paperSize);
-      pdf.addPage(pw.Page(pageFormat: config.paperSize.pdfPageFormat, build: (_) => content));
-      final ok = await showNativePrintDialog(await pdf.save(), name: 'daily_report_${report.date}');
+      final content = await _khmerImageWidgetContent(
+          context, XReportThermalContent(doc), config.paperSize);
+      pdf.addPage(pw.Page(
+          pageFormat: config.paperSize.pdfPageFormat, build: (_) => content));
+      final ok = await showNativePrintDialog(await pdf.save(),
+          name: 'daily_report_${report.date}');
       if (!ok) throw StateError('The print dialog was not completed');
       return;
     }
@@ -983,20 +1017,24 @@ class PrintService {
 
   /// Prints the Daily Report [report] as an A4 PDF through the system print dialog. Like [printDailyReportThermal] it
   /// prints only what [report] contains. Throws if the PDF cannot be built or the dialog is not completed.
-  Future<void> printDailyReportA4(BuildContext context, DailyReport report) async {
-    final labels = DailyReportPrintLabels.fromL10n(AppLocalizations.of(context));
+  Future<void> printDailyReportA4(
+      BuildContext context, DailyReport report) async {
+    final labels =
+        DailyReportPrintLabels.fromL10n(AppLocalizations.of(context));
     final currency = _ref.read(currencyCodeProvider).valueOrNull ?? 'KHR';
     final businessName = await _xReportBusinessName();
     final bytes = await const DailyReportA4Renderer()
         .build(report, labels, currency: currency, businessName: businessName);
-    final ok = await showNativePrintDialog(bytes, name: 'daily_report_${report.date}');
+    final ok =
+        await showNativePrintDialog(bytes, name: 'daily_report_${report.date}');
     if (!ok) throw StateError('The print dialog was not completed');
   }
 
   /// The store name for the printed header; the plain brand name is used when settings cannot be read.
   Future<String?> _xReportBusinessName() async {
     try {
-      final company = await _ref.read(settingsServiceProvider).getCompanyProfile();
+      final company =
+          await _ref.read(settingsServiceProvider).getCompanyProfile();
       final name = company['businessName'];
       return name is String && name.trim().isNotEmpty ? name : null;
     } catch (_) {
@@ -1731,37 +1769,37 @@ class PrintService {
             ],
           ],
           if (r.showUnpaidNotice) ...[
-          _clipped(
-              labels.paymentStatus,
-              pw.TextStyle(
-                  fontSize: t.summaryLabel,
-                  fontWeight: _weightFor(PrintTextRole.body),
-                  color: _greyDark),
-              textAlign: pw.TextAlign.center),
-          pw.SizedBox(height: ReceiptSpacing.smallGap),
-          _clipped(
-              labels.unpaid,
-              pw.TextStyle(
-                  fontSize: t.totalValue,
-                  fontWeight: _weightFor(PrintTextRole.body),
-                  color: PdfColors.black),
-              textAlign: pw.TextAlign.center),
-          pw.SizedBox(height: ReceiptSpacing.dividerGap),
-          _clipped(
-              labels.billDisclaimer,
-              pw.TextStyle(
-                  fontSize: t.itemNote,
-                  fontWeight: _weightFor(PrintTextRole.body),
-                  color: _grey),
-              textAlign: pw.TextAlign.center),
-          pw.SizedBox(height: ReceiptSpacing.smallGap),
-          _clipped(
-              labels.billCashierNotice,
-              pw.TextStyle(
-                  fontSize: t.summaryLabel,
-                  fontWeight: _weightFor(PrintTextRole.body),
-                  color: PdfColors.black),
-              textAlign: pw.TextAlign.center),
+            _clipped(
+                labels.paymentStatus,
+                pw.TextStyle(
+                    fontSize: t.summaryLabel,
+                    fontWeight: _weightFor(PrintTextRole.body),
+                    color: _greyDark),
+                textAlign: pw.TextAlign.center),
+            pw.SizedBox(height: ReceiptSpacing.smallGap),
+            _clipped(
+                labels.unpaid,
+                pw.TextStyle(
+                    fontSize: t.totalValue,
+                    fontWeight: _weightFor(PrintTextRole.body),
+                    color: PdfColors.black),
+                textAlign: pw.TextAlign.center),
+            pw.SizedBox(height: ReceiptSpacing.dividerGap),
+            _clipped(
+                labels.billDisclaimer,
+                pw.TextStyle(
+                    fontSize: t.itemNote,
+                    fontWeight: _weightFor(PrintTextRole.body),
+                    color: _grey),
+                textAlign: pw.TextAlign.center),
+            pw.SizedBox(height: ReceiptSpacing.smallGap),
+            _clipped(
+                labels.billCashierNotice,
+                pw.TextStyle(
+                    fontSize: t.summaryLabel,
+                    fontWeight: _weightFor(PrintTextRole.body),
+                    color: PdfColors.black),
+                textAlign: pw.TextAlign.center),
           ],
           pw.SizedBox(height: ReceiptSpacing.sectionGap),
           _dashedDivider(),
@@ -1842,6 +1880,22 @@ class PrintService {
                   color: _grey),
               textAlign: pw.TextAlign.center),
         ],
+        if (r.wifiName != null)
+          _clipped(
+              '${labels.wifiNetwork}: ${r.wifiName}',
+              pw.TextStyle(
+                  fontSize: t.footerSmall,
+                  fontWeight: _weightFor(PrintTextRole.footer),
+                  color: _grey),
+              textAlign: pw.TextAlign.center),
+        if (r.wifiPassword != null)
+          _clipped(
+              '${labels.wifiPassword}: ${r.wifiPassword}',
+              pw.TextStyle(
+                  fontSize: t.footerSmall,
+                  fontWeight: _weightFor(PrintTextRole.footer),
+                  color: _grey),
+              textAlign: pw.TextAlign.center),
         pw.SizedBox(height: 2),
         _clipped(
             labels.poweredBy,
@@ -1971,7 +2025,9 @@ class PrintService {
             pw.SizedBox(
                 width: _pdfPriceColumnWidth,
                 child: _clipped(
-                    r.fmt(line.qty > 0 ? line.lineTotal / line.qty : line.unitPrice),
+                    r.fmt(line.qty > 0
+                        ? line.lineTotal / line.qty
+                        : line.unitPrice),
                     pw.TextStyle(
                         fontSize: t.itemPrice,
                         fontWeight: _weightFor(PrintTextRole.itemName)),
@@ -2017,8 +2073,8 @@ class PrintService {
   /// [ReceiptViewModel.tableGroups]. Pure black ink throughout (a
   /// black-background tag with white text, never a grey fill) so the
   /// hierarchy survives an actual black-and-white thermal print.
-  List<pw.Widget> _ticketGroupsPdf(
-      List<ReceiptTicketGroup> groups, ReceiptViewModel r, ReceiptTypography t) {
+  List<pw.Widget> _ticketGroupsPdf(List<ReceiptTicketGroup> groups,
+      ReceiptViewModel r, ReceiptTypography t) {
     final widgets = <pw.Widget>[];
     for (var i = 0; i < groups.length; i++) {
       final group = groups[i];

@@ -37,18 +37,30 @@ import '../storage/offline_database.dart';
 /// footer where it has them): every receipt, bill and report header then shows the store's, not the company's. Skipped when the store is
 /// not known (the company values stay) and on any failure. The company profile EDIT form does not use this provider, so a store value
 /// can never be saved back as the company's.
-Future<Map<String, dynamic>> _withStoreHeader(SettingsService service, Map<String, dynamic> profile) async {
+Future<Map<String, dynamic>> _withStoreHeader(
+  SettingsService service,
+  Map<String, dynamic> profile,
+) async {
   final int? storeId = StoreScopedReads.currentStoreId;
   if (storeId == null) return profile;
   try {
     final header = await service.getStoreBusinessHeader(storeId);
     final merged = Map<String, dynamic>.from(profile);
-    for (final key in const <String>['businessName', 'address', 'phone', 'receiptFooter']) {
+    for (final key in const <String>[
+      'businessName',
+      'address',
+      'phone',
+      'receiptFooter',
+      'wifiName',
+      'wifiPassword',
+    ]) {
       final v = header[key];
       if (v is String && v.trim().isNotEmpty) merged[key] = v;
     }
     final taxId = header['taxIdLine'];
-    merged['taxIdLine'] = taxId is String && taxId.trim().isNotEmpty ? taxId : null;
+    merged['taxIdLine'] = taxId is String && taxId.trim().isNotEmpty
+        ? taxId
+        : null;
     return merged;
   } catch (_) {
     return profile;
@@ -109,6 +121,8 @@ Future<Map<String, dynamic>?> _offlineCompanyProfileFallback(
       if (s['businessAddress'] != null) 'address': s['businessAddress'],
       if (s['businessPhone'] != null) 'phone': s['businessPhone'],
       if (s['receiptFooter'] != null) 'receiptFooter': s['receiptFooter'],
+      if (s['wifiName'] != null) 'wifiName': s['wifiName'],
+      if (s['wifiPassword'] != null) 'wifiPassword': s['wifiPassword'],
       if (s['taxId'] != null) 'taxIdLine': s['taxId'],
       if (s['receiptLogoUrl'] != null) 'logoUrl': s['receiptLogoUrl'],
     };

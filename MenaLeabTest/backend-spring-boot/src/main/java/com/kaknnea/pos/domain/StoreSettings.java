@@ -54,6 +54,12 @@ public class StoreSettings {
     @Column(name = "receipt_footer", length = 255)
     private String receiptFooter;
 
+    @Column(name = "wifi_name", length = 255)
+    private String wifiName;
+
+    @Column(name = "wifi_password", length = 255)
+    private String wifiPassword;
+
     /** The prefix of this store's own document numbers (V179); null = the store keeps the current id-derived format. */
     @Column(name = "invoice_prefix", length = 20)
     private String invoicePrefix;

@@ -2,122 +2,138 @@
   <div class="cart-header-section">
     <div class="header-content">
       <h1 class="cart-title">🛒 Shopping Cart</h1>
-      <div class="cart-stats" *ngIf="currentCart">
-        <div class="stat-card">
-          <div class="stat-label">Items</div>
-          <div class="stat-value">{{ currentCart.items.length }}</div>
+      @if (currentCart) {
+        <div class="cart-stats">
+          <div class="stat-card">
+            <div class="stat-label">Items</div>
+            <div class="stat-value">{{ currentCart.items.length }}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total</div>
+            <div class="stat-value">${{ currentCart.totalAmount | number: '1.2-2' }}</div>
+          </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">Total</div>
-          <div class="stat-value">${{ currentCart.totalAmount | number:'1.2-2' }}</div>
-        </div>
-      </div>
+      }
     </div>
   </div>
 
   <!-- Loading State -->
-  <div *ngIf="isLoading" class="loading-card">
-    <div class="loading-spinner">
-      <div class="spinner"></div>
+  @if (isLoading) {
+    <div class="loading-card">
+      <div class="loading-spinner">
+        <div class="spinner"></div>
+      </div>
+      <p class="loading-text">Loading cart...</p>
     </div>
-    <p class="loading-text">Loading cart...</p>
-  </div>
+  }
 
   <!-- Error State -->
-  <div *ngIf="errorMessage" class="error-card">
-    <div class="error-icon">⚠️</div>
-    <h3 class="error-title">Error</h3>
-    <p class="error-message">{{ errorMessage }}</p>
-  </div>
+  @if (errorMessage) {
+    <div class="error-card">
+      <div class="error-icon">⚠️</div>
+      <h3 class="error-title">Error</h3>
+      <p class="error-message">{{ errorMessage }}</p>
+    </div>
+  }
 
   <!-- Empty Cart State -->
-  <div *ngIf="!currentCart || currentCart.items.length === 0" class="empty-cart-card">
-    <div class="empty-icon">🛒</div>
-    <h3 class="empty-title">Your cart is empty</h3>
-    <p class="empty-subtitle">Add some products to get started</p>
-    <button class="browse-btn">Browse Products</button>
-  </div>
+  @if (!currentCart || currentCart.items.length === 0) {
+    <div class="empty-cart-card">
+      <div class="empty-icon">🛒</div>
+      <h3 class="empty-title">Your cart is empty</h3>
+      <p class="empty-subtitle">Add some products to get started</p>
+      <button class="browse-btn">Browse Products</button>
+    </div>
+  }
 
   <!-- Cart Content -->
-  <div *ngIf="currentCart && currentCart.items.length > 0" class="cart-content-grid">
-    <!-- Customer & Status Info -->
-    <div class="info-card">
-      <div class="card-header">
-        <h3 class="card-title">Order Details</h3>
-      </div>
-      <div class="card-content">
-        <div class="info-row">
-          <span class="info-label">Customer:</span>
-          <span class="info-value">{{ currentCart.customerNameEn || 'Walk-in Customer' }}</span>
+  @if (currentCart && currentCart.items.length > 0) {
+    <div class="cart-content-grid">
+      <!-- Customer & Status Info -->
+      <div class="info-card">
+        <div class="card-header">
+          <h3 class="card-title">Order Details</h3>
         </div>
-        <div class="info-row" *ngIf="currentCart.storeName">
-          <span class="info-label">Store:</span>
-          <span class="info-value">{{ currentCart.storeName }}</span>
-        </div>
-        <div class="info-row">
-          <span class="info-label">Status:</span>
-          <span class="status-badge" [class]="currentCart.status.toLowerCase()">{{ currentCart.status }}</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Cart Items -->
-    <div class="items-card">
-      <div class="card-header">
-        <h3 class="card-title">Cart Items</h3>
-        <span class="item-count">{{ currentCart.items.length }} items</span>
-      </div>
-      <div class="card-content">
-        <div class="cart-items-list">
-          <app-cart-item
-            *ngFor="let item of currentCart.items; trackBy: trackByItemId"
-            [item]="item"
-            (removeItem)="onRemoveItem($event)"
-            (updateQuantity)="onUpdateQuantity(item.id, $event)">
-          </app-cart-item>
-        </div>
-      </div>
-    </div>
-
-    <!-- Cart Summary & Actions -->
-    <div class="summary-card">
-      <div class="card-header">
-        <h3 class="card-title">Order Summary</h3>
-      </div>
-      <div class="card-content">
-        <app-cart-summary
-          [cart]="currentCart"
-          (clearCart)="onClearCart()"
-          (checkout)="onCheckout()">
-        </app-cart-summary>
-
-        <!-- Clear cart confirm strip -->
-        <div *ngIf="showClearConfirm()" class="confirm-strip confirm-strip-danger">
-          <span>Clear all items from cart?</span>
-          <div class="confirm-strip-actions">
-            <button class="pos-secondary-button text-xs" (click)="showClearConfirm.set(false)">Cancel</button>
-            <button class="pos-button bg-rose-600 hover:bg-rose-700 text-xs" (click)="confirmClearCart()">Clear</button>
+        <div class="card-content">
+          <div class="info-row">
+            <span class="info-label">Customer:</span>
+            <span class="info-value">{{ currentCart.customerNameEn || 'Walk-in Customer' }}</span>
+          </div>
+          @if (currentCart.storeName) {
+            <div class="info-row">
+              <span class="info-label">Store:</span>
+              <span class="info-value">{{ currentCart.storeName }}</span>
+            </div>
+          }
+          <div class="info-row">
+            <span class="info-label">Status:</span>
+            <span class="status-badge" [class]="currentCart.status.toLowerCase()">{{
+              currentCart.status
+            }}</span>
           </div>
         </div>
-
-        <!-- Quick Actions -->
-        <div class="quick-actions">
-          <button
-            class="action-btn secondary"
-            (click)="onClearCart()"
-            [disabled]="isLoading">
-            <span class="btn-icon">🗑️</span>
-            Clear Cart
-          </button>
-          <button
-            class="action-btn primary"
-            (click)="onCheckout()"
-            [disabled]="isLoading">
-            <span class="btn-icon">💳</span>
-            Proceed to Payment
-          </button>
+      </div>
+      <!-- Cart Items -->
+      <div class="items-card">
+        <div class="card-header">
+          <h3 class="card-title">Cart Items</h3>
+          <span class="item-count">{{ currentCart.items.length }} items</span>
+        </div>
+        <div class="card-content">
+          <div class="cart-items-list">
+            @for (item of currentCart.items; track trackByItemId($index, item)) {
+              <app-cart-item
+                [item]="item"
+                (removeItem)="onRemoveItem($event)"
+                (updateQuantity)="onUpdateQuantity(item.id, $event)"
+              >
+              </app-cart-item>
+            }
+          </div>
+        </div>
+      </div>
+      <!-- Cart Summary & Actions -->
+      <div class="summary-card">
+        <div class="card-header">
+          <h3 class="card-title">Order Summary</h3>
+        </div>
+        <div class="card-content">
+          <app-cart-summary
+            [cart]="currentCart"
+            (clearCart)="onClearCart()"
+            (checkout)="onCheckout()"
+          >
+          </app-cart-summary>
+          <!-- Clear cart confirm strip -->
+          @if (showClearConfirm()) {
+            <div class="confirm-strip confirm-strip-danger">
+              <span>Clear all items from cart?</span>
+              <div class="confirm-strip-actions">
+                <button class="pos-secondary-button text-xs" (click)="showClearConfirm.set(false)">
+                  Cancel
+                </button>
+                <button
+                  class="pos-button bg-rose-600 hover:bg-rose-700 text-xs"
+                  (click)="confirmClearCart()"
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          }
+          <!-- Quick Actions -->
+          <div class="quick-actions">
+            <button class="action-btn secondary" (click)="onClearCart()" [disabled]="isLoading">
+              <span class="btn-icon">🗑️</span>
+              Clear Cart
+            </button>
+            <button class="action-btn primary" (click)="onCheckout()" [disabled]="isLoading">
+              <span class="btn-icon">💳</span>
+              Proceed to Payment
+            </button>
+          </div>
         </div>
       </div>
     </div>
-  </div>
+  }
 </div>

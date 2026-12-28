@@ -1,5 +1,5 @@
 import { Component, ElementRef, ViewChild, effect, inject, signal } from '@angular/core';
-import { CommonModule, NgIf, NgFor } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { CategoryTabsComponent } from '../../pos/components/category-tabs.component';
@@ -28,44 +28,60 @@ import { SidebarStateService } from '../../core/layout/sidebar-state.service';
 
 @Component({
   selector: 'app-pos-page',
-  standalone: true,
   imports: [
     CommonModule,
     FormsModule,
-    NgIf,
-    NgFor,
     RouterLink,
     CategoryTabsComponent,
     ProductCardComponent,
     CartPanelComponent,
     PaymentModalComponent,
     ShiftModalComponent,
-    TableSelectorModalComponent
+    TableSelectorModalComponent,
   ],
   template: `
-    <div class="pos-page max-w-full overflow-x-hidden" (keydown.enter)="handleEnter($event)" (keydown.escape)="handleEscape()" tabindex="-1">
+    <div
+      class="pos-page max-w-full overflow-x-hidden"
+      (keydown.enter)="handleEnter($event)"
+      (keydown.escape)="handleEscape()"
+      tabindex="-1"
+    >
       <!-- Enhanced Header with Date/Time, Mode Selection, and Quick Switches -->
-      <header class="sticky top-0 z-30 flex flex-col gap-3 bg-white/90 px-2 py-3 rounded-b-2xl shadow-md mb-4">
+      <header
+        class="sticky top-0 z-30 flex flex-col gap-3 bg-white/90 px-2 py-3 rounded-b-2xl shadow-md mb-4"
+      >
         <!-- Top Row: Date/Time and Customer/Table Switches -->
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
             <div class="logo flex items-center gap-2">
               <span class="text-2xl">🕒</span>
-              <span class="date-time font-bold text-lg text-slate-800">{{ currentDate | date:'EEE, MMM d, y' }}</span>
+              <span class="date-time font-bold text-lg text-slate-800">{{
+                currentDate | date: 'EEE, MMM d, y'
+              }}</span>
               <span class="font-mono text-base text-blue-700" id="pos-time">{{ currentTime }}</span>
             </div>
           </div>
           <div class="flex items-center gap-2">
-            <button class="flex items-center gap-2 rounded-xl border-2 border-blue-200 bg-blue-50 px-3 py-1.5 text-sm font-bold text-blue-700 shadow-sm hover:bg-blue-100 transition-all sidebar-toggle" (click)="showCustomerModal.set(true)">
+            <button
+              class="flex items-center gap-2 rounded-xl border-2 border-blue-200 bg-blue-50 px-3 py-1.5 text-sm font-bold text-blue-700 shadow-sm hover:bg-blue-100 transition-all sidebar-toggle"
+              (click)="showCustomerModal.set(true)"
+            >
               <span>👤</span>
-              <span>{{ getSelectedCustomer()?.nameKm || getSelectedCustomer()?.nameEn || 'Customer' }}</span>
+              <span>{{
+                getSelectedCustomer()?.nameKm || getSelectedCustomer()?.nameEn || 'Customer'
+              }}</span>
               <span class="ml-1 text-xs text-blue-500">Switch</span>
             </button>
-            <button *ngIf="mode() === 'DINE_IN'" class="flex items-center gap-2 rounded-xl border-2 border-green-200 bg-green-50 px-3 py-1.5 text-sm font-bold text-green-700 shadow-sm hover:bg-green-100 transition-all sidebar-toggle" (click)="showTableSelector.set(true)">
-              <span>🪑</span>
-              <span>Table #{{ selectedTable() }}</span>
-              <span class="ml-1 text-xs text-green-500">Switch</span>
-            </button>
+            @if (mode() === 'DINE_IN') {
+              <button
+                class="flex items-center gap-2 rounded-xl border-2 border-green-200 bg-green-50 px-3 py-1.5 text-sm font-bold text-green-700 shadow-sm hover:bg-green-100 transition-all sidebar-toggle"
+                (click)="showTableSelector.set(true)"
+              >
+                <span>🪑</span>
+                <span>Table #{{ selectedTable() }}</span>
+                <span class="ml-1 text-xs text-green-500">Switch</span>
+              </button>
+            }
           </div>
         </div>
 
@@ -76,25 +92,43 @@ import { SidebarStateService } from '../../core/layout/sidebar-state.service';
             <div class="flex items-center gap-2">
               <span class="text-sm font-semibold text-gray-600">Order Mode:</span>
               <div class="flex gap-2">
-                <button class="min-h-[40px] min-w-[40px] rounded-xl border-2 px-3 py-2 text-sm font-bold transition-all shadow-sm"
-                        [ngClass]="mode() === 'DINE_IN' ? 'border-green-500 bg-green-500 text-white shadow-lg transform scale-105' : 'border-green-200 bg-white text-green-700 hover:border-green-300 hover:bg-green-50'"
-                        (click)="setMode('DINE_IN')">
+                <button
+                  class="min-h-[40px] min-w-[40px] rounded-xl border-2 px-3 py-2 text-sm font-bold transition-all shadow-sm"
+                  [ngClass]="
+                    mode() === 'DINE_IN'
+                      ? 'border-green-500 bg-green-500 text-white shadow-lg transform scale-105'
+                      : 'border-green-200 bg-white text-green-700 hover:border-green-300 hover:bg-green-50'
+                  "
+                  (click)="setMode('DINE_IN')"
+                >
                   <span class="flex items-center gap-1">
                     <span>🍽️</span>
                     <span>Dining In</span>
                   </span>
                 </button>
-                <button class="min-h-[40px] min-w-[40px] rounded-xl border-2 px-3 py-2 text-sm font-bold transition-all shadow-sm"
-                        [ngClass]="mode() === 'TAKEAWAY' ? 'border-orange-500 bg-orange-500 text-white shadow-lg transform scale-105' : 'border-orange-200 bg-white text-orange-700 hover:border-orange-300 hover:bg-orange-50'"
-                        (click)="setMode('TAKEAWAY')">
+                <button
+                  class="min-h-[40px] min-w-[40px] rounded-xl border-2 px-3 py-2 text-sm font-bold transition-all shadow-sm"
+                  [ngClass]="
+                    mode() === 'TAKEAWAY'
+                      ? 'border-orange-500 bg-orange-500 text-white shadow-lg transform scale-105'
+                      : 'border-orange-200 bg-white text-orange-700 hover:border-orange-300 hover:bg-orange-50'
+                  "
+                  (click)="setMode('TAKEAWAY')"
+                >
                   <span class="flex items-center gap-1">
                     <span>📦</span>
                     <span>Takeaway</span>
                   </span>
                 </button>
-                <button class="min-h-[40px] min-w-[40px] rounded-xl border-2 px-3 py-2 text-sm font-bold transition-all shadow-sm"
-                        [ngClass]="mode() === 'DELIVERY' ? 'border-blue-500 bg-blue-500 text-white shadow-lg transform scale-105' : 'border-blue-200 bg-white text-blue-700 hover:border-blue-300 hover:bg-blue-50'"
-                        (click)="setMode('DELIVERY')">
+                <button
+                  class="min-h-[40px] min-w-[40px] rounded-xl border-2 px-3 py-2 text-sm font-bold transition-all shadow-sm"
+                  [ngClass]="
+                    mode() === 'DELIVERY'
+                      ? 'border-blue-500 bg-blue-500 text-white shadow-lg transform scale-105'
+                      : 'border-blue-200 bg-white text-blue-700 hover:border-blue-300 hover:bg-blue-50'
+                  "
+                  (click)="setMode('DELIVERY')"
+                >
                   <span class="flex items-center gap-1">
                     <span>🚗</span>
                     <span>Delivery</span>
@@ -104,38 +138,50 @@ import { SidebarStateService } from '../../core/layout/sidebar-state.service';
             </div>
 
             <!-- Table Display for Dine-in -->
-            <div *ngIf="mode() === 'DINE_IN'" class="flex items-center gap-2">
-              <span class="text-sm font-semibold text-gray-600">Table:</span>
-              <span class="rounded-xl border-2 border-green-200 bg-green-50 px-3 py-1.5 text-sm font-bold text-green-700 shadow-sm">
-                🪑 Table #{{ selectedTable() || 'H1' }}
-              </span>
-              <button class="min-h-[40px] min-w-[40px] rounded-xl bg-green-500 px-3 py-1.5 text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl active:scale-95"
-                      (click)="showTableSelector.set(true)">
-                🔄 Change
-              </button>
-            </div>
+            @if (mode() === 'DINE_IN') {
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-semibold text-gray-600">Table:</span>
+                <span
+                  class="rounded-xl border-2 border-green-200 bg-green-50 px-3 py-1.5 text-sm font-bold text-green-700 shadow-sm"
+                >
+                  🪑 Table #{{ selectedTable() || 'H1' }}
+                </span>
+                <button
+                  class="min-h-[40px] min-w-[40px] rounded-xl bg-green-500 px-3 py-1.5 text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl active:scale-95"
+                  (click)="showTableSelector.set(true)"
+                >
+                  🔄 Change
+                </button>
+              </div>
+            }
           </div>
 
           <!-- Action Buttons -->
           <div class="flex items-center gap-2">
-            <button class="min-h-[40px] min-w-[40px] rounded-xl border-2 border-gray-200 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:border-gray-300 hover:bg-gray-50 hover:shadow-md"
-                    (click)="printBillBeforePay()">
+            <button
+              class="min-h-[40px] min-w-[40px] rounded-xl border-2 border-gray-200 bg-white px-3 py-1.5 text-sm font-semibold text-gray-700 shadow-sm transition-all hover:border-gray-300 hover:bg-gray-50 hover:shadow-md"
+              (click)="printBillBeforePay()"
+            >
               <span class="flex items-center gap-1">
                 <span>🧾</span>
                 <span>Print Bill</span>
               </span>
             </button>
-            <button class="min-h-[40px] min-w-[40px] rounded-xl border-2 border-yellow-300 bg-yellow-50 px-3 py-1.5 text-sm font-semibold text-yellow-800 shadow-sm transition-all hover:border-yellow-400 hover:shadow-md"
-                    (click)="holdOrder()">
+            <button
+              class="min-h-[40px] min-w-[40px] rounded-xl border-2 border-yellow-300 bg-yellow-50 px-3 py-1.5 text-sm font-semibold text-yellow-800 shadow-sm transition-all hover:border-yellow-400 hover:shadow-md"
+              (click)="holdOrder()"
+            >
               <span class="flex items-center gap-1">
                 <span>🕒</span>
                 <span>Hold Bill</span>
               </span>
             </button>
-            <button class="min-h-[40px] min-w-[40px] rounded-xl bg-blue-600 px-3 py-1.5 text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
-                    [disabled]="!canCreditSale()"
-                    [title]="creditSaleTooltip()"
-                    (click)="creditSale()">
+            <button
+              class="min-h-[40px] min-w-[40px] rounded-xl bg-blue-600 px-3 py-1.5 text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
+              [disabled]="!canCreditSale()"
+              [title]="creditSaleTooltip()"
+              (click)="creditSale()"
+            >
               <span class="flex items-center gap-1">
                 <span>💳</span>
                 <span>Credit Sale</span>
@@ -145,35 +191,42 @@ import { SidebarStateService } from '../../core/layout/sidebar-state.service';
         </div>
       </header>
       <!-- Enhanced Status Banners -->
-      <div *ngIf="showSyncBanner()" class="flex items-center justify-between gap-2 rounded-xl border-2 border-green-300 bg-green-50 px-4 py-3 text-sm font-semibold text-green-800 shadow-lg animate-fadeInDown">
-        <div class="flex items-center gap-3">
-          <div class="flex h-8 w-8 items-center justify-center rounded-full bg-green-100">
-            <span class="text-lg">✅</span>
-          </div>
-          <div>
-            <div class="font-semibold">Sync Complete</div>
-            <div class="text-sm opacity-90">Offline queue synced successfully</div>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="!network.online()" class="pos-banner-warning shadow-xl border-l-4 border-amber-500">
-        <div class="flex items-center gap-3">
-          <div class="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100">
-            <span class="text-lg">⚠️</span>
-          </div>
-          <div class="flex-1">
-            <div class="font-semibold">Offline Mode</div>
-            <div class="text-sm opacity-90">System is offline • Cash orders only • KHQR disabled</div>
+      @if (showSyncBanner()) {
+        <div
+          class="flex items-center justify-between gap-2 rounded-xl border-2 border-green-300 bg-green-50 px-4 py-3 text-sm font-semibold text-green-800 shadow-lg animate-fadeInDown"
+        >
+          <div class="flex items-center gap-3">
+            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-green-100">
+              <span class="text-lg">✅</span>
+            </div>
+            <div>
+              <div class="font-semibold">Sync Complete</div>
+              <div class="text-sm opacity-90">Offline queue synced successfully</div>
+            </div>
           </div>
         </div>
-      </div>
+      }
 
-    
+      @if (!network.online()) {
+        <div class="pos-banner-warning shadow-xl border-l-4 border-amber-500">
+          <div class="flex items-center gap-3">
+            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100">
+              <span class="text-lg">⚠️</span>
+            </div>
+            <div class="flex-1">
+              <div class="font-semibold">Offline Mode</div>
+              <div class="text-sm opacity-90">
+                System is offline • Cash orders only • KHQR disabled
+              </div>
+            </div>
+          </div>
+        </div>
+      }
 
       <!-- Main Content Grid -->
-      <div class="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-[1fr_0.7fr] animate-slideUp max-w-full overflow-x-hidden">
-
+      <div
+        class="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-[1fr_0.7fr] animate-slideUp max-w-full overflow-x-hidden"
+      >
         <!-- Products Section -->
         <section class="space-y-4 sm:space-y-6">
           <!-- Category-tabs above product grid -->
@@ -186,11 +239,15 @@ import { SidebarStateService } from '../../core/layout/sidebar-state.service';
               style="-webkit-overflow-scrolling: touch;"
             ></pos-category-tabs>
           </div>
-          <div class="rounded-3xl border-4 border-blue-100 bg-gradient-to-br from-white via-blue-50 to-blue-100 p-4 sm:p-6 shadow-2xl">
+          <div
+            class="rounded-3xl border-4 border-blue-100 bg-gradient-to-br from-white via-blue-50 to-blue-100 p-4 sm:p-6 shadow-2xl"
+          >
             <!-- Search Header -->
             <div class="flex items-center justify-between mb-4">
               <div class="flex items-center gap-3">
-                <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-green-600 text-white">
+                <div
+                  class="flex h-8 w-8 items-center justify-center rounded-lg bg-green-600 text-white"
+                >
                   <span class="text-sm font-bold">🔍</span>
                 </div>
                 <div>
@@ -198,10 +255,14 @@ import { SidebarStateService } from '../../core/layout/sidebar-state.service';
                   <div class="text-sm text-gray-600">ស្វែងរកទំនិញ • Find products</div>
                 </div>
               </div>
-              <div *ngIf="productService.products().length > 0" class="rounded-xl bg-blue-50 px-3 py-1.5">
-                <span class="text-sm font-bold text-blue-700">{{ productService.products().length }}</span>
-                <span class="text-xs text-blue-600 ml-1">products</span>
-              </div>
+              @if (productService.products().length > 0) {
+                <div class="rounded-xl bg-blue-50 px-3 py-1.5">
+                  <span class="text-sm font-bold text-blue-700">{{
+                    productService.products().length
+                  }}</span>
+                  <span class="text-xs text-blue-600 ml-1">products</span>
+                </div>
+              }
             </div>
 
             <!-- Enhanced Search Input -->
@@ -216,59 +277,85 @@ import { SidebarStateService } from '../../core/layout/sidebar-state.service';
                 autofocus
                 autocomplete="off"
               />
-             
-              <div *ngIf="query" class="absolute right-5 top-1/2 -translate-y-1/2">
-                <button class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-all shadow-md border-2 border-slate-200"
-                        (click)="clearSearch()"
-                        title="Clear search">
-                  <span class="text-xl font-bold">✕</span>
-                </button>
-              </div>
+
+              @if (query) {
+                <div class="absolute right-5 top-1/2 -translate-y-1/2">
+                  <button
+                    class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700 transition-all shadow-md border-2 border-slate-200"
+                    (click)="clearSearch()"
+                    title="Clear search"
+                  >
+                    <span class="text-xl font-bold">✕</span>
+                  </button>
+                </div>
+              }
             </div>
 
             <!-- Loading State -->
-            <div *ngIf="productService.loading()" class="mt-8 flex flex-col items-center justify-center py-16 text-center">
-              <div class="relative">
-                <div class="pos-spinner"></div>
-                <div class="absolute inset-0 rounded-full bg-gradient-to-r from-blue-400 to-indigo-500 opacity-20 animate-pulse"></div>
+            @if (productService.loading()) {
+              <div class="mt-8 flex flex-col items-center justify-center py-16 text-center">
+                <div class="relative">
+                  <div class="pos-spinner"></div>
+                  <div
+                    class="absolute inset-0 rounded-full bg-gradient-to-r from-blue-400 to-indigo-500 opacity-20 animate-pulse"
+                  ></div>
+                </div>
+                <div class="mt-4 text-lg font-semibold text-slate-700">Loading Products...</div>
+                <div class="text-sm text-slate-500">កំពុងផ្ទុកទំនិញ</div>
+                <div class="mt-4 flex gap-2">
+                  <button
+                    class="rounded-xl px-4 py-2 text-sm font-bold transition-all shadow-sm"
+                    [ngClass]="
+                      mode() === 'TAKEAWAY'
+                        ? 'bg-orange-500 text-white shadow-lg'
+                        : 'border-2 border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    "
+                    (click)="setMode('TAKEAWAY')"
+                  >
+                    📦 Takeaway
+                  </button>
+                </div>
               </div>
-              <div class="mt-4 text-lg font-semibold text-slate-700">Loading Products...</div>
-              <div class="text-sm text-slate-500">កំពុងផ្ទុកទំនិញ</div>
-              <div class="mt-4 flex gap-2">
-                <button class="rounded-xl px-4 py-2 text-sm font-bold transition-all shadow-sm"
-                        [ngClass]="mode() === 'TAKEAWAY' ? 'bg-orange-500 text-white shadow-lg' : 'border-2 border-slate-200 bg-white text-slate-600 hover:bg-slate-50'"
-                        (click)="setMode('TAKEAWAY')">📦 Takeaway</button>
-              </div>
-            </div>
+            }
 
             <!-- Product Grid: 5 items per row, refined modern design -->
-            <div *ngIf="!productService.loading() && productService.products().length > 0"
-                 class="mt-6 overflow-x-auto scrollbar-thin scrollbar-thumb-blue-200 scrollbar-track-blue-50">
-              <div class="grid grid-cols-5 gap-x-8 gap-y-12 min-w-[1000px] px-6 py-4">
-                <pos-product-card
-                  *ngFor="let p of productService.products()"
-                  [product]="p"
-                  [currency]="getCurrency()"
-                  (add)="openModifiers(p)"
-                  (viewImage)="openImageModal($event)"
-                  class="h-56 w-full min-w-[200px] max-w-[240px] mx-auto flex flex-col justify-between p-2 m-2 transition-all "
-                ></pos-product-card>
+            @if (!productService.loading() && productService.products().length > 0) {
+              <div
+                class="mt-6 overflow-x-auto scrollbar-thin scrollbar-thumb-blue-200 scrollbar-track-blue-50"
+              >
+                <div class="grid grid-cols-5 gap-x-8 gap-y-12 min-w-[1000px] px-6 py-4">
+                  @for (p of productService.products(); track p) {
+                    <pos-product-card
+                      [product]="p"
+                      [currency]="getCurrency()"
+                      (add)="openModifiers(p)"
+                      (viewImage)="openImageModal($event)"
+                      class="h-56 w-full min-w-[200px] max-w-[240px] mx-auto flex flex-col justify-between p-2 m-2 transition-all "
+                    ></pos-product-card>
+                  }
+                </div>
               </div>
-            </div>
+            }
           </div>
 
-          <div *ngIf="showImageModal()" class="image-preview-modal" (click)="closeImageModal()">
-            <div class="image-preview-wrapper" (click)="$event.stopPropagation()">
-              <img [src]="imagePreviewUrl()" alt="Product image" />
-              <button type="button" class="close-btn" (click)="closeImageModal()">✕</button>
+          @if (showImageModal()) {
+            <div class="image-preview-modal" (click)="closeImageModal()">
+              <div class="image-preview-wrapper" (click)="$event.stopPropagation()">
+                <img [src]="imagePreviewUrl()" alt="Product image" />
+                <button type="button" class="close-btn" (click)="closeImageModal()">✕</button>
+              </div>
             </div>
-          </div>
+          }
         </section>
 
         <div class="space-y-2 sm:space-y-3">
-          <div class="rounded-3xl border-4 border-blue-100 bg-gradient-to-br from-white via-blue-50 to-blue-100 p-4 sm:p-6 shadow-2xl">
+          <div
+            class="rounded-3xl border-4 border-blue-100 bg-gradient-to-br from-white via-blue-50 to-blue-100 p-4 sm:p-6 shadow-2xl"
+          >
             <div class="flex items-center gap-3 mb-4">
-              <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
+              <div
+                class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white"
+              >
                 <span class="text-sm font-bold">👤</span>
               </div>
               <div>
@@ -278,39 +365,72 @@ import { SidebarStateService } from '../../core/layout/sidebar-state.service';
             </div>
             <!-- Customer Selection -->
             <div class="flex items-center gap-2 mb-3">
-              <select class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm shadow-sm placeholder:text-gray-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-300 focus:shadow-md transition-all flex-1"
-                      [(ngModel)]="selectedCustomerId"
-                      title="Select customer">
+              <select
+                class="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm shadow-sm placeholder:text-gray-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-300 focus:shadow-md transition-all flex-1"
+                [(ngModel)]="selectedCustomerId"
+                title="Select customer"
+              >
                 <option [ngValue]="null">👤 Walk-in Customer</option>
-                <option *ngFor="let c of customers(); trackBy: trackByCustomerId" [ngValue]="c.id">{{ c.nameKm || c.nameEn }}</option>
+                @for (c of customers(); track trackByCustomerId($index, c)) {
+                  <option [ngValue]="c.id">{{ c.nameKm || c.nameEn }}</option>
+                }
               </select>
-              <button class="min-h-[48px] min-w-[48px] rounded-xl bg-blue-600 p-2.5 text-white shadow-lg transition-all hover:shadow-xl active:scale-95"
-                      (click)="showCustomerModal.set(true)"
-                      title="Add new customer">
+              <button
+                class="min-h-[48px] min-w-[48px] rounded-xl bg-blue-600 p-2.5 text-white shadow-lg transition-all hover:shadow-xl active:scale-95"
+                (click)="showCustomerModal.set(true)"
+                title="Add new customer"
+              >
                 <span class="text-lg font-bold">+</span>
               </button>
             </div>
-            <div *ngIf="selectedCustomerId" class="mt-1.5 grid grid-cols-3 gap-2 text-[11px]">
-              <div class="rounded-xl bg-blue-50 border border-blue-200 px-2 py-2 shadow-sm hover:shadow-md transition-all">
-                <div class="text-[9px] uppercase text-blue-600 font-bold tracking-wide">Balance</div>
-                <div class="font-bold text-blue-800 text-sm">៛ {{ getCustomerCreditBalance().toFixed(2) }}</div>
-              </div>
-              <div class="rounded-xl bg-gray-50 border border-gray-200 px-2 py-2 shadow-sm hover:shadow-md transition-all">
-                <div class="text-[9px] uppercase text-gray-600 font-bold tracking-wide">Limit</div>
-                <div class="font-bold text-gray-800 text-sm">
-                  {{ getCustomerCreditLimit() > 0 ? ('៛ ' + getCustomerCreditLimit().toFixed(2)) : 'No Limit' }}
+            @if (selectedCustomerId) {
+              <div class="mt-1.5 grid grid-cols-3 gap-2 text-[11px]">
+                <div
+                  class="rounded-xl bg-blue-50 border border-blue-200 px-2 py-2 shadow-sm hover:shadow-md transition-all"
+                >
+                  <div class="text-[9px] uppercase text-blue-600 font-bold tracking-wide">
+                    Balance
+                  </div>
+                  <div class="font-bold text-blue-800 text-sm">
+                    ៛ {{ getCustomerCreditBalance().toFixed(2) }}
+                  </div>
+                </div>
+                <div
+                  class="rounded-xl bg-gray-50 border border-gray-200 px-2 py-2 shadow-sm hover:shadow-md transition-all"
+                >
+                  <div class="text-[9px] uppercase text-gray-600 font-bold tracking-wide">
+                    Limit
+                  </div>
+                  <div class="font-bold text-gray-800 text-sm">
+                    {{
+                      getCustomerCreditLimit() > 0
+                        ? '៛ ' + getCustomerCreditLimit().toFixed(2)
+                        : 'No Limit'
+                    }}
+                  </div>
+                </div>
+                <div
+                  class="rounded-xl bg-green-50 border border-green-200 px-2 py-2 shadow-sm hover:shadow-md transition-all"
+                >
+                  <div class="text-[9px] uppercase text-green-600 font-bold tracking-wide">
+                    Available
+                  </div>
+                  <div
+                    class="font-bold text-sm"
+                    [ngClass]="creditLimitExceeded() ? 'text-red-600' : 'text-green-700'"
+                  >
+                    {{ getAvailableCreditLabel() }}
+                  </div>
                 </div>
               </div>
-              <div class="rounded-xl bg-green-50 border border-green-200 px-2 py-2 shadow-sm hover:shadow-md transition-all">
-                <div class="text-[9px] uppercase text-green-600 font-bold tracking-wide">Available</div>
-                <div class="font-bold text-sm" [ngClass]="creditLimitExceeded() ? 'text-red-600' : 'text-green-700'">
-                  {{ getAvailableCreditLabel() }}
-                </div>
+            }
+            @if (selectedCustomerId && creditLimitExceeded()) {
+              <div
+                class="mt-3 rounded-xl border-2 border-red-300 bg-red-50 px-3 py-2 text-[12px] font-bold text-red-700 shadow-sm"
+              >
+                ⚠️ Credit limit exceeded for this sale.
               </div>
-            </div>
-            <div *ngIf="selectedCustomerId && creditLimitExceeded()" class="mt-3 rounded-xl border-2 border-red-300 bg-red-50 px-3 py-2 text-[12px] font-bold text-red-700 shadow-sm">
-              ⚠️ Credit limit exceeded for this sale.
-            </div>
+            }
           </div>
 
           <pos-cart-panel
@@ -322,7 +442,9 @@ import { SidebarStateService } from '../../core/layout/sidebar-state.service';
             [currency]="getCurrency()"
             [lastAddedId]="orderService.lastAddedId()"
             [payDisabled]="creditMode() && !selectedCustomerId"
-            [payDisabledReason]="creditMode() && !selectedCustomerId ? 'Select a customer for credit sale' : ''"
+            [payDisabledReason]="
+              creditMode() && !selectedCustomerId ? 'Select a customer for credit sale' : ''
+            "
             (increment)="incrementItem($event)"
             (decrement)="decrementItem($event)"
             (remove)="orderService.removeItem($event)"
@@ -354,151 +476,232 @@ import { SidebarStateService } from '../../core/layout/sidebar-state.service';
         (confirm)="openShift($event)"
       ></pos-shift-modal>
 
-      <div *ngIf="showModifiers()" class="pos-modal">
-        <div class="pos-modal-card max-w-xl">
-          <div class="flex items-center justify-between">
-            <div>
-              <div class="pos-label">កែប្រែ</div>
-              <div class="text-lg font-semibold text-slate-900">{{ selectedProduct()?.nameKm }}</div>
-            </div>
-            <button class="pos-secondary-button min-h-[40px] px-3" (click)="showModifiers.set(false)">Close</button>
-          </div>
-          <div class="mt-4 grid gap-4">
-            <div *ngIf="modifierGroups().length === 0" class="text-sm text-slate-500">No modifiers for this product.</div>
-            <div *ngFor="let group of modifierGroups()">
-              <div class="flex items-center justify-between">
-                <div class="pos-label">{{ group.groupNameKm || group.groupNameEn }}</div>
-                <div class="text-[10px] text-slate-400">
-                  {{ group.multiSelect ? 'Multi' : 'Single' }}{{ group.required ? ' • Required' : '' }}
+      @if (showModifiers()) {
+        <div class="pos-modal">
+          <div class="pos-modal-card max-w-xl">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="pos-label">កែប្រែ</div>
+                <div class="text-lg font-semibold text-slate-900">
+                  {{ selectedProduct()?.nameKm }}
                 </div>
               </div>
-              <div class="mt-2 flex flex-wrap gap-2">
-                <button
-                  *ngFor="let option of group.options"
-                  class="pos-secondary-button"
-                  [class.bg-brand-600]="isOptionSelected(group.groupId, option.id)"
-                  [class.text-white]="isOptionSelected(group.groupId, option.id)"
-                  (click)="toggleOption(group, option)"
-                >
-                  {{ option.nameKm || option.nameEn }}
-                  <span *ngIf="option.priceDelta" class="ml-1 text-[10px]">+៛ {{ option.priceDelta }}</span>
-                </button>
+              <button
+                class="pos-secondary-button min-h-[40px] px-3"
+                (click)="showModifiers.set(false)"
+              >
+                Close
+              </button>
+            </div>
+            <div class="mt-4 grid gap-4">
+              @if (modifierGroups().length === 0) {
+                <div class="text-sm text-slate-500">No modifiers for this product.</div>
+              }
+              @for (group of modifierGroups(); track group) {
+                <div>
+                  <div class="flex items-center justify-between">
+                    <div class="pos-label">{{ group.groupNameKm || group.groupNameEn }}</div>
+                    <div class="text-[10px] text-slate-400">
+                      {{ group.multiSelect ? 'Multi' : 'Single'
+                      }}{{ group.required ? ' • Required' : '' }}
+                    </div>
+                  </div>
+                  <div class="mt-2 flex flex-wrap gap-2">
+                    @for (option of group.options; track option) {
+                      <button
+                        class="pos-secondary-button"
+                        [class.bg-brand-600]="isOptionSelected(group.groupId, option.id)"
+                        [class.text-white]="isOptionSelected(group.groupId, option.id)"
+                        (click)="toggleOption(group, option)"
+                      >
+                        {{ option.nameKm || option.nameEn }}
+                        @if (option.priceDelta) {
+                          <span class="ml-1 text-[10px]">+៛ {{ option.priceDelta }}</span>
+                        }
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+            <div class="mt-6 flex justify-end gap-2">
+              <button class="pos-secondary-button" (click)="showModifiers.set(false)">
+                Cancel
+              </button>
+              <button
+                class="pos-button"
+                (click)="confirmModifiers()"
+                [disabled]="!canConfirmModifiers()"
+              >
+                Add to Cart
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (showHold()) {
+        <div class="pos-modal">
+          <div class="pos-modal-card max-w-2xl">
+            <div class="flex items-center justify-between">
+              <div class="text-lg font-semibold text-slate-900">Hold Bills</div>
+              <button class="pos-secondary-button min-h-[40px] px-3" (click)="showHold.set(false)">
+                Close
+              </button>
+            </div>
+            <div class="mt-4 pos-list">
+              @for (h of orderService.heldOrders(); track h) {
+                <div class="pos-list-item">
+                  <div>
+                    <div class="font-semibold text-slate-900">
+                      {{ h.code }} • {{ formatMoney(h.total) }}
+                    </div>
+                    <div class="text-xs text-slate-500">{{ h.createdAt }}</div>
+                  </div>
+                  <button class="pos-secondary-button min-h-[40px] px-3" (click)="resumeHeld(h.id)">
+                    Resume
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (showTableSelector()) {
+        <div class="pos-modal">
+          <app-table-selector-modal
+            [selectedTable]="getSelectedTableObject()"
+            (tableSelected)="onTableSelected($event)"
+            (close)="showTableSelector.set(false)"
+          >
+          </app-table-selector-modal>
+        </div>
+      }
+
+      @if (showDiscountModal()) {
+        <div class="pos-modal">
+          <div class="pos-modal-card max-w-md">
+            <div class="flex items-center justify-between">
+              <div class="text-lg font-semibold text-slate-900">Discount</div>
+              <button
+                class="pos-secondary-button min-h-[40px] px-3"
+                (click)="showDiscountModal.set(false)"
+              >
+                Close
+              </button>
+            </div>
+            <div class="mt-4">
+              <label class="pos-label">Amount ($)</label>
+              <input type="number" class="pos-input" [(ngModel)]="discountValue" />
+            </div>
+            <div class="mt-4">
+              <button class="pos-button w-full" (click)="applyDiscount()">Apply</button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (showOrderNoteModal()) {
+        <div class="pos-modal">
+          <div class="pos-modal-card max-w-md">
+            <div class="flex items-center justify-between">
+              <div class="text-lg font-semibold text-slate-900">Order Note</div>
+              <button
+                class="pos-secondary-button min-h-[40px] px-3"
+                (click)="showOrderNoteModal.set(false)"
+              >
+                Close
+              </button>
+            </div>
+            <div class="mt-4">
+              <label class="pos-label">Note</label>
+              <input class="pos-input" [(ngModel)]="orderNote" />
+            </div>
+            <div class="mt-4">
+              <button class="pos-button w-full" (click)="showOrderNoteModal.set(false)">
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (showCustomerModal()) {
+        <div class="pos-modal">
+          <div class="pos-modal-card max-w-md">
+            <div class="flex items-center justify-between">
+              <div class="text-lg font-semibold text-slate-900">Add Customer</div>
+              <button
+                class="pos-secondary-button min-h-[40px] px-3"
+                (click)="showCustomerModal.set(false)"
+              >
+                Close
+              </button>
+            </div>
+            <div class="mt-4 grid gap-3">
+              <input class="pos-input" placeholder="Name (KM)" [(ngModel)]="customerForm.nameKm" />
+              <input class="pos-input" placeholder="Name (EN)" [(ngModel)]="customerForm.nameEn" />
+              <input class="pos-input" placeholder="Phone" [(ngModel)]="customerForm.phone" />
+            </div>
+            <div class="mt-4">
+              <button class="pos-button w-full" (click)="createCustomer()">Create</button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (orderService.offlineQueue().length) {
+        <div class="pos-panel">
+          <div class="pos-label">Offline Queue</div>
+          <div class="pos-subtitle">Waiting to sync when online.</div>
+          <div class="mt-3 pos-list">
+            @for (q of orderService.offlineQueue(); track q) {
+              <div class="pos-list-item">
+                <div class="text-xs text-slate-500">
+                  {{ q.createdAt }}
+                  <span
+                    class="ml-2 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+                    [ngClass]="
+                      q.status === 'failed'
+                        ? 'border-rose-200 bg-rose-50 text-rose-700'
+                        : q.status === 'syncing'
+                          ? 'border-amber-200 bg-amber-50 text-amber-700'
+                          : 'border-slate-200 bg-slate-50 text-slate-600'
+                    "
+                  >
+                    {{ q.status || 'queued' }}
+                  </span>
+                </div>
+                <div class="flex items-center gap-2">
+                  @if (q.attempts) {
+                    <div class="text-[10px] text-slate-400">Attempts: {{ q.attempts }}</div>
+                  }
+                  @if (q.nextRetryAt) {
+                    <div class="text-[10px] text-slate-400">Next: {{ q.nextRetryAt }}</div>
+                  }
+                  <button
+                    class="pos-secondary-button min-h-[40px] px-3"
+                    [disabled]="q.status === 'syncing'"
+                    (click)="retryQueue(q)"
+                  >
+                    Retry
+                  </button>
+                </div>
               </div>
-            </div>
-          </div>
-          <div class="mt-6 flex justify-end gap-2">
-            <button class="pos-secondary-button" (click)="showModifiers.set(false)">Cancel</button>
-            <button class="pos-button" (click)="confirmModifiers()" [disabled]="!canConfirmModifiers()">Add to Cart</button>
+            }
           </div>
         </div>
-      </div>
-
-      <div *ngIf="showHold()" class="pos-modal">
-        <div class="pos-modal-card max-w-2xl">
-          <div class="flex items-center justify-between">
-            <div class="text-lg font-semibold text-slate-900">Hold Bills</div>
-            <button class="pos-secondary-button min-h-[40px] px-3" (click)="showHold.set(false)">Close</button>
-          </div>
-          <div class="mt-4 pos-list">
-            <div *ngFor="let h of orderService.heldOrders()" class="pos-list-item">
-              <div>
-                <div class="font-semibold text-slate-900">{{ h.code }} • {{ formatMoney(h.total) }}</div>
-                <div class="text-xs text-slate-500">{{ h.createdAt }}</div>
-              </div>
-              <button class="pos-secondary-button min-h-[40px] px-3" (click)="resumeHeld(h.id)">Resume</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="showTableSelector()" class="pos-modal">
-        <app-table-selector-modal
-          [selectedTable]="getSelectedTableObject()"
-          (tableSelected)="onTableSelected($event)"
-          (close)="showTableSelector.set(false)">
-        </app-table-selector-modal>
-      </div>
-
-      <div *ngIf="showDiscountModal()" class="pos-modal">
-        <div class="pos-modal-card max-w-md">
-          <div class="flex items-center justify-between">
-            <div class="text-lg font-semibold text-slate-900">Discount</div>
-            <button class="pos-secondary-button min-h-[40px] px-3" (click)="showDiscountModal.set(false)">Close</button>
-          </div>
-          <div class="mt-4">
-            <label class="pos-label">Amount ($)</label>
-            <input type="number" class="pos-input" [(ngModel)]="discountValue" />
-          </div>
-          <div class="mt-4">
-            <button class="pos-button w-full" (click)="applyDiscount()">Apply</button>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="showOrderNoteModal()" class="pos-modal">
-        <div class="pos-modal-card max-w-md">
-          <div class="flex items-center justify-between">
-            <div class="text-lg font-semibold text-slate-900">Order Note</div>
-            <button class="pos-secondary-button min-h-[40px] px-3" (click)="showOrderNoteModal.set(false)">Close</button>
-          </div>
-          <div class="mt-4">
-            <label class="pos-label">Note</label>
-            <input class="pos-input" [(ngModel)]="orderNote" />
-          </div>
-          <div class="mt-4">
-            <button class="pos-button w-full" (click)="showOrderNoteModal.set(false)">Save</button>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="showCustomerModal()" class="pos-modal">
-        <div class="pos-modal-card max-w-md">
-          <div class="flex items-center justify-between">
-            <div class="text-lg font-semibold text-slate-900">Add Customer</div>
-            <button class="pos-secondary-button min-h-[40px] px-3" (click)="showCustomerModal.set(false)">Close</button>
-          </div>
-          <div class="mt-4 grid gap-3">
-            <input class="pos-input" placeholder="Name (KM)" [(ngModel)]="customerForm.nameKm" />
-            <input class="pos-input" placeholder="Name (EN)" [(ngModel)]="customerForm.nameEn" />
-            <input class="pos-input" placeholder="Phone" [(ngModel)]="customerForm.phone" />
-          </div>
-          <div class="mt-4">
-            <button class="pos-button w-full" (click)="createCustomer()">Create</button>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="orderService.offlineQueue().length" class="pos-panel">
-        <div class="pos-label">Offline Queue</div>
-        <div class="pos-subtitle">Waiting to sync when online.</div>
-        <div class="mt-3 pos-list">
-          <div *ngFor="let q of orderService.offlineQueue()" class="pos-list-item">
-            <div class="text-xs text-slate-500">
-              {{ q.createdAt }}
-              <span class="ml-2 inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold"
-                    [ngClass]="q.status === 'failed' ? 'border-rose-200 bg-rose-50 text-rose-700' : q.status === 'syncing' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-slate-200 bg-slate-50 text-slate-600'">
-                {{ q.status || 'queued' }}
-              </span>
-            </div>
-            <div class="flex items-center gap-2">
-              <div class="text-[10px] text-slate-400" *ngIf="q.attempts">Attempts: {{ q.attempts }}</div>
-              <div class="text-[10px] text-slate-400" *ngIf="q.nextRetryAt">Next: {{ q.nextRetryAt }}</div>
-              <button class="pos-secondary-button min-h-[40px] px-3"
-                      [disabled]="q.status === 'syncing'"
-                      (click)="retryQueue(q)">Retry</button>
-            </div>
-          </div>
-        </div>
-      </div>
+      }
     </div>
-  `
+  `,
 })
 export class PosPageComponent {
-    updateTime() {
-      const now = new Date();
-      const pad = (n: number) => n.toString().padStart(2, '0');
-      this.currentTime = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-    }
+  updateTime() {
+    const now = new Date();
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    this.currentTime = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  }
   scanBarcode() {
     // Placeholder for barcode scan logic
     this.toast.info('Barcode scan not implemented yet');
@@ -547,7 +750,10 @@ export class PosPageComponent {
   customerForm: any = { nameKm: '', nameEn: '', phone: '', type: 'INDIVIDUAL', creditLimit: 0 };
   showImageModal = signal(false);
   imagePreviewUrl = signal('');
-  invoiceSettings = signal<any>({ defaultInvoiceFormat: 'STANDARD', defaultReceiptFormat: 'THERMAL' });
+  invoiceSettings = signal<any>({
+    defaultInvoiceFormat: 'STANDARD',
+    defaultReceiptFormat: 'THERMAL',
+  });
   businessSettings = signal<any>({ currency: 'KHR' });
 
   selectedProduct = signal<any | null>(null);
@@ -602,15 +808,18 @@ export class PosPageComponent {
       this.handleShortcut(detail.action);
     });
 
-    effect(() => {
-      const count = this.orderService.lastSyncSuccessCount();
-      if (count > 0) {
-        this.toast.success(`Synced ${count} offline sale${count > 1 ? 's' : ''}`);
-        this.showSyncBanner.set(true);
-        setTimeout(() => this.showSyncBanner.set(false), 3000);
-        this.orderService.resetSyncSuccess();
-      }
-    }, { allowSignalWrites: true });
+    effect(
+      () => {
+        const count = this.orderService.lastSyncSuccessCount();
+        if (count > 0) {
+          this.toast.success(`Synced ${count} offline sale${count > 1 ? 's' : ''}`);
+          this.showSyncBanner.set(true);
+          setTimeout(() => this.showSyncBanner.set(false), 3000);
+          this.orderService.resetSyncSuccess();
+        }
+      },
+      { allowSignalWrites: true }
+    );
 
     effect(() => {
       const items = this.orderService.cartItems();
@@ -618,7 +827,9 @@ export class PosPageComponent {
       const discount = this.orderService.invoiceDiscount();
       const tax = this.orderService.taxAmount();
       const total = this.orderService.total();
-      this.customerDisplay.update(this.customerDisplay.fromCart(items, subtotal, discount, tax, total));
+      this.customerDisplay.update(
+        this.customerDisplay.fromCart(items, subtotal, discount, tax, total)
+      );
     });
 
     // Set default table when tables are loaded
@@ -664,7 +875,7 @@ export class PosPageComponent {
   openModifiers(product: any) {
     this.selectedProduct.set(product);
     this.api.get<ProductModifierGroup[]>(`/api/modifiers/products/${product.id}`).subscribe({
-      next: (groups) => {
+      next: groups => {
         if (!groups || groups.length === 0) {
           this.orderService.addItem(product);
           this.toast.success(`Added ${product.nameEn} to cart`);
@@ -685,7 +896,7 @@ export class PosPageComponent {
       error: () => {
         this.orderService.addItem(product);
         this.toast.success(`Added ${product.nameEn} to cart`);
-      }
+      },
     });
   }
 
@@ -710,7 +921,9 @@ export class PosPageComponent {
   canConfirmModifiers(): boolean {
     const groups = this.modifierGroups();
     const selection = this.modifierSelections();
-    return groups.every(group => !group.required || (selection[group.groupId] && selection[group.groupId].length > 0));
+    return groups.every(
+      group => !group.required || (selection[group.groupId] && selection[group.groupId].length > 0)
+    );
   }
 
   confirmModifiers() {
@@ -733,7 +946,7 @@ export class PosPageComponent {
           groupName: group.groupNameKm || group.groupNameEn,
           optionId: option.id,
           optionName: option.nameKm || option.nameEn,
-          priceDelta: Number(option.priceDelta || 0)
+          priceDelta: Number(option.priceDelta || 0),
         });
       });
     });
@@ -742,7 +955,7 @@ export class PosPageComponent {
     const modifiers: ModifierSelection = {
       selections: items,
       totalDelta,
-      summary
+      summary,
     };
     this.orderService.addItem(product, modifiers);
     this.showModifiers.set(false);
@@ -775,7 +988,7 @@ export class PosPageComponent {
   }
 
   confirmPayment(payload: any, print = false) {
-    const payments = Array.isArray(payload) ? payload : payload?.payments ?? [];
+    const payments = Array.isArray(payload) ? payload : (payload?.payments ?? []);
     const shouldEmail = !Array.isArray(payload) && payload?.sendEmail && payload?.customerEmail;
     const customerEmail = !Array.isArray(payload) ? payload?.customerEmail : null;
     if (!this.network.online()) {
@@ -798,18 +1011,20 @@ export class PosPageComponent {
             const thermal = this.getReceiptFormat() === 'THERMAL';
             const url = `/api/pos/sales/${saleId}/invoice.pdf?thermal=${thermal ? 'true' : 'false'}`;
             this.api.getBlob(url).subscribe({
-              next: (blob) => {
+              next: blob => {
                 const blobUrl = window.URL.createObjectURL(blob);
                 window.open(blobUrl, '_blank');
                 setTimeout(() => window.URL.revokeObjectURL(blobUrl), 10000);
               },
-              error: () => this.toast.error('Failed to open invoice PDF')
+              error: () => this.toast.error('Failed to open invoice PDF'),
             });
           }
           this.orderService.clearCart();
           this.showPayment.set(false);
           this.lastDraftSaleId = null;
-          this.toast.success(print ? 'Payment completed. Opening invoice...' : 'Payment completed successfully!');
+          this.toast.success(
+            print ? 'Payment completed. Opening invoice...' : 'Payment completed successfully!'
+          );
         },
         error: () => {
           this.orderService.enqueueOffline({ saleId, payments }, 'pay');
@@ -817,7 +1032,7 @@ export class PosPageComponent {
           this.showPayment.set(false);
           this.lastDraftSaleId = null;
           this.toast.warning('Payment queued for sync');
-        }
+        },
       });
     };
 
@@ -835,7 +1050,7 @@ export class PosPageComponent {
         this.showPayment.set(false);
         this.lastDraftSaleId = null;
         this.toast.error('Failed to create sale, queued for retry');
-      }
+      },
     });
   }
 
@@ -843,14 +1058,16 @@ export class PosPageComponent {
     const customer = this.customers().find(c => c.id === this.selectedCustomerId);
     const customerName = customer?.nameKm || customer?.nameEn || 'Customer';
     const thermal = this.getReceiptFormat() === 'THERMAL';
-    this.api.post(`/api/pos/sales/${saleId}/email-receipt`, {
-      email,
-      customerName,
-      thermal
-    }).subscribe({
-      next: () => this.toast.success('Receipt sent by email'),
-      error: () => this.toast.error('Failed to send receipt email')
-    });
+    this.api
+      .post(`/api/pos/sales/${saleId}/email-receipt`, {
+        email,
+        customerName,
+        thermal,
+      })
+      .subscribe({
+        next: () => this.toast.success('Receipt sent by email'),
+        error: () => this.toast.error('Failed to send receipt email'),
+      });
   }
 
   private handleShortcut(action: string) {
@@ -901,16 +1118,16 @@ export class PosPageComponent {
         this.lastDraftSaleId = sale.id;
         const url = `/api/pos/sales/${sale.id}/invoice.pdf?thermal=${thermal ? 'true' : 'false'}`;
         this.api.getBlob(url).subscribe({
-          next: (blob) => {
+          next: blob => {
             const blobUrl = window.URL.createObjectURL(blob);
             window.open(blobUrl, '_blank');
             setTimeout(() => window.URL.revokeObjectURL(blobUrl), 10000);
           },
-          error: () => this.toast.error('Failed to open invoice PDF')
+          error: () => this.toast.error('Failed to open invoice PDF'),
         });
         this.toast.success('Bill generated. You can collect payment now.');
       },
-      error: () => this.toast.error('Failed to generate bill')
+      error: () => this.toast.error('Failed to generate bill'),
     });
   }
 
@@ -926,9 +1143,10 @@ export class PosPageComponent {
 
   buildSalePayload() {
     const combinedNote = this.getCombinedNote();
-    const tableId = this.mode() === 'DINE_IN' && this.selectedTable() 
-      ? this.getTableIdFromNumber(this.selectedTable()!) 
-      : null;
+    const tableId =
+      this.mode() === 'DINE_IN' && this.selectedTable()
+        ? this.getTableIdFromNumber(this.selectedTable()!)
+        : null;
 
     return {
       clientRef: `pos_${Date.now()}`,
@@ -944,8 +1162,8 @@ export class PosPageComponent {
         lineDiscount: i.discount,
         note: i.note,
         modifierSummary: i.modifiers?.summary || null,
-        modifierData: i.modifiers ? JSON.stringify(i.modifiers) : null
-      }))
+        modifierData: i.modifiers ? JSON.stringify(i.modifiers) : null,
+      })),
     };
   }
 
@@ -969,9 +1187,9 @@ export class PosPageComponent {
             this.lastDraftSaleId = null;
             this.orderService.loadHeldOrders();
             this.toast.success('Order held successfully');
-          }
+          },
         });
-      }
+      },
     });
   }
 
@@ -987,7 +1205,7 @@ export class PosPageComponent {
       }
     }
     this.orderService.resumeSale(id).subscribe({
-      next: (sale) => {
+      next: sale => {
         this.orderService.setCartFromSale(sale);
         this.lastDraftSaleId = sale?.id ?? id;
         this.selectedCustomerId = sale?.customerId ?? null;
@@ -999,10 +1217,10 @@ export class PosPageComponent {
           this.toast.success('Order resumed');
         }
       },
-      error: (err) => {
+      error: err => {
         const message = err?.error?.message || 'Failed to resume held order';
         this.toast.error(message);
-      }
+      },
     });
   }
 
@@ -1057,11 +1275,13 @@ export class PosPageComponent {
   }
 
   canCreditSale(): boolean {
-    return !!this.selectedCustomerId
-      && this.orderService.cartItems().length > 0
-      && this.network.online()
-      && !this.creditLimitExceeded()
-      && Number(this.orderService.total()) > 0;
+    return (
+      !!this.selectedCustomerId &&
+      this.orderService.cartItems().length > 0 &&
+      this.network.online() &&
+      !this.creditLimitExceeded() &&
+      Number(this.orderService.total()) > 0
+    );
   }
 
   creditSaleTooltip(): string {
@@ -1098,10 +1318,10 @@ export class PosPageComponent {
           this.loadCustomers();
           this.toast.success('Sale saved on customer credit');
         },
-        error: (err) => {
+        error: err => {
           const message = err?.error?.message || 'Failed to save credit sale';
           this.toast.error(message);
-        }
+        },
       });
     };
 
@@ -1112,7 +1332,7 @@ export class PosPageComponent {
 
     this.orderService.createSaleDraft(this.selectedCustomerId, this.getCombinedNote()).subscribe({
       next: sale => finalizeCredit(sale.id),
-      error: () => this.toast.error('Failed to create sale draft for credit')
+      error: () => this.toast.error('Failed to create sale draft for credit'),
     });
   }
 
@@ -1154,7 +1374,7 @@ export class PosPageComponent {
       },
       error: () => {
         this.toast.error('Failed to open shift');
-      }
+      },
     });
   }
 
@@ -1172,17 +1392,17 @@ export class PosPageComponent {
 
   loadInvoiceSettings() {
     this.api.get<any>('/api/settings/invoice').subscribe({
-      next: (res) => {
+      next: res => {
         if (res) this.invoiceSettings.set(res);
-      }
+      },
     });
   }
 
   loadBusinessSettings() {
     this.api.get<any>('/api/settings/business').subscribe({
-      next: (res) => {
+      next: res => {
         if (res) this.businessSettings.set(res);
-      }
+      },
     });
   }
 
@@ -1221,20 +1441,27 @@ export class PosPageComponent {
     }
     this.api.post('/api/customers', this.customerForm).subscribe({
       next: () => {
-        this.customerForm = { nameKm: '', nameEn: '', phone: '', type: 'INDIVIDUAL', creditLimit: 0 };
+        this.customerForm = {
+          nameKm: '',
+          nameEn: '',
+          phone: '',
+          type: 'INDIVIDUAL',
+          creditLimit: 0,
+        };
         this.showCustomerModal.set(false);
         this.loadCustomers();
         this.toast.success('Customer added successfully');
       },
       error: () => {
         this.toast.error('Failed to add customer');
-      }
+      },
     });
   }
 
   // Keyboard shortcuts
   handleEnter(event: KeyboardEvent) {
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
+      return;
     if (this.orderService.cartItems().length > 0 && !this.showPayment()) {
       this.openPayment();
     }

@@ -1,10 +1,8 @@
 import { Component, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-icon',
-  standalone: true,
-  imports: [CommonModule],
+  imports: [],
   template: `
     <svg
       class="app-icon"
@@ -16,7 +14,9 @@ import { CommonModule } from '@angular/common';
       fill="currentColor"
     >
       <use [attr.href]="spriteHref"></use>
-      <title *ngIf="title">{{ title }}</title>
+      @if (title) {
+        <title>{{ title }}</title>
+      }
     </svg>
   `,
   styles: [
@@ -36,8 +36,8 @@ import { CommonModule } from '@angular/common';
       .app-icon polyline {
         fill: currentColor !important;
       }
-    `
-  ]
+    `,
+  ],
 })
 export class IconComponent {
   /** Icon name matching an <symbol id="..."> element in assets/icons.svg */

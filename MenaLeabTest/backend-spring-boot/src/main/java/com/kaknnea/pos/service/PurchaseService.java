@@ -11,7 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -63,9 +65,16 @@ public class PurchaseService {
         // Persist the destination store so receive() uses the correct store
         purchase.setStore(destination);
 
+        Map<Long, Product> productsById = new HashMap<>();
+        for (Product product : productRepository.findAllById(
+                request.getLines().stream().map(PurchaseDtos.PurchaseLineRequest::getProductId).toList())) {
+            productsById.put(product.getId(), product);
+        }
         List<PurchaseLine> lines = request.getLines().stream().map(lineReq -> {
-            Product product = productRepository.findById(lineReq.getProductId())
-                    .orElseThrow(() -> new ApiException("Product not found"));
+            Product product = productsById.get(lineReq.getProductId());
+            if (product == null) {
+                throw new ApiException("Product not found");
+            }
             if (!product.isPurchasable()) {
                 throw new ApiException(product.getNameEn() + " is not marked as purchasable");
             }

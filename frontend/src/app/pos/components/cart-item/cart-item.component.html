@@ -3,23 +3,27 @@
     <div class="product-info">
       <h4 class="product-name">{{ item.productNameEn }}</h4>
       <p class="product-sku">SKU: {{ item.productSku }}</p>
-      <p *ngIf="item.productNameKm" class="product-name-km">{{ item.productNameKm }}</p>
-      <p *ngIf="hasNote()" class="item-note" (click)="toggleNoteEditor()">
-        📝 {{ note }}
-      </p>
+      @if (item.productNameKm) {
+        <p class="product-name-km">{{ item.productNameKm }}</p>
+      }
+      @if (hasNote()) {
+        <p class="item-note" (click)="toggleNoteEditor()">📝 {{ note }}</p>
+      }
     </div>
 
     <div class="item-pricing">
       <div class="price-row">
         <span class="label">Unit Price:</span>
-        <span class="value" (click)="toggleDiscountEditor()" style="cursor: pointer;">
+        <span class="value" (click)="toggleDiscountEditor()" style="cursor: pointer">
           ${{ (item.unitPrice || 0).toFixed(2) }}
         </span>
       </div>
-      <div class="price-row" *ngIf="item.discountAmount > 0">
-        <span class="label">Discount:</span>
-        <span class="value discount">-${{ (item.discountAmount || 0).toFixed(2) }}</span>
-      </div>
+      @if (item.discountAmount > 0) {
+        <div class="price-row">
+          <span class="label">Discount:</span>
+          <span class="value discount">-${{ (item.discountAmount || 0).toFixed(2) }}</span>
+        </div>
+      }
       <div class="price-row total">
         <span class="label">Total:</span>
         <span class="value">${{ (item.totalPrice || 0).toFixed(2) }}</span>
@@ -28,12 +32,7 @@
 
     <div class="quantity-control">
       <label [for]="'qty-' + (item.id ?? 0)" class="qty-label">Qty:</label>
-      <button
-        class="qty-btn"
-        (click)="decrementQuantity()"
-        [disabled]="quantity <= 1">
-        −
-      </button>
+      <button class="qty-btn" (click)="decrementQuantity()" [disabled]="quantity <= 1">−</button>
       <input
         [id]="'qty-' + (item.id ?? 0)"
         type="number"
@@ -41,11 +40,9 @@
         (change)="onQuantityChange()"
         min="1"
         max="10000"
-        class="qty-input">
-      <button
-        class="qty-btn"
-        (click)="incrementQuantity()"
-        [disabled]="quantity >= 10000">
+        class="qty-input"
+      />
+      <button class="qty-btn" (click)="incrementQuantity()" [disabled]="quantity >= 10000">
         +
       </button>
     </div>
@@ -55,53 +52,56 @@
         class="action-btn note-btn"
         (click)="toggleNoteEditor()"
         [class.active]="showNoteEditor"
-        title="Add note">
+        title="Add note"
+      >
         📝
       </button>
       <button
         class="action-btn discount-btn"
         (click)="toggleDiscountEditor()"
         [class.active]="showDiscountEditor"
-        title="Set discount">
+        title="Set discount"
+      >
         💰
       </button>
-      <button
-        class="remove-btn"
-        (click)="onRemove()"
-        title="Remove item from cart">
-        ✕
-      </button>
+      <button class="remove-btn" (click)="onRemove()" title="Remove item from cart">✕</button>
     </div>
   </div>
 
   <!-- Note Editor Popup -->
-  <div class="inline-editor" *ngIf="showNoteEditor" (click)="$event.stopPropagation()">
-    <textarea
-      [(ngModel)]="editNote"
-      placeholder="e.g. no ice, extra sauce"
-      rows="2"
-      class="note-textarea"></textarea>
-    <div class="editor-actions">
-      <button class="btn-cancel" (click)="cancelNote()">Cancel</button>
-      <button class="btn-save" (click)="saveNote()">Save</button>
+  @if (showNoteEditor) {
+    <div class="inline-editor" (click)="$event.stopPropagation()">
+      <textarea
+        [(ngModel)]="editNote"
+        placeholder="e.g. no ice, extra sauce"
+        rows="2"
+        class="note-textarea"
+      ></textarea>
+      <div class="editor-actions">
+        <button class="btn-cancel" (click)="cancelNote()">Cancel</button>
+        <button class="btn-save" (click)="saveNote()">Save</button>
+      </div>
     </div>
-  </div>
+  }
 
   <!-- Discount Editor Popup -->
-  <div class="inline-editor" *ngIf="showDiscountEditor" (click)="$event.stopPropagation()">
-    <div class="discount-input-row">
-      <label>Discount ($):</label>
-      <input
-        type="number"
-        [(ngModel)]="editDiscount"
-        min="0"
-        [max]="getSubtotal()"
-        step="0.01"
-        class="discount-input">
+  @if (showDiscountEditor) {
+    <div class="inline-editor" (click)="$event.stopPropagation()">
+      <div class="discount-input-row">
+        <label>Discount ($):</label>
+        <input
+          type="number"
+          [(ngModel)]="editDiscount"
+          min="0"
+          [max]="getSubtotal()"
+          step="0.01"
+          class="discount-input"
+        />
+      </div>
+      <div class="editor-actions">
+        <button class="btn-cancel" (click)="cancelDiscount()">Cancel</button>
+        <button class="btn-save" (click)="saveDiscount()">Apply</button>
+      </div>
     </div>
-    <div class="editor-actions">
-      <button class="btn-cancel" (click)="cancelDiscount()">Cancel</button>
-      <button class="btn-save" (click)="saveDiscount()">Apply</button>
-    </div>
-  </div>
+  }
 </div>

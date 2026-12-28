@@ -4,11 +4,10 @@ import { DataSyncService, SyncStatus } from '../../services/data-sync.service';
 import { OfflineQueueService, QueueStats } from '../../services/offline-queue.service';
 
 @Component({
-  selector: 'app-sync-status',
-  standalone: true,
-  imports: [CommonModule],
-  templateUrl: './sync-status.component.html',
-  styleUrls: ['./sync-status.component.css']
+    selector: 'app-sync-status',
+    imports: [CommonModule],
+    templateUrl: './sync-status.component.html',
+    styleUrls: ['./sync-status.component.css']
 })
 export class SyncStatusComponent {
   private dataSyncService = inject(DataSyncService);

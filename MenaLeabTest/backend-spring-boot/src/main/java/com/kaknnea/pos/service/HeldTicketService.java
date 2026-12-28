@@ -1175,9 +1175,16 @@ public class HeldTicketService {
         TaxCalculator.TaxContext taxContext = TaxCalculator.TaxContext.resolve(businessSettingsRepository);
         sale.setGlobalTaxEnabled(taxContext.mode() != TaxCalculator.TaxMode.NONE);
         sale.setTaxMode(taxContext.mode().name());
+        Map<Long, Product> productsById = new HashMap<>();
+        for (Product product : productRepository.findAllById(items.stream()
+                .map(req -> req.getProduct().getId()).toList())) {
+            productsById.put(product.getId(), product);
+        }
         for (HeldTicketDtos.LineRequest req : items) {
-            Product product = productRepository.findById(req.getProduct().getId())
-                    .orElseThrow(() -> new ApiException("Product not found: " + req.getProduct().getId()));
+            Product product = productsById.get(req.getProduct().getId());
+            if (product == null) {
+                throw new ApiException("Product not found: " + req.getProduct().getId());
+            }
             // M-05: enforce unit-quantity rules and block unauthorized price overrides on held-ticket sync.
             if (req.getQty() == null || req.getQty().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new ApiException("Quantity must be greater than zero for " + product.getNameEn());

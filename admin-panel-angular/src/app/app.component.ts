@@ -3,14 +3,13 @@ import { RouterOutlet } from '@angular/router';
 import { NotificationToastsComponent } from './shared/components/notification-toasts.component';
 
 @Component({
-  selector: 'app-root',
-  standalone: true,
-  imports: [RouterOutlet, NotificationToastsComponent],
-  template: `
+    selector: 'app-root',
+    imports: [RouterOutlet, NotificationToastsComponent],
+    template: `
     <router-outlet></router-outlet>
     <app-notification-toasts></app-notification-toasts>
   `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
+    changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AppComponent implements OnInit {
   private readonly injector = inject(Injector);

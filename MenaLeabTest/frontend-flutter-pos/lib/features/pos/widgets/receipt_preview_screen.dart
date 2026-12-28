@@ -68,6 +68,8 @@ class ReceiptPreviewScreen extends ConsumerWidget {
   final String? businessTaxIdLine;
   final String? businessPhone;
   final String? website;
+  final String? wifiName;
+  final String? wifiPassword;
   final String? currency;
   final String? footer;
   final String? saleDate;
@@ -129,6 +131,8 @@ class ReceiptPreviewScreen extends ConsumerWidget {
     this.businessTaxIdLine,
     this.businessPhone,
     this.website,
+    this.wifiName,
+    this.wifiPassword,
     this.currency,
     this.footer,
     this.saleDate,
@@ -177,6 +181,8 @@ class ReceiptPreviewScreen extends ConsumerWidget {
         businessTaxIdLine: businessTaxIdLine,
         businessPhone: businessPhone,
         website: website,
+        wifiName: wifiName,
+        wifiPassword: wifiPassword,
         currency: currency,
         saleDate: dispDate,
         saleTime: dispTime,
@@ -212,6 +218,8 @@ class ReceiptPreviewScreen extends ConsumerWidget {
       businessTaxIdLine: businessTaxIdLine,
       businessPhone: businessPhone,
       website: website,
+      wifiName: wifiName,
+      wifiPassword: wifiPassword,
       currency: currency,
       footer: footer,
       saleDate: dispDate,
@@ -425,9 +433,10 @@ class ReceiptPreviewScreen extends ConsumerWidget {
             ? e.message
             : e is PrinterUnsupportedException
                 // Bluetooth on Windows: say so, instead of sending the cashier to look at a printer that is not the problem.
-                ? context.l10n.xReportPrintFailed(e.transport == PrinterTransportType.bluetooth
-                    ? context.l10n.printerBluetoothUnsupportedWindows
-                    : e.message)
+                ? context.l10n.xReportPrintFailed(
+                    e.transport == PrinterTransportType.bluetooth
+                        ? context.l10n.printerBluetoothUnsupportedWindows
+                        : e.message)
                 : context.l10n.printerPrintFailed;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(message)),

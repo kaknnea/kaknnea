@@ -2387,9 +2387,17 @@ public class ReportService {
                 if (company.isPresent() && "COMPLETED".equals(company.get().getStatus())) {
                         throw new ApiException("EOD report already exists for date: " + eodDate);
                 }
-                for (com.kaknnea.pos.domain.Store store : storeScope.allStores()) {
-                        Optional<EodSnapshot> own = eodSnapshotRepository.findByEodDateAndStoreId(eodDate, store.getId());
-                        if (own.isEmpty() || !"COMPLETED".equals(own.get().getStatus())) {
+                List<com.kaknnea.pos.domain.Store> stores = storeScope.allStores();
+                Map<Long, EodSnapshot> existingByStore = stores.isEmpty()
+                                ? Map.of()
+                                : eodSnapshotRepository.findAllByEodDateAndStoreIdIn(eodDate,
+                                                stores.stream().map(com.kaknnea.pos.domain.Store::getId).toList())
+                                                .stream().collect(Collectors.toMap(
+                                                                snapshot -> snapshot.getStore().getId(),
+                                                                snapshot -> snapshot));
+                for (com.kaknnea.pos.domain.Store store : stores) {
+                        EodSnapshot own = existingByStore.get(store.getId());
+                        if (own == null || !"COMPLETED".equals(own.getStatus())) {
                                 runEodFor(eodDate, store, processedBy);
                         }
                 }

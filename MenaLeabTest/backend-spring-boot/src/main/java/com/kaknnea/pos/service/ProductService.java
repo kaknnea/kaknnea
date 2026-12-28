@@ -57,6 +57,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 @Service
 public class ProductService {
@@ -217,7 +218,7 @@ public class ProductService {
                                 normalizedType,
                                 pageable);
                 Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(stockStoreId, page.getContent());
-                Map<Long, StockItem> stockByProductId = stockItemsForStore(stockStoreId);
+                Map<Long, List<StockItem>> stockByProductId = stockItemsForProducts(stockStoreId, page.getContent());
                 return page.map(product -> toProductResponse(
                                 product,
                                 stockStoreId,
@@ -496,7 +497,7 @@ public class ProductService {
                                         .getContent();
                 }
                 Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(storeId, products);
-                Map<Long, StockItem> stockByProductId = stockItemsForStore(storeId);
+                Map<Long, List<StockItem>> stockByProductId = stockItemsForProducts(storeId, products);
                 return products.stream()
                                 .map(product -> {
                                         ProductDtos.ProductResponse response = toProductResponse(
@@ -516,7 +517,7 @@ public class ProductService {
                 final Long storeId = storeScope.catalogStore(sentStoreId);
                 List<Product> products = productRepository.findAllByActiveTrueAndTrackInventoryTrueOrderByNameEnAsc();
                 Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(storeId, products);
-                Map<Long, StockItem> stockByProductId = stockItemsForStore(storeId);
+                Map<Long, List<StockItem>> stockByProductId = stockItemsForProducts(storeId, products);
                 return products.stream()
                                 .map(product -> toProductResponse(
                                                 product,
@@ -532,7 +533,7 @@ public class ProductService {
                 final Long storeId = storeScope.catalogStore(sentStoreId);
                 List<Product> products = productRepository.findAllByActiveTrueAndPurchasableTrueOrderByNameEnAsc();
                 Map<Long, BigDecimal> reservedQtyByProductId = reservedSaleQtyMap(storeId, products);
-                Map<Long, StockItem> stockByProductId = stockItemsForStore(storeId);
+                Map<Long, List<StockItem>> stockByProductId = stockItemsForProducts(storeId, products);
                 return products.stream()
                                 .map(product -> toProductResponse(
                                                 product,
@@ -925,9 +926,17 @@ public class ProductService {
                 if (request.getBundleComponents() == null || request.getBundleComponents().isEmpty()) {
                         throw new ApiException("Bundles require at least one component");
                 }
+                Map<Long, Product> productsById = productRepository.findAllById(
+                                request.getBundleComponents().stream()
+                                        .map(ProductDtos.ProductBundleComponentRequest::getComponentProductId)
+                                        .collect(Collectors.toSet()))
+                        .stream()
+                        .collect(Collectors.toMap(Product::getId, component -> component));
                 for (ProductDtos.ProductBundleComponentRequest componentRequest : request.getBundleComponents()) {
-                        Product componentProduct = productRepository.findById(componentRequest.getComponentProductId())
-                                        .orElseThrow(() -> new ApiException("Bundle component product not found"));
+                        Product componentProduct = productsById.get(componentRequest.getComponentProductId());
+                        if (componentProduct == null) {
+                                throw new ApiException("Bundle component product not found");
+                        }
                         if (product.getId() != null && product.getId().equals(componentProduct.getId())) {
                                 throw new ApiException("Bundle cannot include itself");
                         }
@@ -939,17 +948,17 @@ public class ProductService {
                 }
         }
 
-        private Map<Long, StockItem> stockItemsForStore(Long storeId) {
-                if (storeId == null) {
-                        return null;
+        private Map<Long, List<StockItem>> stockItemsForProducts(Long storeId, List<Product> products) {
+                if (products.isEmpty()) {
+                        return Map.of();
                 }
-                Map<Long, StockItem> map = new java.util.HashMap<>();
-                for (StockItem item : stockItemRepository.findAllByStoreId(storeId)) {
-                        if (item.getProduct() != null && item.getProduct().getId() != null) {
-                                map.put(item.getProduct().getId(), item);
-                        }
-                }
-                return map;
+                List<Long> productIds = products.stream().map(Product::getId).toList();
+                List<StockItem> stockItems = storeId == null
+                                ? stockItemRepository.findAllByProductIdIn(productIds)
+                                : stockItemRepository.findAllByProductIdInAndStoreId(productIds, storeId);
+                return stockItems.stream()
+                                .filter(item -> item.getProduct() != null && item.getProduct().getId() != null)
+                                .collect(Collectors.groupingBy(item -> item.getProduct().getId()));
         }
 
         private ProductDtos.ProductResponse toProductResponse(Product product) {
@@ -965,7 +974,7 @@ public class ProductService {
         }
 
         private ProductDtos.ProductResponse toProductResponse(Product product, Long storeId, BigDecimal reservedSaleQty,
-                        Map<Long, StockItem> preloadedStoreStock) {
+                        Map<Long, List<StockItem>> preloadedStoreStock) {
                 ProductDtos.ProductResponse response = productMapper.toResponse(product);
                 // Product cost is only for those who hold COST_VIEW (owner, manager, accountant). A request with no security context
                 // (internal callers, unit tests) is not a user and is left alone.
@@ -998,15 +1007,20 @@ public class ProductService {
                 BigDecimal quantity = BigDecimal.ZERO;
                 BigDecimal threshold = product.getLowStockThreshold();
                 if (storeId != null) {
-                        StockItem stockItem = preloadedStoreStock != null
-                                        ? preloadedStoreStock.get(product.getId())
-                                        : stockItemRepository.findByProductIdAndStoreId(product.getId(), storeId).orElse(null);
+                        List<StockItem> storeStock = preloadedStoreStock == null
+                                        ? null
+                                        : preloadedStoreStock.getOrDefault(product.getId(), List.of());
+                        StockItem stockItem = storeStock == null
+                                        ? stockItemRepository.findByProductIdAndStoreId(product.getId(), storeId).orElse(null)
+                                        : storeStock.stream().findFirst().orElse(null);
                         quantity = stockItem != null ? stockItem.getQuantity() : BigDecimal.ZERO;
                         if (stockItem != null && stockItem.getLowStockThreshold() != null) {
                                 threshold = stockItem.getLowStockThreshold();
                         }
                 } else {
-                        List<StockItem> stockItems = stockItemRepository.findAllByProductId(product.getId());
+                        List<StockItem> stockItems = preloadedStoreStock == null
+                                        ? stockItemRepository.findAllByProductId(product.getId())
+                                        : preloadedStoreStock.getOrDefault(product.getId(), List.of());
                         for (StockItem stockItem : stockItems) {
                                 quantity = quantity.add(stockItem.getQuantity() == null ? BigDecimal.ZERO : stockItem.getQuantity());
                         }

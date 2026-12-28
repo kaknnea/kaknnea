@@ -4,11 +4,10 @@ import { PaymentResponse, PaymentConfirmation } from '../../models/payment.model
 import { IconComponent as IconComponent } from "../../../shared/components/icon/icon.component";
 
 @Component({
-  selector: 'app-payment-confirmation',
-  standalone: true,
-  imports: [CommonModule],
-  templateUrl: './payment-confirmation.component.html',
-  styleUrls: ['./payment-confirmation.component.css']
+    selector: 'app-payment-confirmation',
+    imports: [CommonModule],
+    templateUrl: './payment-confirmation.component.html',
+    styleUrls: ['./payment-confirmation.component.css']
 })
 export class PaymentConfirmationComponent implements OnInit {
   @Input() payment!: PaymentResponse;

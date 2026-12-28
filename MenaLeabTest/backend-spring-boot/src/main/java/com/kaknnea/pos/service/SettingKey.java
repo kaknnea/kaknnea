@@ -16,6 +16,8 @@ public enum SettingKey {
     PHONE("phone", Type.TEXT, "phone"),
     TAX_ID_LINE("taxIdLine", Type.TEXT, null),
     RECEIPT_FOOTER("receiptFooter", Type.TEXT, "receiptFooter"),
+    WIFI_NAME("wifiName", Type.TEXT, "wifiName"),
+    WIFI_PASSWORD("wifiPassword", Type.TEXT, "wifiPassword"),
     /** Store-only: the prefix of the store's own document numbers; empty = the current format (see {@code DocumentNumberService}). */
     INVOICE_PREFIX("invoicePrefix", Type.TEXT, null),
     /** Store-only: the store's theme colour, "#RRGGBB"; empty = the app's default teal. */

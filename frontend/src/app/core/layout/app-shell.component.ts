@@ -1,6 +1,6 @@
 import { Component, inject, OnInit, OnDestroy, HostListener } from '@angular/core';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
-import { NgIf, NgClass } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { authSignal, clearAuth } from '../auth/auth.store';
 import { LayoutService } from './layout.service';
 import { ToastContainerComponent } from '../components/toast-container.component';
@@ -10,12 +10,10 @@ import { SidebarStateService } from './sidebar-state.service';
 
 @Component({
   selector: 'app-shell',
-  standalone: true,
   imports: [
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
-    NgIf,
     NgClass,
     ToastContainerComponent,
     LoadingOverlayComponent,
@@ -28,13 +26,14 @@ import { SidebarStateService } from './sidebar-state.service';
       <app-notification-container></app-notification-container>
       <div class="flex min-h-screen">
         <!-- Sidebar Overlay (Mobile) -->
-        <div
-          *ngIf="layout.sidebarOpen() && layout.isMobile()"
-          class="fixed inset-0 z-30 bg-gray-900/50 lg:hidden"
-          (click)="toggleSidebar()"
-          role="presentation"
-          aria-hidden="true"
-        ></div>
+        @if (layout.sidebarOpen() && layout.isMobile()) {
+          <div
+            class="fixed inset-0 z-30 bg-gray-900/50 lg:hidden"
+            (click)="toggleSidebar()"
+            role="presentation"
+            aria-hidden="true"
+          ></div>
+        }
 
         <!-- Sidebar -->
         <aside
@@ -75,136 +74,149 @@ import { SidebarStateService } from './sidebar-state.service';
 
           <!-- Sidebar Navigation Menu -->
           <nav class="flex flex-col gap-2">
-            <a
-              *ngIf="can('POS_SALE')"
-              routerLink="/pos"
-              routerLinkActive="sidebar-nav-active"
-              class="sidebar-nav-link"
-              (click)="closeSidebarMobile()"
-            >
-              <span class="sidebar-nav-icon">🧾</span>
-              <span class="text-sm font-medium">POS</span>
-            </a>
-            <a
-              *ngIf="can('POS_SALE')"
-              routerLink="/dashboard"
-              routerLinkActive="sidebar-nav-active"
-              class="sidebar-nav-link"
-              (click)="closeSidebarMobile()"
-            >
-              <span class="sidebar-nav-icon">📊</span>
-              <span class="text-sm font-medium">Dashboard</span>
-            </a>
-            <a
-              *ngIf="can('SHIFT_MANAGE')"
-              routerLink="/shifts"
-              routerLinkActive="sidebar-nav-active"
-              class="sidebar-nav-link"
-              (click)="closeSidebarMobile()"
-            >
-              <span class="sidebar-nav-icon">⏱️</span>
-              <span class="text-sm font-medium">Shifts</span>
-            </a>
-            <a
-              *ngIf="can('PRODUCT_MANAGE')"
-              routerLink="/products"
-              routerLinkActive="sidebar-nav-active"
-              class="sidebar-nav-link"
-              (click)="closeSidebarMobile()"
-            >
-              <span class="sidebar-nav-icon">📦</span>
-              <span class="text-sm font-medium">Products</span>
-            </a>
-            <a
-              *ngIf="can('PRODUCT_MANAGE')"
-              routerLink="/tables"
-              routerLinkActive="sidebar-nav-active"
-              class="sidebar-nav-link"
-              (click)="closeSidebarMobile()"
-            >
-              <span class="sidebar-nav-icon">🪑</span>
-              <span class="text-sm font-medium">Tables</span>
-            </a>
-            <a
-              *ngIf="can('PERM_MODIFIER_MANAGE') || can('PRODUCT_MANAGE')"
-              routerLink="/modifiers"
-              routerLinkActive="sidebar-nav-active"
-              class="sidebar-nav-link"
-              (click)="closeSidebarMobile()"
-            >
-              <span class="sidebar-nav-icon">🧩</span>
-              <span class="text-sm font-medium">Modifiers</span>
-            </a>
-            <a
-              *ngIf="can('CUSTOMER_MANAGE')"
-              routerLink="/customers"
-              routerLinkActive="sidebar-nav-active"
-              class="sidebar-nav-link"
-              (click)="closeSidebarMobile()"
-            >
-              <span class="sidebar-nav-icon">👥</span>
-              <span class="text-sm font-medium">Customers</span>
-            </a>
-            <a
-              *ngIf="can('USERS_MANAGE')"
-              routerLink="/users"
-              routerLinkActive="sidebar-nav-active"
-              class="sidebar-nav-link"
-              (click)="closeSidebarMobile()"
-            >
-              <span class="sidebar-nav-icon">🧑‍💼</span>
-              <span class="text-sm font-medium">Users</span>
-            </a>
-            <a
-              *ngIf="can('REPORTS_VIEW')"
-              routerLink="/reports"
-              routerLinkActive="sidebar-nav-active"
-              class="sidebar-nav-link"
-              (click)="closeSidebarMobile()"
-            >
-              <span class="sidebar-nav-icon">📈</span>
-              <span class="text-sm font-medium">Reports</span>
-            </a>
-            <a
-              *ngIf="can('SETTINGS_MANAGE')"
-              routerLink="/settings"
-              routerLinkActive="sidebar-nav-active"
-              class="sidebar-nav-link"
-              (click)="closeSidebarMobile()"
-            >
-              <span class="sidebar-nav-icon">⚙️</span>
-              <span class="text-sm font-medium">Settings</span>
-            </a>
-            <a
-              *ngIf="can('INVENTORY_MANAGE')"
-              routerLink="/inventory"
-              routerLinkActive="sidebar-nav-active"
-              class="sidebar-nav-link"
-              (click)="closeSidebarMobile()"
-            >
-              <span class="sidebar-nav-icon">📊</span>
-              <span class="text-sm font-medium">Inventory</span>
-            </a>
-            <a
-              *ngIf="can('SUPPLIER_MANAGE')"
-              routerLink="/suppliers"
-              routerLinkActive="sidebar-nav-active"
-              class="sidebar-nav-link"
-              (click)="closeSidebarMobile()"
-            >
-              <span class="sidebar-nav-icon">🏭</span>
-              <span class="text-sm font-medium">Suppliers</span>
-            </a>
-            <a
-              *ngIf="can('PURCHASE_MANAGE')"
-              routerLink="/purchases"
-              routerLinkActive="sidebar-nav-active"
-              class="sidebar-nav-link"
-              (click)="closeSidebarMobile()"
-            >
-              <span class="sidebar-nav-icon">🧾</span>
-              <span class="text-sm font-medium">Purchases</span>
-            </a>
+            @if (can('POS_SALE')) {
+              <a
+                routerLink="/pos"
+                routerLinkActive="sidebar-nav-active"
+                class="sidebar-nav-link"
+                (click)="closeSidebarMobile()"
+              >
+                <span class="sidebar-nav-icon">🧾</span>
+                <span class="text-sm font-medium">POS</span>
+              </a>
+            }
+            @if (can('POS_SALE')) {
+              <a
+                routerLink="/dashboard"
+                routerLinkActive="sidebar-nav-active"
+                class="sidebar-nav-link"
+                (click)="closeSidebarMobile()"
+              >
+                <span class="sidebar-nav-icon">📊</span>
+                <span class="text-sm font-medium">Dashboard</span>
+              </a>
+            }
+            @if (can('SHIFT_MANAGE')) {
+              <a
+                routerLink="/shifts"
+                routerLinkActive="sidebar-nav-active"
+                class="sidebar-nav-link"
+                (click)="closeSidebarMobile()"
+              >
+                <span class="sidebar-nav-icon">⏱️</span>
+                <span class="text-sm font-medium">Shifts</span>
+              </a>
+            }
+            @if (can('PRODUCT_MANAGE')) {
+              <a
+                routerLink="/products"
+                routerLinkActive="sidebar-nav-active"
+                class="sidebar-nav-link"
+                (click)="closeSidebarMobile()"
+              >
+                <span class="sidebar-nav-icon">📦</span>
+                <span class="text-sm font-medium">Products</span>
+              </a>
+            }
+            @if (can('PRODUCT_MANAGE')) {
+              <a
+                routerLink="/tables"
+                routerLinkActive="sidebar-nav-active"
+                class="sidebar-nav-link"
+                (click)="closeSidebarMobile()"
+              >
+                <span class="sidebar-nav-icon">🪑</span>
+                <span class="text-sm font-medium">Tables</span>
+              </a>
+            }
+            @if (can('PERM_MODIFIER_MANAGE') || can('PRODUCT_MANAGE')) {
+              <a
+                routerLink="/modifiers"
+                routerLinkActive="sidebar-nav-active"
+                class="sidebar-nav-link"
+                (click)="closeSidebarMobile()"
+              >
+                <span class="sidebar-nav-icon">🧩</span>
+                <span class="text-sm font-medium">Modifiers</span>
+              </a>
+            }
+            @if (can('CUSTOMER_MANAGE')) {
+              <a
+                routerLink="/customers"
+                routerLinkActive="sidebar-nav-active"
+                class="sidebar-nav-link"
+                (click)="closeSidebarMobile()"
+              >
+                <span class="sidebar-nav-icon">👥</span>
+                <span class="text-sm font-medium">Customers</span>
+              </a>
+            }
+            @if (can('USERS_MANAGE')) {
+              <a
+                routerLink="/users"
+                routerLinkActive="sidebar-nav-active"
+                class="sidebar-nav-link"
+                (click)="closeSidebarMobile()"
+              >
+                <span class="sidebar-nav-icon">🧑‍💼</span>
+                <span class="text-sm font-medium">Users</span>
+              </a>
+            }
+            @if (can('REPORTS_VIEW')) {
+              <a
+                routerLink="/reports"
+                routerLinkActive="sidebar-nav-active"
+                class="sidebar-nav-link"
+                (click)="closeSidebarMobile()"
+              >
+                <span class="sidebar-nav-icon">📈</span>
+                <span class="text-sm font-medium">Reports</span>
+              </a>
+            }
+            @if (can('SETTINGS_MANAGE')) {
+              <a
+                routerLink="/settings"
+                routerLinkActive="sidebar-nav-active"
+                class="sidebar-nav-link"
+                (click)="closeSidebarMobile()"
+              >
+                <span class="sidebar-nav-icon">⚙️</span>
+                <span class="text-sm font-medium">Settings</span>
+              </a>
+            }
+            @if (can('INVENTORY_MANAGE')) {
+              <a
+                routerLink="/inventory"
+                routerLinkActive="sidebar-nav-active"
+                class="sidebar-nav-link"
+                (click)="closeSidebarMobile()"
+              >
+                <span class="sidebar-nav-icon">📊</span>
+                <span class="text-sm font-medium">Inventory</span>
+              </a>
+            }
+            @if (can('SUPPLIER_MANAGE')) {
+              <a
+                routerLink="/suppliers"
+                routerLinkActive="sidebar-nav-active"
+                class="sidebar-nav-link"
+                (click)="closeSidebarMobile()"
+              >
+                <span class="sidebar-nav-icon">🏭</span>
+                <span class="text-sm font-medium">Suppliers</span>
+              </a>
+            }
+            @if (can('PURCHASE_MANAGE')) {
+              <a
+                routerLink="/purchases"
+                routerLinkActive="sidebar-nav-active"
+                class="sidebar-nav-link"
+                (click)="closeSidebarMobile()"
+              >
+                <span class="sidebar-nav-icon">🧾</span>
+                <span class="text-sm font-medium">Purchases</span>
+              </a>
+            }
           </nav>
         </aside>
         <div class="flex min-h-screen flex-1 flex-col">
@@ -225,28 +237,30 @@ import { SidebarStateService } from './sidebar-state.service';
                 </div>
 
                 <!-- Hamburger Menu Button -->
-                <button
-                  *ngIf="layout.isMobile() || !layout.sidebarOpen()"
-                  class="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50 transition-colors lg:hidden"
-                  (click)="toggleSidebar()"
-                  [attr.aria-label]="layout.sidebarOpen() ? 'Close menu' : 'Open menu'"
-                  [attr.aria-expanded]="layout.sidebarOpen()"
-                  type="button"
-                >
-                  <span class="text-lg">☰</span>
-                </button>
+                @if (layout.isMobile() || !layout.sidebarOpen()) {
+                  <button
+                    class="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50 transition-colors lg:hidden"
+                    (click)="toggleSidebar()"
+                    [attr.aria-label]="layout.sidebarOpen() ? 'Close menu' : 'Open menu'"
+                    [attr.aria-expanded]="layout.sidebarOpen()"
+                    type="button"
+                  >
+                    <span class="text-lg">☰</span>
+                  </button>
+                }
 
                 <!-- Desktop Close Button (when sidebar is open) -->
-                <button
-                  *ngIf="!layout.isMobile() && layout.sidebarOpen()"
-                  class="hidden lg:flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50 transition-colors"
-                  (click)="toggleSidebar()"
-                  [attr.aria-label]="'Close menu'"
-                  [attr.aria-expanded]="layout.sidebarOpen()"
-                  type="button"
-                >
-                  <span class="text-lg">✕</span>
-                </button>
+                @if (!layout.isMobile() && layout.sidebarOpen()) {
+                  <button
+                    class="hidden lg:flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50 transition-colors"
+                    (click)="toggleSidebar()"
+                    [attr.aria-label]="'Close menu'"
+                    [attr.aria-expanded]="layout.sidebarOpen()"
+                    type="button"
+                  >
+                    <span class="text-lg">✕</span>
+                  </button>
+                }
               </div>
 
               <!-- Center: Status (if on POS page) -->

@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { NgClass, NgFor, NgIf } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
@@ -15,8 +15,7 @@ interface RepaymentForm {
 
 @Component({
   selector: 'app-customer-detail-page',
-  standalone: true,
-  imports: [NgFor, NgIf, NgClass, FormsModule, RouterLink],
+  imports: [NgClass, FormsModule, RouterLink],
   template: `
     <div class="pos-page animate-slideUp" (click)="closeActionMenu()">
       <div class="pos-section">
@@ -29,7 +28,9 @@ interface RepaymentForm {
           <div class="flex flex-wrap items-center gap-2">
             <span class="pos-badge">Default receipt: {{ getDefaultInvoiceFormat() }}</span>
             <a class="pos-secondary-button" routerLink="/customers">← Back</a>
-            <button class="pos-secondary-button" (click)="openRepaymentModal()">➕ Collect Repayment</button>
+            <button class="pos-secondary-button" (click)="openRepaymentModal()">
+              ➕ Collect Repayment
+            </button>
             <button class="pos-secondary-button" (click)="viewInPos()">POS</button>
             <button class="pos-secondary-button" (click)="deleteCustomer()">Delete</button>
             <button class="pos-secondary-button" (click)="reload()">🔄 Refresh</button>
@@ -40,12 +41,16 @@ interface RepaymentForm {
       <div class="grid gap-4 lg:grid-cols-4">
         <div class="pos-section">
           <div class="text-xs text-slate-500">Credit Balance</div>
-          <div class="text-2xl font-semibold text-slate-900">៛ {{ formatMoney(customer()?.creditBalance) }}</div>
+          <div class="text-2xl font-semibold text-slate-900">
+            ៛ {{ formatMoney(customer()?.creditBalance) }}
+          </div>
           <div class="text-xs text-slate-400">Outstanding credit</div>
         </div>
         <div class="pos-section">
           <div class="text-xs text-slate-500">Credit Limit</div>
-          <div class="text-2xl font-semibold text-slate-900">៛ {{ formatMoney(customer()?.creditLimit) }}</div>
+          <div class="text-2xl font-semibold text-slate-900">
+            ៛ {{ formatMoney(customer()?.creditLimit) }}
+          </div>
           <div class="text-xs text-slate-400">Allowed credit</div>
         </div>
         <div class="pos-section">
@@ -67,7 +72,9 @@ interface RepaymentForm {
               <div class="pos-label">🧾 Invoices</div>
               <div class="text-lg font-semibold text-slate-900">Customer sales</div>
             </div>
-            <div class="pos-tag bg-amber-100 text-amber-700 border-amber-200">{{ filteredInvoices().length }} items</div>
+            <div class="pos-tag bg-amber-100 text-amber-700 border-amber-200">
+              {{ filteredInvoices().length }} items
+            </div>
           </div>
 
           <div class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
@@ -89,10 +96,14 @@ interface RepaymentForm {
             <div class="pos-tag">{{ filteredInvoices().length }} results</div>
           </div>
 
-          <div *ngIf="filteredInvoices().length === 0" class="mt-6 text-sm text-slate-500">No invoices found.</div>
+          @if (filteredInvoices().length === 0) {
+            <div class="mt-6 text-sm text-slate-500">No invoices found.</div>
+          }
 
           <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200/70">
-            <div class="grid grid-cols-[0.6fr_1fr_1fr_0.9fr_0.9fr_1.2fr] gap-3 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500">
+            <div
+              class="grid grid-cols-[0.6fr_1fr_1fr_0.9fr_0.9fr_1.2fr] gap-3 bg-slate-50/70 px-4 py-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500"
+            >
               <div>Sale #</div>
               <div>Status</div>
               <div>Date</div>
@@ -101,40 +112,113 @@ interface RepaymentForm {
               <div>Actions</div>
             </div>
             <div class="max-h-96 divide-y divide-slate-200/70 overflow-y-auto bg-white/70">
-              <div *ngFor="let sale of pagedInvoices()" class="grid grid-cols-[0.6fr_1fr_1fr_0.9fr_0.9fr_1.2fr] items-center gap-3 px-4 py-3">
-                <div class="text-sm font-semibold text-slate-700">#{{ sale.saleId }}</div>
-                <div>
-                  <span class="pos-pill" [ngClass]="saleStatusClass(sale.status)">
-                    {{ sale.status }}
-                  </span>
-                </div>
-                <div class="text-xs text-slate-500">{{ formatDate(sale.createdAt) }}</div>
-                <div class="text-sm font-semibold text-slate-700">៛ {{ formatMoney(sale.grandTotal) }}</div>
-                <div class="text-sm font-semibold text-slate-700">៛ {{ formatMoney(sale.paidAmount) }}</div>
-                <div class="relative flex items-center justify-end">
-                  <button class="pos-secondary-button px-2 py-1 text-xs" (click)="toggleActionMenu(sale.saleId); $event.stopPropagation()">⋯</button>
-                  <div *ngIf="actionMenuOpen() === sale.saleId" class="absolute right-0 top-10 z-10 w-48 rounded-xl border border-slate-200 bg-white p-2 shadow-lg" (click)="$event.stopPropagation()">
-                    <button class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50" (click)="openInvoicePdf(sale.saleId)">Invoice PDF</button>
-                    <button class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50" (click)="openInvoicePdf(sale.saleId, true)">Thermal Print</button>
-                    <button class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50" (click)="openReceiptModal(sale.saleId)">Receipt (Default)</button>
-                    <div class="px-2 pt-1 text-[10px] text-slate-400">Default format: {{ getDefaultInvoiceFormat() }}</div>
-                    <button class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50" (click)="viewInPos()">Open in POS</button>
-                    <button class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50" (click)="voidSale(sale.saleId)" [disabled]="!canVoidSale(sale.status)">Void</button>
-                    <button class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50" (click)="openRefundModal(sale)" [disabled]="!canRefundSale(sale.status, sale.paidAmount)">Refund</button>
-                    <button *ngIf="sale.status === 'CREDIT'" class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50" (click)="openRepaymentForSale(sale)">Collect Repayment</button>
+              @for (sale of pagedInvoices(); track sale) {
+                <div
+                  class="grid grid-cols-[0.6fr_1fr_1fr_0.9fr_0.9fr_1.2fr] items-center gap-3 px-4 py-3"
+                >
+                  <div class="text-sm font-semibold text-slate-700">#{{ sale.saleId }}</div>
+                  <div>
+                    <span class="pos-pill" [ngClass]="saleStatusClass(sale.status)">
+                      {{ sale.status }}
+                    </span>
+                  </div>
+                  <div class="text-xs text-slate-500">{{ formatDate(sale.createdAt) }}</div>
+                  <div class="text-sm font-semibold text-slate-700">
+                    ៛ {{ formatMoney(sale.grandTotal) }}
+                  </div>
+                  <div class="text-sm font-semibold text-slate-700">
+                    ៛ {{ formatMoney(sale.paidAmount) }}
+                  </div>
+                  <div class="relative flex items-center justify-end">
+                    <button
+                      class="pos-secondary-button px-2 py-1 text-xs"
+                      (click)="toggleActionMenu(sale.saleId); $event.stopPropagation()"
+                    >
+                      ⋯
+                    </button>
+                    @if (actionMenuOpen() === sale.saleId) {
+                      <div
+                        class="absolute right-0 top-10 z-10 w-48 rounded-xl border border-slate-200 bg-white p-2 shadow-lg"
+                        (click)="$event.stopPropagation()"
+                      >
+                        <button
+                          class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          (click)="openInvoicePdf(sale.saleId)"
+                        >
+                          Invoice PDF
+                        </button>
+                        <button
+                          class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          (click)="openInvoicePdf(sale.saleId, true)"
+                        >
+                          Thermal Print
+                        </button>
+                        <button
+                          class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          (click)="openReceiptModal(sale.saleId)"
+                        >
+                          Receipt (Default)
+                        </button>
+                        <div class="px-2 pt-1 text-[10px] text-slate-400">
+                          Default format: {{ getDefaultInvoiceFormat() }}
+                        </div>
+                        <button
+                          class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          (click)="viewInPos()"
+                        >
+                          Open in POS
+                        </button>
+                        <button
+                          class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          (click)="voidSale(sale.saleId)"
+                          [disabled]="!canVoidSale(sale.status)"
+                        >
+                          Void
+                        </button>
+                        <button
+                          class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          (click)="openRefundModal(sale)"
+                          [disabled]="!canRefundSale(sale.status, sale.paidAmount)"
+                        >
+                          Refund
+                        </button>
+                        @if (sale.status === 'CREDIT') {
+                          <button
+                            class="w-full rounded-lg px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            (click)="openRepaymentForSale(sale)"
+                          >
+                            Collect Repayment
+                          </button>
+                        }
+                      </div>
+                    }
                   </div>
                 </div>
-              </div>
+              }
             </div>
           </div>
 
-          <div class="mt-4 flex items-center justify-between text-xs text-slate-400" *ngIf="filteredInvoices().length">
-            <div>Page {{ invoicePage() + 1 }} of {{ invoiceTotalPages() || 1 }}</div>
-            <div class="flex gap-2">
-              <button class="pos-secondary-button" (click)="previousInvoicePage()" [disabled]="invoicePage() === 0">Prev</button>
-              <button class="pos-secondary-button" (click)="nextInvoicePage()" [disabled]="invoicePage() + 1 >= invoiceTotalPages()">Next</button>
+          @if (filteredInvoices().length) {
+            <div class="mt-4 flex items-center justify-between text-xs text-slate-400">
+              <div>Page {{ invoicePage() + 1 }} of {{ invoiceTotalPages() || 1 }}</div>
+              <div class="flex gap-2">
+                <button
+                  class="pos-secondary-button"
+                  (click)="previousInvoicePage()"
+                  [disabled]="invoicePage() === 0"
+                >
+                  Prev
+                </button>
+                <button
+                  class="pos-secondary-button"
+                  (click)="nextInvoicePage()"
+                  [disabled]="invoicePage() + 1 >= invoiceTotalPages()"
+                >
+                  Next
+                </button>
+              </div>
             </div>
-          </div>
+          }
         </div>
 
         <div class="pos-section">
@@ -143,7 +227,9 @@ interface RepaymentForm {
               <div class="pos-label">💳 Credit Ledger</div>
               <div class="text-lg font-semibold text-slate-900">Repayments</div>
             </div>
-            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200">{{ filteredPayments().length }} payments</div>
+            <div class="pos-tag bg-blue-100 text-blue-700 border-blue-200">
+              {{ filteredPayments().length }} payments
+            </div>
           </div>
 
           <div class="mt-4 flex flex-wrap items-center gap-2">
@@ -156,174 +242,294 @@ interface RepaymentForm {
             <div class="pos-tag">{{ filteredPayments().length }} results</div>
           </div>
 
-          <div *ngIf="filteredPayments().length === 0" class="mt-6 text-sm text-slate-500">No payments found.</div>
+          @if (filteredPayments().length === 0) {
+            <div class="mt-6 text-sm text-slate-500">No payments found.</div>
+          }
 
           <div class="mt-4 space-y-2">
-            <div *ngFor="let payment of pagedPayments()" class="rounded-xl border border-slate-200 bg-white px-3 py-2">
-              <div class="flex items-center justify-between">
-                <div>
-                  <div class="font-semibold text-slate-900">៛ {{ formatMoney(payment.amount) }}</div>
-                  <div class="text-xs text-slate-500">{{ payment.paymentMethod }} • {{ formatDate(payment.createdAt) }}</div>
+            @for (payment of pagedPayments(); track payment) {
+              <div class="rounded-xl border border-slate-200 bg-white px-3 py-2">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <div class="font-semibold text-slate-900">
+                      ៛ {{ formatMoney(payment.amount) }}
+                    </div>
+                    <div class="text-xs text-slate-500">
+                      {{ payment.paymentMethod }} • {{ formatDate(payment.createdAt) }}
+                    </div>
+                  </div>
+                  <span
+                    class="pos-pill"
+                    [ngClass]="
+                      payment.status === 'COMPLETED' ? 'pos-pill-success' : 'pos-pill-danger'
+                    "
+                  >
+                    {{ payment.status }}
+                  </span>
                 </div>
-                <span class="pos-pill" [ngClass]="payment.status === 'COMPLETED' ? 'pos-pill-success' : 'pos-pill-danger'">
-                  {{ payment.status }}
-                </span>
-              </div>
-              <div class="mt-1 text-[11px] text-slate-400">Ref: {{ payment.referenceNumber || '—' }}</div>
-            </div>
-          </div>
-
-          <div class="mt-4 flex items-center justify-between text-xs text-slate-400" *ngIf="filteredPayments().length">
-            <div>Page {{ paymentPage() + 1 }} of {{ paymentTotalPages() || 1 }}</div>
-            <div class="flex gap-2">
-              <button class="pos-secondary-button" (click)="previousPaymentPage()" [disabled]="paymentPage() === 0">Prev</button>
-              <button class="pos-secondary-button" (click)="nextPaymentPage()" [disabled]="paymentPage() + 1 >= paymentTotalPages()">Next</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="showRepaymentModal()" class="pos-modal" (click)="closeRepaymentModal()">
-        <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
-          <div class="flex items-center justify-between">
-            <div>
-              <div class="pos-label">Collect Repayment</div>
-              <div class="text-lg font-semibold text-slate-900">Customer payment</div>
-            </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeRepaymentModal()">Close</button>
-          </div>
-
-          <div class="mt-4 grid grid-cols-3 gap-2">
-            <button class="pos-secondary-button" [ngClass]="repaymentMode() === 'CREDIT' ? 'border-amber-300 bg-amber-50 text-amber-800' : ''" (click)="setRepaymentMode('CREDIT')">
-              Credit
-            </button>
-            <button class="pos-secondary-button" [ngClass]="repaymentMode() === 'PARTIAL' ? 'border-blue-300 bg-blue-50 text-blue-800' : ''" (click)="setRepaymentMode('PARTIAL')">
-              Partial
-            </button>
-            <button class="pos-secondary-button" [ngClass]="repaymentMode() === 'FULL' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : ''" (click)="setRepaymentMode('FULL')">
-              Full Paid
-            </button>
-          </div>
-
-          <div *ngIf="repaymentMode() === 'CREDIT'" class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            No payment collected. Tap "Open POS" to create a credit sale for this customer.
-          </div>
-
-          <div class="mt-4 grid gap-3">
-            <div>
-              <label class="pos-label">Amount (KHR)</label>
-              <input class="pos-input" type="number" placeholder="0" [ngModel]="repaymentForm().amount" (ngModelChange)="updateRepayment('amount', $event)" [disabled]="repaymentMode() === 'CREDIT'" />
-            </div>
-            <div>
-              <label class="pos-label">Payment Method</label>
-              <select class="pos-input" [ngModel]="repaymentForm().paymentMethod" (ngModelChange)="updateRepayment('paymentMethod', $event)">
-                <option [ngValue]="'CASH'">Cash</option>
-                <option [ngValue]="'MOBILE_WALLET'">Mobile Wallet</option>
-                <option [ngValue]="'BANK_TRANSFER'">Bank Transfer</option>
-                <option [ngValue]="'DEBIT_CARD'">Debit Card</option>
-                <option [ngValue]="'CREDIT_CARD'">Credit Card</option>
-              </select>
-            </div>
-            <div>
-              <label class="pos-label">Notes</label>
-              <textarea class="pos-input min-h-[80px]" placeholder="Optional notes" [ngModel]="repaymentForm().notes" (ngModelChange)="updateRepayment('notes', $event)"></textarea>
-            </div>
-          </div>
-
-          <div class="mt-6 flex justify-end gap-2">
-            <button class="pos-secondary-button" (click)="closeRepaymentModal()">Cancel</button>
-            <button *ngIf="repaymentMode() === 'CREDIT'" class="pos-secondary-button" (click)="openPosCredit()">Open POS</button>
-            <button class="pos-button" (click)="submitRepayment()" [disabled]="repaymentLoading() || repaymentMode() === 'CREDIT'">Collect</button>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="showRefundModal()" class="pos-modal" (click)="closeRefundModal()">
-        <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
-          <div class="flex items-center justify-between">
-            <div>
-              <div class="pos-label">Refund Sale</div>
-              <div class="text-lg font-semibold text-slate-900">Refund payment</div>
-            </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeRefundModal()">Close</button>
-          </div>
-
-          <div class="mt-4 grid gap-3">
-            <div>
-              <label class="pos-label">Amount (KHR)</label>
-              <input class="pos-input" type="number" placeholder="0" [ngModel]="refundForm().amount" (ngModelChange)="updateRefund('amount', $event)" />
-            </div>
-            <div>
-              <label class="pos-label">Method</label>
-              <select class="pos-input" [ngModel]="refundForm().method" (ngModelChange)="updateRefund('method', $event)">
-                <option [ngValue]="'CASH'">Cash</option>
-                <option [ngValue]="'MOBILE_WALLET'">Mobile Wallet</option>
-                <option [ngValue]="'BANK_TRANSFER'">Bank Transfer</option>
-                <option [ngValue]="'DEBIT_CARD'">Debit Card</option>
-                <option [ngValue]="'CREDIT_CARD'">Credit Card</option>
-              </select>
-            </div>
-            <div>
-              <label class="pos-label">Reason</label>
-              <textarea class="pos-input min-h-[80px]" placeholder="Optional reason" [ngModel]="refundForm().reason" (ngModelChange)="updateRefund('reason', $event)"></textarea>
-            </div>
-          </div>
-
-          <div class="mt-6 flex justify-end gap-2">
-            <button class="pos-secondary-button" (click)="closeRefundModal()">Cancel</button>
-            <button class="pos-button" (click)="submitRefund()" [disabled]="refundLoading()">Refund</button>
-          </div>
-        </div>
-      </div>
-
-      <div *ngIf="showReceiptModal()" class="pos-modal" (click)="closeReceiptModal()">
-        <div class="pos-modal-card max-w-2xl" (click)="$event.stopPropagation()">
-          <div class="flex items-center justify-between">
-            <div>
-              <div class="pos-label">Receipt</div>
-              <div class="text-lg font-semibold text-slate-900">Sale #{{ receiptData()?.saleId || '—' }}</div>
-            </div>
-            <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeReceiptModal()">Close</button>
-          </div>
-
-          <div *ngIf="receiptLoading()" class="mt-4 text-sm text-slate-500">Loading receipt...</div>
-
-          <div *ngIf="!receiptLoading() && receiptData()" class="mt-4 grid gap-3">
-            <div class="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
-              <div class="font-semibold text-slate-900">{{ receiptData()?.businessName }}</div>
-              <div>{{ receiptData()?.address }}</div>
-              <div>{{ receiptData()?.phone }}</div>
-              <div class="mt-2">Date: {{ formatDate(receiptData()?.createdAt) }}</div>
-            </div>
-
-            <div class="rounded-xl border border-slate-200 bg-white">
-              <div class="grid grid-cols-[1.4fr_0.4fr_0.6fr_0.6fr] gap-2 border-b border-slate-200 px-4 py-2 text-[11px] font-semibold uppercase text-slate-500">
-                <div>Item</div>
-                <div>Qty</div>
-                <div>Price</div>
-                <div>Total</div>
-              </div>
-              <div class="max-h-64 overflow-y-auto">
-                <div *ngFor="let line of receiptData()?.lines" class="grid grid-cols-[1.4fr_0.4fr_0.6fr_0.6fr] gap-2 px-4 py-2 text-xs text-slate-700">
-                  <div>{{ line.nameKm || line.nameEn }}</div>
-                  <div>{{ line.qty }}</div>
-                  <div>៛ {{ formatMoney(line.unitPrice) }}</div>
-                  <div>៛ {{ formatMoney(line.lineTotal) }}</div>
+                <div class="mt-1 text-[11px] text-slate-400">
+                  Ref: {{ payment.referenceNumber || '—' }}
                 </div>
               </div>
-            </div>
+            }
+          </div>
 
-            <div class="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-700">
-              <div class="flex items-center justify-between"><span>Subtotal</span><span>៛ {{ formatMoney(receiptData()?.subtotal) }}</span></div>
-              <div class="flex items-center justify-between"><span>Tax</span><span>៛ {{ formatMoney(receiptData()?.taxAmount) }}</span></div>
-              <div class="flex items-center justify-between"><span>Discount</span><span>៛ {{ formatMoney(receiptData()?.discountAmount) }}</span></div>
-              <div class="mt-2 flex items-center justify-between text-sm font-semibold"><span>Total</span><span>៛ {{ formatMoney(receiptData()?.total) }}</span></div>
+          @if (filteredPayments().length) {
+            <div class="mt-4 flex items-center justify-between text-xs text-slate-400">
+              <div>Page {{ paymentPage() + 1 }} of {{ paymentTotalPages() || 1 }}</div>
+              <div class="flex gap-2">
+                <button
+                  class="pos-secondary-button"
+                  (click)="previousPaymentPage()"
+                  [disabled]="paymentPage() === 0"
+                >
+                  Prev
+                </button>
+                <button
+                  class="pos-secondary-button"
+                  (click)="nextPaymentPage()"
+                  [disabled]="paymentPage() + 1 >= paymentTotalPages()"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      @if (showRepaymentModal()) {
+        <div class="pos-modal" (click)="closeRepaymentModal()">
+          <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="pos-label">Collect Repayment</div>
+                <div class="text-lg font-semibold text-slate-900">Customer payment</div>
+              </div>
+              <button
+                class="pos-secondary-button min-h-0 px-3 py-2"
+                (click)="closeRepaymentModal()"
+              >
+                Close
+              </button>
+            </div>
+            <div class="mt-4 grid grid-cols-3 gap-2">
+              <button
+                class="pos-secondary-button"
+                [ngClass]="
+                  repaymentMode() === 'CREDIT' ? 'border-amber-300 bg-amber-50 text-amber-800' : ''
+                "
+                (click)="setRepaymentMode('CREDIT')"
+              >
+                Credit
+              </button>
+              <button
+                class="pos-secondary-button"
+                [ngClass]="
+                  repaymentMode() === 'PARTIAL' ? 'border-blue-300 bg-blue-50 text-blue-800' : ''
+                "
+                (click)="setRepaymentMode('PARTIAL')"
+              >
+                Partial
+              </button>
+              <button
+                class="pos-secondary-button"
+                [ngClass]="
+                  repaymentMode() === 'FULL'
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                    : ''
+                "
+                (click)="setRepaymentMode('FULL')"
+              >
+                Full Paid
+              </button>
+            </div>
+            @if (repaymentMode() === 'CREDIT') {
+              <div
+                class="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+              >
+                No payment collected. Tap "Open POS" to create a credit sale for this customer.
+              </div>
+            }
+            <div class="mt-4 grid gap-3">
+              <div>
+                <label class="pos-label">Amount (KHR)</label>
+                <input
+                  class="pos-input"
+                  type="number"
+                  placeholder="0"
+                  [ngModel]="repaymentForm().amount"
+                  (ngModelChange)="updateRepayment('amount', $event)"
+                  [disabled]="repaymentMode() === 'CREDIT'"
+                />
+              </div>
+              <div>
+                <label class="pos-label">Payment Method</label>
+                <select
+                  class="pos-input"
+                  [ngModel]="repaymentForm().paymentMethod"
+                  (ngModelChange)="updateRepayment('paymentMethod', $event)"
+                >
+                  <option [ngValue]="'CASH'">Cash</option>
+                  <option [ngValue]="'MOBILE_WALLET'">Mobile Wallet</option>
+                  <option [ngValue]="'BANK_TRANSFER'">Bank Transfer</option>
+                  <option [ngValue]="'DEBIT_CARD'">Debit Card</option>
+                  <option [ngValue]="'CREDIT_CARD'">Credit Card</option>
+                </select>
+              </div>
+              <div>
+                <label class="pos-label">Notes</label>
+                <textarea
+                  class="pos-input min-h-[80px]"
+                  placeholder="Optional notes"
+                  [ngModel]="repaymentForm().notes"
+                  (ngModelChange)="updateRepayment('notes', $event)"
+                ></textarea>
+              </div>
+            </div>
+            <div class="mt-6 flex justify-end gap-2">
+              <button class="pos-secondary-button" (click)="closeRepaymentModal()">Cancel</button>
+              @if (repaymentMode() === 'CREDIT') {
+                <button class="pos-secondary-button" (click)="openPosCredit()">Open POS</button>
+              }
+              <button
+                class="pos-button"
+                (click)="submitRepayment()"
+                [disabled]="repaymentLoading() || repaymentMode() === 'CREDIT'"
+              >
+                Collect
+              </button>
             </div>
           </div>
         </div>
-      </div>
+      }
+
+      @if (showRefundModal()) {
+        <div class="pos-modal" (click)="closeRefundModal()">
+          <div class="pos-modal-card max-w-lg" (click)="$event.stopPropagation()">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="pos-label">Refund Sale</div>
+                <div class="text-lg font-semibold text-slate-900">Refund payment</div>
+              </div>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeRefundModal()">
+                Close
+              </button>
+            </div>
+            <div class="mt-4 grid gap-3">
+              <div>
+                <label class="pos-label">Amount (KHR)</label>
+                <input
+                  class="pos-input"
+                  type="number"
+                  placeholder="0"
+                  [ngModel]="refundForm().amount"
+                  (ngModelChange)="updateRefund('amount', $event)"
+                />
+              </div>
+              <div>
+                <label class="pos-label">Method</label>
+                <select
+                  class="pos-input"
+                  [ngModel]="refundForm().method"
+                  (ngModelChange)="updateRefund('method', $event)"
+                >
+                  <option [ngValue]="'CASH'">Cash</option>
+                  <option [ngValue]="'MOBILE_WALLET'">Mobile Wallet</option>
+                  <option [ngValue]="'BANK_TRANSFER'">Bank Transfer</option>
+                  <option [ngValue]="'DEBIT_CARD'">Debit Card</option>
+                  <option [ngValue]="'CREDIT_CARD'">Credit Card</option>
+                </select>
+              </div>
+              <div>
+                <label class="pos-label">Reason</label>
+                <textarea
+                  class="pos-input min-h-[80px]"
+                  placeholder="Optional reason"
+                  [ngModel]="refundForm().reason"
+                  (ngModelChange)="updateRefund('reason', $event)"
+                ></textarea>
+              </div>
+            </div>
+            <div class="mt-6 flex justify-end gap-2">
+              <button class="pos-secondary-button" (click)="closeRefundModal()">Cancel</button>
+              <button class="pos-button" (click)="submitRefund()" [disabled]="refundLoading()">
+                Refund
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
+      @if (showReceiptModal()) {
+        <div class="pos-modal" (click)="closeReceiptModal()">
+          <div class="pos-modal-card max-w-2xl" (click)="$event.stopPropagation()">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="pos-label">Receipt</div>
+                <div class="text-lg font-semibold text-slate-900">
+                  Sale #{{ receiptData()?.saleId || '—' }}
+                </div>
+              </div>
+              <button class="pos-secondary-button min-h-0 px-3 py-2" (click)="closeReceiptModal()">
+                Close
+              </button>
+            </div>
+            @if (receiptLoading()) {
+              <div class="mt-4 text-sm text-slate-500">Loading receipt...</div>
+            }
+            @if (!receiptLoading() && receiptData()) {
+              <div class="mt-4 grid gap-3">
+                <div class="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
+                  <div class="font-semibold text-slate-900">{{ receiptData()?.businessName }}</div>
+                  <div>{{ receiptData()?.address }}</div>
+                  <div>{{ receiptData()?.phone }}</div>
+                  <div class="mt-2">Date: {{ formatDate(receiptData()?.createdAt) }}</div>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-white">
+                  <div
+                    class="grid grid-cols-[1.4fr_0.4fr_0.6fr_0.6fr] gap-2 border-b border-slate-200 px-4 py-2 text-[11px] font-semibold uppercase text-slate-500"
+                  >
+                    <div>Item</div>
+                    <div>Qty</div>
+                    <div>Price</div>
+                    <div>Total</div>
+                  </div>
+                  <div class="max-h-64 overflow-y-auto">
+                    @for (line of receiptData()?.lines; track line) {
+                      <div
+                        class="grid grid-cols-[1.4fr_0.4fr_0.6fr_0.6fr] gap-2 px-4 py-2 text-xs text-slate-700"
+                      >
+                        <div>{{ line.nameKm || line.nameEn }}</div>
+                        <div>{{ line.qty }}</div>
+                        <div>៛ {{ formatMoney(line.unitPrice) }}</div>
+                        <div>៛ {{ formatMoney(line.lineTotal) }}</div>
+                      </div>
+                    }
+                  </div>
+                </div>
+                <div class="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-700">
+                  <div class="flex items-center justify-between">
+                    <span>Subtotal</span><span>៛ {{ formatMoney(receiptData()?.subtotal) }}</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span>Tax</span><span>៛ {{ formatMoney(receiptData()?.taxAmount) }}</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span>Discount</span
+                    ><span>៛ {{ formatMoney(receiptData()?.discountAmount) }}</span>
+                  </div>
+                  <div class="mt-2 flex items-center justify-between text-sm font-semibold">
+                    <span>Total</span><span>៛ {{ formatMoney(receiptData()?.total) }}</span>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      }
     </div>
-  `
+  `,
 })
 export class CustomerDetailPageComponent {
   private api = inject(ApiService);
@@ -336,7 +542,10 @@ export class CustomerDetailPageComponent {
   customer = signal<any | null>(null);
   invoices = signal<any[]>([]);
   payments = signal<any[]>([]);
-  invoiceSettings = signal<any>({ defaultInvoiceFormat: 'STANDARD', defaultReceiptFormat: 'THERMAL' });
+  invoiceSettings = signal<any>({
+    defaultInvoiceFormat: 'STANDARD',
+    defaultReceiptFormat: 'THERMAL',
+  });
 
   invoiceQuery = signal('');
   paymentQuery = signal('');
@@ -350,7 +559,13 @@ export class CustomerDetailPageComponent {
   showReceiptModal = signal(false);
   actionMenuOpen = signal<number | null>(null);
   repaymentMode = signal<'CREDIT' | 'PARTIAL' | 'FULL'>('PARTIAL');
-  repaymentForm = signal<RepaymentForm>({ amount: 0, paymentMethod: 'CASH', notes: '', saleId: null, maxAmount: null });
+  repaymentForm = signal<RepaymentForm>({
+    amount: 0,
+    paymentMethod: 'CASH',
+    notes: '',
+    saleId: null,
+    maxAmount: null,
+  });
   refundForm = signal({ saleId: 0, amount: 0, maxAmount: 0, method: 'CASH', reason: '' });
   receiptLoading = signal(false);
   receiptData = signal<any | null>(null);
@@ -375,11 +590,17 @@ export class CustomerDetailPageComponent {
     const query = this.invoiceQuery().trim().toLowerCase();
     const list = this.invoices();
     const filtered = query
-      ? list.filter((sale) => {
-      return String(sale.saleId || '').includes(query)
-        || String(sale.status || '').toLowerCase().includes(query)
-        || String(sale.createdAt || '').toLowerCase().includes(query);
-      })
+      ? list.filter(sale => {
+          return (
+            String(sale.saleId || '').includes(query) ||
+            String(sale.status || '')
+              .toLowerCase()
+              .includes(query) ||
+            String(sale.createdAt || '')
+              .toLowerCase()
+              .includes(query)
+          );
+        })
       : list;
     return [...filtered].sort((a, b) => {
       const aTime = Date.parse(a.createdAt || '') || 0;
@@ -388,7 +609,9 @@ export class CustomerDetailPageComponent {
     });
   });
 
-  invoiceTotalPages = computed(() => Math.ceil(this.filteredInvoices().length / this.invoicePageSize));
+  invoiceTotalPages = computed(() =>
+    Math.ceil(this.filteredInvoices().length / this.invoicePageSize)
+  );
   pagedInvoices = computed(() => {
     const start = this.invoicePage() * this.invoicePageSize;
     return this.filteredInvoices().slice(start, start + this.invoicePageSize);
@@ -398,12 +621,22 @@ export class CustomerDetailPageComponent {
     const query = this.paymentQuery().trim().toLowerCase();
     const list = this.payments();
     const filtered = query
-      ? list.filter((payment) => {
-      return String(payment.paymentMethod || '').toLowerCase().includes(query)
-        || String(payment.status || '').toLowerCase().includes(query)
-        || String(payment.referenceNumber || '').toLowerCase().includes(query)
-        || String(payment.createdAt || '').toLowerCase().includes(query);
-      })
+      ? list.filter(payment => {
+          return (
+            String(payment.paymentMethod || '')
+              .toLowerCase()
+              .includes(query) ||
+            String(payment.status || '')
+              .toLowerCase()
+              .includes(query) ||
+            String(payment.referenceNumber || '')
+              .toLowerCase()
+              .includes(query) ||
+            String(payment.createdAt || '')
+              .toLowerCase()
+              .includes(query)
+          );
+        })
       : list;
     return [...filtered].sort((a, b) => {
       const aTime = Date.parse(a.createdAt || '') || 0;
@@ -412,7 +645,9 @@ export class CustomerDetailPageComponent {
     });
   });
 
-  paymentTotalPages = computed(() => Math.ceil(this.filteredPayments().length / this.paymentPageSize));
+  paymentTotalPages = computed(() =>
+    Math.ceil(this.filteredPayments().length / this.paymentPageSize)
+  );
   pagedPayments = computed(() => {
     const start = this.paymentPage() * this.paymentPageSize;
     return this.filteredPayments().slice(start, start + this.paymentPageSize);
@@ -425,9 +660,9 @@ export class CustomerDetailPageComponent {
 
   loadInvoiceSettings() {
     this.api.get<any>('/api/settings/invoice').subscribe({
-      next: (res) => {
+      next: res => {
         if (res) this.invoiceSettings.set(res);
-      }
+      },
     });
   }
 
@@ -438,22 +673,22 @@ export class CustomerDetailPageComponent {
       return;
     }
     this.api.get<any>(`/api/customers/${id}`).subscribe({
-      next: (res) => this.customer.set(res),
-      error: (err) => this.toast.error(err.error?.message || 'Failed to load customer')
+      next: res => this.customer.set(res),
+      error: err => this.toast.error(err.error?.message || 'Failed to load customer'),
     });
     this.api.get<any[]>(`/api/customers/${id}/history`).subscribe({
-      next: (res) => {
+      next: res => {
         this.invoices.set(res || []);
         this.invoicePage.set(0);
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to load invoices')
+      error: err => this.toast.error(err.error?.message || 'Failed to load invoices'),
     });
     this.api.get<any>(`/api/payments/customer/${id}`).subscribe({
-      next: (res) => {
+      next: res => {
         this.payments.set(res?.payments || []);
         this.paymentPage.set(0);
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to load payments')
+      error: err => this.toast.error(err.error?.message || 'Failed to load payments'),
     });
   }
 
@@ -506,7 +741,7 @@ export class CustomerDetailPageComponent {
     }
     popup.document.title = 'Loading invoice...';
     this.api.getBlob(url).subscribe({
-      next: (blob) => {
+      next: blob => {
         const blobUrl = window.URL.createObjectURL(blob);
         popup.location.href = blobUrl;
         setTimeout(() => window.URL.revokeObjectURL(blobUrl), 10000);
@@ -514,7 +749,7 @@ export class CustomerDetailPageComponent {
       error: () => {
         popup.close();
         this.toast.error('Failed to open invoice PDF');
-      }
+      },
     });
     this.actionMenuOpen.set(null);
   }
@@ -546,14 +781,20 @@ export class CustomerDetailPageComponent {
         this.toast.success('Sale voided');
         this.reload();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to void sale')
+      error: err => this.toast.error(err.error?.message || 'Failed to void sale'),
     });
     this.actionMenuOpen.set(null);
   }
 
   openRefundModal(sale: any) {
     const maxAmount = Number(sale.paidAmount || 0);
-    this.refundForm.set({ saleId: sale.saleId || sale.id, amount: maxAmount, maxAmount, method: 'CASH', reason: '' });
+    this.refundForm.set({
+      saleId: sale.saleId || sale.id,
+      amount: maxAmount,
+      maxAmount,
+      method: 'CASH',
+      reason: '',
+    });
     this.showRefundModal.set(true);
     this.actionMenuOpen.set(null);
   }
@@ -581,19 +822,21 @@ export class CustomerDetailPageComponent {
       return;
     }
     this.refundLoading.set(true);
-    this.api.post(`/api/pos/sales/${payload.saleId}/refund`, {
-      amount: Number(payload.amount),
-      method: payload.method,
-      reason: payload.reason
-    }).subscribe({
-      next: () => {
-        this.toast.success('Refund processed');
-        this.showRefundModal.set(false);
-        this.reload();
-      },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to refund sale'),
-      complete: () => this.refundLoading.set(false)
-    });
+    this.api
+      .post(`/api/pos/sales/${payload.saleId}/refund`, {
+        amount: Number(payload.amount),
+        method: payload.method,
+        reason: payload.reason,
+      })
+      .subscribe({
+        next: () => {
+          this.toast.success('Refund processed');
+          this.showRefundModal.set(false);
+          this.reload();
+        },
+        error: err => this.toast.error(err.error?.message || 'Failed to refund sale'),
+        complete: () => this.refundLoading.set(false),
+      });
   }
 
   saleStatusClass(status: string): string {
@@ -622,12 +865,18 @@ export class CustomerDetailPageComponent {
         this.toast.success('Customer deleted');
         this.router.navigate(['/customers']);
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to delete customer')
+      error: err => this.toast.error(err.error?.message || 'Failed to delete customer'),
     });
   }
 
   openRepaymentModal() {
-    this.repaymentForm.set({ amount: 0, paymentMethod: 'CASH', notes: '', saleId: null, maxAmount: null });
+    this.repaymentForm.set({
+      amount: 0,
+      paymentMethod: 'CASH',
+      notes: '',
+      saleId: null,
+      maxAmount: null,
+    });
     this.repaymentMode.set('PARTIAL');
     this.showRepaymentModal.set(true);
   }
@@ -645,9 +894,9 @@ export class CustomerDetailPageComponent {
     this.showReceiptModal.set(true);
     this.receiptLoading.set(true);
     this.api.get<any>(`/api/pos/sales/${saleId}/receipt`).subscribe({
-      next: (res) => this.receiptData.set(res),
-      error: (err) => this.toast.error(err.error?.message || 'Failed to load receipt'),
-      complete: () => this.receiptLoading.set(false)
+      next: res => this.receiptData.set(res),
+      error: err => this.toast.error(err.error?.message || 'Failed to load receipt'),
+      complete: () => this.receiptLoading.set(false),
     });
   }
 
@@ -663,7 +912,7 @@ export class CustomerDetailPageComponent {
       paymentMethod: 'CASH',
       notes: `Repayment for Sale #${sale.saleId}`,
       saleId: sale.saleId || sale.id,
-      maxAmount: Math.max(0, amount)
+      maxAmount: Math.max(0, amount),
     });
     this.repaymentMode.set('FULL');
     this.showRepaymentModal.set(true);
@@ -704,7 +953,11 @@ export class CustomerDetailPageComponent {
       this.toast.error('Enter repayment amount');
       return;
     }
-    if (payload.saleId && payload.maxAmount != null && Number(payload.amount) > Number(payload.maxAmount)) {
+    if (
+      payload.saleId &&
+      payload.maxAmount != null &&
+      Number(payload.amount) > Number(payload.maxAmount)
+    ) {
       this.toast.error('Repayment exceeds remaining balance');
       return;
     }
@@ -712,7 +965,7 @@ export class CustomerDetailPageComponent {
     const request = {
       amount: Number(payload.amount),
       method: payload.paymentMethod,
-      notes: payload.notes
+      notes: payload.notes,
     };
     const endpoint = payload.saleId
       ? `/api/pos/sales/${payload.saleId}/repayments`
@@ -726,8 +979,8 @@ export class CustomerDetailPageComponent {
         this.showRepaymentModal.set(false);
         this.reload();
       },
-      error: (err) => this.toast.error(err.error?.message || 'Failed to record repayment'),
-      complete: () => this.repaymentLoading.set(false)
+      error: err => this.toast.error(err.error?.message || 'Failed to record repayment'),
+      complete: () => this.repaymentLoading.set(false),
     });
   }
 

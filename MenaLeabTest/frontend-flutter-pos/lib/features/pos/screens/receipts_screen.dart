@@ -188,7 +188,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     // The store the app works in changed (the owner's top-bar switcher, or the device moved to another register): the list on screen
     // and the receipt open beside it belong to the previous store - drop the receipt and read the list again for the new one.
     ref.listen<int?>(activeStoreIdProvider, (previous, next) {
-      if (previous == null || next == null || previous == next || !mounted) return;
+      if (previous == null || next == null || previous == next || !mounted)
+        return;
       ref.read(receiptProvider.notifier).clearSelection();
       _refresh();
     });
@@ -211,7 +212,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             tooltip: context.l10n.receiptsScreenPrintAllTooltip,
             onPressed: displaySales.isEmpty || _printAllRunning
                 ? null
-                : () => _printAllReceipts(displaySales.where((s) => _mayReprint(s.createdAt)).toList()),
+                : () => _printAllReceipts(displaySales
+                    .where((s) => _mayReprint(s.createdAt))
+                    .toList()),
           ),
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -219,15 +222,19 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
           ),
         ],
       ),
-      body: Column(children: [const CurrentStoreLine(), Expanded(child: Column(
-        children: [
-          _buildSearchAndToggle(state),
-          _buildViewModeToggle(state),
-          _buildStatusFilterChips(state),
-          _buildErrorAndCount(state, displaySales),
-          Expanded(child: _buildReceiptListOrDetail(state, displaySales)),
-        ],
-      ))]),
+      body: Column(children: [
+        const CurrentStoreLine(),
+        Expanded(
+            child: Column(
+          children: [
+            _buildSearchAndToggle(state),
+            _buildViewModeToggle(state),
+            _buildStatusFilterChips(state),
+            _buildErrorAndCount(state, displaySales),
+            Expanded(child: _buildReceiptListOrDetail(state, displaySales)),
+          ],
+        ))
+      ]),
     );
   }
 
@@ -247,7 +254,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   Future<void> _loadShiftList() {
     final notifier = ref.read(receiptProvider.notifier);
     if (_viewingOtherStore) {
-      return notifier.loadOpenShiftSalesOfStore(ref.read(activeStoreIdProvider)!);
+      return notifier
+          .loadOpenShiftSalesOfStore(ref.read(activeStoreIdProvider)!);
     }
     return notifier.loadActiveShiftSales(paged: true);
   }
@@ -255,8 +263,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   /// May the user print / save / e-mail a receipt created at [createdAt]? A user without the reprint-any right (POS_RECEIPTS_REPRINT_ANY)
   /// is limited to the current shift and today - the server refuses an older one, so the button is not offered (it has no
   /// approval path). The "Shift" list is the open shift's own sales; the "All" list and a date filter can reach older receipts.
-  bool _mayReprint(String? createdAt) => PosAccess.canReprint(ref.read(currentUserProvider), createdAt,
-      inActiveShift: !_showAllSales && _filterDate == null);
+  bool _mayReprint(String? createdAt) =>
+      PosAccess.canReprint(ref.read(currentUserProvider), createdAt,
+          inActiveShift: !_showAllSales && _filterDate == null);
 
   // ─────────────────────────────────────────────
   // PRINT ONE — reuses PrintService.printReceipt(context, saleId)
@@ -277,8 +286,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
             .buildOfflineReceiptResponse(sale.id);
         if (!mounted) return;
         if (offlineReceipt == null) {
-          messenger.showSnackBar(
-              SnackBar(content: Text(l10n.receiptsScreenLoadReceiptFailed(label))));
+          messenger.showSnackBar(SnackBar(
+              content: Text(l10n.receiptsScreenLoadReceiptFailed(label))));
           return;
         }
         final vm = ReceiptViewModel.fromReceiptResponse(
@@ -287,12 +296,13 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
           l10n,
           localKhrUsdRate: ref.read(khrUsdExchangeRateProvider),
         );
-        final result = await ref.read(printServiceProvider).printReceiptViewModel(
-              context,
-              vm,
-              jobName: offlineReceipt.saleNumber ?? 'offline_receipt',
-              scaleOffset: ref.read(printFontScaleOffsetProvider),
-            );
+        final result =
+            await ref.read(printServiceProvider).printReceiptViewModel(
+                  context,
+                  vm,
+                  jobName: offlineReceipt.saleNumber ?? 'offline_receipt',
+                  scaleOffset: ref.read(printFontScaleOffsetProvider),
+                );
         if (!result.success && mounted) {
           messenger.showSnackBar(SnackBar(
               content: Text(result.failureText(
@@ -473,6 +483,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       businessTaxIdLine: company?['taxIdLine'] as String?,
       businessPhone: company?['phone'] as String?,
       website: company?['website'] as String?,
+      wifiName: company?['wifiName'] as String?,
+      wifiPassword: company?['wifiPassword'] as String?,
       tableNumber: bill.tableNumber,
       // A table-session bill is always a dine-in order.
       orderMode: OrderMode.dineIn,
@@ -1373,22 +1385,22 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               ),
               const SizedBox(width: 4),
               if (_mayReprint(sale.createdAt))
-              _printingIds.contains(sale.id)
-                  ? const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                _printingIds.contains(sale.id)
+                    ? const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : IconButton(
+                        icon: const Icon(Icons.print_outlined, size: 18),
+                        tooltip: context.l10n.receiptsScreenPrintReceipt,
+                        color: Colors.grey[500],
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _printOne(sale),
                       ),
-                    )
-                  : IconButton(
-                      icon: const Icon(Icons.print_outlined, size: 18),
-                      tooltip: context.l10n.receiptsScreenPrintReceipt,
-                      color: Colors.grey[500],
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _printOne(sale),
-                    ),
               Icon(Icons.chevron_right, size: 18, color: Colors.grey[400]),
             ],
           ),
@@ -1515,22 +1527,22 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               ),
               const SizedBox(width: 4),
               if (_mayReprint(bill.latestCreatedAt))
-              _printingBillNumbers.contains(bill.billNumber)
-                  ? const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                _printingBillNumbers.contains(bill.billNumber)
+                    ? const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : IconButton(
+                        icon: const Icon(Icons.print_outlined, size: 18),
+                        tooltip: context.l10n.receiptsScreenPrintReceipt,
+                        color: Colors.grey[500],
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _printOneBill(bill),
                       ),
-                    )
-                  : IconButton(
-                      icon: const Icon(Icons.print_outlined, size: 18),
-                      tooltip: context.l10n.receiptsScreenPrintReceipt,
-                      color: Colors.grey[500],
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _printOneBill(bill),
-                    ),
               Icon(Icons.chevron_right, size: 18, color: Colors.grey[400]),
             ],
           ),
@@ -1658,22 +1670,22 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               ),
               const SizedBox(width: 4),
               if (_mayReprint(bill.latestCreatedAt))
-              _printingCombinedBillNumbers.contains(bill.combinedBillNumber)
-                  ? const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                _printingCombinedBillNumbers.contains(bill.combinedBillNumber)
+                    ? const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    : IconButton(
+                        icon: const Icon(Icons.print_outlined, size: 18),
+                        tooltip: context.l10n.receiptsScreenPrintReceipt,
+                        color: Colors.grey[500],
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => _printOneCombinedBill(bill),
                       ),
-                    )
-                  : IconButton(
-                      icon: const Icon(Icons.print_outlined, size: 18),
-                      tooltip: context.l10n.receiptsScreenPrintReceipt,
-                      color: Colors.grey[500],
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => _printOneCombinedBill(bill),
-                    ),
               Icon(Icons.chevron_right, size: 18, color: Colors.grey[400]),
             ],
           ),
@@ -1766,7 +1778,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 ),
                 Text(
                   context.l10n.receiptVoidedDetail(
-                      formatReceiptDate(parseBackendTimestamp(receipt.voidedAt) ?? DateTime.now()),
+                      formatReceiptDate(
+                          parseBackendTimestamp(receipt.voidedAt) ??
+                              DateTime.now()),
                       receipt.voidReason ?? '-'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 12),
@@ -1823,7 +1837,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                       ref.watch(connectivityStatusProvider).online &&
                       receipt.status == 'CREDIT' &&
                       (receipt.remainingBalance ?? 0) > 0 &&
-                      CustomersAccess.canCollect(ref.watch(currentUserProvider)))
+                      CustomersAccess.canCollect(
+                          ref.watch(currentUserProvider)))
                     TextButton.icon(
                       key: const ValueKey('receipt-record-payment'),
                       onPressed: () => _recordCreditPayment(receipt),
@@ -1852,73 +1867,77 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                     ),
                   // print / save PDF / e-mail are all reprints: the server limits them to the current shift or today without the reprint-any right
                   if (_mayReprint(receipt.createdAt))
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.more_horiz, color: Colors.grey),
-                    onSelected: (value) async {
-                      if (value == 'print') {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final PrintOutcome result;
-                        if (receipt.saleId < 0) {
-                          final l10n = context.l10n;
-                          final vm = ReceiptViewModel.fromReceiptResponse(
-                            receipt,
-                            ref.read(appLanguageProvider),
-                            l10n,
-                            localKhrUsdRate: ref.read(khrUsdExchangeRateProvider),
-                          );
-                          result = await ref
-                              .read(printServiceProvider)
-                              .printReceiptViewModel(
-                                context,
-                                vm,
-                                jobName: receipt.saleNumber ?? 'offline_receipt',
-                                scaleOffset:
-                                    ref.read(printFontScaleOffsetProvider),
-                              );
-                        } else {
-                          result = await ref
-                              .read(printServiceProvider)
-                              .printReceipt(context, receipt.saleId);
+                    PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_horiz, color: Colors.grey),
+                      onSelected: (value) async {
+                        if (value == 'print') {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final PrintOutcome result;
+                          if (receipt.saleId < 0) {
+                            final l10n = context.l10n;
+                            final vm = ReceiptViewModel.fromReceiptResponse(
+                              receipt,
+                              ref.read(appLanguageProvider),
+                              l10n,
+                              localKhrUsdRate:
+                                  ref.read(khrUsdExchangeRateProvider),
+                            );
+                            result = await ref
+                                .read(printServiceProvider)
+                                .printReceiptViewModel(
+                                  context,
+                                  vm,
+                                  jobName:
+                                      receipt.saleNumber ?? 'offline_receipt',
+                                  scaleOffset:
+                                      ref.read(printFontScaleOffsetProvider),
+                                );
+                          } else {
+                            result = await ref
+                                .read(printServiceProvider)
+                                .printReceipt(context, receipt.saleId);
+                          }
+                          if (!result.success && mounted) {
+                            messenger.showSnackBar(SnackBar(
+                                content: Text(result.failureText(
+                                    context.l10n,
+                                    context.l10n
+                                        .receiptsScreenPrintReceiptFailed))));
+                          }
+                        } else if (value == 'savePdf') {
+                          await _savePdf(receipt);
+                        } else if (value == 'email' && receipt.saleId > 0) {
+                          _showEmailDialog(context, receipt);
                         }
-                        if (!result.success && mounted) {
-                          messenger.showSnackBar(SnackBar(
-                              content: Text(result.failureText(context.l10n,
-                                  context.l10n.receiptsScreenPrintReceiptFailed))));
-                        }
-                      } else if (value == 'savePdf') {
-                        await _savePdf(receipt);
-                      } else if (value == 'email' && receipt.saleId > 0) {
-                        _showEmailDialog(context, receipt);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                          value: 'print',
-                          child: ListTile(
-                              leading: const Icon(Icons.print, size: 20),
-                              title:
-                                  Text(context.l10n.receiptsScreenPrintReceipt),
-                              dense: true,
-                              contentPadding: EdgeInsets.zero)),
-                      PopupMenuItem(
-                          value: 'savePdf',
-                          child: ListTile(
-                              leading:
-                                  const Icon(Icons.picture_as_pdf, size: 20),
-                              title: Text(context.l10n.receiptsScreenSavePdf),
-                              dense: true,
-                              contentPadding: EdgeInsets.zero)),
-                      if (receipt.saleId > 0)
+                      },
+                      itemBuilder: (_) => [
                         PopupMenuItem(
-                          value: 'email',
-                          child: ListTile(
-                              leading: const Icon(Icons.email, size: 20),
-                              title:
-                                  Text(context.l10n.receiptsScreenSendByEmail),
-                              dense: true,
-                              contentPadding: EdgeInsets.zero)),
-                    ],
-                  ),
+                            value: 'print',
+                            child: ListTile(
+                                leading: const Icon(Icons.print, size: 20),
+                                title: Text(
+                                    context.l10n.receiptsScreenPrintReceipt),
+                                dense: true,
+                                contentPadding: EdgeInsets.zero)),
+                        PopupMenuItem(
+                            value: 'savePdf',
+                            child: ListTile(
+                                leading:
+                                    const Icon(Icons.picture_as_pdf, size: 20),
+                                title: Text(context.l10n.receiptsScreenSavePdf),
+                                dense: true,
+                                contentPadding: EdgeInsets.zero)),
+                        if (receipt.saleId > 0)
+                          PopupMenuItem(
+                              value: 'email',
+                              child: ListTile(
+                                  leading: const Icon(Icons.email, size: 20),
+                                  title: Text(
+                                      context.l10n.receiptsScreenSendByEmail),
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero)),
+                      ],
+                    ),
                 ],
               ),
             ],
@@ -2001,29 +2020,29 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                 ),
               ],
               if (_mayReprint(bill.paidAt ?? bill.creditedAt)) ...[
-              const SizedBox(height: 14),
-              Center(
-                child: OutlinedButton.icon(
-                  onPressed: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final result = await ref
-                        .read(printServiceProvider)
-                        .printReceiptViewModel(
-                          context,
-                          vm,
-                          jobName: bill.billNumber,
-                          scaleOffset: scaleOffset,
-                        );
-                    if (!result.success && mounted) {
-                      messenger.showSnackBar(SnackBar(
-                          content: Text(result.failureText(
-                              l10n, l10n.receiptsScreenPrintReceiptFailed))));
-                    }
-                  },
-                  icon: const Icon(Icons.print_outlined, size: 16),
-                  label: Text(l10n.receiptsScreenPrintReceipt),
+                const SizedBox(height: 14),
+                Center(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final result = await ref
+                          .read(printServiceProvider)
+                          .printReceiptViewModel(
+                            context,
+                            vm,
+                            jobName: bill.billNumber,
+                            scaleOffset: scaleOffset,
+                          );
+                      if (!result.success && mounted) {
+                        messenger.showSnackBar(SnackBar(
+                            content: Text(result.failureText(
+                                l10n, l10n.receiptsScreenPrintReceiptFailed))));
+                      }
+                    },
+                    icon: const Icon(Icons.print_outlined, size: 16),
+                    label: Text(l10n.receiptsScreenPrintReceipt),
+                  ),
                 ),
-              ),
               ],
             ],
           ),
@@ -2088,7 +2107,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               ),
               if (error != null) ...[
                 const SizedBox(height: 8),
-                Text(error!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+                Text(error!,
+                    style: const TextStyle(color: Colors.red, fontSize: 12)),
               ],
             ],
           ),
@@ -2104,7 +2124,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                   : () async {
                       final email = emailCtl.text.trim();
                       if (email.isEmpty || !email.contains('@')) {
-                        setDialogState(() => error = 'Please enter a valid email address.');
+                        setDialogState(() =>
+                            error = 'Please enter a valid email address.');
                         return;
                       }
                       setDialogState(() {
@@ -2112,7 +2133,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                         error = null;
                       });
                       try {
-                        await ref.read(apiServiceProvider).post<Map<String, dynamic>>(
+                        await ref
+                            .read(apiServiceProvider)
+                            .post<Map<String, dynamic>>(
                           '/api/pos/sales/${receipt.saleId}/email',
                           data: <String, String>{'email': email},
                         );
@@ -2121,7 +2144,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text(context.l10n.receiptsScreenReceiptSentTo(email)),
+                              content: Text(context.l10n
+                                  .receiptsScreenReceiptSentTo(email)),
                               backgroundColor: Colors.green,
                             ),
                           );
@@ -2135,7 +2159,10 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                       }
                     },
               child: sending
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2))
                   : Text(context.l10n.receiptsScreenSendButton),
             ),
           ],
@@ -2148,7 +2175,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
   /// AUDIT mode), and the server gives everything paid back and records who voided it, why and who approved.
   Future<void> _voidSale(ReceiptResponse receipt) async {
     final l10n = context.l10n;
-    final label = receipt.saleNumber ?? l10n.receiptsScreenRefundReceiptFallback(receipt.saleId.toString());
+    final label = receipt.saleNumber ??
+        l10n.receiptsScreenRefundReceiptFallback(receipt.saleId.toString());
     final reason = await askVoidReason(
       context,
       title: l10n.receiptsScreenVoidTitle,
@@ -2178,7 +2206,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
       _refresh();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.receiptsScreenVoidDone), backgroundColor: Colors.green),
+          SnackBar(
+              content: Text(l10n.receiptsScreenVoidDone),
+              backgroundColor: Colors.green),
         );
       }
     } on ApprovalCancelled {
@@ -2186,7 +2216,9 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(apiErrorText(context, e)), backgroundColor: PosTheme.errorRed),
+          SnackBar(
+              content: Text(apiErrorText(context, e)),
+              backgroundColor: PosTheme.errorRed),
         );
       }
     }
@@ -2211,14 +2243,16 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     };
     bool submitting = false;
     String? error;
-    final holdsRight = ApprovalRules.holdsRefundRight(ref.read(currentUserProvider));
+    final holdsRight =
+        ApprovalRules.holdsRefundRight(ref.read(currentUserProvider));
 
     showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          final parsedAmount = double.tryParse(amountCtl.text.trim()) ?? remaining;
+          final parsedAmount =
+              double.tryParse(amountCtl.text.trim()) ?? remaining;
           final effectiveAmount = parsedAmount > 0 ? parsedAmount : remaining;
           final needsToken = ApprovalRules.refundNeedsApproval(
             ref.read(currentUserProvider),
@@ -2229,7 +2263,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
           Future<void> submit() async {
             final amt = double.tryParse(amountCtl.text.trim());
             if (amt == null || amt <= 0 || amt > remaining + 0.0001) {
-              setDialogState(() => error = 'Enter a refund amount between 0 and ${formatAmount(remaining, cur)}.');
+              setDialogState(() => error =
+                  'Enter a refund amount between 0 and ${formatAmount(remaining, cur)}.');
               return;
             }
             setDialogState(() {
@@ -2312,7 +2347,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                     key: const ValueKey('refund-amount-input'),
                     controller: amountCtl,
                     enabled: !submitting,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
                     onChanged: (_) => setDialogState(() {}),
                     decoration: InputDecoration(
                       labelText: context.l10n.receiptAmount,
@@ -2330,12 +2366,14 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                       isDense: true,
                     ),
                     items: refundMethods.entries
-                        .map((e) => DropdownMenuItem<String>(value: e.key, child: Text(e.value)))
+                        .map((e) => DropdownMenuItem<String>(
+                            value: e.key, child: Text(e.value)))
                         .toList(),
                     onChanged: submitting
                         ? null
                         : (v) {
-                            if (v != null) setDialogState(() => selectedMethod = v);
+                            if (v != null)
+                              setDialogState(() => selectedMethod = v);
                           },
                   ),
                   const SizedBox(height: 10),
@@ -2403,7 +2441,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
     bool submitting = false;
     String? error;
     // Without VOID_SALE a manager approves through the shared dialog; a holder of the right types a manager's credentials here.
-    final needsToken = ApprovalRules.voidNeedsApproval(ref.read(currentUserProvider));
+    final needsToken =
+        ApprovalRules.voidNeedsApproval(ref.read(currentUserProvider));
 
     showDialog<void>(
       context: context,
@@ -2419,8 +2458,10 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
               await ApprovalCoordinator.run<SaleResponse>(
                 (tokens) => ref.read(saleServiceProvider).restoreSale(
                       receipt.saleId,
-                      managerEmail: needsToken ? null : managerEmailCtl.text.trim(),
-                      managerPassword: needsToken ? null : managerPasswordCtl.text,
+                      managerEmail:
+                          needsToken ? null : managerEmailCtl.text.trim(),
+                      managerPassword:
+                          needsToken ? null : managerPasswordCtl.text,
                       approvalToken: tokens.isEmpty ? null : tokens.first,
                     ),
                 upfront: needsToken
@@ -2477,7 +2518,8 @@ class _ReceiptsScreenState extends ConsumerState<ReceiptsScreen> {
                       controller: managerEmailCtl,
                       enabled: !submitting,
                       decoration: InputDecoration(
-                          labelText: context.l10n.receiptsScreenManagerEmailLabel,
+                          labelText:
+                              context.l10n.receiptsScreenManagerEmailLabel,
                           isDense: true),
                       keyboardType: TextInputType.emailAddress,
                     ),

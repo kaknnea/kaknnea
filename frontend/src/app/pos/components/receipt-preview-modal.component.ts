@@ -1,90 +1,96 @@
 import { Component, Input, Output, EventEmitter } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { CartItem } from '../models/cart-item.model';
 
 @Component({
   selector: 'app-receipt-preview-modal',
-  standalone: true,
-  imports: [CommonModule],
+  imports: [],
   template: `
-    <div
-      *ngIf="open"
-      class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-      (click)="onBackdropClick()"
-    >
-      <div class="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-96 flex flex-col">
-        <!-- Header -->
-        <div class="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-4 flex items-center justify-between">
-          <div>
-            <h2 class="text-2xl font-bold">Receipt Preview</h2>
-            <div class="text-xs text-blue-100">Format: {{ receiptFormat }}</div>
+    @if (open) {
+      <div
+        class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+        (click)="onBackdropClick()"
+      >
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-2xl max-h-96 flex flex-col">
+          <!-- Header -->
+          <div
+            class="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-6 py-4 flex items-center justify-between"
+          >
+            <div>
+              <h2 class="text-2xl font-bold">Receipt Preview</h2>
+              <div class="text-xs text-blue-100">Format: {{ receiptFormat }}</div>
+            </div>
+            <button
+              (click)="closeModal()"
+              class="text-white hover:bg-white/20 rounded p-1 transition"
+            >
+              ✕
+            </button>
           </div>
-          <button
-            (click)="closeModal()"
-            class="text-white hover:bg-white/20 rounded p-1 transition"
-          >
-            ✕
-          </button>
-        </div>
-
-        <!-- Receipt Content (Scrollable) -->
-        <div class="flex-1 overflow-y-auto px-6 py-6 bg-gray-50">
-          <div class="font-mono text-sm space-y-3">
-            <!-- Header Info -->
-            <div class="text-center border-b pb-3">
-              <p class="font-bold text-lg">KAKNNEA POS</p>
-              <p class="text-xs text-gray-600">{{ currentDate }}</p>
-            </div>
-
-            <!-- Items -->
-            <div class="space-y-2">
-              <p class="font-bold text-gray-700 text-center border-b pb-2">Items Purchased</p>
-              <div *ngFor="let item of items" class="text-xs">
-                <div class="flex justify-between">
-                  <span class="flex-1">{{ getItemName(item) }}</span>
-                  <span class="w-12 text-center">{{ item.qty }}</span>
-                  <span class="w-20 text-right">{{ formatCurrency(getItemSubtotal(item)) }}</span>
-                </div>
-                <div *ngIf="getItemUnitPrice(item) > 0" class="flex justify-end text-gray-600 text-xs">
-                  Price: {{ formatCurrency(getItemUnitPrice(item)) }} each
-                </div>
-                <div *ngIf="item.modifiers?.summary" class="text-[10px] text-gray-500">
-                  {{ item.modifiers?.summary }}
-                </div>
+          <!-- Receipt Content (Scrollable) -->
+          <div class="flex-1 overflow-y-auto px-6 py-6 bg-gray-50">
+            <div class="font-mono text-sm space-y-3">
+              <!-- Header Info -->
+              <div class="text-center border-b pb-3">
+                <p class="font-bold text-lg">KAKNNEA POS</p>
+                <p class="text-xs text-gray-600">{{ currentDate }}</p>
               </div>
-            </div>
-
-            <!-- Totals -->
-            <div class="border-t pt-3 space-y-1">
-              <div class="flex justify-between text-sm">
-                <span>Subtotal:</span>
-                <span>{{ formatCurrency(calcSubtotal()) }}</span>
+              <!-- Items -->
+              <div class="space-y-2">
+                <p class="font-bold text-gray-700 text-center border-b pb-2">Items Purchased</p>
+                @for (item of items; track item) {
+                  <div class="text-xs">
+                    <div class="flex justify-between">
+                      <span class="flex-1">{{ getItemName(item) }}</span>
+                      <span class="w-12 text-center">{{ item.qty }}</span>
+                      <span class="w-20 text-right">{{
+                        formatCurrency(getItemSubtotal(item))
+                      }}</span>
+                    </div>
+                    @if (getItemUnitPrice(item) > 0) {
+                      <div class="flex justify-end text-gray-600 text-xs">
+                        Price: {{ formatCurrency(getItemUnitPrice(item)) }} each
+                      </div>
+                    }
+                    @if (item.modifiers?.summary) {
+                      <div class="text-[10px] text-gray-500">
+                        {{ item.modifiers?.summary }}
+                      </div>
+                    }
+                  </div>
+                }
               </div>
-              <div class="flex justify-between font-bold text-base border-t pt-1 mt-2">
-                <span>Total Due:</span>
-                <span class="text-green-600">{{ formatCurrency(total) }}</span>
+              <!-- Totals -->
+              <div class="border-t pt-3 space-y-1">
+                <div class="flex justify-between text-sm">
+                  <span>Subtotal:</span>
+                  <span>{{ formatCurrency(calcSubtotal()) }}</span>
+                </div>
+                <div class="flex justify-between font-bold text-base border-t pt-1 mt-2">
+                  <span>Total Due:</span>
+                  <span class="text-green-600">{{ formatCurrency(total) }}</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-
-        <!-- Actions -->
-        <div class="bg-gray-100 px-6 py-4 flex gap-3 justify-end border-t">
-          <button
-            (click)="closeModal()"
-            class="px-6 py-2 rounded bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold transition"
-          >
-            Cancel
-          </button>
-          <button
-            (click)="proceedPayment()"
-            class="px-6 py-2 rounded bg-green-500 hover:bg-green-600 text-white font-semibold transition shadow-md"
-          >
-            Confirm & Proceed
-          </button>
+          <!-- Actions -->
+          <div class="bg-gray-100 px-6 py-4 flex gap-3 justify-end border-t">
+            <button
+              (click)="closeModal()"
+              class="px-6 py-2 rounded bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold transition"
+            >
+              Cancel
+            </button>
+            <button
+              (click)="proceedPayment()"
+              class="px-6 py-2 rounded bg-green-500 hover:bg-green-600 text-white font-semibold transition shadow-md"
+            >
+              Confirm & Proceed
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    }
   `,
   styles: `
     :host {

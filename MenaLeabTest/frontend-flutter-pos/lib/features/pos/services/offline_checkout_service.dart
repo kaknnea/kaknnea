@@ -45,7 +45,8 @@ class OfflineCheckoutService {
     final String? localHeldTicketId,
   }) async {
     final cachedSettings = await _database.getCachedSettings(storeId);
-    final taxInclusive = cachedSettings?['taxInclusive'] as bool? ?? cart.taxInclusive;
+    final taxInclusive =
+        cachedSettings?['taxInclusive'] as bool? ?? cart.taxInclusive;
 
     final taxLines = <TaxLine>[];
     final itemDiscountsMinorList = <int>[];
@@ -89,16 +90,19 @@ class OfflineCheckoutService {
       discountMinor: discountMinor,
       inclusive: taxInclusive,
     ).taxMinor;
-    final grandTotalMinor =
-        taxInclusive ? (subtotalMinor - discountMinor) : (subtotalMinor - discountMinor + taxMinor);
+    final grandTotalMinor = taxInclusive
+        ? (subtotalMinor - discountMinor)
+        : (subtotalMinor - discountMinor + taxMinor);
     final grandTotal = Money.toMajor(grandTotalMinor);
 
     final totalTendered = paymentsPayload.fold<double>(
       0.0,
       (sum, p) => sum + ((p['amount'] as num?)?.toDouble() ?? 0.0),
     );
-    final appliedAmount = totalTendered >= grandTotal ? grandTotal : totalTendered;
-    final changeAmount = totalTendered > grandTotal ? (totalTendered - grandTotal) : 0.0;
+    final appliedAmount =
+        totalTendered >= grandTotal ? grandTotal : totalTendered;
+    final changeAmount =
+        totalTendered > grandTotal ? (totalTendered - grandTotal) : 0.0;
 
     final nowIso = DateTime.now().toUtc().toIso8601String();
     final syncPayload = <String, dynamic>{
@@ -111,7 +115,8 @@ class OfflineCheckoutService {
         'offlineCashierEmail': offlineCashierEmail,
       if (customerId != null) 'customerId': customerId,
       'orderMode': cart.orderMode.backendValue,
-      if (cart.discountAmount > 0) 'invoiceDiscount': Money.toMajor(discountMinor),
+      if (cart.discountAmount > 0)
+        'invoiceDiscount': Money.toMajor(discountMinor),
       if (cart.discountAmount > 0 && cart.discountReason != null)
         'discountReason': cart.discountReason,
       'clientGrandTotal': grandTotal,
@@ -120,22 +125,29 @@ class OfflineCheckoutService {
     };
 
     final shortTerm = terminalId.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
-    final terminalCode =
-        shortTerm.isEmpty ? 'POS' : (shortTerm.length > 4 ? shortTerm.substring(0, 4).toUpperCase() : shortTerm.toUpperCase());
+    final terminalCode = shortTerm.isEmpty
+        ? 'POS'
+        : (shortTerm.length > 4
+            ? shortTerm.substring(0, 4).toUpperCase()
+            : shortTerm.toUpperCase());
 
     String? resolvedCustomerName = customerName;
-    if (customerId != null && (resolvedCustomerName == null || resolvedCustomerName.isEmpty)) {
+    if (customerId != null &&
+        (resolvedCustomerName == null || resolvedCustomerName.isEmpty)) {
       resolvedCustomerName = await _lookupCustomerName(_database, customerId);
     }
 
     final snapshotReceipt = ReceiptResponse(
-      businessName: cachedSettings?['businessName']?.toString() ?? 'KAKNNEA POS',
+      businessName:
+          cachedSettings?['businessName']?.toString() ?? 'KAKNNEA POS',
       address: cachedSettings?['businessAddress']?.toString(),
       phone: cachedSettings?['businessPhone']?.toString(),
       currency: cachedSettings?['currency']?.toString() ?? 'USD',
       footer: cachedSettings?['receiptFooter']?.toString(),
       taxIdLine: cachedSettings?['taxId']?.toString(),
       logoUrl: cachedSettings?['receiptLogoUrl']?.toString(),
+      wifiName: cachedSettings?['wifiName']?.toString(),
+      wifiPassword: cachedSettings?['wifiPassword']?.toString(),
       exchangeRateKhr: (cachedSettings?['exchangeRateKhr'] as num?)?.toDouble(),
       saleId: 0,
       saleNumber: null,
@@ -234,11 +246,13 @@ class OfflineCheckoutService {
     final int? overrideSaleId,
   }) async {
     try {
-      final rawSnap = await database.getMetadata('receipt_snap_${sale.clientRef}');
+      final rawSnap =
+          await database.getMetadata('receipt_snap_${sale.clientRef}');
       if (rawSnap != null && rawSnap.isNotEmpty) {
         final decoded = Map<String, dynamic>.from(jsonDecode(rawSnap) as Map);
         decoded['saleId'] = overrideSaleId ?? sale.serverSaleId ?? 0;
-        decoded['saleNumber'] = sale.serverInvoiceNumber ?? sale.offlineReceiptRef;
+        decoded['saleNumber'] =
+            sale.serverInvoiceNumber ?? sale.offlineReceiptRef;
         decoded['status'] = sale.status;
         decoded['createdAt'] = sale.createdAt.toIso8601String();
         if (cashierName.isNotEmpty) {
@@ -249,7 +263,10 @@ class OfflineCheckoutService {
     } catch (_) {}
 
     final payload = jsonDecode(sale.payloadJson) as Map<String, dynamic>;
-    final storeId = sale.storeId ?? (payload['storeId'] as num?)?.toInt() ?? fallbackStoreId ?? 1;
+    final storeId = sale.storeId ??
+        (payload['storeId'] as num?)?.toInt() ??
+        fallbackStoreId ??
+        1;
     final cachedSettings = await database.getCachedSettings(storeId);
     final cachedProducts = await database.queryCachedProducts(storeId: storeId);
     final byId = <int, Map<String, dynamic>>{
@@ -273,7 +290,9 @@ class OfflineCheckoutService {
           (prod?['price'] as num?)?.toDouble() ??
           0.0;
       final lineDiscount = (l['lineDiscount'] as num?)?.toDouble() ?? 0.0;
-      final netMinor = (Money.toMinor(unitPrice * qty) - Money.toMinor(lineDiscount)).clamp(0, 1 << 52);
+      final netMinor =
+          (Money.toMinor(unitPrice * qty) - Money.toMinor(lineDiscount))
+              .clamp(0, 1 << 52);
       final effRate = (prod?['effectiveTaxRate'] as num?)?.toDouble() ?? 0.0;
       taxLines.add(TaxLine(netMinor: netMinor, rate: effRate));
       lines.add(ReceiptLine(
@@ -288,17 +307,20 @@ class OfflineCheckoutService {
     }
 
     final subtotalMinor = taxLines.fold<int>(0, (s, l) => s + l.netMinor);
-    final discountMinor = Money.toMinor((payload['invoiceDiscount'] as num?)?.toDouble() ?? 0.0).clamp(0, subtotalMinor);
+    final discountMinor =
+        Money.toMinor((payload['invoiceDiscount'] as num?)?.toDouble() ?? 0.0)
+            .clamp(0, subtotalMinor);
     final taxMinor = TaxCalculator.compute(
       taxLines,
       discountMinor: discountMinor,
       inclusive: taxInclusive,
     ).taxMinor;
 
-    final rawPayments = (payload['payments'] as List<dynamic>? ?? const <dynamic>[])
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
+    final rawPayments =
+        (payload['payments'] as List<dynamic>? ?? const <dynamic>[])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
     String? customerName;
     final customerId = (payload['customerId'] as num?)?.toInt();
     if (customerId != null) {
@@ -306,7 +328,8 @@ class OfflineCheckoutService {
         final customers = await database.queryCachedCustomers();
         for (final c in customers) {
           if ((c['id'] as num?)?.toInt() == customerId) {
-            customerName = c['displayName']?.toString() ?? c['nameEn']?.toString();
+            customerName =
+                c['displayName']?.toString() ?? c['nameEn']?.toString();
             break;
           }
         }
@@ -316,16 +339,21 @@ class OfflineCheckoutService {
       0.0,
       (sum, p) => sum + ((p['amount'] as num?)?.toDouble() ?? 0.0),
     );
-    final change = totalTendered > sale.grandTotal ? (totalTendered - sale.grandTotal) : 0.0;
+    final change = totalTendered > sale.grandTotal
+        ? (totalTendered - sale.grandTotal)
+        : 0.0;
 
     return ReceiptResponse(
-      businessName: cachedSettings?['businessName']?.toString() ?? 'KAKNNEA POS',
+      businessName:
+          cachedSettings?['businessName']?.toString() ?? 'KAKNNEA POS',
       address: cachedSettings?['businessAddress']?.toString(),
       phone: cachedSettings?['businessPhone']?.toString(),
       currency: cachedSettings?['currency']?.toString() ?? 'USD',
       footer: cachedSettings?['receiptFooter']?.toString(),
       taxIdLine: cachedSettings?['taxId']?.toString(),
       logoUrl: cachedSettings?['receiptLogoUrl']?.toString(),
+      wifiName: cachedSettings?['wifiName']?.toString(),
+      wifiPassword: cachedSettings?['wifiPassword']?.toString(),
       exchangeRateKhr: (cachedSettings?['exchangeRateKhr'] as num?)?.toDouble(),
       saleId: overrideSaleId ?? sale.serverSaleId ?? 0,
       saleNumber: sale.serverInvoiceNumber ?? sale.offlineReceiptRef,

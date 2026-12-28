@@ -714,6 +714,16 @@ class ReceiptContent extends StatelessWidget {
               child: _Text(receipt.website!, t.footerSmall,
                   bold: PrintTextRole.footer.isBold, boost: false)),
         ],
+        if (receipt.wifiName != null)
+          Center(
+              child: _Text(
+                  '${labels.wifiNetwork}: ${receipt.wifiName}', t.footerSmall,
+                  bold: PrintTextRole.footer.isBold, boost: false)),
+        if (receipt.wifiPassword != null)
+          Center(
+              child: _Text('${labels.wifiPassword}: ${receipt.wifiPassword}',
+                  t.footerSmall,
+                  bold: PrintTextRole.footer.isBold, boost: false)),
         const _Spacer(2),
         Center(
             child: _Text(labels.poweredBy, t.footerSmall,

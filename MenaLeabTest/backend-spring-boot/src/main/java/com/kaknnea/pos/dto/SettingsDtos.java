@@ -34,6 +34,8 @@ public class SettingsDtos {
         private double taxRate;
         private String currency;
         private String receiptFooter;
+        private String wifiName;
+        private String wifiPassword;
         private String defaultLanguage;
         private boolean requireShiftForSales;
         private int reservationGracePeriodMinutes;
@@ -89,6 +91,8 @@ public class SettingsDtos {
         private String logoUrl;
         private String address;
         private String phone;
+        private String wifiName;
+        private String wifiPassword;
         private double taxRate;
         private String currency;
         private String receiptFooter;
@@ -139,6 +143,8 @@ public class SettingsDtos {
         private String phone;
         private String website;
         private String receiptFooter;
+        private String wifiName;
+        private String wifiPassword;
         private String khqrImageUrl;
         private String menuBaseUrl;
     }
@@ -152,6 +158,8 @@ public class SettingsDtos {
         private String phone;
         private String website;
         private String receiptFooter;
+        private String wifiName;
+        private String wifiPassword;
         private String khqrImageUrl;
         private String menuBaseUrl;
     }

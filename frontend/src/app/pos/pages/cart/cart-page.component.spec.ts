@@ -4,13 +4,14 @@
  */
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 
 import { CartPageComponent } from './cart-page.component';
 import { CartService } from '../../services/cart.service';
 import { Cart, CartItem, CartStatus } from '../../models/cart.model';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
 // ─── Shared fixtures ──────────────────────────────────────────────────────────
 
@@ -56,9 +57,9 @@ describe('CartPageComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [CartPageComponent, HttpClientTestingModule],
-      providers: [{ provide: CartService, useClass: MockCartService }],
-    }).compileComponents();
+    imports: [CartPageComponent],
+    providers: [{ provide: CartService, useClass: MockCartService }, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+}).compileComponents();
 
     fixture = TestBed.createComponent(CartPageComponent);
     component = fixture.componentInstance;

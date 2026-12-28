@@ -196,7 +196,8 @@ class KhrUsdExchangeDisplay {
 /// from the *same* [ReceiptViewModel] instead of three independently
 /// formatted copies of the same receipt, so they can never drift apart.
 /// A header line, or null when it is missing or blank - a store with no tax-id line prints no line.
-String? nonBlankLine(String? v) => v == null || v.trim().isEmpty ? null : v.trim();
+String? nonBlankLine(String? v) =>
+    v == null || v.trim().isEmpty ? null : v.trim();
 
 class ReceiptViewModel {
   const ReceiptViewModel({
@@ -206,6 +207,8 @@ class ReceiptViewModel {
     this.phone,
     this.taxIdLine,
     this.website,
+    this.wifiName,
+    this.wifiPassword,
     required this.invoiceNumber,
     required this.date,
     required this.time,
@@ -259,6 +262,8 @@ class ReceiptViewModel {
   /// Company Profile) — never rendered at all when null/empty (§ "Empty
   /// value behavior"), not defaulted to a hardcoded placeholder.
   final String? website;
+  final String? wifiName;
+  final String? wifiPassword;
   final String invoiceNumber;
   final String date;
   final String time;
@@ -588,6 +593,8 @@ class ReceiptViewModel {
       phone: r.phone,
       taxIdLine: nonBlankLine(r.taxIdLine),
       website: r.website,
+      wifiName: nonBlankLine(r.wifiName),
+      wifiPassword: nonBlankLine(r.wifiPassword),
       invoiceNumber: r.saleNumber ?? '#${r.saleId}',
       date: createdAtLocal != null
           ? formatReceiptDate(createdAtLocal)
@@ -670,6 +677,8 @@ class ReceiptViewModel {
     String? businessPhone,
     String? businessTaxIdLine,
     String? website,
+    String? wifiName,
+    String? wifiPassword,
     String? currency,
     String? footer,
     String? saleDate,
@@ -699,6 +708,8 @@ class ReceiptViewModel {
       phone: businessPhone,
       taxIdLine: nonBlankLine(businessTaxIdLine),
       website: website,
+      wifiName: nonBlankLine(wifiName),
+      wifiPassword: nonBlankLine(wifiPassword),
       invoiceNumber: invoiceNumber ?? 'N/A',
       isBill: isBill,
       showUnpaidNotice: showUnpaidNotice,
@@ -795,6 +806,8 @@ class ReceiptViewModel {
     String? businessPhone,
     String? businessTaxIdLine,
     String? website,
+    String? wifiName,
+    String? wifiPassword,
     String? currency,
     String? saleDate,
     String? saleTime,
@@ -839,6 +852,8 @@ class ReceiptViewModel {
       phone: businessPhone,
       taxIdLine: nonBlankLine(businessTaxIdLine),
       website: website,
+      wifiName: nonBlankLine(wifiName),
+      wifiPassword: nonBlankLine(wifiPassword),
       invoiceNumber: invoiceNumber ?? 'N/A',
       discountAmount: discountAmount,
       redeemedRewardName: redeemedRewardName,

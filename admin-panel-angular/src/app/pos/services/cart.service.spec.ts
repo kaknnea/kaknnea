@@ -3,9 +3,10 @@
  */
 
 import { TestBed } from '@angular/core/testing';
-import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { CartService } from './cart.service';
 import { Cart, CartItem, CartStatus, AddItemRequest, UpdateItemRequest } from '../models/cart.model';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
 describe('CartService', () => {
   let service: CartService;
@@ -14,9 +15,9 @@ describe('CartService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [HttpClientTestingModule],
-      providers: [CartService]
-    });
+    imports: [],
+    providers: [CartService, provideHttpClient(withInterceptorsFromDi()), provideHttpClientTesting()]
+});
     service = TestBed.inject(CartService);
     httpMock = TestBed.inject(HttpTestingController);
   });

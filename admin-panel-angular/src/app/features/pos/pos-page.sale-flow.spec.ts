@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { computed, signal } from '@angular/core';
-import { HttpClientTestingModule } from '@angular/common/http/testing';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of } from 'rxjs';
 
@@ -18,6 +18,7 @@ import { KeyboardShortcutService } from '../../core/services/keyboard-shortcut.s
 import { CustomerDisplayService } from '../../pos/services/customer-display.service';
 import { TableService } from '../../core/services/table.service';
 import { SidebarStateService } from '../../core/layout/sidebar-state.service';
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
 
 class MockProductService {
   products = signal([{ id: 1, nameEn: 'Test Product', nameKm: 'Test Product KM', price: 10, imageUrl: 'test.jpg' }]);
@@ -116,8 +117,8 @@ describe('PosPageComponent sale flow', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PosPageComponent, HttpClientTestingModule, RouterTestingModule],
-      providers: [
+    imports: [PosPageComponent, RouterTestingModule],
+    providers: [
         SidebarStateService,
         { provide: ProductService, useClass: MockProductService },
         { provide: OrderService, useClass: MockOrderService },
@@ -130,9 +131,11 @@ describe('PosPageComponent sale flow', () => {
         { provide: LayoutService, useClass: MockLayoutService },
         { provide: KeyboardShortcutService, useClass: MockKeyboardShortcutService },
         { provide: CustomerDisplayService, useClass: MockCustomerDisplayService },
-        { provide: TableService, useClass: MockTableService }
-      ]
-    }).compileComponents();
+        { provide: TableService, useClass: MockTableService },
+        provideHttpClient(withInterceptorsFromDi()),
+        provideHttpClientTesting()
+    ]
+}).compileComponents();
 
     fixture = TestBed.createComponent(PosPageComponent);
     component = fixture.componentInstance;

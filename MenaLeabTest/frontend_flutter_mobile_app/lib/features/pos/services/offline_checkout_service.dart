@@ -26,7 +26,7 @@ class OfflineCheckoutResult {
 /// complete [ReceiptResponse] for local ESC/POS thermal printing.
 class OfflineCheckoutService {
   OfflineCheckoutService({required final OfflineDatabase database})
-      : _database = database;
+    : _database = database;
 
   final OfflineDatabase _database;
 
@@ -53,8 +53,9 @@ class OfflineCheckoutService {
     final deductions = <({int productId, double qty})>[];
 
     for (final item in cart.items) {
-      final lineDiscountMinor =
-          Money.toMinor((item.discountAmount ?? 0) * item.qty);
+      final lineDiscountMinor = Money.toMinor(
+        (item.discountAmount ?? 0) * item.qty,
+      );
       final netMinor =
           (Money.lineTotalMinor(item.unitPrice, item.qty) - lineDiscountMinor)
               .clamp(0, 1 << 52);
@@ -99,10 +100,12 @@ class OfflineCheckoutService {
       0.0,
       (sum, p) => sum + ((p['amount'] as num?)?.toDouble() ?? 0.0),
     );
-    final appliedAmount =
-        totalTendered >= grandTotal ? grandTotal : totalTendered;
-    final changeAmount =
-        totalTendered > grandTotal ? (totalTendered - grandTotal) : 0.0;
+    final appliedAmount = totalTendered >= grandTotal
+        ? grandTotal
+        : totalTendered;
+    final changeAmount = totalTendered > grandTotal
+        ? (totalTendered - grandTotal)
+        : 0.0;
 
     final nowIso = DateTime.now().toUtc().toIso8601String();
     final syncPayload = <String, dynamic>{
@@ -145,6 +148,8 @@ class OfflineCheckoutService {
       footer: cachedSettings?['receiptFooter']?.toString(),
       taxIdLine: cachedSettings?['taxId']?.toString(),
       logoUrl: cachedSettings?['receiptLogoUrl']?.toString(),
+      wifiName: cachedSettings?['wifiName']?.toString(),
+      wifiPassword: cachedSettings?['wifiPassword']?.toString(),
       exchangeRateKhr: (cachedSettings?['exchangeRateKhr'] as num?)?.toDouble(),
       saleId: 0,
       saleNumber: null,
@@ -298,9 +303,11 @@ class OfflineCheckoutService {
           (prod?['price'] as num?)?.toDouble() ??
           0.0;
       final lineDiscount = (l['lineDiscount'] as num?)?.toDouble() ?? 0.0;
-      final netMinor = (Money.toMinor(unitPrice * qty) -
-              Money.toMinor(lineDiscount))
-          .clamp(0, 1 << 52);
+      final netMinor =
+          (Money.toMinor(unitPrice * qty) - Money.toMinor(lineDiscount)).clamp(
+            0,
+            1 << 52,
+          );
       final effRate = (prod?['effectiveTaxRate'] as num?)?.toDouble() ?? 0.0;
       taxLines.add(TaxLine(netMinor: netMinor, rate: effRate));
       lines.add(
@@ -352,6 +359,8 @@ class OfflineCheckoutService {
       footer: cachedSettings?['receiptFooter']?.toString(),
       taxIdLine: cachedSettings?['taxId']?.toString(),
       logoUrl: cachedSettings?['receiptLogoUrl']?.toString(),
+      wifiName: cachedSettings?['wifiName']?.toString(),
+      wifiPassword: cachedSettings?['wifiPassword']?.toString(),
       exchangeRateKhr: (cachedSettings?['exchangeRateKhr'] as num?)?.toDouble(),
       saleId: overrideSaleId ?? sale.serverSaleId ?? 0,
       saleNumber: sale.serverInvoiceNumber ?? sale.offlineReceiptRef,

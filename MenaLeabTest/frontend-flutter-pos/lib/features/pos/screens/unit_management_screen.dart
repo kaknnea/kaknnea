@@ -25,6 +25,7 @@ class UnitManagementScreen extends ConsumerStatefulWidget {
 
 class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
   List<Unit> _units = [];
+  final Set<int> _pendingActiveToggles = {};
   bool _loading = true;
   String? _error;
   final _searchCtl = TextEditingController();
@@ -71,12 +72,28 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
   }
 
   Future<void> _toggleActive(Unit unit) async {
+    if (_pendingActiveToggles.contains(unit.id)) return;
+    final previous = _units;
+    final active = !unit.active;
+    setState(() {
+      _pendingActiveToggles.add(unit.id);
+      _units = [
+        for (final current in _units)
+          if (current.id == unit.id)
+            current.copyWith(active: active)
+          else
+            current,
+      ];
+    });
     try {
       final service = ref.read(unitServiceProvider);
-      await service.updateStatus(unit.id, !unit.active);
-      _load();
+      await service.updateStatus(unit.id, active);
     } catch (e) {
       if (!mounted) return;
+      setState(() {
+        _pendingActiveToggles.remove(unit.id);
+        _units = previous;
+      });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -84,7 +101,9 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
           backgroundColor: PosTheme.errorRed,
         ),
       );
+      return;
     }
+    if (mounted) setState(() => _pendingActiveToggles.remove(unit.id));
   }
 
   User? _user;
@@ -131,13 +150,15 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
           Expanded(child: _body(context)),
         ],
       ),
-      floatingActionButton: Visibility(visible: _can(CatalogAccess.unitsCreate), child: FloatingActionButton.extended(
-        onPressed: () => _showForm(),
-        icon: const Icon(Icons.add),
-        label: Text(context.l10n.unitManagementAddButton),
-        backgroundColor: PosTheme.primaryGreen,
-        foregroundColor: Colors.white,
-      )),
+      floatingActionButton: Visibility(
+          visible: _can(CatalogAccess.unitsCreate),
+          child: FloatingActionButton.extended(
+            onPressed: () => _showForm(),
+            icon: const Icon(Icons.add),
+            label: Text(context.l10n.unitManagementAddButton),
+            backgroundColor: PosTheme.primaryGreen,
+            foregroundColor: Colors.white,
+          )),
     );
   }
 
@@ -174,8 +195,8 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
                     color: PosTheme.textSecondary, fontSize: 16)),
             const SizedBox(height: 4),
             Text(context.l10n.unitManagementEmptyHint,
-                style:
-                    TextStyle(color: PosTheme.textHintOf(context), fontSize: 13)),
+                style: TextStyle(
+                    color: PosTheme.textHintOf(context), fontSize: 13)),
           ],
         ),
       );
@@ -202,7 +223,9 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
               ),
             ),
             child: ListTile(
-              onTap: _can(CatalogAccess.unitsEdit) ? () => _showForm(unit: unit) : null,
+              onTap: _can(CatalogAccess.unitsEdit)
+                  ? () => _showForm(unit: unit)
+                  : null,
               leading: Container(
                 width: 44,
                 height: 44,
@@ -244,8 +267,8 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
                 children: [
                   if (!unit.active)
                     Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: PosTheme.dividerColorOf(context),
                         borderRadius: BorderRadius.circular(8),
@@ -257,7 +280,10 @@ class _UnitManagementScreenState extends ConsumerState<UnitManagementScreen> {
                   Switch(
                     value: unit.active,
                     activeColor: PosTheme.primaryGreen,
-                    onChanged: _can(CatalogAccess.unitsEdit) ? (_) => _toggleActive(unit) : null,
+                    onChanged: _can(CatalogAccess.unitsEdit) &&
+                            !_pendingActiveToggles.contains(unit.id)
+                        ? (_) => _toggleActive(unit)
+                        : null,
                   ),
                 ],
               ),
@@ -518,7 +544,8 @@ class _UnitFormScreenState extends ConsumerState<_UnitFormScreen> {
                     ? _baseUnitId
                     : null,
                 decoration: InputDecoration(
-                  labelText: '${context.l10n.unitManagementBaseUnitPickerLabel} *',
+                  labelText:
+                      '${context.l10n.unitManagementBaseUnitPickerLabel} *',
                   border: const OutlineInputBorder(),
                   helperText: candidates.isEmpty
                       ? context.l10n.unitManagementNoCandidatesHelper
@@ -540,7 +567,8 @@ class _UnitFormScreenState extends ConsumerState<_UnitFormScreen> {
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
-                  labelText: '${context.l10n.unitManagementConversionFactorLabel} *',
+                  labelText:
+                      '${context.l10n.unitManagementConversionFactorLabel} *',
                   helperText: context.l10n.unitManagementConversionFactorHelper(
                       _symbolCtl.text.isEmpty ? '?' : _symbolCtl.text),
                   border: const OutlineInputBorder(),

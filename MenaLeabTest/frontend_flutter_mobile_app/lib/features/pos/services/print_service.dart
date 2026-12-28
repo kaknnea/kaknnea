@@ -41,7 +41,8 @@ import '../../../core/utils/print_perf.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../models/receipt_models.dart';
 import '../models/payment_models.dart' show PaymentMethodX;
-import 'printing/escpos_receipt_builder.dart' show thermalCutBytes, bandedImageRaster;
+import 'printing/escpos_receipt_builder.dart'
+    show thermalCutBytes, bandedImageRaster;
 import 'printing/khmer_pdf_font.dart';
 import 'printing/printer_pdf_format.dart';
 import 'printing/printer_profile.dart';
@@ -1841,6 +1842,26 @@ class PrintService {
             textAlign: pw.TextAlign.center,
           ),
         ],
+        if (r.wifiName != null)
+          _clipped(
+            '${labels.wifiNetwork}: ${r.wifiName}',
+            pw.TextStyle(
+              fontSize: t.footerSmall,
+              fontWeight: _weightFor(PrintTextRole.footer),
+              color: _grey,
+            ),
+            textAlign: pw.TextAlign.center,
+          ),
+        if (r.wifiPassword != null)
+          _clipped(
+            '${labels.wifiPassword}: ${r.wifiPassword}',
+            pw.TextStyle(
+              fontSize: t.footerSmall,
+              fontWeight: _weightFor(PrintTextRole.footer),
+              color: _grey,
+            ),
+            textAlign: pw.TextAlign.center,
+          ),
         pw.SizedBox(height: 2),
         _clipped(
           labels.poweredBy,

@@ -1,12 +1,11 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NgFor } from '@angular/common';
+
 import { ApiService } from '../../core/services/api.service';
 
 @Component({
   selector: 'app-suppliers-page',
-  standalone: true,
-  imports: [FormsModule, NgFor],
+  imports: [FormsModule],
   template: `
     <div class="pos-page">
       <div class="pos-panel">
@@ -31,20 +30,24 @@ import { ApiService } from '../../core/services/api.service';
             <div class="pos-label">Supplier List</div>
             <div class="text-lg font-semibold text-slate-900">Active suppliers</div>
           </div>
-          <div class="pos-pill border-slate-200 bg-slate-50 text-slate-600">{{ suppliers().length }} vendors</div>
+          <div class="pos-pill border-slate-200 bg-slate-50 text-slate-600">
+            {{ suppliers().length }} vendors
+          </div>
         </div>
         <div class="mt-4 pos-list">
-          <div *ngFor="let s of suppliers()" class="pos-list-item">
-            <div>
-              <div class="font-semibold text-slate-900">{{ s.name }}</div>
-              <div class="text-xs text-slate-500">{{ s.phone }}</div>
+          @for (s of suppliers(); track s) {
+            <div class="pos-list-item">
+              <div>
+                <div class="font-semibold text-slate-900">{{ s.name }}</div>
+                <div class="text-xs text-slate-500">{{ s.phone }}</div>
+              </div>
+              <div class="text-xs text-slate-500">{{ s.email }}</div>
             </div>
-            <div class="text-xs text-slate-500">{{ s.email }}</div>
-          </div>
+          }
         </div>
       </div>
     </div>
-  `
+  `,
 })
 export class SuppliersPageComponent {
   private api = inject(ApiService);

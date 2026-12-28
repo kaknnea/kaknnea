@@ -71,6 +71,19 @@ class QrOrderServiceTest {
         lenient().when(settingsService.currentTaxContext())
                 .thenReturn(new com.kaknnea.pos.util.TaxCalculator.TaxContext(
                         com.kaknnea.pos.util.TaxCalculator.TaxMode.NONE, 0));
+        lenient().doAnswer(invocation -> {
+            Iterable<Long> ids = invocation.getArgument(0);
+            List<Product> products = new ArrayList<>();
+            for (Long id : ids) {
+                productRepository.findById(id).ifPresent(product -> {
+                    if (product.getId() == null) {
+                        product.setId(id);
+                    }
+                    products.add(product);
+                });
+            }
+            return products;
+        }).when(productRepository).findAllById(any());
 
         lenient().when(saleRepository.save(any(Sale.class))).thenAnswer(invocation -> {
             Sale sale = invocation.getArgument(0);
@@ -357,8 +370,8 @@ class QrOrderServiceTest {
         dto.setOutOfStock(false);
         dto.setLowStock(true);
         when(productService.posCatalog(null, null, null, null, null)).thenReturn(List.of(dto));
-        when(productRepository.findAllById(List.of(1L)))
-                .thenReturn(List.of(product(1L, BigDecimal.valueOf(7000), true, true)));
+        doReturn(List.of(product(1L, BigDecimal.valueOf(7000), true, true)))
+                .when(productRepository).findAllById(List.of(1L));
 
         List<QrPublicDtos.ProductResponse> products = qrOrderService.listProducts();
 

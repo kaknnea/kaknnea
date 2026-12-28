@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ToastService } from '../../core/services/toast.service';
@@ -8,8 +7,7 @@ import { PrinterSettings } from './settings.models';
 
 @Component({
   selector: 'app-settings-printers-page',
-  standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent],
+  imports: [FormsModule, IconComponent],
   template: `
     <section class="settings-domain-card">
       <div class="settings-domain-card-header">
@@ -19,7 +17,10 @@ import { PrinterSettings } from './settings.models';
             Device defaults
           </div>
           <div class="pos-heading">Printers & Hardware</div>
-          <div class="pos-subtitle">Set printer connection details, print formats, and invoice numbering defaults used by billing output.</div>
+          <div class="pos-subtitle">
+            Set printer connection details, print formats, and invoice numbering defaults used by
+            billing output.
+          </div>
         </div>
       </div>
       <div class="settings-domain-card-body">
@@ -40,7 +41,11 @@ import { PrinterSettings } from './settings.models';
             </div>
             <div class="full">
               <label class="pos-label">Printer Address</label>
-              <input class="pos-input" [(ngModel)]="form.printerAddress" placeholder="USB path or IP:port" />
+              <input
+                class="pos-input"
+                [(ngModel)]="form.printerAddress"
+                placeholder="USB path or IP:port"
+              />
             </div>
           </div>
         </div>
@@ -71,11 +76,17 @@ import { PrinterSettings } from './settings.models';
             </div>
             <div class="full">
               <label class="pos-label">Invoice Footer</label>
-              <textarea class="pos-input settings-textarea" [(ngModel)]="form.invoiceFooter"></textarea>
+              <textarea
+                class="pos-input settings-textarea"
+                [(ngModel)]="form.invoiceFooter"
+              ></textarea>
             </div>
           </div>
         </div>
-        <div class="settings-note">Use this page for hardware and invoice output defaults. Tax visibility and business identity live in their own settings modules now.</div>
+        <div class="settings-note">
+          Use this page for hardware and invoice output defaults. Tax visibility and business
+          identity live in their own settings modules now.
+        </div>
         <div class="settings-inline-actions mt-6 center-actions">
           <button class="pos-button" [disabled]="saving()" (click)="save()">
             <app-icon name="save" size="1rem" ariaHidden="true"></app-icon>
@@ -85,7 +96,7 @@ import { PrinterSettings } from './settings.models';
       </div>
     </section>
   `,
-  styleUrls: ['./settings-shared.css']
+  styleUrls: ['./settings-shared.css'],
 })
 export class SettingsPrintersPageComponent {
   private settings = inject(SettingsDataService);
@@ -100,13 +111,13 @@ export class SettingsPrintersPageComponent {
     defaultReceiptFormat: 'THERMAL',
     invoicePrefix: 'INV',
     nextInvoiceNumber: 1,
-    invoiceFooter: ''
+    invoiceFooter: '',
   };
 
   constructor() {
     this.settings.getPrinters().subscribe({
       next: res => (this.form = { ...this.form, ...(res || {}) }),
-      error: err => this.toast.error(err?.error?.message || 'Failed to load printer settings')
+      error: err => this.toast.error(err?.error?.message || 'Failed to load printer settings'),
     });
   }
 
@@ -119,7 +130,7 @@ export class SettingsPrintersPageComponent {
         this.toast.success('Printer settings saved');
       },
       error: err => this.toast.error(err?.error?.message || 'Failed to save printer settings'),
-      complete: () => this.saving.set(false)
+      complete: () => this.saving.set(false),
     });
   }
 }

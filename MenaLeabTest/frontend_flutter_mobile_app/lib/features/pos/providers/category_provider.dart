@@ -64,7 +64,27 @@ class CategoryNotifier extends StateNotifier<AsyncValue<List<Category>>> {
   /// Updates a category (rename, re-colour, active/inactive toggle), then
   /// reloads the shared list. Rethrows on failure — see [createCategory].
   Future<void> updateCategory(int id, Map<String, dynamic> data) async {
-    await _categoryService.update(id, data);
-    await loadCategories();
+    final previous = state;
+    final categories = state.asData?.value;
+    if (categories != null) {
+      state = AsyncValue.data([
+        for (final category in categories)
+          if (category.id == id)
+            category.copyWith(
+              nameEn: data['nameEn'] as String?,
+              nameKm: data['nameKm'] as String?,
+              active: data['active'] as bool?,
+            )
+          else
+            category,
+      ]);
+    }
+    try {
+      await _categoryService.update(id, data);
+      await loadCategories();
+    } catch (error, stackTrace) {
+      state = previous;
+      Error.throwWithStackTrace(error, stackTrace);
+    }
   }
 }

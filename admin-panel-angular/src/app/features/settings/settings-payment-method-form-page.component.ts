@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -9,8 +8,7 @@ import { PaymentMethodFormValue } from './settings.models';
 
 @Component({
   selector: 'app-settings-payment-method-form-page',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, IconComponent],
+  imports: [FormsModule, RouterLink, IconComponent],
   template: `
     <section class="settings-domain-card">
       <div class="settings-domain-card-header">
@@ -19,10 +17,17 @@ import { PaymentMethodFormValue } from './settings.models';
             <app-icon name="payments" size="1rem" ariaHidden="true"></app-icon>
             Tender master
           </div>
-          <div class="pos-heading">{{ isEdit() ? 'Edit Payment Method' : 'New Payment Method' }}</div>
-          <div class="pos-subtitle">Create or update tender methods available in POS payment, credit collection, and reports.</div>
+          <div class="pos-heading">
+            {{ isEdit() ? 'Edit Payment Method' : 'New Payment Method' }}
+          </div>
+          <div class="pos-subtitle">
+            Create or update tender methods available in POS payment, credit collection, and
+            reports.
+          </div>
         </div>
-        <a class="pos-secondary-button" routerLink="/settings/payment-methods">Back to payment methods</a>
+        <a class="pos-secondary-button" routerLink="/settings/payment-methods"
+          >Back to payment methods</a
+        >
       </div>
 
       <div class="settings-domain-card-body">
@@ -53,13 +58,15 @@ import { PaymentMethodFormValue } from './settings.models';
 
         <div class="mt-6 flex flex-wrap gap-3">
           <button class="pos-button" [disabled]="saving()" (click)="save(false)">Save</button>
-          <button class="pos-secondary-button" [disabled]="saving()" (click)="save(true)">Save & Back</button>
+          <button class="pos-secondary-button" [disabled]="saving()" (click)="save(true)">
+            Save & Back
+          </button>
           <a class="pos-secondary-button" routerLink="/settings/payment-methods">Cancel</a>
         </div>
       </div>
     </section>
   `,
-  styleUrls: ['./settings-shared.css']
+  styleUrls: ['./settings-shared.css'],
 })
 export class SettingsPaymentMethodFormPageComponent {
   private settings = inject(SettingsDataService);
@@ -74,7 +81,7 @@ export class SettingsPaymentMethodFormPageComponent {
     name: '',
     displayOrder: 10,
     cash: false,
-    active: true
+    active: true,
   };
 
   constructor() {
@@ -82,8 +89,8 @@ export class SettingsPaymentMethodFormPageComponent {
     if (id) {
       this.isEdit.set(true);
       this.settings.getPaymentMethod(id).subscribe({
-        next: (res) => this.form = { ...res },
-        error: err => this.toast.error(err?.error?.message || 'Failed to load payment method')
+        next: res => (this.form = { ...res }),
+        error: err => this.toast.error(err?.error?.message || 'Failed to load payment method'),
       });
     }
   }
@@ -96,7 +103,7 @@ export class SettingsPaymentMethodFormPageComponent {
       ? this.settings.updatePaymentMethod(this.form.id!, this.form)
       : this.settings.createPaymentMethod(this.form);
     request.subscribe({
-      next: (res) => {
+      next: res => {
         this.form = { ...res };
         this.toast.success(isUpdate ? 'Payment method saved' : 'Payment method created');
         if (backAfterSave) {
@@ -104,7 +111,7 @@ export class SettingsPaymentMethodFormPageComponent {
         }
       },
       error: err => this.toast.error(err?.error?.message || 'Failed to save payment method'),
-      complete: () => this.saving.set(false)
+      complete: () => this.saving.set(false),
     });
   }
 }

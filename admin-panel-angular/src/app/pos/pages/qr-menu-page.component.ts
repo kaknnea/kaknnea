@@ -1,5 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
-import { CommonModule, NgFor, NgIf } from '@angular/common';
+
 import { ProductService } from '../services/product.service';
 import { SearchService } from '../../core/services/search.service';
 import { Product } from '../models/product.model';
@@ -13,35 +13,45 @@ interface QrCartItem {
 
 @Component({
   selector: 'app-qr-menu-page',
-  standalone: true,
-  imports: [CommonModule, NgFor, NgIf, FormsModule],
+  imports: [FormsModule],
   template: `
     <div class="min-h-screen bg-slate-50 p-4">
       <div class="mx-auto max-w-3xl space-y-4">
         <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm">
           <div class="text-lg font-semibold text-slate-900">ម៉ឺនុយ QR</div>
-          <div class="text-sm text-slate-500">សូមជ្រើសរើសមុខម្ហូប ហើយបញ្ជូនទៅកាន់កន្លែងបង់ប្រាក់។</div>
-          <input class="pos-input" placeholder="Search" [(ngModel)]="query" (input)="loadProducts()" />
+          <div class="text-sm text-slate-500">
+            សូមជ្រើសរើសមុខម្ហូប ហើយបញ្ជូនទៅកាន់កន្លែងបង់ប្រាក់។
+          </div>
+          <input
+            class="pos-input"
+            placeholder="Search"
+            [(ngModel)]="query"
+            (input)="loadProducts()"
+          />
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2">
-          <div *ngFor="let p of productService.products()" class="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm">
-            <div class="text-sm font-semibold text-slate-900">{{ p.nameKm }}</div>
-            <div class="text-[11px] text-slate-500">{{ p.nameEn }}</div>
-            <div class="mt-2 flex items-center justify-between">
-              <div class="text-sm font-semibold">{{ currencySymbol() }} {{ p.price }}</div>
-              <button class="pos-secondary-button min-h-[40px] px-3" (click)="add(p)">Add</button>
+          @for (p of productService.products(); track p) {
+            <div class="rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm">
+              <div class="text-sm font-semibold text-slate-900">{{ p.nameKm }}</div>
+              <div class="text-[11px] text-slate-500">{{ p.nameEn }}</div>
+              <div class="mt-2 flex items-center justify-between">
+                <div class="text-sm font-semibold">{{ currencySymbol() }} {{ p.price }}</div>
+                <button class="pos-secondary-button min-h-[40px] px-3" (click)="add(p)">Add</button>
+              </div>
             </div>
-          </div>
+          }
         </div>
 
         <div class="rounded-2xl border border-slate-200/70 bg-white/90 p-4 shadow-sm">
           <div class="text-sm font-semibold text-slate-900">Cart</div>
           <div class="mt-3 space-y-2">
-            <div *ngFor="let item of cart()" class="flex items-center justify-between">
-              <div class="text-sm">{{ item.product.nameKm }}</div>
-              <div class="text-sm">x{{ item.qty }}</div>
-            </div>
+            @for (item of cart(); track item) {
+              <div class="flex items-center justify-between">
+                <div class="text-sm">{{ item.product.nameKm }}</div>
+                <div class="text-sm">x{{ item.qty }}</div>
+              </div>
+            }
           </div>
           <div class="mt-3 flex items-center justify-between">
             <div class="text-sm text-slate-600">Total</div>
@@ -51,7 +61,7 @@ interface QrCartItem {
         </div>
       </div>
     </div>
-  `
+  `,
 })
 export class QrMenuPageComponent {
   productService = inject(ProductService);

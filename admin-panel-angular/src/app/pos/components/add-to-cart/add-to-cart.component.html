@@ -1,85 +1,61 @@
 <div class="add-to-cart-container">
   <!-- Add to Cart Button -->
-  <button
-    class="add-cart-btn"
-    (click)="openAddDialog()"
-    [disabled]="isLoading">
-    Add to Cart
-  </button>
+  <button class="add-cart-btn" (click)="openAddDialog()" [disabled]="isLoading">Add to Cart</button>
 
   <!-- Modal Dialog -->
-  <div *ngIf="showDialog" class="modal-overlay">
-    <div class="modal-dialog">
-      <div class="modal-header">
-        <h3>Add to Cart</h3>
-        <button
-          class="close-btn"
-          (click)="closeDialog()">
-          ✕
-        </button>
-      </div>
-
-      <div class="modal-body">
-        <div class="product-info">
-          <p class="product-name">{{ productName }}</p>
-          <p class="product-price">${{ price.toFixed(2) }}</p>
+  @if (showDialog) {
+    <div class="modal-overlay">
+      <div class="modal-dialog">
+        <div class="modal-header">
+          <h3>Add to Cart</h3>
+          <button class="close-btn" (click)="closeDialog()">✕</button>
         </div>
-
-        <div class="quantity-selector">
-          <label for="quantity">Quantity:</label>
-          <div class="qty-controls">
-            <button
-              class="qty-btn"
-              (click)="decrementQuantity()"
-              [disabled]="quantity <= 1">
-              −
-            </button>
-            <input
-              id="quantity"
-              type="number"
-              [(ngModel)]="quantity"
-              min="1"
-              max="10000"
-              class="qty-input">
-            <button
-              class="qty-btn"
-              (click)="incrementQuantity()"
-              [disabled]="quantity >= 10000">
-              +
-            </button>
+        <div class="modal-body">
+          <div class="product-info">
+            <p class="product-name">{{ productName }}</p>
+            <p class="product-price">${{ price.toFixed(2) }}</p>
           </div>
+          <div class="quantity-selector">
+            <label for="quantity">Quantity:</label>
+            <div class="qty-controls">
+              <button class="qty-btn" (click)="decrementQuantity()" [disabled]="quantity <= 1">
+                −
+              </button>
+              <input
+                id="quantity"
+                type="number"
+                [(ngModel)]="quantity"
+                min="1"
+                max="10000"
+                class="qty-input"
+              />
+              <button class="qty-btn" (click)="incrementQuantity()" [disabled]="quantity >= 10000">
+                +
+              </button>
+            </div>
+          </div>
+          <div class="total-amount">
+            <span class="label">Total:</span>
+            <span class="amount">${{ (price * quantity).toFixed(2) }}</span>
+          </div>
+          @if (errorMessage) {
+            <div class="error-message">
+              {{ errorMessage }}
+            </div>
+          }
         </div>
-
-        <div class="total-amount">
-          <span class="label">Total:</span>
-          <span class="amount">${{ (price * quantity).toFixed(2) }}</span>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" (click)="closeDialog()">Cancel</button>
+          <button class="btn btn-primary" (click)="onAddToCart()" [disabled]="isLoading">
+            {{ isLoading ? 'Adding...' : 'Add to Cart' }}
+          </button>
         </div>
-
-        <div *ngIf="errorMessage" class="error-message">
-          {{ errorMessage }}
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button
-          class="btn btn-secondary"
-          (click)="closeDialog()">
-          Cancel
-        </button>
-        <button
-          class="btn btn-primary"
-          (click)="onAddToCart()"
-          [disabled]="isLoading">
-          {{ isLoading ? 'Adding...' : 'Add to Cart' }}
-        </button>
       </div>
     </div>
-  </div>
+  }
 
   <!-- Overlay backdrop -->
-  <div
-    *ngIf="showDialog"
-    class="modal-backdrop"
-    (click)="closeDialog()">
-  </div>
+  @if (showDialog) {
+    <div class="modal-backdrop" (click)="closeDialog()"></div>
+  }
 </div>

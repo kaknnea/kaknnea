@@ -205,6 +205,12 @@ public class EmailService {
                 headerLines.append(esc(part)).append("<br/>");
             }
         }
+        if (receipt.getWifiName() != null && !receipt.getWifiName().isBlank()) {
+            headerLines.append("Wi-Fi: ").append(esc(receipt.getWifiName())).append("<br/>");
+        }
+        if (receipt.getWifiPassword() != null && !receipt.getWifiPassword().isBlank()) {
+            headerLines.append("Password: ").append(esc(receipt.getWifiPassword())).append("<br/>");
+        }
         String footerText = receipt.getFooter() != null && !receipt.getFooter().isBlank()
                 ? "<br/>" + esc(receipt.getFooter()) : "";
         String saleNumber = receipt.getSaleNumber() != null ? receipt.getSaleNumber() : "#" + receipt.getSaleId();

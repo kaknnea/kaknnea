@@ -17,8 +17,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class PriceListService {
@@ -36,7 +40,7 @@ public class PriceListService {
 
     @Transactional(readOnly = true)
     public List<PriceListDtos.PriceListResponse> list() {
-        List<PriceList> rows = priceListRepository.findAll();
+        List<PriceList> rows = priceListRepository.findAllWithDetails();
         if (storeAccess != null && !storeAccess.hasAllStoresAccess()) {
             java.util.Set<Long> permitted = storeAccess.permittedStoreIds();
             rows = rows.stream()
@@ -106,9 +110,17 @@ public class PriceListService {
         priceList.setStore(store);
         priceList.getItems().clear();
         if (request.getItems() != null) {
+            Map<Long, Product> productsById = productRepository.findAllById(
+                            request.getItems().stream()
+                                    .map(PriceListDtos.PriceListItemRequest::getProductId)
+                                    .collect(Collectors.toCollection(LinkedHashSet::new)))
+                    .stream()
+                    .collect(Collectors.toMap(Product::getId, Function.identity()));
             for (PriceListDtos.PriceListItemRequest itemRequest : request.getItems()) {
-                Product product = productRepository.findById(itemRequest.getProductId())
-                        .orElseThrow(() -> new ApiException("Product not found"));
+                Product product = productsById.get(itemRequest.getProductId());
+                if (product == null) {
+                    throw new ApiException("Product not found");
+                }
                 PriceListItem item = new PriceListItem();
                 item.setPriceList(priceList);
                 item.setProduct(product);

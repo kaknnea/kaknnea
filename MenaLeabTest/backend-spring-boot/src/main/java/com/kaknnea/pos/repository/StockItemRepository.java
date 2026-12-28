@@ -32,6 +32,8 @@ public interface StockItemRepository extends JpaRepository<StockItem, Long> {
     @EntityGraph(attributePaths = {"product", "product.stockUnit", "store"})
     List<StockItem> findAllByProductId(Long productId);
 
+    List<StockItem> findAllByProductIdIn(java.util.Collection<Long> productIds);
+
     /**
      * Every stock row of the product, across ALL stores, read with a shared row lock (a CURRENT read). The receive paths
      * need it to weight the product's cost by its total on hand: a plain read in MySQL's default isolation level (REPEATABLE
@@ -56,6 +58,8 @@ public interface StockItemRepository extends JpaRepository<StockItem, Long> {
 
     @EntityGraph(attributePaths = {"product", "product.stockUnit", "store"})
     List<StockItem> findAllByStoreIdIn(java.util.Collection<Long> storeIds);
+
+    List<StockItem> findAllByProductIdInAndStoreId(java.util.Collection<Long> productIds, Long storeId);
 
     @Override
     @EntityGraph(attributePaths = {"product", "product.stockUnit", "store"})

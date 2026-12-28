@@ -9,6 +9,8 @@ class ReceiptResponse {
   final String? website;
   final String? currency;
   final String? footer;
+  final String? wifiName;
+  final String? wifiPassword;
 
   /// The store's tax-id line for the header; null when the sale's store has none.
   final String? taxIdLine;
@@ -82,6 +84,8 @@ class ReceiptResponse {
     this.website,
     this.currency,
     this.footer,
+    this.wifiName,
+    this.wifiPassword,
     this.taxIdLine,
     required this.saleId,
     this.saleNumber,
@@ -133,6 +137,8 @@ class ReceiptResponse {
       website: json['website'] as String?,
       currency: json['currency'] as String?,
       footer: json['footer'] as String?,
+      wifiName: json['wifiName'] as String?,
+      wifiPassword: json['wifiPassword'] as String?,
       taxIdLine: json['taxIdLine'] as String?,
       saleId: (json['saleId'] as num?)?.toInt() ?? 0,
       saleNumber: json['saleNumber'] as String?,
@@ -192,6 +198,8 @@ class ReceiptResponse {
     if (website != null) 'website': website,
     if (currency != null) 'currency': currency,
     if (footer != null) 'footer': footer,
+    'wifiName': wifiName,
+    'wifiPassword': wifiPassword,
     if (taxIdLine != null) 'taxIdLine': taxIdLine,
     'saleId': saleId,
     if (saleNumber != null) 'saleNumber': saleNumber,

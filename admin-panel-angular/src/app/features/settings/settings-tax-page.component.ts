@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ToastService } from '../../core/services/toast.service';
@@ -8,8 +7,7 @@ import { TaxSettings } from './settings.models';
 
 @Component({
   selector: 'app-settings-tax-page',
-  standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent],
+  imports: [FormsModule, IconComponent],
   template: `
     <section class="settings-domain-card">
       <div class="settings-domain-card-header">
@@ -19,7 +17,10 @@ import { TaxSettings } from './settings.models';
             Commerce tax
           </div>
           <div class="pos-heading">Tax Configuration</div>
-          <div class="pos-subtitle">Define the default tax rate and whether invoice and receipt documents expose tax details.</div>
+          <div class="pos-subtitle">
+            Define the default tax rate and whether invoice and receipt documents expose tax
+            details.
+          </div>
         </div>
       </div>
       <div class="settings-domain-card-body">
@@ -34,7 +35,10 @@ import { TaxSettings } from './settings.models';
           </label>
         </div>
 
-        <div class="settings-note">This setting is used by invoice rendering and default receipt output. Future tax codes can extend this page without changing the route structure.</div>
+        <div class="settings-note">
+          This setting is used by invoice rendering and default receipt output. Future tax codes can
+          extend this page without changing the route structure.
+        </div>
 
         <div class="settings-inline-actions mt-6">
           <button class="pos-button" [disabled]="saving()" (click)="save()">
@@ -45,7 +49,7 @@ import { TaxSettings } from './settings.models';
       </div>
     </section>
   `,
-  styleUrls: ['./settings-shared.css']
+  styleUrls: ['./settings-shared.css'],
 })
 export class SettingsTaxPageComponent {
   private settings = inject(SettingsDataService);
@@ -57,7 +61,7 @@ export class SettingsTaxPageComponent {
   constructor() {
     this.settings.getTax().subscribe({
       next: res => (this.form = { ...this.form, ...(res || {}) }),
-      error: err => this.toast.error(err?.error?.message || 'Failed to load tax settings')
+      error: err => this.toast.error(err?.error?.message || 'Failed to load tax settings'),
     });
   }
 
@@ -70,7 +74,7 @@ export class SettingsTaxPageComponent {
         this.toast.success('Tax settings saved');
       },
       error: err => this.toast.error(err?.error?.message || 'Failed to save tax settings'),
-      complete: () => this.saving.set(false)
+      complete: () => this.saving.set(false),
     });
   }
 }

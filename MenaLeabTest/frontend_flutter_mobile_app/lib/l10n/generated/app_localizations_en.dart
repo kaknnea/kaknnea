@@ -360,6 +360,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsReceiptFooter => 'Receipt footer';
 
   @override
+  String get settingsWifiName => 'Receipt Wi-Fi network name';
+
+  @override
+  String get settingsWifiPassword => 'Receipt Wi-Fi password';
+
+  @override
+  String get receiptWifiNetworkLabel => 'Wi-Fi';
+
+  @override
+  String get receiptWifiPasswordLabel => 'Password';
+
+  @override
   String get settingsRequireShiftForSales => 'Require shift for sales';
 
   @override
@@ -6713,6 +6725,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storeSettingFooter => 'Receipt: footer text';
+
+  @override
+  String get storeSettingWifiName => 'Receipt: Wi-Fi network name';
+
+  @override
+  String get storeSettingWifiPassword => 'Receipt: Wi-Fi password';
 
   @override
   String get settingsLimitsMoved =>

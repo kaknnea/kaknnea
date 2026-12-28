@@ -2,6 +2,7 @@ package com.kaknnea.pos.service;
 
 import com.kaknnea.pos.domain.Device;
 import com.kaknnea.pos.domain.DeviceEnrollmentCode;
+import com.kaknnea.pos.domain.User;
 import com.kaknnea.pos.exception.CodedApiException;
 import com.kaknnea.pos.repository.DeviceEnrollmentCodeRepository;
 import com.kaknnea.pos.repository.DeviceRepository;
@@ -127,6 +128,7 @@ public class DeviceEnrollmentService {
             limiter.recordFailure(address);
             throw new CodedApiException(CODE_INVALID, "This enrollment code is not valid (unknown, already used or expired)");
         }
+        Long issuerId = row.getIssuedBy() == null ? null : row.getIssuedBy().getId();
         Device device = devices.findByTerminalId(tid).orElse(null);
         if (device != null && !device.isActive()) {
             throw new CodedApiException(DEVICE_TERMINATED, "This device has been terminated and cannot be enrolled");
@@ -149,7 +151,10 @@ public class DeviceEnrollmentService {
         device.setSecretIssuedAt(now);
         Device saved = devices.save(device);
         if (auditService != null) {
-            auditService.log(row.getIssuedBy(), "DEVICE_ENROLL", "Device",
+            // The bulk redeem query clears the persistence context; reload the issuer so its lazy roles
+            // remain available when AuditService builds the audit entry.
+            User issuer = issuerId == null ? null : users.findById(issuerId).orElse(null);
+            auditService.log(issuer, "DEVICE_ENROLL", "Device",
                     saved.getId() == null ? tid : String.valueOf(saved.getId()),
                     null,
                     java.util.Map.of("terminalId", tid, "enrolledAt", now.toString()));

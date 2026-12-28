@@ -45,6 +45,8 @@ public class ReceiptDtos {
         private String website;
         private String currency;
         private String footer;
+        private String wifiName;
+        private String wifiPassword;
         /** The store's tax-id line (e.g. "VAT 123"), or null when it has none. */
         private String taxIdLine;
         private Long saleId;

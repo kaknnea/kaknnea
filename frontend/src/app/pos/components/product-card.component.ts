@@ -1,18 +1,17 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
-import { NgIf, NgClass } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { Product } from '../models/product.model';
 
 @Component({
   selector: 'pos-product-card',
-  standalone: true,
-  imports: [NgIf, NgClass],
+  imports: [NgClass],
   styleUrls: ['./product-card.component.css'],
   template: `
     <div
       class="product-card"
       [ngClass]="{
         'out-of-stock': product.outOfStock,
-        'in-stock': !product.outOfStock
+        'in-stock': !product.outOfStock,
       }"
       tabindex="0"
       role="button"
@@ -23,42 +22,45 @@ import { Product } from '../models/product.model';
       <!-- Product Image with Overlay -->
       <div class="product-image-container">
         <div class="product-image">
-          <ng-container *ngIf="image; else placeholder">
+          @if (image) {
             <img [src]="image" [alt]="product.nameEn" class="image" loading="lazy" />
-          </ng-container>
-          <ng-template #placeholder>
+          } @else {
             <div class="placeholder-icon">
               {{ getPlaceholderIcon() }}
             </div>
-          </ng-template>
+          }
         </div>
 
         <!-- Stock Status Badge -->
-        <div class="stock-badge" *ngIf="!product.outOfStock">
-          <span class="stock-dot"></span>
-          <span class="stock-text">In Stock</span>
-        </div>
+        @if (!product.outOfStock) {
+          <div class="stock-badge">
+            <span class="stock-dot"></span>
+            <span class="stock-text">In Stock</span>
+          </div>
+        }
 
         <!-- View Image Button -->
-        <button
-          *ngIf="image"
-          class="view-image-btn"
-          type="button"
-          (click)="onViewImage($event)"
-          aria-label="View image"
-        >
-          🔍
-        </button>
+        @if (image) {
+          <button
+            class="view-image-btn"
+            type="button"
+            (click)="onViewImage($event)"
+            aria-label="View image"
+          >
+            🔍
+          </button>
+        }
 
         <!-- Quick Add Button -->
-        <button
-          class="quick-add-btn"
-          *ngIf="!product.outOfStock"
-          (click)="select(); $event.stopPropagation()"
-          aria-label="Add to cart"
-        >
-          <span class="add-icon">+</span>
-        </button>
+        @if (!product.outOfStock) {
+          <button
+            class="quick-add-btn"
+            (click)="select(); $event.stopPropagation()"
+            aria-label="Add to cart"
+          >
+            <span class="add-icon">+</span>
+          </button>
+        }
       </div>
 
       <!-- Product Info -->
@@ -82,14 +84,16 @@ import { Product } from '../models/product.model';
       </div>
 
       <!-- Out of Stock Overlay -->
-      <div class="out-of-stock-overlay" *ngIf="product.outOfStock">
-        <div class="overlay-content">
-          <div class="warning-icon">⚠️</div>
-          <div class="warning-text">Out of Stock</div>
+      @if (product.outOfStock) {
+        <div class="out-of-stock-overlay">
+          <div class="overlay-content">
+            <div class="warning-icon">⚠️</div>
+            <div class="warning-text">Out of Stock</div>
+          </div>
         </div>
-      </div>
+      }
     </div>
-  `
+  `,
 })
 export class ProductCardComponent {
   @Input() product!: Product;
@@ -122,10 +126,23 @@ export class ProductCardComponent {
 
   getPlaceholderIcon(): string {
     const name = `${this.product?.nameEn || ''} ${this.product?.nameKm || ''}`.toLowerCase();
-    if (name.includes('coffee') || name.includes('កាហ្វេ') || name.includes('espresso')) return '☕';
+    if (name.includes('coffee') || name.includes('កាហ្វេ') || name.includes('espresso'))
+      return '☕';
     if (name.includes('tea') || name.includes('តែ')) return '🍵';
-    if (name.includes('bakery') || name.includes('នំ') || name.includes('muffin') || name.includes('croissant')) return '🥐';
-    if (name.includes('snack') || name.includes('fry') || name.includes('chips') || name.includes('ដំឡូង')) return '🍟';
+    if (
+      name.includes('bakery') ||
+      name.includes('នំ') ||
+      name.includes('muffin') ||
+      name.includes('croissant')
+    )
+      return '🥐';
+    if (
+      name.includes('snack') ||
+      name.includes('fry') ||
+      name.includes('chips') ||
+      name.includes('ដំឡូង')
+    )
+      return '🍟';
     return '🍽️';
   }
 
@@ -136,7 +153,7 @@ export class ProductCardComponent {
       2: '🥐', // Bakery
       3: '🍿', // Snacks
       4: '🍽️', // Meals
-      5: '📦'  // Other
+      5: '📦', // Other
     };
     return categoryIconMap[categoryId] || '📦';
   }
@@ -148,7 +165,7 @@ export class ProductCardComponent {
       2: 'Bakery',
       3: 'Snacks',
       4: 'Meals',
-      5: 'Other'
+      5: 'Other',
     };
     return categoryMap[categoryId] || 'Other';
   }

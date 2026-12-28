@@ -23,11 +23,10 @@ interface ChartPoint {
 }
 
 @Component({
-  selector: 'app-dashboard-page',
-  standalone: true,
-  imports: [CommonModule, FormsModule, MetricCardComponent, IconComponent],
-  templateUrl: './dashboard-page.component.html',
-  styleUrls: ['./dashboard-page.component.css'],
+    selector: 'app-dashboard-page',
+    imports: [CommonModule, FormsModule, MetricCardComponent, IconComponent],
+    templateUrl: './dashboard-page.component.html',
+    styleUrls: ['./dashboard-page.component.css']
 })
 export class DashboardPageComponent implements OnInit {
   private readonly saleService    = inject(SaleService);

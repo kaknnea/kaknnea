@@ -23,6 +23,8 @@ class CategoryManagementScreen extends ConsumerStatefulWidget {
 
 class _CategoryManagementScreenState
     extends ConsumerState<CategoryManagementScreen> {
+  final Set<int> _pendingActiveToggles = {};
+
   @override
   void initState() {
     super.initState();
@@ -52,6 +54,8 @@ class _CategoryManagementScreenState
   }
 
   Future<void> _toggleActive(Category category) async {
+    if (_pendingActiveToggles.contains(category.id)) return;
+    setState(() => _pendingActiveToggles.add(category.id));
     try {
       await ref.read(categoriesProvider.notifier).updateCategory(category.id, {
         'nameEn': category.nameEn,
@@ -69,6 +73,8 @@ class _CategoryManagementScreenState
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _pendingActiveToggles.remove(category.id));
     }
   }
 
@@ -229,7 +235,9 @@ class _CategoryManagementScreenState
                           Switch(
                             value: cat.active,
                             activeColor: PosTheme.primaryGreen,
-                            onChanged: (_) => _toggleActive(cat),
+                            onChanged: _pendingActiveToggles.contains(cat.id)
+                                ? null
+                                : (_) => _toggleActive(cat),
                           ),
                         ],
                       ),

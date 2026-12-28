@@ -75,6 +75,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
   late final TextEditingController _logoUrlCtl;
   bool _uploadingLogo = false;
   late final TextEditingController _phoneCtl;
+  late final TextEditingController _wifiNameCtl;
+  late final TextEditingController _wifiPasswordCtl;
   late final TextEditingController _websiteCtl;
   late final TextEditingController _menuBaseUrlCtl;
   late final TextEditingController _printerFooterCtl;
@@ -111,6 +113,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _addressCtl = TextEditingController();
     _logoUrlCtl = TextEditingController();
     _phoneCtl = TextEditingController();
+    _wifiNameCtl = TextEditingController();
+    _wifiPasswordCtl = TextEditingController();
     _websiteCtl = TextEditingController();
     _menuBaseUrlCtl = TextEditingController();
     _printerFooterCtl = TextEditingController();
@@ -129,6 +133,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     _addressCtl.dispose();
     _logoUrlCtl.dispose();
     _phoneCtl.dispose();
+    _wifiNameCtl.dispose();
+    _wifiPasswordCtl.dispose();
     _websiteCtl.dispose();
     _menuBaseUrlCtl.dispose();
     _printerFooterCtl.dispose();
@@ -196,6 +202,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
       _addressCtl.text = '${company['address'] ?? ''}';
       _logoUrlCtl.text = '${company['logoUrl'] ?? ''}';
       _phoneCtl.text = '${company['phone'] ?? ''}';
+      _wifiNameCtl.text = '${company['wifiName'] ?? ''}';
+      _wifiPasswordCtl.text = '${company['wifiPassword'] ?? ''}';
       _websiteCtl.text = '${company['website'] ?? ''}';
       _menuBaseUrlCtl.text = '${company['menuBaseUrl'] ?? ''}';
       _printerFooterCtl.text = '${printers['invoiceFooter'] ?? ''}';
@@ -294,6 +302,8 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
         'logoUrl': _logoUrlCtl.text.trim(),
         'address': _addressCtl.text.trim(),
         'phone': _phoneCtl.text.trim(),
+        'wifiName': _wifiNameCtl.text.trim(),
+        'wifiPassword': _wifiPasswordCtl.text.trim(),
         'website': _websiteCtl.text.trim(),
         'receiptFooter': _receiptFooterCtl.text.trim(),
         'menuBaseUrl': _menuBaseUrlCtl.text.trim(),
@@ -587,12 +597,14 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                         runSpacing: 8,
                         children: [
                           OutlinedButton.icon(
-                            onPressed: () => showChangeUsernameDialog(context, ref),
+                            onPressed: () =>
+                                showChangeUsernameDialog(context, ref),
                             icon: const Icon(Icons.alternate_email, size: 18),
                             label: const Text('Change Username'),
                           ),
                           OutlinedButton.icon(
-                            onPressed: () => showChangePasswordDialog(context, ref),
+                            onPressed: () =>
+                                showChangePasswordDialog(context, ref),
                             icon: const Icon(Icons.lock_outline, size: 18),
                             label: Text(l10n.myAccountChangePasswordButton),
                           ),
@@ -749,6 +761,12 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
                         _phoneCtl,
                         l10n.formPhone,
                         keyboardType: TextInputType.phone,
+                      ),
+                      _textField(_wifiNameCtl, l10n.settingsWifiName),
+                      _textField(
+                        _wifiPasswordCtl,
+                        l10n.settingsWifiPassword,
+                        obscureText: true,
                       ),
                       _textField(
                         _websiteCtl,
@@ -1046,12 +1064,14 @@ class _SettingsModulesScreenState extends ConsumerState<SettingsModulesScreen> {
     List<TextInputFormatter>? inputFormatters,
     String? suffixText,
     String? hintText,
+    bool obscureText = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: PosTheme.spacingMd),
       child: TextField(
         controller: controller,
         keyboardType: keyboardType,
+        obscureText: obscureText,
         inputFormatters: inputFormatters,
         decoration: InputDecoration(
           labelText: label,

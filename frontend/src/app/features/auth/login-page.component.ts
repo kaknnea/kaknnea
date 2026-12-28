@@ -5,10 +5,9 @@ import { ApiService } from '../../core/services/api.service';
 import { setAuth } from '../../core/auth/auth.store';
 
 @Component({
-  selector: 'app-login-page',
-  standalone: true,
-  imports: [ReactiveFormsModule],
-  template: `
+    selector: 'app-login-page',
+    imports: [ReactiveFormsModule],
+    template: `
     <section class="min-h-screen bg-[radial-gradient(circle_at_top,_#ecfeff,_#ffffff_45%,_#f8fafc_100%)] relative overflow-hidden">
       <div class="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-emerald-200/40 blur-3xl"></div>
       <div class="pointer-events-none absolute -bottom-20 -left-20 h-72 w-72 rounded-full bg-teal-200/40 blur-3xl"></div>

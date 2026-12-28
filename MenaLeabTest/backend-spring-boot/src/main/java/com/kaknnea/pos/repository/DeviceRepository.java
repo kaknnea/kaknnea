@@ -10,6 +10,8 @@ public interface DeviceRepository extends JpaRepository<Device, Long> {
 
     Optional<Device> findByRegisterId(Long registerId);
 
+    java.util.List<Device> findAllByRegisterIdIn(java.util.Collection<Long> registerIds);
+
     java.util.List<Device> findAllByOrderByIdAsc();
 
     /** Every device bound to a register of this store. */

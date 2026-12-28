@@ -51,6 +51,8 @@ public class OfflineSyncDtos {
         private String businessPhone;
         private String taxId;
         private String receiptFooter;
+        private String wifiName;
+        private String wifiPassword;
         private String receiptHeader;
         private String receiptLogoUrl;
         private String currency;
